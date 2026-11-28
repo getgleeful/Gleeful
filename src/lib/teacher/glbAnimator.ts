@@ -85,6 +85,16 @@ export function solveArm(a: ArmBones, target: THREE.Vector3, pole: THREE.Vector3
 
 /** A hand shape: how far each finger (thumb, index, middle, ring, pinky) is curled (0 straight, 1 fully curled) and how far the fingers fan out (0..1). */
 export interface HandPose { curl: number[]; spread: number }
+/** Idle arm offsets per teacher and side, in the character's own frame (radians): roll swings the hanging arm in toward the thigh, pitch moves the hand
+ *  forward (+) or back, yaw turns it about the arm's long axis. Tuned from the hand close-ups (scripts/hand-shots.mjs); 0.3 rad of roll crosses the hands, so keep these small. */
+export interface IdleArm { roll: number; pitch: number; yaw: number }
+export const IDLE_ARM_LIMIT = 0.3;
+export const IDLE_ARMS: Record<string, { L: IdleArm; R: IdleArm; shape: HandPose }> = {
+  // Leo: the shared relaxed shape read as loose fists at his sides, so his idle fingers curl less.
+  leo: { L: { roll: -0.08, pitch: 0, yaw: 0 }, R: { roll: 0.19, pitch: 0, yaw: 0 }, shape: { curl: [0.1, 0.1, 0.14, 0.18, 0.24], spread: 0.12 } },
+  // Mia: her left arm (viewer's right) hung against the thigh and showed edge-on as a hook; swinging it out (+0.15 instead of -0.08) clears the leg. Right arm eased out a little for a gap too.
+  mia: { L: { roll: 0.15, pitch: 0, yaw: 0 }, R: { roll: 0.14, pitch: 0, yaw: 0 }, shape: { curl: [0.22, 0.24, 0.3, 0.36, 0.42], spread: 0.04 } },
+};
 export const HAND_POSES = {
   /** Hanging at the side: loose, slightly curled, never a fist. */
   relaxed: { curl: [0.22, 0.24, 0.3, 0.36, 0.42], spread: 0.04 },
@@ -153,6 +163,12 @@ export class GlbTeacherAnimator implements ActorAnimator {
   private palmDir = { L: new V(0, 0, 1), R: new V(0, 0, 1) };
   /** Test and tuning hook: a hand shape that replaces the automatic one (null = automatic). */
   handOverride: { L: HandPose | null; R: HandPose | null } = { L: null, R: null };
+  /** Idle arm offsets for this teacher (a copy, so the tuning hook can change them live in a test build). */
+  idleArm: { L: IdleArm; R: IdleArm };
+  /** Idle palm direction (character frame, x is out from the body for the left hand and mirrored for the right) and blend; tuning hook too. */
+  idlePalm = { x: -0.9, y: -0.1, z: 0.35, w: 0.7 };
+  /** Idle finger shape (tuning hook; HAND_POSES.relaxed unless a teacher needs a lighter curl). */
+  idleShape: HandPose = clonePose(HAND_POSES.relaxed);
   private armT = { L: new V(), R: new V() };
   private hipRestY: number;
   private jointBase = 0;
@@ -163,6 +179,9 @@ export class GlbTeacherAnimator implements ActorAnimator {
 
   constructor(private rig: GlbRig) {
     rig.root.position.set(-0.15, 0, -0.7);
+    const mine = IDLE_ARMS[rig.root.name.replace(/^teacher_/, "")] ?? IDLE_ARMS.leo;
+    this.idleArm = { L: { ...mine.L }, R: { ...mine.R } };
+    this.idleShape = clonePose(mine.shape);
     this.mixer = new THREE.AnimationMixer(rig.model);
     this.ch = { upper: new Channel(this.mixer, "upper"), lower: new Channel(this.mixer, "lower") };
     const b = rig.bones;
@@ -387,8 +406,9 @@ export class GlbTeacherAnimator implements ActorAnimator {
     if (this.idleW > 0.003) {
       const iw = this.idleW;
       // Arm relax: the clip's arms hang out from the body; swing them in about the character's forward axis (a little less on the left: slight asymmetry). Static, so it also holds under reduced motion.
-      this.addRot(b.left.arm, 0, 0, -0.08 * iw * (1 - this.armW.L));
-      this.addRot(b.right.arm, 0, 0, 0.19 * iw * (1 - this.armW.R));
+      const ia = this.idleArm;
+      this.addRot(b.left.arm, ia.L.pitch * iw * (1 - this.armW.L), ia.L.yaw * iw * (1 - this.armW.L), ia.L.roll * iw * (1 - this.armW.L));
+      this.addRot(b.right.arm, ia.R.pitch * iw * (1 - this.armW.R), ia.R.yaw * iw * (1 - this.armW.R), ia.R.roll * iw * (1 - this.armW.R));
       const sway = red ? 0 : 1;
       const shift = Math.sin(t * 0.45) * sway; // slow weight shift
       const breath = Math.sin(t * 1.5) * sway;
@@ -485,7 +505,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
         if (bt.r) forward("R", 0.15, 0.55, 0.8, 0.7, HAND_POSES.soft);
       } else if (!c.act && !this.handOverride.L && !this.handOverride.R) {
         // Idle: palms turned in toward the thighs, not facing forward (a forced hand shape, used by tuning and tests, skips this roll).
-        for (const s of sides) forward(s, -0.9, -0.1, 0.35, 0.7, HAND_POSES.relaxed);
+        { const p = this.idlePalm; for (const s of sides) forward(s, p.x, p.y, p.z, p.w, this.idleShape); }
       }
       return want;
     }

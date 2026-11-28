@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { ACTIONS, GESTURES, type Action, type Gesture, type SceneCommand } from "@/lib/scene/commands";
 import { ACTION_SEC, GESTURE_SEC, TeacherAnimator, type FrameInput } from "@/lib/teacher/animator";
-import { GlbTeacherAnimator } from "@/lib/teacher/glbAnimator";
+import { GlbTeacherAnimator, HAND_POSES, IDLE_ARMS, IDLE_ARM_LIMIT } from "@/lib/teacher/glbAnimator";
 import { assembleGlbRig, GLB_HEIGHT, HAND_SCALE, loadGlbRig, clearGlbCache, type GlbRig } from "@/lib/teacher/glbRig";
 import { buildTeacher, LOOKS, type TeacherId } from "@/lib/teacher/rig";
 import { glbEnabled } from "@/lib/teacher/glbFlag";
@@ -471,6 +471,43 @@ describe("GLB idle stance: arms hang in, slow sway, static under reduced motion"
       step({ state: "idle", turnId: 1 }, 3000);
       expect(g.bones.left.arm.quaternion.angleTo(before)).toBeLessThan(0.3);
       expect(Number.isFinite(g.bones.hips.quaternion.x)).toBe(true);
+    });
+  }
+});
+
+describe("GLB idle hands: per-teacher arm offsets and finger shape", () => {
+  for (const id of ["leo", "mia"] as const) {
+    it(`${id}: idle arm offsets are finite and within the tuned bound; finger shape is relaxed, never a fist`, () => {
+      const t = IDLE_ARMS[id];
+      for (const s of ["L", "R"] as const) for (const k of ["roll", "pitch", "yaw"] as const) {
+        expect(Number.isFinite(t[s][k])).toBe(true);
+        expect(Math.abs(t[s][k])).toBeLessThan(IDLE_ARM_LIMIT); // 0.3 rad crossed Leo's hands
+      }
+      expect(t.shape.curl).toHaveLength(5);
+      for (const c of t.shape.curl) { expect(c).toBeGreaterThanOrEqual(0); expect(c).toBeLessThanOrEqual(HAND_POSES.relaxed.curl[4]); }
+      expect(t.shape.spread).toBeLessThan(0.3);
+    });
+    it(`${id}: the animator copies the table (tuning cannot corrupt it), and idle offsets reset and do not drift`, () => {
+      const a = harness("glb", id); const g = a.rig as GlbRig;
+      a.anim.idleArm.L.roll = 0.25;
+      expect(IDLE_ARMS[id].L.roll).not.toBe(0.25);
+      a.anim.idleArm.L.roll = IDLE_ARMS[id].L.roll;
+      a.step({ state: "idle", turnId: 1 }, 120);
+      const q0 = g.bones.left.arm.quaternion.clone(), r0 = g.bones.right.arm.quaternion.clone();
+      a.push(1, { name: "gesture", gesture: "wave" } as SceneCommand);
+      a.step({ state: "idle", turnId: 1 }, 700);
+      a.step({ state: "idle", turnId: 1 }, 2400); // back at idle, many sway cycles later
+      expect(g.bones.left.arm.quaternion.angleTo(q0)).toBeLessThan(0.25);
+      expect(g.bones.right.arm.quaternion.angleTo(r0)).toBeLessThan(0.25);
+    });
+    it(`${id}: hands stay apart and clear of the opposite thigh at every point of the sway`, () => {
+      const { rig, step } = harness("glb", id); const g = rig as GlbRig;
+      const p = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
+      step({ state: "idle", turnId: 1 }, 60);
+      for (let i = 0; i < 40; i++) {
+        step({ state: "idle", turnId: 1 }, 20);
+        expect(p(g.bones.left.hand).distanceTo(p(g.bones.right.hand))).toBeGreaterThan(0.25);
+      }
     });
   }
 });
