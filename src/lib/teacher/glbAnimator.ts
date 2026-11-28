@@ -87,7 +87,7 @@ export function solveArm(a: ArmBones, target: THREE.Vector3, pole: THREE.Vector3
 export interface HandPose { curl: number[]; spread: number }
 export const HAND_POSES = {
   /** Hanging at the side: loose, slightly curled, never a fist. */
-  relaxed: { curl: [0.2, 0.2, 0.26, 0.32, 0.4], spread: 0.15 },
+  relaxed: { curl: [0.22, 0.24, 0.3, 0.36, 0.42], spread: 0.04 },
   /** Open palm: fingers straight and fanned a little (wave). */
   open: { curl: [0, 0.02, 0.02, 0.03, 0.05], spread: 0.75 },
   /** Soft open hand for open_hands, shrug and talking beats. */
@@ -147,6 +147,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
   private modBones: THREE.Bone[];
   private base: THREE.Quaternion[];
   private armW = { L: 0, R: 0 };
+  private idleW = 0;
   private hand = { L: clonePose(HAND_POSES.relaxed), R: clonePose(HAND_POSES.relaxed) };
   private palmW = { L: 0, R: 0 };
   private palmDir = { L: new V(0, 0, 1), R: new V(0, 0, 1) };
@@ -165,7 +166,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
     this.mixer = new THREE.AnimationMixer(rig.model);
     this.ch = { upper: new Channel(this.mixer, "upper"), lower: new Channel(this.mixer, "lower") };
     const b = rig.bones;
-    this.modBones = [b.spine1, b.neck, b.head, b.left.arm, b.left.fore, b.left.hand, b.right.arm, b.right.fore, b.right.hand];
+    this.modBones = [b.hips, b.spine, b.spine1, b.spine2, b.neck, b.head, b.left.arm, b.left.fore, b.left.hand, b.right.arm, b.right.fore, b.right.hand];
     this.base = this.modBones.map((o) => o.quaternion.clone());
     this.hipRestY = b.hips.position.y;
     this.applyLayers({ lower: "idle", upper: "idle", upperFrom: 0, lowerFrom: 0, loop: true, fade: 0, timeScale: 1 });
@@ -380,6 +381,23 @@ export class GlbTeacherAnimator implements ActorAnimator {
       }
     }
 
+    // Idle stance (arms hang at the sides, slow weight shift and breathing sway). Only while nothing else owns the body; blended in and out.
+    const calm = !act && !gesture && !walking;
+    this.idleW += ((calm ? 1 : 0) - this.idleW) * damp(6, dt);
+    if (this.idleW > 0.003) {
+      const iw = this.idleW;
+      // Arm relax: the clip's arms hang out from the body; swing them in about the character's forward axis (a little less on the left: slight asymmetry). Static, so it also holds under reduced motion.
+      this.addRot(b.left.arm, 0, 0, -0.08 * iw * (1 - this.armW.L));
+      this.addRot(b.right.arm, 0, 0, 0.19 * iw * (1 - this.armW.R));
+      const sway = red ? 0 : 1;
+      const shift = Math.sin(t * 0.45) * sway; // slow weight shift
+      const breath = Math.sin(t * 1.5) * sway;
+      this.addRot(b.hips, 0, 0, (0.018 * shift + 0.01) * iw);
+      this.addRot(b.spine, 0.006 * breath * iw, 0, (-0.014 * shift - 0.006) * iw);
+      this.addRot(b.spine2, 0.012 * breath * iw, 0, 0);
+      this.addRot(b.head, 0, 0, (0.03 - 0.01 * shift) * iw);
+    }
+
     // Body language on top of the clip: breathing is in the idle clip; here the conversation state.
     const spineK = f.state === "listening" ? 0.07 : f.state === "speaking" ? 0.03 + level * 0.03 : f.state === "thinking" ? -0.02 : 0;
     this.addRot(b.spine1, spineK * (red ? 0.5 : 1) + (this.react > 0 ? 0.1 * (this.react / 0.45) : 0), f.state === "speaking" ? Math.sin(t * 0.7) * 0.04 * m : 0, 0);
@@ -421,6 +439,11 @@ export class GlbTeacherAnimator implements ActorAnimator {
     const airborne = act === "jump" || act === "climb" || act === "swim";
     rig.root.position.y = ground + (airborne ? Math.max(0, air) : 0);
     rig.holderOffset(airborne ? -air : -Math.min(0, air));
+    // Contact shadow stays on the floor and fades as the body lifts off it.
+    const lift = Math.max(0, rig.root.position.y - ground);
+    rig.blob.position.y = 0.012 - lift;
+    (rig.blob.material as THREE.MeshBasicMaterial).opacity = 0.4 * clamp(1 - lift * 1.5, 0.15, 1);
+    rig.blob.visible = act !== "swim";
     // Pretend stool under the sit clip (the clip sits at chair height).
     this.stoolK += ((act === "sit" ? 1 : 0) - this.stoolK) * damp(10, dt);
     rig.stool.visible = this.stoolK > 0.02;
@@ -460,6 +483,9 @@ export class GlbTeacherAnimator implements ActorAnimator {
         const bt = BEATS[this.beat];
         if (bt.l) forward("L", 0.15, 0.55, 0.8, 0.7, HAND_POSES.soft);
         if (bt.r) forward("R", 0.15, 0.55, 0.8, 0.7, HAND_POSES.soft);
+      } else if (!c.act && !this.handOverride.L && !this.handOverride.R) {
+        // Idle: palms turned in toward the thighs, not facing forward (a forced hand shape, used by tuning and tests, skips this roll).
+        for (const s of sides) forward(s, -0.9, -0.1, 0.35, 0.7, HAND_POSES.relaxed);
       }
       return want;
     }

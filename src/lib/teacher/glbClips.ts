@@ -182,8 +182,9 @@ export interface LayerInput {
  * Priority: act > walking > gesture clip > idle. Conversation state (speaking, thinking, listening) is drawn on top of
  * the idle clip by the animator (arm beats, head, lean); the models have no face blendshapes, so there is NO mouth.
  */
+/** Under reduced motion the idle clip is held on its first frame (a still pose): no breathing sway, no weight shift. */
 export function chooseLayers(i: LayerInput): Layer {
-  const base: Layer = { lower: "idle", upper: "idle", upperFrom: 0, lowerFrom: 0, loop: true, fade: 0.35, timeScale: 1 };
+  const base: Layer = { lower: "idle", upper: "idle", upperFrom: 0, lowerFrom: 0, loop: true, fade: 0.35, timeScale: i.reducedMotion ? 0 : 1 };
   if (i.act) {
     const p = actPlan(i.act);
     const clip = p ? (i.reducedMotion && p.calmClip ? p.calmClip : p.clip) : null;

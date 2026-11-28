@@ -18,13 +18,15 @@ import { useSession } from "@/lib/session/store";
  * type of lights constant avoids shader recompiles (a visible stall) on arrival.
  */
 const LIGHTS: Record<"indoor" | "outdoor", { sky: string; ground: string; hemi: number; sun: string; sunI: number; sunPos: [number, number, number] }> = {
-  indoor: { sky: "#fff6e6", ground: "#c9b08e", hemi: 1.05, sun: "#ffffff", sunI: 1.7, sunPos: [2.5, 4.5, 3.5] },
+  indoor: { sky: "#fff6e6", ground: "#c9b08e", hemi: 0.9, sun: "#ffffff", sunI: 1.7, sunPos: [2.5, 4.5, 3.5] },
   outdoor: { sky: "#f6d2b0", ground: "#6b3420", hemi: 0.9, sun: "#ffe2c2", sunI: 1.9, sunPos: [8, 10, 4] },
 };
 function Lights() {
   const hemi = useRef<THREE.HemisphereLight>(null);
   const sun = useRef<THREE.DirectionalLight>(null);
   const fill = useRef<THREE.DirectionalLight>(null);
+  const key = useRef<THREE.DirectionalLight>(null);
+  const rim = useRef<THREE.DirectionalLight>(null);
   useFrame(() => {
     const L = LIGHTS[WORLDS[fx.shown].framing];
     if (hemi.current) { hemi.current.color.set(L.sky); hemi.current.groundColor.set(L.ground); hemi.current.intensity = L.hemi; }
@@ -39,6 +41,22 @@ function Lights() {
       sun.current.target.updateMatrixWorld();
     }
     if (fill.current) fill.current.intensity = WORLDS[fx.shown].framing === "indoor" ? 0.35 : 0;
+    // Soft front key (from the camera side, no shadows) so a raised hand or a face is never lost in the sun's shadow; and a faint rim from behind.
+    const indoor = WORLDS[fx.shown].framing === "indoor";
+    const t = teacherPosRef.current;
+    const cx = t?.x ?? 0, cz = t?.z ?? 0;
+    if (key.current) {
+      key.current.intensity = indoor ? 0.65 : 0.5;
+      key.current.position.set(cx + 0.6, 2.4, cz + 4);
+      key.current.target.position.set(cx, 1.2, cz);
+      key.current.target.updateMatrixWorld();
+    }
+    if (rim.current) {
+      rim.current.intensity = 0.28;
+      rim.current.position.set(cx - 1.8, 3, cz - 3.5);
+      rim.current.target.position.set(cx, 1.2, cz);
+      rim.current.target.updateMatrixWorld();
+    }
   });
   return (
     <>
@@ -49,6 +67,9 @@ function Lights() {
         shadow-camera-top={5} shadow-camera-bottom={-5} shadow-bias={-0.0004}
       />
       <directionalLight ref={fill} position={[-3, 2.5, 2]} intensity={0.35} />
+      {/* No shadows on these two: only one light casts, so the shader count and the shadow cost stay as before. */}
+      <directionalLight ref={key} position={[0.6, 2.4, 4]} intensity={0.5} color="#fff4e8" />
+      <directionalLight ref={rim} position={[-1.8, 3, -3.5]} intensity={0.28} color="#e8f0ff" />
     </>
   );
 }

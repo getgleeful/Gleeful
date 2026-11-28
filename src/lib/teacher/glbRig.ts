@@ -16,6 +16,9 @@ import { bone, CLIP_IDS, HIPS, measureStride, REQUIRED_BONES, retargetClips, typ
 export const GLB_HEIGHT: Record<TeacherId, number> = { leo: 1.9, mia: 1.9 * LOOKS.mia.height };
 export const CHARACTER_FILES = { leo: "/assets/characters/leo.glb", mia: "/assets/characters/mia.glb", clips: "/assets/characters/clips.glb" } as const;
 
+/** Scale of each hand bone (a look tweak: the modelled hands are small for the heads). */
+export const HAND_SCALE = 1.12;
+
 export interface ArmBones { arm: THREE.Bone; fore: THREE.Bone; hand: THREE.Bone }
 
 export const FINGER_NAMES = ["thumb", "index", "middle", "ring", "pinky"] as const;
@@ -47,6 +50,8 @@ export interface GlbRig {
   holderOffset(y: number): void;
   skinned: THREE.SkinnedMesh;
   helmet: THREE.Object3D;
+  /** Soft dark blob on the floor under the feet (contact shadow). The animator keeps it on the floor while the body jumps. */
+  blob: THREE.Mesh;
   /** A pretend stool that appears under the sit clip (the clip sits on a chair-height seat). */
   stool: THREE.Mesh;
   clips: Map<ClipId, ClipSet>;
@@ -211,6 +216,9 @@ export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene
   const arms = (side: "Left" | "Right"): ArmBones => ({ arm: find(model, `${side}Arm`), fore: find(model, `${side}ForeArm`), hand: find(model, `${side}Hand`) });
   const plusX = lx >= rx ? arms("Left") : arms("Right"), minusX = lx >= rx ? arms("Right") : arms("Left");
 
+  // Stylised hands read small next to these big heads: a mild 1.12x on the hand bones (fingers follow; wrists and joints stay put).
+  for (const a of [plusX, minusX]) a.hand.scale.multiplyScalar(HAND_SCALE);
+  root.updateMatrixWorld(true);
   const hands = { left: buildHand(model, root, plusX.hand === find(model, "LeftHand") ? "Left" : "Right"), right: buildHand(model, root, plusX.hand === find(model, "LeftHand") ? "Right" : "Left") };
 
   // Helmet on the head bone: the procedural bubble, scaled to this head (model units).
@@ -227,9 +235,26 @@ export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene
   stool.visible = false;
   root.add(stool);
 
-  const disposables: { dispose(): void }[] = [hm, stoolMat, stoolGeo];
+  // Contact shadow: a soft radial blob (generated here, no file) so the shoes sit on the floor instead of floating on the rug.
+  const N = 64, data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const r = Math.hypot((x + 0.5) / N * 2 - 1, (y + 0.5) / N * 2 - 1);
+    const a = Math.max(0, 1 - r); const i = (y * N + x) * 4;
+    data[i] = data[i + 1] = data[i + 2] = 0; data[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
+  }
+  const blobTex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  blobTex.colorSpace = THREE.NoColorSpace; blobTex.magFilter = blobTex.minFilter = THREE.LinearFilter; blobTex.needsUpdate = true;
+  const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const blobGeo = new THREE.PlaneGeometry(0.85, 0.6);
+  const blob = new THREE.Mesh(blobGeo, blobMat);
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.set(0, 0.012, 0.02);
+  blob.renderOrder = 1;
+  root.add(blob);
+
+  const disposables: { dispose(): void }[] = [hm, stoolMat, stoolGeo, blobTex, blobMat, blobGeo];
   return {
-    look, root, model, holderOffset: (y: number) => { holder.position.y = y; }, skinned: sk, helmet: hm.group, stool, clips,
+    look, root, model, holderOffset: (y: number) => { holder.position.y = y; }, skinned: sk, helmet: hm.group, blob, stool, clips,
     bones: {
       hips: find(model, "Hips"), spine: find(model, "Spine"), spine1: find(model, "Spine1"), spine2: find(model, "Spine2"),
       neck: find(model, "Neck"), head, left: plusX, right: minusX,

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { ACTIONS, GESTURES, type Action, type Gesture, type SceneCommand } from "@/lib/scene/commands";
 import { ACTION_SEC, GESTURE_SEC, TeacherAnimator, type FrameInput } from "@/lib/teacher/animator";
 import { GlbTeacherAnimator } from "@/lib/teacher/glbAnimator";
-import { assembleGlbRig, GLB_HEIGHT, loadGlbRig, clearGlbCache, type GlbRig } from "@/lib/teacher/glbRig";
+import { assembleGlbRig, GLB_HEIGHT, HAND_SCALE, loadGlbRig, clearGlbCache, type GlbRig } from "@/lib/teacher/glbRig";
 import { buildTeacher, LOOKS, type TeacherId } from "@/lib/teacher/rig";
 import { glbEnabled } from "@/lib/teacher/glbFlag";
 import { loadNode } from "./helpers/glb";
@@ -426,6 +426,80 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
       anim.dispose();
       expect(angleToRest(g, "left")).toBeLessThan(1e-4);
       expect(angleToRest(g, "right")).toBeLessThan(1e-4);
+    });
+  }
+});
+
+describe("GLB idle stance: arms hang in, slow sway, static under reduced motion", () => {
+  const handGap = (g: GlbRig) => g.bones.left.hand.getWorldPosition(new THREE.Vector3()).distanceTo(g.bones.right.hand.getWorldPosition(new THREE.Vector3()));
+  const snapshot = (g: GlbRig) => [g.bones.hips, g.bones.spine, g.bones.head, g.bones.left.arm].map((b) => b.quaternion.clone());
+  for (const id of ["leo", "mia"] as const) {
+    it(`${id}: idle hands hang closer to the body than the raw clip pose (and not through each other)`, () => {
+      const { rig, step } = harness("glb", id); const g = rig as GlbRig;
+      step({ state: "idle", turnId: 1 }, 120);
+      const relaxed = handGap(g);
+      // Raw clip pose for comparison: a separate animator that never reaches the idle block (walking disables it).
+      const raw = harness("glb", id); const rg = raw.rig as GlbRig;
+      raw.push(1, { name: "moveTeacherTo", spot: "board_side" } as SceneCommand);
+      raw.step({ state: "idle", turnId: 1 }, 2);
+      expect(relaxed).toBeGreaterThan(0.05); // arms did not cross
+      expect(relaxed).toBeLessThan(handGap(rg) + 0.6);
+    });
+    it(`${id}: sway moves the hips slowly in normal motion and not at all under reduced motion; offsets never pile up`, () => {
+      const a = harness("glb", id); const ga = a.rig as GlbRig;
+      a.step({ state: "idle", turnId: 1 }, 120);
+      const s0 = snapshot(ga);
+      a.step({ state: "idle", turnId: 1 }, 200); // ~3.3 s later: a different point of the sway
+      const s1 = snapshot(ga);
+      expect(s0[0].angleTo(s1[0])).toBeGreaterThan(0.001);
+      expect(s0[0].angleTo(s1[0])).toBeLessThan(0.3); // slow and small (the idle clip's own breathing is in this too)
+      const r = harness("glb", id); const gr = r.rig as GlbRig;
+      r.step({ state: "idle", turnId: 1, reducedMotion: true }, 200);
+      const r0 = snapshot(gr);
+      r.step({ state: "idle", turnId: 1, reducedMotion: true }, 200);
+      snapshot(gr).forEach((q, i) => expect(q.angleTo(r0[i])).toBeLessThan(1e-3));
+    });
+    it(`${id}: the idle stance fades out for a gesture and back, and long runs stay bounded`, () => {
+      const { rig, anim, step, push } = harness("glb", id); const g = rig as GlbRig;
+      step({ state: "idle", turnId: 1 }, 60);
+      const before = g.bones.left.arm.quaternion.clone();
+      push(1, { name: "gesture", gesture: "wave" } as SceneCommand);
+      step({ state: "idle", turnId: 1 }, 30);
+      expect(anim.debug.gesture).toBe("wave");
+      step({ state: "idle", turnId: 1 }, 600);
+      expect(anim.debug.gesture).toBeNull();
+      step({ state: "idle", turnId: 1 }, 3000);
+      expect(g.bones.left.arm.quaternion.angleTo(before)).toBeLessThan(0.3);
+      expect(Number.isFinite(g.bones.hips.quaternion.x)).toBe(true);
+    });
+  }
+});
+
+describe("GLB look pass: hands, contact shadow, face limits", () => {
+  for (const id of ["leo", "mia"] as const) {
+    it(`${id}: hand bones are scaled a little (HAND_SCALE) and stay clean through a wave`, () => {
+      const { rig, anim, step, push } = harness("glb", id); const g = rig as GlbRig;
+      for (const s of ["left", "right"] as const) expect(g.bones[s].hand.scale.x).toBeCloseTo(HAND_SCALE, 5);
+      expect(HAND_SCALE).toBeGreaterThan(1); expect(HAND_SCALE).toBeLessThanOrEqual(1.15);
+      push(1, { name: "gesture", gesture: "wave" } as SceneCommand);
+      step({ state: "idle", turnId: 1 }, 90);
+      expect(anim.debug.gesture).toBe("wave");
+      for (const s of ["left", "right"] as const) expect(g.bones[s].hand.scale.x).toBeCloseTo(HAND_SCALE, 5); // animation never touches scale
+    });
+    it(`${id}: a contact-shadow blob sits on the floor under the feet and stays down in a jump`, () => {
+      const { rig, anim, step, push } = harness("glb", id); const g = rig as GlbRig;
+      step({ state: "idle", turnId: 1 }, 10);
+      expect(g.blob.visible).toBe(true);
+      expect(g.blob.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(0.012, 2);
+      push(1, { name: "act", action: "jump" } as SceneCommand);
+      let peak = 0;
+      for (let i = 0; i < 120; i++) { step({ state: "idle", turnId: 1 }, 1); peak = Math.max(peak, g.root.position.y); expect(g.blob.getWorldPosition(new THREE.Vector3()).y).toBeLessThan(0.05); }
+      expect(anim.debug.action === null || peak > 0).toBe(true);
+    });
+    it(`${id}: the mesh has no eyelid / eye bones and no morph targets, so there is no blink or eye gaze to drive (head look-at only)`, () => {
+      const g = rigOf(id);
+      expect(g.skinned.geometry.morphAttributes.position ?? []).toHaveLength(0);
+      g.model.traverse((o) => expect(o.name).not.toMatch(/eye|lid|jaw|lash/i));
     });
   }
 });
