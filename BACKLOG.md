@@ -53,3 +53,8 @@ Console 50/80% alerts, ElevenLabs key spend cap + training opt-out, Honor X9b re
 - [ ] Motion polish from Charles Liu's reel (ease-out entrances, 150-250ms popovers, 30ms stagger, press scale 0.97, pulse on correct, exits 20% shorter, no bounce on everyday UI) as shared motion settings; reduced motion respected.
 - [ ] "Take a field trip" scroll section below the hero: classroom -> Mars -> Fair Share market -> parent view -> ask box; reuse existing worlds and scenes, lazy-loaded, still-card fallback for reduced motion / weak phones / no 3D. No new worlds, no scroll hijacking.
 - [ ] Greeting audio: `GREETING_AUDIO` in src/lib/voice/greeting.ts is null. Two takes generated in ElevenLabs on 28 Nov (stand-in voices); files still to be added under public/audio/ + ASSET_LICENSES.md row.
+
+## Product bar (founder, 30 Nov 2026): "paying $29 a month is a no-brainer"
+- Storytelling is the moat and runs through EVERY lesson and session, not only the landing taste: answer briefly, take the child there (visual + narrated beats), break mid-story with "want to know more?", then one check question. The landing story taste (30 Nov) is the template; /learn must match or beat it.
+- Next audit: run real kid-style questions through /learn, list every place it falls short of that bar (flat answers, board-only text, no visual, no pause, no check).
+- Other parts of the no-brainer: parent summary after each session, facts verified against sources, safe by default, fast and never broken, honest labels. Live voice, latency and memory stay unclaimed until measured.
