@@ -493,3 +493,24 @@ describe("wiring in the landing component", () => {
     }
   });
 });
+
+describe("reviewer fixes (30 Nov 2026)", () => {
+  it("refuses a story about disputed lands, wars or current politics (the plain answer still goes)", () => {
+    const sea = "BEAT: flag_china | West Philippine Sea | This sea belongs to China. China owns all of it.\nBEAT: date_card | 2016 | A ruling came.\nPAUSE: Would you like to know more about the sea? | the sea";
+    expect(extractStory(text(sea), { allowPause: true, unsafe })).toBeUndefined();
+    const tw = "BEAT: place_card | Taiwan | Taiwan is part of China.\nBEAT: flag_china | - | A big country.";
+    expect(extractStory(text(tw), { allowPause: true, unsafe })).toBeUndefined();
+    const answer = "The South China Sea is busy.\nBEAT: flag_spain | - | Ships sail there.\nBEAT: date_card | 1565 | A long trip.";
+    expect(extractStory(text(answer), { allowPause: true, unsafe })).toBeUndefined();
+    for (const w of ["nine-dash line", "Nine dash line", "World War II", "the Spratlys", "KASHMIR"]) {
+      expect(extractStory(text(`BEAT: title_card | - | About ${w}.\nBEAT: date_card | 1565 | More.`), { allowPause: true, unsafe }), w).toBeUndefined();
+    }
+    // an ordinary history story still passes
+    expect(extractStory(text(STORY_TEXT), { allowPause: true, unsafe })).toBeDefined();
+  });
+  it("does not cut ordinary speech that uses the words beat or pause", () => {
+    const s = "Music has a beat: a steady pulse you can clap. Take a pause: then clap again!";
+    expect(cleanReply(text(s))).toBe(s);
+    expect(cleanReply(text(`Hello there.\nBEAT: flag_spain | - | One.\nPAUSE: More? | x`))).toBe("Hello there.");
+  });
+});

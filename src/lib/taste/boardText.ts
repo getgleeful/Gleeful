@@ -7,13 +7,16 @@ import { BOARD_MAX, CHOICE_MAX, CHOICES_MAX, TOPIC_MAX } from "./protocol";
 
 const BAD = /[<>{}\[\]\\|`]|@|\d{5,}|\d[\d\s-]{6,}\d|https?:|www\.|\b\w+\.(com|net|org|io|co|ly|me|app|ph|gov|edu|info|xyz)\b|\bdot\s*(com|net|org)\b/i;
 
-const CONTROLS = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]");
+const CONTROLS = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]");
+
+/** Refuse "zalgo": text where more than ~30% of code points are combining marks. */
+const mostlyMarks = (t: string): boolean => { const n = Array.from(t).length; const m = (t.match(/\p{M}/gu) || []).length; return n > 0 && m / n > 0.3; };
 
 /** A short plain phrase: no markup, links, handles, long numbers or control characters. */
 export function plainOk(v: unknown, max: number): v is string {
   if (typeof v !== "string") return false;
   const t = v.trim();
-  return t.length > 0 && t === v && Array.from(t).length <= max && !BAD.test(t) && !CONTROLS.test(t);
+  return t.length > 0 && t === v && Array.from(t).length <= max && !BAD.test(t) && !CONTROLS.test(t) && !mostlyMarks(t);
 }
 export const boardOk = (v: unknown): v is string => typeof v === "string" && plainOk(v.trim(), BOARD_MAX);
 export const topicOk = (v: unknown): v is string => plainOk(v, TOPIC_MAX);

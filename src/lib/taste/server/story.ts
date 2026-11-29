@@ -13,6 +13,25 @@ import { TOPIC_MAX } from "../protocol";
 const BEAT_RE = /^BEAT:[ \t]*([A-Za-z0-9_]{1,40})[ \t]*\|[ \t]*([^|\n]{1,60})\|[ \t]*([^|\n]{1,400})$/gm;
 const PAUSE_RE = /^PAUSE:[ \t]*([^|\n]{1,300})\|[ \t]*([^|\n]{1,80})$/m;
 
+/**
+ * Story mode never covers disputed lands or seas, wars or current politics (reviewer, 30 Nov 2026): a flag next to a
+ * claim says more than either alone ("flag_china" + "This sea belongs to China"). Prompt rule plus this code check over the
+ * WHOLE reply (answer, beats, cards, pause). A match = no story; the plain answer still goes through landing moderation.
+ */
+const CONTESTED = new RegExp(
+  "\\b(" +
+    [
+      "west philippine sea", "south china sea", "spratly", "spratlys", "scarborough", "paracel", "senkaku", "diaoyu", "kuril",
+      "taiwan", "tibet", "xinjiang", "uyghur", "hong kong", "crimea", "donbas", "ukraine", "kashmir", "palestine", "palestinian",
+      "israel", "gaza", "west bank", "kosovo", "falklands", "malvinas", "western sahara", "nagorno", "karabakh", "sabah",
+      "north korea", "south korea", "korean war", "vietnam war", "world war", "martial law", "dictator", "genocide", "massacre",
+      "holocaust", "terrorist", "terrorism", "election", "president duterte", "marcos", "nine-dash", "nine dash",
+    ].map((w) => w.replace(/[-\s]/g, "[-\\s]?")).join("|") +
+    ")\\b",
+  "i",
+);
+export const contestedTopic = (t: string): boolean => CONTESTED.test(t);
+
 /** A model phrase passes only if the sanitizer leaves it unchanged and it is safe and not narration or a contact detail. */
 const clean = (m: string, max: number, unsafe: (t: string) => boolean): string | null => {
   const t = m.trim();
@@ -23,6 +42,8 @@ const clean = (m: string, max: number, unsafe: (t: string) => boolean): string |
 /** `unsafe`: the landing moderation (handler.ts `unsafeForLanding`), passed in so this file does not import the handler. */
 export function extractStory(blocks: unknown, o: { allowPause: boolean; unsafe: (t: string) => boolean }): Story | undefined {
   if (!Array.isArray(blocks)) return undefined;
+  const all = blocks.map((b) => (b && typeof b === "object" && typeof (b as { text?: unknown }).text === "string" ? (b as { text: string }).text : "")).join("\n");
+  if (contestedTopic(all)) return undefined; // disputed lands, wars, politics: plain answer only, never a story with flags
   const beats: { text: string; visual: string; card?: string }[] = [];
   let pause: { question: string; topic: string } | undefined;
   for (const b of blocks.slice(0, 8)) {

@@ -264,3 +264,12 @@ describe("paywallCopy grammar", () => {
     expect(paywallCopy("Mia", null).body).toMatch(/^In a full lesson, Mia keeps going/);
   });
 });
+
+describe("plain phrase guard (reviewer 30 Nov 2026)", async () => {
+  const { plainOk } = await import("@/lib/taste/boardText");
+  it("refuses the Arabic letter mark and zalgo text, keeps accents", () => {
+    expect(plainOk("Hello؜there", 40)).toBe(false);
+    expect(plainOk("Ź̂̃á̂̃ĺ̂", 40)).toBe(false);
+    expect(plainOk("Miguel López de Legazpi", 40)).toBe(true);
+  });
+});

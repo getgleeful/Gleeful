@@ -181,10 +181,12 @@ export const TASTE_REDIRECT = "Let's ask something else. If something is worryin
 const BENIGN = /\bnaked[- ]eyes?\b|\bgunpowder\b|\bsexual (?:reproduction|organs?)\b|\btiti monkeys?\b/gi;
 export const unsafeForLanding = (t: string) => unsafeOutput(t.replace(BENIGN, " "));
 
-const MARKER_STRIP = /\b(SCENE|GESTURE|BOARD|CHOICES|TOPIC|BEAT|PAUSE)\s*[:\uFF1A][^\n\r]*/gi;
+const MARKER_STRIP = /\b(SCENE|GESTURE|BOARD|CHOICES|TOPIC)\s*[:\uFF1A][^\n\r]*/gi;
+// Story markers are ordinary words ("a steady beat: ..."), so like ACT they are stripped only at the start of a line, case-sensitive.
+const STORY_STRIP = /(^|\n)[ \t]*(BEAT|PAUSE)[ \t]*[:\uFF1A][^\n\r]*/g;
 /** ACT only at the start of a line ("let's act: ..." mid-sentence is speech, not a marker). */
 const ACT_STRIP = /(^|\n)[ \t]*ACT\s*[:\uFF1A][^\n\r]*/gi;
-const stripSceneLine = (t: unknown) => (typeof t === "string" ? t.replace(/[\u200b-\u200f\u2060\ufeff]/g, "").replace(MARKER_STRIP, "").replace(ACT_STRIP, "$1") : t);
+const stripSceneLine = (t: unknown) => (typeof t === "string" ? t.replace(/[\u200b-\u200f\u2060\ufeff]/g, "").replace(MARKER_STRIP, "").replace(STORY_STRIP, "$1").replace(ACT_STRIP, "$1") : t);
 const GESTURE_RE = /^GESTURE:[ \t]*([a-z_]{1,16})[ \t]*$/m;
 const BOARD_RE = /BOARD:\s*([^\n]{1,120})$/m;
 const ACT_RE = /^ACT:[ \t]*([a-z_]{1,16})[ \t]*$/m;
