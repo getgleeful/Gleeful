@@ -89,11 +89,13 @@ export interface HandPose { curl: number[]; spread: number }
  *  forward (+) or back, yaw turns it about the arm's long axis. Tuned from the hand close-ups (scripts/hand-shots.mjs); 0.3 rad of roll crosses the hands, so keep these small. */
 export interface IdleArm { roll: number; pitch: number; yaw: number }
 export const IDLE_ARM_LIMIT = 0.3;
-export const IDLE_ARMS: Record<string, { L: IdleArm; R: IdleArm; shape: HandPose }> = {
+/** Idle palm direction in the character's frame (x is out from the body for the left hand, mirrored for the right) and how far the wrist turns toward it (0..1). */
+export interface IdlePalm { x: number; y: number; z: number; w: number }
+export const IDLE_ARMS: Record<string, { L: IdleArm; R: IdleArm; shape: HandPose; palm: IdlePalm }> = {
   // Leo: the shared relaxed shape read as loose fists at his sides, so his idle fingers curl less.
-  leo: { L: { roll: -0.08, pitch: 0, yaw: 0 }, R: { roll: 0.19, pitch: 0, yaw: 0 }, shape: { curl: [0.1, 0.1, 0.14, 0.18, 0.24], spread: 0.12 } },
+  leo: { L: { roll: -0.08, pitch: 0, yaw: 0 }, R: { roll: 0.19, pitch: 0, yaw: 0 }, shape: { curl: [0.1, 0.1, 0.14, 0.18, 0.24], spread: 0.12 }, palm: { x: -0.97, y: -0.12, z: 0.15, w: 1 } },
   // Mia: her left arm (viewer's right) hung against the thigh and showed edge-on as a hook; swinging it out (+0.15 instead of -0.08) clears the leg. Right arm eased out a little for a gap too.
-  mia: { L: { roll: 0.15, pitch: 0, yaw: 0 }, R: { roll: 0.14, pitch: 0, yaw: 0 }, shape: { curl: [0.22, 0.24, 0.3, 0.36, 0.42], spread: 0.04 } },
+  mia: { L: { roll: 0.15, pitch: 0, yaw: 0 }, R: { roll: 0.14, pitch: 0, yaw: 0 }, shape: { curl: [0.22, 0.24, 0.3, 0.36, 0.42], spread: 0.04 }, palm: { x: -0.9, y: -0.1, z: 0.35, w: 0.7 } },
 };
 export const HAND_POSES = {
   /** Hanging at the side: loose, slightly curled, never a fist. */
@@ -166,7 +168,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
   /** Idle arm offsets for this teacher (a copy, so the tuning hook can change them live in a test build). */
   idleArm: { L: IdleArm; R: IdleArm };
   /** Idle palm direction (character frame, x is out from the body for the left hand and mirrored for the right) and blend; tuning hook too. */
-  idlePalm = { x: -0.9, y: -0.1, z: 0.35, w: 0.7 };
+  idlePalm: IdlePalm = { x: -0.9, y: -0.1, z: 0.35, w: 0.7 };
   /** Idle finger shape (tuning hook; HAND_POSES.relaxed unless a teacher needs a lighter curl). */
   idleShape: HandPose = clonePose(HAND_POSES.relaxed);
   private armT = { L: new V(), R: new V() };
@@ -182,6 +184,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
     const mine = IDLE_ARMS[rig.root.name.replace(/^teacher_/, "")] ?? IDLE_ARMS.leo;
     this.idleArm = { L: { ...mine.L }, R: { ...mine.R } };
     this.idleShape = clonePose(mine.shape);
+    this.idlePalm = { ...mine.palm };
     this.mixer = new THREE.AnimationMixer(rig.model);
     this.ch = { upper: new Channel(this.mixer, "upper"), lower: new Channel(this.mixer, "lower") };
     const b = rig.bones;

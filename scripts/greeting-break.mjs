@@ -48,9 +48,18 @@ for (const who of ["leo", "mia"]) {
   const { page, st } = await open();
   await page.click(`[data-testid="pick-${who}"]`);
   const shown = await waitNote(page);
-  const a = await aud(page);
+  // One in-page snapshot: the clip is only ~3 s, so separate round trips on a slow box can race its end (flake seen 30 Nov 2026).
+  const snap = await page.evaluate(() => {
+    const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+    return {
+      aud: (window.__aud || []).map((x) => ({ src: new URL(x.src).pathname, paused: x.paused, ended: x.ended, t: x.currentTime })),
+      opener: q("taste-opener")?.textContent || "", note: q("greeting-note")?.textContent || "",
+      voiceAsk: !!q("taste-voice-ask"), mute: !!q("taste-mute"),
+    };
+  });
+  const a = snap.aud;
   check(`${who}: recorded greeting plays its own file and the label appears`, shown && a.length === 1 && a[0].src === `/audio/greeting-${who}.mp3` && !a[0].paused, JSON.stringify(a));
-  check(`${who}: while it plays: caption shown, label says recorded not live, 'Turn on sound' hidden, voice control shown`, /Hi, I.m (Leo|Mia)! What do you want to learn today\?/.test(await page.$eval('[data-testid="taste-opener"]', (e) => e.textContent)) && /Recorded greeting, not live voice/.test(await page.$eval('[data-testid="greeting-note"]', (e) => e.textContent)) && !(await has(page, "taste-voice-ask")) && (await has(page, "taste-mute")));
+  check(`${who}: while it plays: caption shown, label says recorded not live, 'Turn on sound' hidden, voice control shown`, /Hi, I.m (Leo|Mia)! What do you want to learn today\?/.test(snap.opener) && /Recorded greeting, not live voice/.test(snap.note) && !snap.voiceAsk && snap.mute);
   if (who === "leo") await page.screenshot({ path: `${OUT}${TAG}-greeting-playing.png` });
   await page.waitForFunction(() => window.__aud[0]?.ended, { timeout: 20000 }).catch(() => {});
   await sleep(400);

@@ -115,33 +115,55 @@ export function dropFingerTracks(clips: Map<ClipId, ClipSet>): Map<ClipId, ClipS
 }
 
 /**
- * Finger hinges for one hand, read from the rest pose (a T pose: arms out along X, palms down, fingers along X). The hinge of a finger bends it
- * about the front-back axis (Z) so the tip goes down toward the palm; spreading fans it about the vertical axis (Y); the thumb closes across the
- * palm about Y. Axes are stored in each bone's parent frame so they hold however the hand is turned later.
+ * The palm frame of one hand, read from the rest pose whatever way the hand mesh is rolled.
+ * `f` = the finger line, `n` = the way the palm faces (out of the palm), `t` = toward the thumb side. The knuckle row (index to pinky) gives the
+ * thumb side, and handedness (which hand it is) gives the palm side: for the anatomical LEFT hand t = n x f, so n = -(f x row); mirrored for the right.
+ * Mia's T pose is palms down (n = -Y, t = +Z). Leo's mesh is rolled about 90 degrees from that (palms forward, thumbs up): the old code assumed
+ * palms down, so his fingers curled about the wrong axis and his "palm" was the back of his hand.
+ */
+export function palmFrame(side: "Left" | "Right", f: THREE.Vector3, indexKnuckle: THREE.Vector3, pinkyKnuckle: THREE.Vector3) {
+  const ff = f.clone().normalize();
+  const row = pinkyKnuckle.clone().sub(indexKnuckle);
+  row.addScaledVector(ff, -row.dot(ff));
+  const n = new THREE.Vector3().crossVectors(ff, row).normalize().multiplyScalar(side === "Left" ? -1 : 1);
+  const t = row.clone().normalize().negate();
+  return { f: ff, n, t };
+}
+
+/**
+ * Finger hinges for one hand, read from the rest pose. A finger bends about the axis perpendicular to the bone and to the palm normal, so the tip
+ * goes toward the palm; spreading fans it about the palm normal; the thumb closes across the palm about the palm normal. The palm normal comes
+ * from palmFrame (so it holds for any roll of the mesh). Axes are stored in each bone's parent frame so they hold however the hand is turned later.
  */
 function buildHand(model: THREE.Object3D, root: THREE.Object3D, side: "Left" | "Right"): HandRig {
   root.updateMatrixWorld(true);
   const pos = (n: string) => find(model, n).getWorldPosition(new THREE.Vector3());
-  const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
   const middle = pos(`${side}HandMiddle1`);
-  const thumbSide = Math.sign(pos(`${side}HandThumb1`).z - middle.z) || 1;
+  const along = pos(`${side}HandMiddle3`).sub(middle).normalize();
+  const { n, t } = palmFrame(side, along, pos(`${side}HandIndex1`), pos(`${side}HandPinky1`));
   const fingers = FINGER_NAMES.map((fname, fi) => {
     const F = fname[0].toUpperCase() + fname.slice(1);
     const bones = [1, 2, 3].map((j) => find(model, `${side}Hand${F}${j}`));
     const p = bones.map((b) => b.getWorldPosition(new THREE.Vector3()));
     const tipDir = p[2].clone().sub(p[1]);
     const dirs = [p[1].clone().sub(p[0]), tipDir.clone(), tipDir];
-    const lateral = Math.sign(p[0].z - middle.z);
+    const lateral = Math.sign(p[0].clone().sub(middle).dot(t));
     return bones.map((bn, j): FingerJoint => {
       const d = dirs[j].clone().normalize();
-      // Flex axis: Z made perpendicular to the bone (thumb: Y). Sign: a positive turn moves the tip down (thumb: across the palm).
-      let flex = (fi === 0 ? Y.clone() : Z.clone().addScaledVector(d, -Z.dot(d))).normalize();
-      const want = fi === 0 ? new THREE.Vector3(0, 0, -thumbSide) : new THREE.Vector3(0, -1, 0);
-      if (new THREE.Vector3().crossVectors(flex, d).dot(want) < 0) flex.negate();
+      let flex: THREE.Vector3;
+      if (fi === 0) {
+        // Thumb: closes across the palm (toward the pinky side) about the palm normal.
+        flex = n.clone();
+        if (new THREE.Vector3().crossVectors(flex, d).dot(t) > 0) flex.negate();
+      } else {
+        // Finger: a positive turn moves the tip toward the palm.
+        const np = n.clone().addScaledVector(d, -n.dot(d)).normalize();
+        flex = new THREE.Vector3().crossVectors(d, np).normalize();
+      }
       const spread = new THREE.Vector3();
       if (j === 0 && fi !== 0 && lateral !== 0) {
-        spread.copy(Y);
-        if (new THREE.Vector3().crossVectors(spread, d).dot(new THREE.Vector3(0, 0, lateral)) < 0) spread.negate();
+        spread.copy(n);
+        if (new THREE.Vector3().crossVectors(spread, d).dot(t) * lateral < 0) spread.negate();
       }
       const inv = (bn.parent as THREE.Object3D).getWorldQuaternion(new THREE.Quaternion()).invert();
       return { bone: bn, rest: bn.quaternion.clone(), flex: flex.applyQuaternion(inv), spread: spread.applyQuaternion(inv) };
@@ -149,14 +171,7 @@ function buildHand(model: THREE.Object3D, root: THREE.Object3D, side: "Left" | "
   });
   const hand = find(model, `${side}Hand`);
   const hq = hand.getWorldQuaternion(new THREE.Quaternion()).invert();
-  const along = pos(`${side}HandMiddle3`).sub(pos(`${side}HandMiddle1`)).normalize();
-  const palmW = new THREE.Vector3().crossVectors(fingers[2][0].flex.clone().applyQuaternion(find(model, `${side}HandMiddle1`).parent!.getWorldQuaternion(new THREE.Quaternion())), along);
-  // The palm faces perpendicular to the finger line AND the knuckle row (Leo's hand is rolled about 40 degrees in the T pose, so the hinge
-  // direction alone points the palm the wrong way); the side is the one the fingers curl toward.
-  const row = pos(`${side}HandPinky1`).sub(pos(`${side}HandIndex1`));
-  const palmRow = new THREE.Vector3().crossVectors(along, row).normalize();
-  if (palmRow.dot(palmW) < 0) palmRow.negate();
-  return { fingers, palm: palmRow.applyQuaternion(hq), along: along.applyQuaternion(hq) };
+  return { fingers, palm: n.clone().applyQuaternion(hq), along: along.applyQuaternion(hq) };
 }
 
 /** Build a rig from parsed files (no network): used by loadGlbRig and by the tests. */

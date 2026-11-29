@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { ACTIONS, GESTURES, type Action, type Gesture, type SceneCommand } from "@/lib/scene/commands";
 import { ACTION_SEC, GESTURE_SEC, TeacherAnimator, type FrameInput } from "@/lib/teacher/animator";
 import { GlbTeacherAnimator, HAND_POSES, IDLE_ARMS, IDLE_ARM_LIMIT } from "@/lib/teacher/glbAnimator";
-import { assembleGlbRig, GLB_HEIGHT, HAND_SCALE, loadGlbRig, clearGlbCache, type GlbRig } from "@/lib/teacher/glbRig";
+import { assembleGlbRig, GLB_HEIGHT, HAND_SCALE, loadGlbRig, clearGlbCache, palmFrame, type GlbRig } from "@/lib/teacher/glbRig";
 import { buildTeacher, LOOKS, type TeacherId } from "@/lib/teacher/rig";
 import { glbEnabled } from "@/lib/teacher/glbFlag";
 import { loadNode } from "./helpers/glb";
@@ -426,6 +426,44 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
       anim.dispose();
       expect(angleToRest(g, "left")).toBeLessThan(1e-4);
       expect(angleToRest(g, "right")).toBeLessThan(1e-4);
+    });
+  }
+});
+
+describe("GLB hands: the palm frame holds for any roll of the hand mesh", () => {
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  it("palms down (Mia's T pose): the palm faces down and the thumb side is forward", () => {
+    const l = palmFrame("Left", V(1, 0, 0), V(0, 0, 0.02), V(0, 0, -0.03));
+    expect(l.n.y).toBeLessThan(-0.99); expect(l.t.z).toBeGreaterThan(0.99);
+    const r = palmFrame("Right", V(-1, 0, 0), V(0, 0, 0.02), V(0, 0, -0.03));
+    expect(r.n.y).toBeLessThan(-0.99); expect(r.t.z).toBeGreaterThan(0.99);
+  });
+  it("palms forward, thumbs up (Leo's T pose, rolled 90 degrees): the palm faces +Z, not down", () => {
+    const l = palmFrame("Left", V(1, 0, 0), V(0, 0.02, 0), V(0, -0.03, 0));
+    expect(l.n.z).toBeGreaterThan(0.99); expect(l.t.y).toBeGreaterThan(0.99);
+    const r = palmFrame("Right", V(-1, 0, 0), V(0, 0.02, 0), V(0, -0.03, 0));
+    expect(r.n.z).toBeGreaterThan(0.99);
+  });
+  for (const id of ["leo", "mia"] as const) {
+    it(`${id}: handedness check from the thumb, independent of the knuckle row: (palm x fingers) points at the thumb for the left hand and away for the right`, () => {
+      const g = rigOf(id);
+      for (const [side, sign] of [["left", 1], ["right", -1]] as const) {
+        const h = g.hands[side], hb = g.bones[side].hand;
+        const q = hb.getWorldQuaternion(new THREE.Quaternion());
+        const n = h.palm.clone().applyQuaternion(q), f = h.along.clone().applyQuaternion(q);
+        const thumbSide = n.clone().cross(f).multiplyScalar(sign);
+        const pos = (i: number) => h.fingers[i][0].bone.getWorldPosition(new THREE.Vector3());
+        expect(thumbSide.dot(pos(0).sub(pos(4)))).toBeGreaterThan(0);
+      }
+    });
+    it(`${id}: at idle both palms face in toward the thighs (not out, not back), thumbs forward`, () => {
+      const { rig, step } = harness("glb", id); const g = rig as GlbRig;
+      step({ state: "idle", turnId: 1 }, 200);
+      const rq = g.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+      for (const [side, inward] of [["left", -1], ["right", 1]] as const) {
+        const n = g.hands[side].palm.clone().applyQuaternion(g.bones[side].hand.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(rq);
+        expect(n.x * inward).toBeGreaterThan(0.6);
+      }
     });
   }
 });
