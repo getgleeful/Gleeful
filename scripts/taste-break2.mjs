@@ -27,10 +27,11 @@ async function open(o = {}) {
     if (o.grown !== false) { try { sessionStorage.setItem("gleeful.grownup.v1", "yes"); } catch {} }
     window.__media = 0;
     try { const m = navigator.mediaDevices; if (m?.getUserMedia) { const g = m.getUserMedia.bind(m); m.getUserMedia = (...a) => { window.__media++; return g(...a); }; } } catch {}
-    if (o.speech === "fake") {
+    if (o.nogl) { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; }
+    if (o.speech === "fake" || o.speech === "fast") {
       window.__spoken = []; window.__cancels = 0; let cur = null, t = null;
       Object.defineProperty(window, "speechSynthesis", { configurable: true, value: { getVoices: () => [], addEventListener() {}, removeEventListener() {}, speaking: false,
-        speak(u) { window.__spoken.push(u.text); cur = u; setTimeout(() => { if (cur === u) { u.onstart?.({}); t = setTimeout(() => { if (cur === u) { cur = null; u.onend?.({}); } }, 20000); } }, 50); },
+        speak(u) { window.__spoken.push(u.text); cur = u; setTimeout(() => { if (cur === u) { u.onstart?.({}); t = setTimeout(() => { if (cur === u) { cur = null; u.onend?.({}); } }, o.speech === "fast" ? 500 : 20000); } }, 50); },
         cancel() { window.__cancels++; if (t) clearTimeout(t); cur = null; } } });
     }
     if (o.sr === "none") { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; }
@@ -47,6 +48,7 @@ async function open(o = {}) {
     if (A) { const s = A.start, p = A.stop; A.start = function (...a) { window.__src.start++; return s.apply(this, a); }; A.stop = function (...a) { window.__src.stop++; return p.apply(this, a); }; }
   }, o);
   await page.setViewport({ width: W, height: H, deviceScaleFactor: 1, isMobile: W < 700, hasTouch: W < 700 });
+  if (process.env.RM) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.setRequestInterception(true);
   page.on("request", (r) => {
     const u = new URL(r.url());
@@ -62,9 +64,10 @@ async function open(o = {}) {
     }
     if (u.pathname !== "/api/taste") return r.continue();
     if (r.method() === "GET") return json(200, { available: true, maxTurns: 3, used: o.used ?? 0 });
+    if (st.offline) return r.abort("internetdisconnected");
     st.taste++; st.tasteBodies.push(JSON.parse(r.postData() || "{}"));
     const n = st.taste;
-    const h = o.taste ? o.taste(n) : { status: 200, body: { reply: `Answer ${n}. Here is a fun fact.`, turnsLeft: 3 - n, topic: "volcano heat", ...(n < 3 ? { choices: ["Lava", "Ash"] } : {}) } };
+    const h = o.taste ? o.taste(n, st.tasteBodies[n - 1]) : { status: 200, body: { reply: `Answer ${n}. Here is a fun fact.`, turnsLeft: 3 - n, topic: "volcano heat", ...(n < 3 ? { choices: ["Lava", "Ash"] } : {}) } };
     const go = () => json(h.status, h.body);
     if (o.delay) setTimeout(go, o.delay); else go();
   });
@@ -461,6 +464,217 @@ const leaveVia = async (page) => { await page.evaluate(() => { window.__marker =
   check("unmute: pressed false, 'Voice is off' gone, nothing re-spoken by itself", (u.p === "false" || u.p === "gone") && !u.off && u.n === m.n , JSON.stringify(u));
   check("greeting mute/unmute: no console errors", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
   await page.close();
+}
+
+
+// ---- S. Story: beats, visuals, pause, Yes / Not now, interrupt, failures. /api/taste is STUBBED (no model, no spend): this proves the page, not the model. "Spain" is only a fixture.
+{
+  const B1 = [{ visual: "flag_spain", text: "Spain's king wanted new lands far away." }, { visual: "date_card", card: "1565", text: "In 1565 the ships reached a green island." }, { visual: "place_card", card: "Cebu", text: "They landed near a busy port." }];
+  const P1 = (left = 2) => ({ reply: "The Spanish king sent ships across the ocean.", turnsLeft: left, mode: "story", part: 1, board: "Spain, 1565", topic: "a long sea voyage", choices: left > 0 ? ["Why ships?", "Who sailed?"] : undefined, beats: B1, pause: left > 0 ? { question: "Would you like to know more about this voyage?", topic: "a long sea voyage" } : undefined });
+  const P2 = (left = 1) => ({ reply: "Great, let's go on!", turnsLeft: left, mode: "story", part: 2, board: "Spain, 1565", choices: left > 0 ? ["More?", "Why?"] : undefined, beats: [{ visual: "flag_philippines", text: "The islands became part of a faraway empire." }, { visual: "title_card", card: "Many years", text: "It lasted for many, many years." }] });
+  const stub = (n, b) => ({ status: 200, body: b?.more ? P2(3 - n) : P1(3 - n) });
+  const P = (ms) => `/?test=1&storyms=${ms}`;
+  const vis = (page) => page.evaluate(() => window.__ctl.s.storyVisual?.visual ?? null);
+  const card = (page) => page.evaluate(() => window.__ctl.s.storyVisual?.card ?? null);
+  const board = (page) => page.evaluate(() => window.__ctl.s.boardText);
+  const waitId = (page, id, ms = 12000) => page.waitForSelector(`[data-testid="${id}"]`, { timeout: ms }).then(() => true).catch(() => false);
+  const capText = (page) => page.$eval('[data-testid="story-caption"]', (e) => e.textContent).catch(() => null);
+  const waitCap = (page, sub, ms = 12000) => page.waitForFunction((s) => document.querySelector('[data-testid="story-caption"]')?.textContent?.includes(s), { timeout: ms }, sub).then(() => true).catch(() => false);
+  const rmTag = process.env.RM ? "rm-" : "";
+  const shot = (page, name) => page.screenshot({ path: `${OUT}story-${rmTag}${TAG}-${name}.png` });
+
+  { // S1. The whole story, silent, slow enough to look at: answer, flag, date card, place card, pause, Yes, part 2, end.
+    const { page, errors, st } = await open({ grown: false, path: P(0.9), taste: stub });
+    await pick(page);
+    await ask(page, "Who conquered the Philippines?");
+    check("S1 story: the short answer comes first, with NO visual yet", (await waitId(page, "taste-reply")) && /Spanish king/.test(await text(page, '[data-testid="taste-reply"]')) && (await vis(page)) === null);
+    await shot(page, "0-answer");
+    check("S1 story: beat 1 shows the flag in the classroom store, the chalk title is a short title only", (await waitCap(page, "new lands")) && (await vis(page)) === "flag_spain" && (await board(page)) === "Spain, 1565");
+    check("S1 story: the picture is labelled a simplified pretend flag and the page still says it can be wrong", /simplified pretend flag/.test(await text(page, '[data-testid="story-visual-label"]')) && /It.s an AI and can be wrong/.test(await text(page, ".lp-class-ui")));
+    const pointed = await page.waitForFunction(() => window.__teacher?.animator?.debug?.pointing === "board", { timeout: 3000 }).then(() => true).catch(() => false);
+    console.log(`${pointed ? "PASS" : "NOTE"}  S1 story: the teacher points at the board during beat 1 (animator.debug.pointing)`);
+    await shot(page, "1-flag");
+    check("S1 story: beat 2 is the date card with the stub's year", (await waitCap(page, "1565 the ships")) && (await vis(page)) === "date_card" && (await card(page)) === "1565");
+    await sleep(500); await shot(page, "2-date");
+    check("S1 story: beat 3 is the place card", (await waitCap(page, "busy port")) && (await vis(page)) === "place_card" && (await card(page)) === "Cebu");
+    await sleep(500); await shot(page, "3-place");
+    check("S1 story: the pause appears with the question, Yes and Not now, and says Yes uses one try", (await waitId(page, "story-pause")) && /know more about this voyage/.test(await text(page, '[data-testid="story-pause-q"]')) && /Yes, tell me more/.test(await text(page, '[data-testid="story-yes"]')) && /Not now/.test(await text(page, '[data-testid="story-no"]')) && /uses one try. You have 2 left/.test(await text(page, '[data-testid="story-try-note"]')));
+    check("S1 story: the pause waits (nothing advances by itself), still 1 try used, the flag picture stays", await (async () => { await sleep(3500); return !!(await page.$('[data-testid="story-pause"]')) && /1 of 3 used/.test(await text(page, '[data-testid="taste-count"]')); })());
+    await shot(page, "4-pause");
+    check("S1 story: no starter or answer chips while the story is on", !(await page.$('[data-testid="taste-chips"], [data-testid="taste-choices"]')));
+    await page.click('[data-testid="story-yes"]');
+    check("S1 story: Yes sends ONE more request flagged more:true, and uses a second try", await (async () => { await waitCap(page, "faraway empire"); return st.taste === 2 && st.tasteBodies[1].more === true && /2 of 3 used/.test(await text(page, '[data-testid="taste-count"]')); })());
+    check("S1 story: the history sent with Yes carries the story told so far", st.tasteBodies[1].history.some((h) => h.role === "teacher" && /Spain's king wanted new lands/.test(h.text)));
+    check("S1 story: part 2 beat 1 shows another flag", (await vis(page)) === "flag_philippines");
+    await shot(page, "5-part2-flag");
+    check("S1 story: part 2 beat 2, then it ENDS with no second pause and the tutor's ideas come back", await (async () => { await waitCap(page, "many, many years"); await page.waitForSelector('[data-testid="taste-choices"]', { timeout: 15000 }); return !(await page.$('[data-testid="story-pause"]')) && (await chipsOf(page, '[data-testid="taste-choices"]')).length === 2; })());
+    await shot(page, "6-end");
+    check("S1 story: still typable, no console errors, exactly 2 requests", !(await page.$eval("#class-q", (e) => e.disabled)) && st.taste === 2 && real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await page.close();
+  }
+  { // S2. Not now ends gracefully; no extra request; Escape does the same; focus lands on the caption, not nowhere.
+    const { page, errors, st } = await open({ grown: false, path: P(0.1), taste: stub });
+    await pick(page); await ask(page, "Who conquered the Philippines?");
+    await waitId(page, "story-pause", 20000);
+    await page.click('[data-testid="story-no"]'); await sleep(400);
+    const f = await page.evaluate(() => ({ cls: document.activeElement?.className ?? "", cap: document.querySelector('[data-testid="story-closer"]')?.textContent ?? "" }));
+    check("S2 Not now: a kind closing line, no pause, ideas back, no second request, focus on the caption", /No problem/.test(f.cap) && !(await page.$('[data-testid="story-pause"]')) && (await chipsOf(page, '[data-testid="taste-choices"]')).length === 2 && st.taste === 1 && /lp-say/.test(f.cls), JSON.stringify(f));
+    check("S2 Not now: the picture stays and the counter did not move (1 of 3)", (await vis(page)) === "place_card" && /1 of 3 used/.test(await text(page, '[data-testid="taste-count"]')));
+    await page.close();
+    const b = await open({ grown: false, path: P(0.9), taste: stub });
+    await pick(b.page); await ask(b.page, "Who conquered the Philippines?"); await waitCap(b.page, "new lands");
+    await b.page.keyboard.press("Escape"); await sleep(400);
+    check("S2 Escape in the middle of a story: it ends (closing line), sound and timers stop, nothing advances later", /No problem/.test((await text(b.page, '[data-testid="story-closer"]')) ?? "") && await (async () => { await sleep(2500); return !(await b.page.$('[data-testid="story-caption"]')) && !(await b.page.$('[data-testid="story-pause"]')); })());
+    check("S2 Escape: no console errors", real(b.errors).length === 0, real(b.errors).slice(0, 2).join("|"));
+    await b.page.close();
+    const c = await open({ grown: false, path: P(0.1), taste: stub });
+    await pick(c.page); await ask(c.page, "Who conquered the Philippines?"); await waitId(c.page, "story-pause", 20000);
+    await c.page.keyboard.press("Escape"); await sleep(300);
+    check("S2 Escape at the pause = Not now", /No problem/.test((await text(c.page, '[data-testid="story-closer"]')) ?? "") && c.st.taste === 1);
+    await c.page.close();
+  }
+  { // S3. Keyboard only: Tab reaches Yes before the input form; Enter on Yes continues; focus lands on the caption.
+    const { page, errors, st } = await open({ grown: false, path: P(0.1), taste: stub });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 20000); await sleep(300);
+    const order = await page.evaluate(() => { const q = [...document.querySelectorAll("button,input")].map((e) => e.dataset.testid || e.id || e.tagName); return { yes: q.indexOf("story-yes"), no: q.indexOf("story-no"), input: q.indexOf("class-q") }; });
+    check("S3 keyboard: Yes, then Not now, come before the question box in tab order (visual order)", order.yes >= 0 && order.yes < order.no && order.no < order.input, JSON.stringify(order));
+    await page.focus('[data-testid="story-yes"]');
+    const ring = await page.$eval('[data-testid="story-yes"]', (e) => getComputedStyle(e).outlineStyle);
+    check("S3 keyboard: a focused Yes shows an outline", ring !== "none", ring);
+    await page.keyboard.press("Enter");
+    await waitCap(page, "faraway empire", 15000);
+    check("S3 keyboard: Enter on Yes continued the story (one more request), focus is on the caption, not lost", st.taste === 2 && /lp-say/.test(await page.evaluate(() => document.activeElement?.className ?? "")));
+    check("S3 keyboard: no console errors", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await page.close();
+  }
+  { // S4. Interrupt: a NEW question mid-story stops it cleanly (visual cleared, no old beat comes back), and a late reply to Yes is ignored.
+    const { page, errors, st } = await open({ grown: false, path: P(0.9), taste: (n, b) => (n === 2 ? { status: 200, body: { reply: "Answer 2. A plain one.", turnsLeft: 1 } } : stub(n, b)) });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitCap(page, "new lands");
+    await ask(page, "Why is the sky blue?");
+    await page.waitForFunction(() => document.querySelector('[data-testid="taste-reply"]')?.textContent?.includes("Answer 2"), { timeout: 10000 }).catch(() => {});
+    await sleep(3500);
+    check("S4 interrupt: the new answer is on screen, the old story did not come back, visual cleared, no pause", /Answer 2/.test((await text(page, '[data-testid="taste-reply"]')) ?? "") && !(await page.$('[data-testid="story-caption"], [data-testid="story-pause"]')) && (await vis(page)) === null);
+    check("S4 interrupt: no console errors", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await page.close();
+  }
+  { // S4b. Late reply to Yes: the request is slow, the visitor presses Escape first; the answer arrives and is ignored (the try is still counted).
+    let slow = false;
+    const { page, st, errors } = await open({ grown: false, path: P(0.1), taste: (n, b) => { if (b?.more) slow = true; return stub(n, b); } });
+    // delay only the second POST: wrap via request interception is fixed in open(), so use a page-level delay on the stubbed route
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 20000);
+    await page.evaluate(() => { const f = window.fetch; window.fetch = (u, i) => (i?.method === "POST" && /"more":true/.test(i.body || "") ? new Promise((r) => setTimeout(() => r(f(u, i)), 1800)) : f(u, i)); });
+    await page.click('[data-testid="story-yes"]'); await sleep(300);
+    check("S4b late reply: while waiting the caption says the tutor is thinking and Yes is gone", !!(await page.$('[data-testid="taste-thinking"]')) && !(await page.$('[data-testid="story-yes"]')));
+    await page.keyboard.press("Escape"); await sleep(2800);
+    check("S4b Escape while waiting for Yes: the story ends, the slow answer is NOT shown or played (no part 2 caption, no pause)", !(await page.$('[data-testid="story-caption"]')) && !(await page.$('[data-testid="story-pause"]')) && !/faraway empire/.test(await dump(page)));
+    check("S4b Escape while waiting: the request is dropped at once and the box is usable again (the counter catches up with the server at the next answer)", !(await page.$eval("#class-q", (e) => e.disabled)) && !!(await page.$('[data-testid="story-closer"]')), await dump(page));
+    check("S4b late reply: no console errors", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await page.close();
+  }
+  { // S5. Rapid double Yes: one request.
+    const { page, st } = await open({ grown: false, path: P(0.1), taste: stub, delay: 600 });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 20000);
+    await page.evaluate(() => { const y = document.querySelector('[data-testid="story-yes"]'); y.click(); y.click(); y.click(); });
+    await sleep(2500);
+    check("S5 rapid taps on Yes (same tick x3): the server saw exactly 1 'more' request", st.tasteBodies.filter((b) => b.more).length === 1 && st.taste === 2, `bodies=${st.tasteBodies.length}`);
+    await page.close();
+  }
+  { // S6. Failures of "Yes": 500, 429 rate limited, 503 busy, offline. Wording never blames the visitor; Yes works again; Not now works.
+    for (const [label, h, re] of [["500", { status: 500, body: { error: "upstream_failed" } }, /couldn.t carry on just now\. That.s on us, not you/], ["429 rate limited", { status: 429, body: { error: "rate_limited" } }, /Wait a few seconds/], ["503 busy", { status: 503, body: { error: "taste_busy" } }, /Lots of people/], ["bad body", { status: 200, body: { nope: 1 } }, /couldn.t carry on just now/]]) {
+      const { page, st, errors } = await open({ grown: false, path: P(0.1), taste: (n, b) => (b?.more && n === 2 ? h : stub(n, b)) });
+      await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 20000);
+      await page.click('[data-testid="story-yes"]');
+      const ok = await waitId(page, "story-more-fail", 8000);
+      const msg = ok ? await text(page, '[data-testid="story-more-fail"]') : "";
+      check(`S6 Yes -> ${label}: calm message that does not blame the visitor, the pause stays with Yes and Not now`, ok && re.test(msg) && !/you (did|should|must)|your fault|wrong/i.test(msg) && !!(await page.$('[data-testid="story-yes"]')) && !!(await page.$('[data-testid="story-no"]')), msg);
+      if (label === "500") await shot(page, "7-error-500");
+      await page.click('[data-testid="story-yes"]'); // st.taste is now 3: the stub answers normally for the 3rd POST
+      check(`S6 Yes -> ${label}: tapping Yes again works (story continues)`, await waitCap(page, "faraway empire", 10000));
+      check(`S6 Yes -> ${label}: no console errors`, real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+      await page.close();
+    }
+    const { page, st } = await open({ grown: false, path: P(0.1), taste: stub });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 20000);
+    await page.setOfflineMode(true); st.offline = true; await page.click('[data-testid="story-yes"]');
+    const off = await waitId(page, "story-more-fail", 8000);
+    check("S6 Yes while offline: its own message (internet seems off), nothing lost, Not now still works", off && /internet seems to be off/.test(await text(page, '[data-testid="story-more-fail"]')) && !!(await page.$('[data-testid="story-no"]')));
+    await page.setOfflineMode(false); st.offline = false; await page.click('[data-testid="story-no"]'); await sleep(300);
+    check("S6 offline then Not now: ends gracefully", !!(await page.$('[data-testid="story-closer"]')));
+    await page.close();
+    const ov = await open({ grown: false, path: P(0.1), taste: (n, b) => (b?.more ? { status: 429, body: { error: "taste_over" } } : stub(n, b)) });
+    await pick(ov.page); await ask(ov.page, "Who conquered the Philippines?"); await waitId(ov.page, "story-pause", 20000);
+    await ov.page.click('[data-testid="story-yes"]'); const pw = await waitId(ov.page, "paywall", 8000);
+    check("S6 Yes when the tries are already used: the grown-up card, the story is over, nothing stuck", pw && !(await ov.page.$('[data-testid="story-pause"]')));
+    await ov.page.close();
+  }
+  { // S7. Hostile or broken story from a stubbed server: the browser shows the plain answer and never an error.
+    const beats = (x) => x;
+    const cases = [
+      ["unknown ids only", { beats: [{ visual: "__proto__", text: "One." }, { visual: "constructor", text: "Two." }] }],
+      ["4 beats", { beats: [...B1, B1[0]] }],
+      ["1 beat", { beats: [B1[0]] }],
+      ["markup in text", { beats: [{ visual: "flag_spain", text: "<img src=x onerror=alert(1)>" }, B1[1]] }],
+      ["link in text", { beats: [{ visual: "flag_spain", text: "See https://evil.example" }, B1[1]] }],
+      ["10 KB text", { beats: [{ visual: "flag_spain", text: "x".repeat(10240) }, B1[1]] }],
+      ["3 sentences", { beats: [{ visual: "flag_spain", text: "One. Two. Three." }, B1[1]] }],
+      ["not an array", { beats: "flag_spain" }],
+      ["mode story but no beats", {}],
+    ];
+    for (const [label, extra] of cases) {
+      const { page, errors, st } = await open({ grown: false, path: P(0.1), taste: () => ({ status: 200, body: { reply: "Plain answer here.", turnsLeft: 2, mode: "story", part: 1, pause: { question: "More?", topic: "x" }, ...extra } }) });
+      await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "taste-reply", 8000); await sleep(600);
+      const html = await page.$eval('[data-testid="taste-live"]', (e) => e.innerHTML).catch(() => "");
+      check(`S7 hostile story (${label}): plain answer, no pause, no visual, nothing unsafe in the page`, /Plain answer here/.test((await text(page, '[data-testid="taste-reply"]')) ?? "") && !(await page.$('[data-testid="story-pause"], [data-testid="story-caption"]')) && (await vis(page)) === null && !/<img|onerror|evil\.example/.test(html) && real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+      await page.close();
+    }
+    const { page, errors } = await open({ grown: false, path: P(0.1), taste: () => ({ status: 200, body: { ...P1(2), beats: [{ visual: "__proto__", text: "A mystery ship appeared." }, B1[1]] } }) });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); const tc = await page.waitForFunction(() => window.__ctl.s.storyVisual?.visual === "title_card", { timeout: 15000, polling: 20 }).then(() => true).catch(() => false);
+    check("S7 one unknown visual id among good ones: that beat shows the title card, the story still plays on to the pause", tc && (await waitId(page, "story-pause", 15000)) && real(errors).length === 0);
+    await page.close();
+  }
+  { // S8. Voice on (fake fast speech): the answer and every beat are spoken in order through the browser voice; Mute mid-story keeps the story going silently.
+    const { page, errors } = await open({ grown: true, speech: "fast", path: P(0.1), taste: stub });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 25000); await sleep(1500);
+    const spoken = await page.evaluate(() => window.__spoken);
+    check("S8 voice on: spoken in order (answer, 3 beats, then the pause question)", spoken.length >= 5 && /Spanish king/.test(spoken[spoken.length - 5]) && /new lands/.test(spoken[spoken.length - 4]) && /green island/.test(spoken[spoken.length - 3]) && /busy port/.test(spoken[spoken.length - 2]) && /know more about this voyage/.test(spoken[spoken.length - 1]), JSON.stringify(spoken.slice(-5)).slice(0, 300));
+    await page.close();
+    const m = await open({ grown: true, speech: "fast", path: P(0.1), taste: stub });
+    await pick(m.page); await ask(m.page, "Who conquered the Philippines?"); await waitCap(m.page, "new lands");
+    await m.page.evaluate(() => document.querySelector('[data-testid="taste-mute"]')?.click()); // a DOM click: the Stop button appearing/disappearing moves the row, and a coordinate click can miss it
+    await sleep(500);
+    const n0 = await m.page.evaluate(() => window.__spoken.length);
+    const reached = await waitId(m.page, "story-pause", 25000);
+    check("S8 mute mid-story: the story still reaches its pause, nothing more is spoken, 'Voice is off' is shown", reached && (await m.page.evaluate(() => window.__spoken.length)) === n0 && !!(await m.page.$('[data-testid="voice-off"]')) && real(m.errors).length === 0, real(m.errors).slice(0, 2).join("|"));
+    await m.page.close();
+    const f = await open({ grown: true, speech: "fast", path: P(0.1), voice: "landing", voicePost: () => ({ status: 500 }), taste: stub });
+    await pick(f.page); await ask(f.page, "Who conquered the Philippines?");
+    check("S8 voice failure (the voice service answers 500): the story carries on by reading, captions stay, no dead end", await waitId(f.page, "story-pause", 30000) && real(f.errors).length === 0, real(f.errors).slice(0, 2).join("|"));
+    await f.page.close();
+  }
+  { // S9. The last try: story part 2 is the 3rd try; the grown-up card waits until the story ends (never mid-story).
+    const { page, errors } = await open({ grown: false, path: P(0.1), taste: (n, b) => (b?.more ? { status: 200, body: P2(0) } : { status: 200, body: P1(1) }) });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 20000);
+    await page.click('[data-testid="story-yes"]'); await waitCap(page, "faraway empire", 10000);
+    check("S9 last try: no grown-up card while part 2 is playing", !(await page.$('[data-testid="paywall"]')));
+    const pw = await waitId(page, "paywall", 20000);
+    check("S9 last try: the grown-up card follows after part 2 ends, no choices/pause, no console errors", pw && !(await page.$('[data-testid="story-pause"]')) && real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await shot(page, "8-last-try");
+    await page.close();
+  }
+  { // S10. A browser with no WebGL: the story still works, with a flat picture of the same visual.
+    const { page, errors } = await open({ grown: false, nogl: true, path: P(0.1), taste: stub });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitCap(page, "new lands");
+    check("S10 no WebGL: a flat picture of the flag is in the card, labelled; no console errors", !!(await page.$('[data-testid="story-flat"]')) && /simplified pretend flag/.test(await text(page, '[data-testid="story-visual-label"]')) && real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await shot(page, "9-noGL");
+    await page.close();
+  }
+  { // S11. Leave the page mid-story (client navigation): sound and timers stop, nothing throws.
+    const { page, errors } = await open({ grown: true, speech: "fast", path: P(0.5), taste: stub });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitCap(page, "new lands");
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await sleep(1500);
+    check("S11 pagehide mid-story: no further beats, no pause, no console errors", !(await page.$('[data-testid="story-pause"]')) && real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await page.close();
+  }
 }
 
 await browser.close();

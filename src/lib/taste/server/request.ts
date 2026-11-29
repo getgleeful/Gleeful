@@ -27,5 +27,6 @@ export function parseTasteRequest(v: unknown): { ok: true; req: TasteRequest } |
     history.push({ role: h.role, text: t });
   }
   if (v.teacher !== undefined && v.teacher !== "leo" && v.teacher !== "mia") return { ok: false };
-  return { ok: true, req: { v: 1, tasteId: v.tasteId, text, history, ...(v.teacher ? { teacher: v.teacher } : {}) } };
+  if (v.more !== undefined && v.more !== true) return { ok: false };
+  return { ok: true, req: { v: 1, tasteId: v.tasteId, text, history, ...(v.teacher ? { teacher: v.teacher } : {}), ...(v.more ? { more: true as const } : {}) } };
 }

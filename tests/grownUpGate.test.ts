@@ -68,7 +68,11 @@ describe("source guards: nothing voice-related before the grown-up says yes", ()
   it("every other voice entry point is behind the gate", () => {
     expect(hero).toMatch(/voiceAllowed\(gateRef\.current\) && elevenLandingAvailable\(\)\) primeAudio\(\)/); // elevenLandingAvailable() would start the probe
     const calls = [...hero.matchAll(/\b(probeVoice|primeAudio|elevenLandingAvailable|listenOnce|speakTaste)\(/g)].map((m) => m[1]);
-    expect(calls.sort()).toEqual(["elevenLandingAvailable", "listenOnce", "primeAudio", "probeVoice", "probeVoice", "speakTaste"]);
+    expect(calls.sort()).toEqual(["elevenLandingAvailable", "listenOnce", "primeAudio", "probeVoice", "probeVoice", "speakTaste", "speakTaste"]);
+    // the second speakTaste is the story's line speaker: it too sits behind the gate (and mute)
+    const sp = hero.slice(hero.indexOf("speak: (text, done) =>"), hero.indexOf("intro: (part)"));
+    expect(sp.indexOf("voiceAllowed(gateRef.current)")).toBeGreaterThan(-1);
+    expect(sp.indexOf("voiceAllowed(gateRef.current)")).toBeLessThan(sp.indexOf("speakTaste("));
     // the two probeVoice calls: on mount only when an earlier yes is remembered, and in answerGate(true)
     expect(hero).toContain("if (voiceAllowed(earlier)) { void probeVoice(); void loadVoices();");
     expect(fnBody("answerGate")).toContain("if (accepted) { void probeVoice(); void loadVoices();");

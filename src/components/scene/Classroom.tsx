@@ -1,14 +1,18 @@
 "use client";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useSession } from "@/lib/session/store";
 import { ContactShadow, drawEarthTexture, fx, Highlight, registry, useCanvasTexture, useRegister } from "./shared";
+import { drawVisual } from "@/lib/story/drawVisual";
+import { visualById } from "@/lib/story/visuals";
 
 // Warm mint classroom: sun-yellow board frame, pink rug, brand colours (kept in one place).
 const PAL = { wall: "#e3f6ec", side: "#d3efe0", dado: "#8fd3b4", floor: "#f0d3a8", rug: "#ff5e8a", ring: "#ffffff", board: "#2a5a4e", frame: "#ffb627", chalk: "#fffbe8" };
 function Board() {
   const text = useSession((s) => s.boardText);
+  /** While a story visual hangs on the left half of the board, the chalk title moves to the right half. */
+  const shifted = useSession((s) => !!s.storyVisual);
   const ref = useRegister("board");
   const tex = useCanvasTexture((ctx, w, h) => {
     ctx.fillStyle = PAL.board;
@@ -22,7 +26,7 @@ function Board() {
     // Wrap onto up to two lines, then shrink to fit (canvas text only, never HTML).
     // Text sits in the upper part of the board and in a narrower column, so it stays
     // readable above the teacher's head and inside a narrow phone frame.
-    const maxW = w * 0.66, top = h * 0.3;
+    const maxW = shifted ? w * 0.4 : w * 0.66, top = h * 0.3, cx = shifted ? w * 0.755 : w / 2;
     let size = 92;
     let lines = [text];
     const fits = () => lines.every((l) => ctx.measureText(l).width <= maxW) && lines.length * size * 1.15 <= h * 0.6;
@@ -41,8 +45,8 @@ function Board() {
       size -= 6;
       ctx.font = font(size);
     }
-    lines.forEach((l, i) => ctx.fillText(l, w / 2, top + (i - (lines.length - 1) / 2) * size * 1.15));
-  }, 1024, 512, [text]);
+    lines.forEach((l, i) => ctx.fillText(l, cx, top + (i - (lines.length - 1) / 2) * size * 1.15));
+  }, 1024, 512, [text, shifted]);
   return (
     <group ref={ref} position={[0.25, 2.12, -2.94]}>
       <mesh position={[0, 0, -0.02]} castShadow>
@@ -58,6 +62,52 @@ function Board() {
         <meshStandardMaterial color="#a57a4d" roughness={0.7} />
       </mesh>
       <Highlight name="board" radius={0.9} />
+    </group>
+  );
+}
+
+/**
+ * The story visual: a simplified pretend flag (or a plain card) hung on a short pole on the left half of the board, waving gently.
+ * Drawn on-device from our own tables (src/lib/story); nothing is loaded. Reduced motion: no waving, only a quick fade between visuals.
+ */
+const CLOTH_W = 1.3, CLOTH_H = 0.867, SEG_X = 22, SEG_Y = 12;
+function StoryVisual({ calm }: { calm: boolean }) {
+  const sv = useSession((s) => s.storyVisual);
+  /** Phone shape: the camera shows less of the wall and follows the tutor, so the picture sits nearer the middle and a little smaller. */
+  const portrait = useThree((s) => s.size.width / s.size.height < 0.9);
+  const mesh = useRef<THREE.Mesh>(null);
+  const mat = useRef<THREE.MeshStandardMaterial>(null);
+  const since = useRef(0);
+  const geo = useMemo(() => new THREE.PlaneGeometry(CLOTH_W, CLOTH_H, SEG_X, SEG_Y), []);
+  const base = useMemo(() => Float32Array.from(geo.attributes.position.array as ArrayLike<number>), [geo]);
+  const tex = useCanvasTexture((ctx, w, h) => { if (sv) drawVisual(ctx, w, h, sv.visual, sv.card); }, 768, 512, [sv?.key]);
+  useEffect(() => { since.current = performance.now(); }, [sv?.key]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  useFrame(({ clock }) => {
+    const m = mesh.current, mt = mat.current;
+    if (!m || !mt) return;
+    const age = (performance.now() - since.current) / 1000;
+    mt.opacity = Math.min(1, age / 0.35);
+    if (calm) return; // static cloth
+    const t = clock.elapsedTime, pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const bx = base[i * 3], by = base[i * 3 + 1];
+      const u = (bx + CLOTH_W / 2) / CLOTH_W; // 0 at the pole, 1 at the free edge
+      pos.setZ(i, u * (0.07 * Math.sin(u * 7 - t * 2.6 + by * 2.2) + 0.025 * Math.sin(u * 13 - t * 4.1)));
+      pos.setY(i, by - u * u * 0.025 * (1 + Math.sin(u * 7 - t * 2.6)));
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+  });
+  const def = visualById(sv?.visual);
+  return (
+    <group position={[portrait ? -0.12 : -0.4, 2.1, -2.8]} scale={portrait ? 0.85 : 1} visible={!!sv} name={def?.id ?? "story_visual"}>
+      <mesh ref={mesh} geometry={geo} castShadow>
+        <meshStandardMaterial ref={mat} map={tex} roughness={0.85} side={THREE.DoubleSide} transparent opacity={0} />
+      </mesh>
+      {/* the pole: a thin rod with a gold ball on top, standing at the cloth's left edge */}
+      <mesh position={[-CLOTH_W / 2 - 0.02, -0.04, 0.01]}><cylinderGeometry args={[0.018, 0.018, CLOTH_H + 0.42, 10]} /><meshStandardMaterial color="#8a6a48" roughness={0.7} /></mesh>
+      <mesh position={[-CLOTH_W / 2 - 0.02, CLOTH_H / 2 + 0.2, 0.01]}><sphereGeometry args={[0.04, 14, 10]} /><meshStandardMaterial color="#ffb627" roughness={0.4} /></mesh>
     </group>
   );
 }
@@ -164,6 +214,7 @@ function Window({ x, register }: { x: number; register?: boolean }) {
  * rug, which becomes the travel platform.
  */
 export default function Classroom() {
+  const calm = useMemo(() => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, []);
   const back = useRef<THREE.Group>(null);
   const left = useRef<THREE.Group>(null);
   const right = useRef<THREE.Group>(null);
@@ -244,6 +295,7 @@ export default function Classroom() {
         </mesh>
         <group position={[0, 0, 3]}>
           <Board />
+          <StoryVisual calm={calm} />
           <Bookshelf />
         </group>
         <Window x={2.75} register />

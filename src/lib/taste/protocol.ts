@@ -26,6 +26,8 @@ export interface TasteRequest {
   teacher?: "leo" | "mia";
   /** Up to the last two exchanges, so a follow-up makes sense. Untrusted: treated as data by the server. */
   history: { role: "visitor" | "teacher"; text: string }[];
+  /** The visitor tapped "Yes" at a story's pause: tell the next part. Counts as one of the tries, like any question; `text` is then ignored. */
+  more?: true;
 }
 
 export interface TasteResponse {
@@ -43,6 +45,12 @@ export interface TasteResponse {
   choices?: string[];
   /** A few words naming the subject, for the paywall ("you just explored ..."). */
   topic?: string;
+  /** "story": `beats` (2 or 3, each with a visual id from the fixed table) follow `reply`, and `pause` (part 1 only) asks whether to go on. Absent = the plain answer. Validated on both sides (src/lib/story/validate.ts). */
+  mode?: "story";
+  beats?: { text: string; visual: string; card?: string }[];
+  pause?: { question: string; topic: string };
+  /** 1 = the first part, 2 = the part after "Yes". */
+  part?: 1 | 2;
 }
 
 export interface TasteStatus {

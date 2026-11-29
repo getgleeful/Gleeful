@@ -8,6 +8,7 @@ import { ScriptedProvider } from "@/lib/voice/scriptedProvider";
 import type { BrainInput } from "@/lib/brain/types";
 import type { TeacherId } from "@/lib/teacher/rig";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
+import { safeVisualId } from "@/lib/story/visuals";
 
 /**
  * Single owner of conversation flow. Provider events come in here, pass
@@ -416,7 +417,7 @@ class SessionController {
     this.set({ status: "connected", world: "classroom", boardText: "Ask me a question!" });
     this.dispatch({ type: "CONNECTED" });
   }
-  tasteClose() { this.tasteLevel = null; this.dispatch({ type: "DISCONNECTED" }); this.set({ status: "disconnected", teacher: null, directives: [] }); }
+  tasteClose() { this.tasteLevel = null; this.dispatch({ type: "DISCONNECTED" }); this.set({ status: "disconnected", teacher: null, directives: [], storyVisual: null }); }
   /** The mic is open (true) or closed without a question (false). The tutor stops acting and attends. */
   tasteListening(on: boolean) { this.dispatch({ type: on ? "USER_SPEECH_START" : "LISTEN_CANCELLED" }); }
   /** A question (typed or spoken) went to the server: a new turn, so anything from the last answer is dropped. */
@@ -450,6 +451,23 @@ class SessionController {
       if (r.ok) this.set({ directives: [...this.s.directives, { id: ++this.seq, turnId, command: r.command }] });
       else this.set({ rejectedCommands: this.s.rejectedCommands + 1 });
     }
+  }
+
+  /**
+   * The landing story's visual for the current beat. The id is looked up in the fixed table (an unknown id becomes the title
+   * card); the card text is plain text drawn on a canvas, never HTML. null clears it.
+   */
+  tasteVisual(v: { visual: unknown; card?: string | null } | null) {
+    if (!v) { if (this.s.storyVisual) this.set({ storyVisual: null }); return; }
+    this.set({ storyVisual: { key: ++this.seq, visual: safeVisualId(v.visual), card: v.card && boardOk(v.card) ? v.card : null } });
+  }
+  /** One validated motion for a story beat: point at the board (where the visual hangs) or one of the fixed gestures. Anything else is ignored. */
+  tasteMotion(m: { pointAt: "board" } | { gesture: string } | { spot: "desk_side" | "center" }) {
+    const turnId = this.s.conv.turnId;
+    const ctx = contextFor(this.currentWorld());
+    const r = "pointAt" in m ? parseSceneCommand("pointAt", { target: m.pointAt }, ctx) : "spot" in m ? parseSceneCommand("moveTeacherTo", { spot: m.spot }, ctx) : parseSceneCommand("gesture", { gesture: m.gesture }, ctx);
+    if (r.ok) this.set({ directives: [...this.s.directives, { id: ++this.seq, turnId, command: r.command }] });
+    else this.set({ rejectedCommands: this.s.rejectedCommands + 1 });
   }
 
   /** The child set the widget and told the teacher. The target the teacher asked for travels with it; code, not the model, compares them. */

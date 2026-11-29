@@ -31,11 +31,11 @@ describe("landing taste: timed changes (WCAG 2.2.1)", () => {
     expect(src).not.toMatch(/phase === "live" && !over && teacher/);
   });
   it("timers are only the 'wait for speech end' beat and the 25 s cap, both ending in showPaywall", () => {
-    const timeouts = [...src.matchAll(/setTimeout\(([^,]+),\s*([\d_]+|ms)\)/g)].map((m) => m[1].trim());
+    const timeouts = [...src.matchAll(/setTimeout\(([^,]+),\s*([\d_]+|ms|capMs)\)/g)].map((m) => m[1].trim());
     const paywallTimers = timeouts.filter((t) => t === "showPaywall");
-    expect(paywallTimers.length).toBe(2);
+    expect(paywallTimers.length).toBe(3); // paywallSoon, the cap after an answer, the cap after a story's "Yes" part
     expect(src).toContain("paywallSoon(1500)"); // after speech ends (onEnd) or Stop
-    expect(src).toMatch(/if \(!voice\.current\) paywallSoon\(5000\)/); // voice off: time to read
+    expect(src).toMatch(/if \(!voice\.current && !st\) paywallSoon\(5000\)/); // voice off: time to read (a story decides when it ends)
   });
   it("the paywall never takes keyboard focus after a live answer", () => {
     expect(src).toContain("ref={lines.length === 0 ? focusOnce : undefined}");

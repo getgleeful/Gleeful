@@ -86,6 +86,15 @@ Rules for entries:
 - **Every state is designed, not defaulted** (founder standard, 28 Nov) -> walk docs/UX_STATES.md (empty, loading, error, offline, success, back button, sign-in/checkout return, focus, reduced motion, copy tone) before calling any visible change done.
 - A control that appears only while something plays vanishes when you mute it (mute removed the Mute button). -> keep the control while muted and say "Voice is off" in words; `scripts/greeting-break.mjs` and taste-break2 N cover mute then unmute.
 
+## Landing story (30 Nov 2026)
+- A picture placed in world space was half off-screen on a 390px phone (the camera follows the tutor and shows less wall) and the tutor stood in front of it on desktop. -> the tutor steps to the desk (validated `moveTeacherTo`) while a story is on, the picture sits nearer the middle and smaller in portrait, and EVERY beat is screenshotted at 1280 and 390 (`story-*` in scripts/out) -> taste-break2 section S.
+- A flag is a claim about a country: the label says "simplified" and "as it looks today" (the flag of the story's own time is not drawn), flags with emblems are marked `simplified` -> tests/story.test.ts "flag data table".
+- Model-chosen ids go through a Map and an unknown one becomes the title card, never a load; a story with no real visual, wrong beat count, 3 sentences or any link/markup is refused whole (plain answer, never an error) -> validate.ts runs on the server and again in the browser; tests/story.test.ts.
+- A story is a timer machine: every step carries its own `gen` so a late voice-end or timer never advances an older step; Yes only works at the pause (double tap = no-op); the last-try card waits until the story ends -> `reduce`/`StoryPlayer` tests with a manual clock.
+- A stubbed Chrome run answers even in offline mode (request interception fulfils it): to test "offline" the stub must `abort("internetdisconnected")` as well as `setOfflineMode`.
+- Screenshots of timed beats: take them right after `waitFor` the caption, and slow the silent reading time with the test-only `?storyms=0.9` (test build only), or the beat has moved on (or is still fading in) when the shot happens.
+- A control that talks to the server on "Yes" must not abort-and-forget silently: Escape drops the request and the counter catches up at the next answer (the server still counted it) -> noted in taste-break2 S4b.
+
 ## Ports
 3111 main session · 3222 tester · 3333/3444/3555 builders · 3199 /security-check. Start with `npx next start -p <n>`, test with `SMOKE_URL=http://localhost:<n>/learn?test=1`, stop with `npm run stop`.
 

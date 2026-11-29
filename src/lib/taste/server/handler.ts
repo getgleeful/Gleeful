@@ -27,6 +27,7 @@ import { BOARD_MAX, CHOICE_MAX, TASTE_MAX_TURNS, TOPIC_MAX, type TasteErrorCode,
 import { choicesOk, topicOk } from "../boardText";
 import { TASTE_LIMITS, TASTE_MODEL, type TasteEnv } from "./config";
 import { TASTE_WORLD, buildTasteUser, tasteSystem } from "./prompt";
+import { extractStory } from "./story";
 import { parseTasteRequest } from "./request";
 import { cookieSecret, makeTasteCookie, readCookieHeader, verifyTasteCookie } from "./cookie";
 
@@ -119,6 +120,7 @@ export async function handleTaste(req: Request, d: TasteDeps): Promise<Response>
   let reply: string | null = null;
   let scene: Record<string, unknown> | undefined;
   let acts: TasteActs = {};
+  let story: ReturnType<typeof extractStory>;
   for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     let up;
     try {
@@ -138,6 +140,9 @@ export async function handleTaste(req: Request, d: TasteDeps): Promise<Response>
     const redirected = reply === TASTE_REDIRECT; // a moderated reply carries no picture, gesture or board
     scene = reply && !redirected ? extractScene(up.content) : undefined;
     acts = reply && !redirected ? extractActs(up.content, up.stopReason === "max_tokens") : {};
+    // A story (beats + a pause) only when the model really made a valid one and the reply was not cut off. Not on the last try, except the "more" part the visitor asked for. No pause on the last try or on part 2: nothing is left to ask for.
+    story = reply && !redirected && up.stopReason !== "max_tokens" && (!last || r.more) ? extractStory(up.content, { allowPause: !last && !r.more, unsafe: unsafeForLanding }) : undefined;
+    if (story) scene = undefined; // the story's own pictures replace the chalkboard diorama
     if (last) delete acts.choices; // the last try ends with a tease, not a question: enforced here, not only in the prompt
     if (!reply) {
       // Types and counts only, never the visitor's words or the model's.
@@ -147,7 +152,7 @@ export async function handleTaste(req: Request, d: TasteDeps): Promise<Response>
   }
   if (!reply) return fail(502, "bad_model_output");
   const turnsLeft = Math.max(0, TASTE_LIMITS.perSessionTurns - Math.max(done, usedBefore) - 1);
-  const body: TasteResponse = { reply, turnsLeft, ...(scene ? { scene } : {}), ...acts };
+  const body: TasteResponse = { reply, turnsLeft, ...(scene ? { scene } : {}), ...acts, ...(story ? { mode: "story" as const, part: (r.more ? 2 : 1) as 1 | 2, beats: story.beats, ...(story.pause ? { pause: story.pause } : {}) } : {}) };
   return new Response(JSON.stringify(body), { status: 200, headers: { ...HEADERS, "set-cookie": makeTasteCookie(usedBefore + 1, secret, now, ckExp) } });
 }
 
@@ -176,7 +181,7 @@ export const TASTE_REDIRECT = "Let's ask something else. If something is worryin
 const BENIGN = /\bnaked[- ]eyes?\b|\bgunpowder\b|\bsexual (?:reproduction|organs?)\b|\btiti monkeys?\b/gi;
 export const unsafeForLanding = (t: string) => unsafeOutput(t.replace(BENIGN, " "));
 
-const MARKER_STRIP = /\b(SCENE|GESTURE|BOARD|CHOICES|TOPIC)\s*[:\uFF1A][^\n\r]*/gi;
+const MARKER_STRIP = /\b(SCENE|GESTURE|BOARD|CHOICES|TOPIC|BEAT|PAUSE)\s*[:\uFF1A][^\n\r]*/gi;
 /** ACT only at the start of a line ("let's act: ..." mid-sentence is speech, not a marker). */
 const ACT_STRIP = /(^|\n)[ \t]*ACT\s*[:\uFF1A][^\n\r]*/gi;
 const stripSceneLine = (t: unknown) => (typeof t === "string" ? t.replace(/[\u200b-\u200f\u2060\ufeff]/g, "").replace(MARKER_STRIP, "").replace(ACT_STRIP, "$1") : t);

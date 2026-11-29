@@ -270,6 +270,20 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-class .lp-taste-input:disabled { background: var(--off-bg); color: var(--off-ink); border-color: var(--off-edge); }
 .lp-class .lp-taste-input::placeholder { color: #55607a; }
 
+/* Story: the pause card (Yes / Not now), the label under the picture, beat dots. The picture itself hangs on the 3D board. */
+.lp-pause { display: grid; gap: 8px; padding: 12px 14px; border: 2px solid var(--night); border-radius: 20px; background: var(--tint); }
+.lp-pause-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.lp-pause-btns .lp-btn { min-height: 52px; flex: 1 1 0; white-space: nowrap; padding: 0 12px; }
+.lp-class .lp-pause .lp-btn-soft { min-height: 52px; padding: 0 12px; font-size: var(--t0); }
+@media (max-width: 430px) { .lp-pause-btns .lp-btn, .lp-class .lp-pause .lp-btn-soft { font-size: var(--t-1); } }
+.lp-visual-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lp-dots { display: inline-flex; gap: 5px; flex: 0 0 auto; }
+.lp-dot { display: block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--night); background: #fff; }
+.lp-dot-on { background: var(--pink); }
+.lp-flat { width: min(192px, 50%); height: auto; aspect-ratio: 3 / 2; justify-self: start; border-radius: 8px; border: 2px solid var(--night); }
+.lp-say:focus, .lp-say:focus-visible { outline: none; }
+.lp-say.lp-say-story { min-height: 0; }
+
 /* Counter: three dots plus words, one pill. No bare "0" (the body font draws a slashed zero). */
 .lp-taste-meta { display: grid; gap: 6px; }
 .lp-count { display: inline-flex; align-items: center; gap: 10px; justify-self: start; padding: 4px 14px 4px 10px; border: 2px solid var(--night); border-radius: 999px; background: var(--tint); font-weight: 700; font-size: var(--t-1); color: var(--night); font-variant-numeric: lining-nums proportional-nums; }

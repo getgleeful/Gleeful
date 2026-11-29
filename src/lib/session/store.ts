@@ -40,6 +40,8 @@ export interface SessionStore {
   widget: { id: number; spec: WidgetSpec } | null;
   /** The story picture on screen (a validated frame), if the teacher showed one. */
   scene: { id: number; frame: StoryFrame } | null;
+  /** The landing story's current visual (a flag or a card from the fixed table), drawn in the classroom. `key` changes with each one. Never anything the model drew. */
+  storyVisual: { key: number; visual: string; card: string | null } | null;
   /** Object the teacher has invited the child to tap. */
   invite: string | null;
   /** Object currently picked up for inspection. */
@@ -76,6 +78,7 @@ export const initialStore = (): SessionStore => ({
   question: null,
   widget: null,
   scene: null,
+  storyVisual: null,
   invite: null,
   inspecting: null,
   results: [],

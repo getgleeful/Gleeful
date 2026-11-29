@@ -1,0 +1,68 @@
+/**
+ * Validation of a model-made story (beats + a pause). Pure: runs on the server AND again in the browser, which never
+ * trusts the server. Everything is data: ids from the fixed visuals table, short plain text, hard caps. No markup,
+ * links, handles or long numbers (the same `plainOk` as the chalkboard). Nothing here executes or loads anything.
+ *
+ * Anything wrong (wrong beat count, over-long or odd text, no usable visual, a bad pause) is NOT an error for the
+ * child: the caller falls back to the plain answer. A pause that is bad only drops the pause (the story just ends).
+ */
+import { plainOk, topicOk } from "@/lib/taste/boardText";
+import { safeVisualId, TITLE_CARD, visualById } from "./visuals";
+
+export const STORY_LIMITS = {
+  minBeats: 2,
+  maxBeats: 3,
+  /** Two short sentences for a child. */
+  textMax: 170,
+  maxSentences: 2,
+  /** A year, a place, a short title. */
+  cardMax: 24,
+  questionMax: 120,
+} as const;
+
+export interface StoryBeat { text: string; visual: string; card?: string }
+export interface StoryPause { question: string; topic: string }
+export interface Story { beats: StoryBeat[]; pause?: StoryPause }
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Sentences = runs ending in . ! ? (an abbreviation or a decimal point counts, which only makes this stricter). */
+export function sentenceCount(t: string): number {
+  const m = t.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g);
+  return m ? m.filter((s) => /[\p{L}\p{N}]/u.test(s)).length : 0;
+}
+
+export const beatTextOk = (v: unknown): v is string =>
+  plainOk(v, STORY_LIMITS.textMax) && sentenceCount(v as string) <= STORY_LIMITS.maxSentences && !(v as string).includes("|");
+export const cardOk = (v: unknown): v is string => plainOk(v, STORY_LIMITS.cardMax) && !(v as string).includes("|");
+export const questionOk = (v: unknown): v is string => plainOk(v, STORY_LIMITS.questionMax) && (v as string).endsWith("?") && !(v as string).includes("|");
+
+/** One beat: text must be fine (else the whole story is refused); an unknown visual id becomes the title card; a bad card text is dropped. */
+export function parseBeat(v: unknown): StoryBeat | null {
+  if (!isObj(v) || !beatTextOk(v.text)) return null;
+  const visual = safeVisualId(v.visual);
+  const beat: StoryBeat = { text: v.text, visual };
+  if (v.card !== undefined && v.card !== null && v.card !== "") { if (cardOk(v.card)) beat.card = v.card; }
+  return beat;
+}
+
+/**
+ * Returns a valid story or null. `allowPause: false` (last free try, or the second part) drops any pause.
+ * At least one beat must name a REAL visual from the table (otherwise the model made nothing we can show): then null.
+ */
+export function parseStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean } = {}): Story | null {
+  if (!Array.isArray(beatsRaw) || beatsRaw.length < STORY_LIMITS.minBeats || beatsRaw.length > STORY_LIMITS.maxBeats) return null;
+  const beats: StoryBeat[] = [];
+  for (const b of beatsRaw) { const p = parseBeat(b); if (!p) return null; beats.push(p); }
+  if (!beatsRaw.some((b) => isObj(b) && visualById(b.visual))) return null;
+  const story: Story = { beats };
+  if (o.allowPause !== false && isObj(pauseRaw) && questionOk(pauseRaw.question) && topicOk(pauseRaw.topic)) story.pause = { question: pauseRaw.question, topic: pauseRaw.topic };
+  return story;
+}
+
+/** The text a card shows: its own card text, else the story's topic, else nothing (the card then shows a plain title). */
+export function cardCaption(b: StoryBeat, topic?: string | null): string | null {
+  if (b.card) return b.card;
+  if (b.visual === TITLE_CARD && topic) return topic;
+  return null;
+}
