@@ -49,7 +49,7 @@ Console: workspace `ai-teacher` has a $20/month dev spend limit (2026-11-12). Ra
 - Key only on the server.
 - Per-child daily turn cap and per-lesson time cap, enforced on the server.
 - Monthly spend limit set in the Claude Console.
-- `max_tokens` capped per reply.
+- `max_tokens` capped per reply (landing taste: 600, or 800 on story-eligible turns only, founder-approved 1 Dec 2026; worst case per story turn about $0.00040 at Haiku $0.5 per million output tokens, about $0.18 to $0.24 per day at the 600-turn global cap; ESTIMATE, not measured).
 
 
 ## Deepgram Aura-2 text-to-speech (14 Nov, from review-site prices, verify on Deepgram's page)

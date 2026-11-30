@@ -17,8 +17,9 @@ import { askTaste } from "@/lib/taste/client";
 import { openerLine, paywallCopy, STARTERS, tapChips } from "./tasteCopy";
 import { parseStory, cardCaption, type Story } from "@/lib/story/validate";
 import { visualById } from "@/lib/story/visuals";
+import { soberTopic } from "@/lib/safety/sensitive";
 import { IDLE, isActive, setTimeScale, StoryPlayer, timeScale, type PlayState } from "@/lib/story/sequencer";
-import { MORE_ASK, moreFailCopy, SOUND_NOTE, STORY_CLOSER, tryNote, WAITING_NOTE, type MoreFail } from "./storyCopy";
+import { CHOOSE_ASK, CHOOSE_ASK_SOBER, CHOOSE_NOTE, MORE_ASK, moreFailCopy, SOUND_NOTE, STORY_CLOSER, tryNote, WAITING_NOTE, type MoreFail } from "./storyCopy";
 import StoryFlat from "./StoryFlat";
 import { storyDigest } from "./storyHistory";
 
@@ -115,6 +116,7 @@ export default function ClassroomHero() {
   /** Phones and narrow windows: the story picture is a framed panel in the page (the 3D board is small there). */
   const [narrow, setNarrow] = useState(false);
   const endStoryRef = useRef<() => void>(() => {});
+  const chooseRef = useRef<(quick: boolean) => void>(() => {});
   const sv = useSession((s) => s.storyVisual);
 
   useEffect(() => {
@@ -155,7 +157,7 @@ export default function ClassroomHero() {
     const leave = () => { postCtl.current?.abort(); voice.current?.stop(); player.current?.interrupt(); };
     window.addEventListener("pagehide", leave);
     // Escape ends a story that is playing (or waiting for "Yes"): the picture stays, the sound stops, the tutor's ideas return. The grown-up card keeps its own Escape.
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && player.current?.active && !document.querySelector('[data-testid="grownup-gate"]')) { e.preventDefault(); endStoryRef.current(); } };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && player.current?.active && !document.querySelector('[data-testid="grownup-gate"]')) { e.preventDefault(); if (player.current.state.phase === "choose") chooseRef.current(true); else endStoryRef.current(); } };
     window.addEventListener("keydown", esc);
     return () => {
       window.removeEventListener("keydown", esc);
@@ -343,7 +345,7 @@ export default function ClassroomHero() {
         if (f?.ok) useSession.setState({ scene: { id: Date.now(), frame: f.frame } }); else session.closeScene();
         session.tasteActs({ gesture: r.reply.gesture, act: r.reply.act, board: r.reply.board }); // validated again here: own ids, this world's actions only
         lastTurn.current = left <= 0;
-        if (st) { storyRef.current = { story: st, intro: reply, topic: tp }; player.current?.start(st, reply, 1); } else say(reply, teacher);
+        if (st) { storyRef.current = { story: st, intro: reply, topic: tp }; player.current?.start(st, reply, 1, { choose: true }); } else say(reply, teacher);
         if (left <= 0) {
           const capMs = st ? 90_000 : 25_000; maxTimer.current = setTimeout(showPaywall, capMs); // the card is added at most this late, however slow the voice (the voice itself is never cut)
           if (!voice.current && !st) paywallSoon(5000); // voice off: time to read the tease (a story decides when it ends)
@@ -414,6 +416,14 @@ export default function ClassroomHero() {
     setTimeout(focusCard, 30);
   }
 
+  /** The chooser's answer: full story or quick version (beat 1 only). Not a model call: no try is used. Never automatic. */
+  function choose(quick: boolean) {
+    const cur = storyRef.current;
+    if (!cur || !player.current?.pick(quick)) return;
+    if (quick) storyRef.current = { ...cur, story: { beats: cur.story.beats.slice(0, 1) } };
+    setTimeout(focusCard, 30);
+  }
+  chooseRef.current = choose;
   teacherRef.current = teacher;
   endStoryRef.current = endStory;
   api.current = {
@@ -447,6 +457,7 @@ export default function ClassroomHero() {
   /** What the caption shows while a story is on: the short answer, then each beat, then the pause question. Plain answers use `last`. */
   const caption: { id: string; text: string } | null =
     play.phase === "intro" ? (cur ? { id: "taste-reply", text: cur.intro } : null)
+    : play.phase === "choose" ? { id: "story-choose-q", text: cur && soberTopic(cur.story.beats.map((b) => b.text).join(" ")) ? CHOOSE_ASK_SOBER : CHOOSE_ASK }
     : play.phase === "beat" ? { id: "story-caption", text: cur?.story.beats[play.idx]?.text ?? "" }
     : play.phase === "pause" || play.phase === "waiting" ? { id: "story-pause-q", text: cur?.story.pause?.question ?? "" }
     : play.phase === "done" ? (play.stopped ? { id: "story-closer", text: STORY_CLOSER } : { id: "story-caption", text: cur?.story.beats[cur.story.beats.length - 1]?.text ?? cur?.intro ?? "" })
@@ -506,6 +517,15 @@ export default function ClassroomHero() {
               </div>
             )}
             {soundNote && storyOn && <p className="lp-fine-print" data-testid="story-sound-note">{SOUND_NOTE}</p>}
+            {play.phase === "choose" && !busy && (
+              <div className="lp-pause" role="group" aria-label="How much would you like to hear?" data-testid="story-choose">
+                <div className="lp-pause-btns">
+                  <button type="button" className="lp-btn lp-btn-main lp-yes" onClick={() => choose(false)} data-testid="story-full">Full story</button>
+                  <button type="button" className="lp-btn lp-btn-soft" onClick={() => choose(true)} data-testid="story-quick">Quick version</button>
+                </div>
+                <p className="lp-fine-print" data-testid="story-choose-note">{CHOOSE_NOTE}</p>
+              </div>
+            )}
             {play.phase === "waiting" && (
               <div className="lp-pause lp-pause-wait" data-testid="story-waiting">
                 <p className="lp-fine-print">{WAITING_NOTE}</p>

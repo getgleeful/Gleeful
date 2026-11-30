@@ -27,7 +27,9 @@ import { BOARD_MAX, CHOICE_MAX, TASTE_MAX_TURNS, TOPIC_MAX, type TasteErrorCode,
 import { choicesOk, topicOk } from "../boardText";
 import { TASTE_LIMITS, TASTE_MODEL, type TasteEnv } from "./config";
 import { TASTE_WORLD, buildTasteUser, tasteSystem } from "./prompt";
-import { extractStory } from "./story";
+import { extractStoryDetailed, sawBeatLines } from "./story";
+import type { Story } from "@/lib/story/validate";
+import { OFFER_LABEL, offerEligible, questionFor, storyExpected } from "@/lib/safety/storyTopic";
 import { parseTasteRequest } from "./request";
 import { cookieSecret, makeTasteCookie, readCookieHeader, verifyTasteCookie } from "./cookie";
 
@@ -120,13 +122,17 @@ export async function handleTaste(req: Request, d: TasteDeps): Promise<Response>
   let reply: string | null = null;
   let scene: Record<string, unknown> | undefined;
   let acts: TasteActs = {};
-  let story: ReturnType<typeof extractStory>;
+  let story: Story | undefined;
+  // Story-eligible = the 800 ceiling (founder-approved); decided here from the server's own turn count and the classifier, never by the browser.
+  const lastVisitor = [...r.history].reverse().find((h) => h.role === "visitor")?.text;
+  const qText = questionFor(r.text, lastVisitor); // an offer tap ("Tell me the story") is judged together with the question it came from
+  const storyEligible = (!last || r.more) && (r.more || storyExpected(qText));
   for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     let up;
     try {
       up = await callAnthropic({
         fetchImpl: d.fetchImpl, apiKey: d.env.apiKey, model: TASTE_MODEL,
-        system: tasteSystem(r.teacher), user: buildTasteUser(r, turn), maxTokens: TASTE_LIMITS.maxOutputTokens,
+        system: tasteSystem(r.teacher), user: buildTasteUser(r, turn), maxTokens: storyEligible ? TASTE_LIMITS.storyMaxOutputTokens : TASTE_LIMITS.maxOutputTokens,
         // no `tools`: the request carries none, so the model cannot call anything
       });
     } catch (e) {
@@ -141,7 +147,22 @@ export async function handleTaste(req: Request, d: TasteDeps): Promise<Response>
     scene = reply && !redirected ? extractScene(up.content) : undefined;
     acts = reply && !redirected ? extractActs(up.content, up.stopReason === "max_tokens") : {};
     // A story (beats + a pause) only when the model really made a valid one and the reply was not cut off. Not on the last try, except the "more" part the visitor asked for. No pause on the last try or on part 2: nothing is left to ask for.
-    story = reply && !redirected && up.stopReason !== "max_tokens" && (!last || r.more) ? extractStory(up.content, { allowPause: !last && !r.more, unsafe: unsafeForLanding }) : undefined;
+    const cut = up.stopReason === "max_tokens";
+    const storyAllowed = !!reply && !redirected && !cut && (!last || r.more);
+    const ex = storyAllowed ? extractStoryDetailed(up.content, { allowPause: !last && !r.more, unsafe: unsafeForLanding, ...(r.more ? {} : { question: qText }), gate: r.more ? `${lastVisitor ?? ""}\n${r.text}` : qText }) : undefined;
+    story = ex?.story;
+    // Story observability (counts and enums only, never any text): did the model skip story mode, did validation drop it, or did it work?
+    // A plain reply to a history-looking question costs NO second paid call: it is only counted.
+    if (reply && !redirected && (!last || r.more)) {
+      const expected = r.more || storyExpected(qText);
+      if (expected) d.log("story_expected", { turn, more: r.more ? 1 : 0 });
+      if (story) d.log("story_made", { turn, beats: story.beats.length, pause: story.pause ? 1 : 0, out: up.usage.output });
+      else if (cut && (expected || sawBeatLines(up.content))) d.log("story_dropped_invalid", { why: "cut_off_max_tokens", turn, out: up.usage.output });
+      else if (ex?.sawBeats) d.log("story_dropped_invalid", { why: ex.why ?? "unknown", turn, out: up.usage.output });
+      else if (expected) d.log("story_expected_plain", { turn, out: up.usage.output });
+    }
+    // No story for a benign history or "how does it work" question: offer one as a chip (never for a hard topic, never on the last try, never twice).
+    if (!story && !redirected && turn + 1 < TASTE_LIMITS.perSessionTurns && !r.more && reply && offerEligible(qText, reply)) acts.choices = [OFFER_LABEL, ...(acts.choices ?? []).filter((c) => c !== OFFER_LABEL).slice(0, 1)];
     if (story) scene = undefined; // the story's own pictures replace the chalkboard diorama
     if (last) delete acts.choices; // the last try ends with a tease, not a question: enforced here, not only in the prompt
     if (!reply) {

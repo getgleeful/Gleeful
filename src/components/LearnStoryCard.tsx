@@ -36,15 +36,17 @@ function Pic({ visual, card }: { visual: string; card: string | null }) {
 export default function LearnStoryCard() {
   const L = useSession((s) => s.learn);
   const teacher = useSession((s) => s.teacher);
-  const pauseRef = useRef(false);
-  pauseRef.current = L?.phase === "pause";
+  const phaseRef = useRef<string | null>(null);
+  phaseRef.current = L?.phase ?? null;
+  const idle = useSession((s) => s.conv.state === "idle");
   // Escape at the pause means "Not now" (never from inside a text field, which has its own Escape).
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !pauseRef.current) return;
+      if (e.key !== "Escape" || (phaseRef.current !== "pause" && phaseRef.current !== "choose")) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-      session.storyNotNow();
+      if (phaseRef.current === "choose") session.storyChoose("quick"); // Escape at the chooser = the quick version; nothing ever auto-advances
+      else session.storyNotNow();
     };
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
@@ -56,7 +58,7 @@ export default function LearnStoryCard() {
   const def = L.beat ? visualById(L.beat.visual) : undefined;
   const card = L.beat?.card ?? null;
   return (
-    <section className={`lstory ${L.phase}`} data-testid="learn-story" data-phase={L.phase} data-part={L.part} aria-label={L.phase === "check" ? "A question about the story" : "The story"}>
+    <section className={`lstory ${L.phase}${L.sober ? " sober" : ""}`} data-testid="learn-story" data-phase={L.phase} data-part={L.part} aria-label={L.phase === "check" ? "A question about the story" : "The story"} data-sober={L.sober ? "1" : "0"}>
       <button className="ghost icon widget-close" aria-label="Close the story card" onClick={() => session.storyClose()}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" fill="none" /></svg>
       </button>
@@ -70,6 +72,17 @@ export default function LearnStoryCard() {
         <div className="ls-progress" data-testid="learn-progress" role="img" aria-label={`Part ${L.part}, step ${Math.min(L.idx + 1, L.count)} of ${L.count}`}>
           {Array.from({ length: L.count }, (_, i) => <i key={i} className={i <= L.idx ? "on" : ""} />)}
           <span aria-hidden>Part {L.part}</span>
+        </div>
+      )}
+
+      {L.phase === "choose" && (
+        <div className="ls-ask" role="group" aria-label="How much would you like to hear?" data-testid="learn-choose">
+          <p className="ls-q">{L.sober ? "This is a serious part of history. How much would you like to hear?" : "How much would you like to hear?"}</p>
+          <div className="ls-btns">
+            <button className="primary small" data-testid="learn-full" disabled={!idle} onClick={() => session.storyChoose("full")}>{LEARN_STORY.fullLabel}</button>
+            <button className="ghost" data-testid="learn-quick" disabled={!idle} onClick={() => session.storyChoose("quick")}>{LEARN_STORY.quickLabel}</button>
+          </div>
+          <p className="ls-note ls-hint">Esc picks the quick version.</p>
         </div>
       )}
 

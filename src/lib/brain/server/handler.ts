@@ -16,10 +16,11 @@ import { LIMITS } from "./config";
 import { callAnthropic, UpstreamError } from "./anthropic";
 import { RateLimiter, SessionCounter, type UsageStore } from "./limits";
 import { curriculumContext } from "@/lib/curriculum/retrieve";
-import { buildSystem, buildUserMessage, isHardTurn, isSensitiveRequest, modelFor } from "./prompt";
+import { buildSystem, buildUserMessage, isHardTurn, historyFlavor, isSensitiveRequest, modelFor } from "./prompt";
 import { parseRequest } from "./request";
 import { buildReply } from "./sanitize";
 import { extractLearnStory, STORY_TOOL } from "./learnStory";
+import { OFFER_LABEL, offerEligible, questionFor, storyExpected, spokenSensitive } from "@/lib/safety/storyTopic";
 import { sensitiveTopic } from "@/lib/safety/sensitive";
 import type { LearnStory } from "@/lib/learn/story";
 import type { BrainErrorCode, BrainResponse } from "../protocol";
@@ -209,12 +210,15 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   let reply: ReturnType<typeof buildReply> = null;
   let story: LearnStory | undefined;
   let storyScene = false;
+  const rawQ = r.input.kind === "text" ? r.input.text : r.input.kind === "choice" ? r.input.label : r.input.kind === "more" ? r.input.topic : undefined;
+  const lastChild = [...r.history].reverse().find((h) => h.role === "child")?.text;
+  const qText = rawQ === undefined ? undefined : questionFor(rawQ, lastChild); // the story offer tap is judged together with the question it came from
   for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     let up;
     try {
       up = await callAnthropic({
         fetchImpl: d.fetchImpl, apiKey: d.env.apiKey, model: modelFor(hard),
-        system: buildSystem(r, curriculum, { sensitive, story: storyOffered }), user: buildUserMessage(r) + (attempt ? REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
+        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r) }), user: buildUserMessage(r) + (attempt ? REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
       });
     } catch (e) {
       const err = e instanceof UpstreamError ? e : new UpstreamError("failed");
@@ -227,10 +231,21 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     reply = buildReply(up.content, r.world, r.input, { sensitive });
     if (reply && storyOffered) {
       const hasScene = reply.segments.some((s) => s.actions?.some((a) => a.name === "showScene"));
-      const x = extractLearnStory(up.content, { part, hasScene });
+      const x = extractLearnStory(up.content, { part, hasScene, question: qText });
       // A story whose spoken answer touches a war, disputed place, religion or politics is never played (the words alone still are).
-      if (x.story && !reply.segments.some((s) => sensitiveTopic(s.say))) { story = x.story; storyScene = hasScene && x.story.beats.some((b) => b.visual === "scene"); }
+      if (x.story && !reply.segments.some((s) => spokenSensitive(s.say, r.input.kind === "more" ? undefined : qText))) { story = x.story; storyScene = hasScene && x.story.beats.some((b) => b.visual === "scene"); }
       else { story = undefined; storyScene = false; if (x.refused || x.story) d.log("story_refused", { part }); }
+      // Story observability, counts and enums only (never text): expected by the topic classifier, made, skipped by the model, or dropped by validation.
+      const expected = r.input.kind === "more" || (qText !== undefined && r.input.kind === "text" && storyExpected(qText));
+      if (expected) d.log("story_expected", { part });
+      if (story) d.log("story_made", { part, out: up.usage.output });
+      else if (x.called) d.log("story_dropped_invalid", { part, why: up.stopReason === "max_tokens" ? "cut_off_max_tokens" : (x.why ?? (x.story ? "spoken_answer_sensitive" : "unknown")), out: up.usage.output });
+      else if (expected) d.log("story_expected_plain", { part, out: up.usage.output });
+      // No story for a benign history or "how does it work" question: one tappable offer (never for a hard topic: `sensitive` already covers the question and the last 3 lines).
+      if (!story && !sensitive && qText !== undefined && r.input.kind !== "more" && offerEligible(qText, reply.segments.map((s) => s.say).join(" ")) && !reply.segments.some((s) => s.actions?.some((a) => a.name === "offerChoices" || a.name === "askQuestion" || a.name === "showWidget" || a.name === "openWorld"))) {
+        const seg = reply.segments[reply.segments.length - 1];
+        seg.actions = [...(seg.actions ?? []), { name: "offerChoices", args: { choices: [{ id: "story_offer", label: OFFER_LABEL }] } }];
+      }
     }
     if (!reply) {
       // Shape only (block types, stop reason, token count), never the child's words or the model's.

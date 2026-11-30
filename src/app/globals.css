@@ -408,3 +408,5 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
   .app .ls-pic { height:min(22vh, 170px); }
   .app .ls-q { font-size:.98rem; }
 }
+.app .lstory.sober .ls-opts button.right { animation:none; }
+.app .ls-hint { color:var(--ink-2); font-weight:600; font-size:var(--t-xs); }

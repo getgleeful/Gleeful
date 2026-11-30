@@ -8,6 +8,7 @@
  */
 import { plainOk, topicOk } from "@/lib/taste/boardText";
 import { safeVisualId, TITLE_CARD, visualById } from "./visuals";
+import { sensitiveBeatText, stripFlags } from "@/lib/safety/sensitive";
 
 export const STORY_LIMITS = {
   minBeats: 2,
@@ -46,18 +47,30 @@ export function parseBeat(v: unknown): StoryBeat | null {
   return beat;
 }
 
+export type StoryWhy = "beat_count" | "beat_text" | "no_real_visual" | "sensitive";
+export type StoryCheck = { story: Story; why?: undefined } | { story?: undefined; why: StoryWhy };
+
+/** Same as parseStory but says WHY a story was refused (an enum, never text), for the counts in the logs. */
+export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string } = {}): StoryCheck {
+  if (!Array.isArray(beatsRaw) || beatsRaw.length < STORY_LIMITS.minBeats || beatsRaw.length > STORY_LIMITS.maxBeats) return { why: "beat_count" };
+  const beats: StoryBeat[] = [];
+  for (const b of beatsRaw) { const p = parseBeat(b); if (!p) return { why: "beat_text" }; beats.push(p); }
+  if (!beatsRaw.some((b) => isObj(b) && visualById(b.visual))) return { why: "no_real_visual" };
+  const all = beats.map((b) => `${b.text} ${b.card ?? ""}`).join("\n") + (isObj(pauseRaw) && typeof pauseRaw.question === "string" ? `\n${pauseRaw.question}` : "") + (isObj(pauseRaw) && typeof pauseRaw.topic === "string" ? `\n${pauseRaw.topic}` : "");
+  if (sensitiveBeatText(all)) return { why: "sensitive" }; // the browser refuses what the server should have refused (current politics, disputes, doctrine)
+  // War, conquest, colonization and serious history are fine as a story, but no national symbol sits beside them ("who was right").
+  if (stripFlags(o.question, all)) for (const b of beats) if (visualById(b.visual)?.kind === "flag") b.visual = TITLE_CARD;
+  const story: Story = { beats };
+  if (o.allowPause !== false && isObj(pauseRaw) && questionOk(pauseRaw.question) && topicOk(pauseRaw.topic)) story.pause = { question: pauseRaw.question, topic: pauseRaw.topic };
+  return { story };
+}
+
 /**
  * Returns a valid story or null. `allowPause: false` (last free try, or the second part) drops any pause.
  * At least one beat must name a REAL visual from the table (otherwise the model made nothing we can show): then null.
  */
-export function parseStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean } = {}): Story | null {
-  if (!Array.isArray(beatsRaw) || beatsRaw.length < STORY_LIMITS.minBeats || beatsRaw.length > STORY_LIMITS.maxBeats) return null;
-  const beats: StoryBeat[] = [];
-  for (const b of beatsRaw) { const p = parseBeat(b); if (!p) return null; beats.push(p); }
-  if (!beatsRaw.some((b) => isObj(b) && visualById(b.visual))) return null;
-  const story: Story = { beats };
-  if (o.allowPause !== false && isObj(pauseRaw) && questionOk(pauseRaw.question) && topicOk(pauseRaw.topic)) story.pause = { question: pauseRaw.question, topic: pauseRaw.topic };
-  return story;
+export function parseStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string } = {}): Story | null {
+  return checkStory(beatsRaw, pauseRaw, o).story ?? null;
 }
 
 /** The text a card shows: its own card text, else the story's topic, else nothing (the card then shows a plain title). */

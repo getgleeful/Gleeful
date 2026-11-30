@@ -12,7 +12,7 @@
  */
 import type { Story, StoryBeat } from "./validate";
 
-export type Phase = "idle" | "intro" | "beat" | "pause" | "waiting" | "done";
+export type Phase = "idle" | "intro" | "choose" | "beat" | "pause" | "waiting" | "done";
 
 export interface PlayState {
   phase: Phase;
@@ -23,16 +23,20 @@ export interface PlayState {
   gen: number;
   count: number;
   hasPause: boolean;
+  /** Part 1 with a chooser: after the spoken answer the sequencer WAITS in `choose` (never auto-advances) until pick(). */
+  choose: boolean;
   /** The last "Yes" could not be answered: the pause card says so and offers it again. */
   failed: boolean;
   /** The story ended because the visitor said "Not now" (or pressed Escape), not because it ran out. */
   stopped: boolean;
 }
 
-export const IDLE: PlayState = { phase: "idle", idx: -1, part: 1, gen: 0, count: 0, hasPause: false, failed: false, stopped: false };
+export const IDLE: PlayState = { phase: "idle", idx: -1, part: 1, gen: 0, count: 0, hasPause: false, choose: false, failed: false, stopped: false };
 
 export type PlayEvent =
-  | { t: "start"; count: number; hasPause: boolean; part: 1 | 2 }
+  | { t: "start"; count: number; hasPause: boolean; part: 1 | 2; choose?: boolean }
+  /** The chooser: the full story, or the quick version (beat 1 only, no pause). */
+  | { t: "pick"; quick: boolean }
   | { t: "stepEnd"; gen: number }
   | { t: "next" }
   | { t: "yes" }
@@ -44,7 +48,7 @@ export type PlayEvent =
 export function reduce(s: PlayState, e: PlayEvent): PlayState {
   const g = s.gen + 1;
   const advance = (): PlayState => {
-    if (s.phase === "intro") return s.count === 0 ? { ...s, phase: "done", gen: g } : { ...s, phase: "beat", idx: 0, gen: g };
+    if (s.phase === "intro") return s.count === 0 ? { ...s, phase: "done", gen: g } : s.choose ? { ...s, phase: "choose", idx: -1, gen: g } : { ...s, phase: "beat", idx: 0, gen: g };
     if (s.phase === "beat") {
       if (s.idx < s.count - 1) return { ...s, idx: s.idx + 1, gen: g };
       return s.hasPause && s.part === 1 ? { ...s, phase: "pause", idx: s.count - 1, gen: g } : { ...s, phase: "done", gen: g };
@@ -53,7 +57,9 @@ export function reduce(s: PlayState, e: PlayEvent): PlayState {
   };
   switch (e.t) {
     case "start":
-      return { phase: "intro", idx: -1, part: e.part, gen: g, count: e.count, hasPause: e.hasPause, failed: false, stopped: false };
+      return { phase: "intro", idx: -1, part: e.part, gen: g, count: e.count, hasPause: e.hasPause, choose: !!e.choose && e.part === 1, failed: false, stopped: false };
+    case "pick":
+      return s.phase === "choose" ? { ...s, phase: "beat", idx: 0, count: e.quick ? 1 : s.count, hasPause: e.quick ? false : s.hasPause, choose: false, gen: g } : s;
     case "stepEnd":
       return e.gen === s.gen && (s.phase === "intro" || s.phase === "beat") ? advance() : s;
     case "next":
@@ -61,7 +67,7 @@ export function reduce(s: PlayState, e: PlayEvent): PlayState {
     case "yes":
       return s.phase === "pause" ? { ...s, phase: "waiting", failed: false, gen: g } : s;
     case "loaded":
-      return s.phase === "waiting" ? { phase: "intro", idx: -1, part: 2, gen: g, count: e.count, hasPause: false, failed: false, stopped: false } : s;
+      return s.phase === "waiting" ? { phase: "intro", idx: -1, part: 2, gen: g, count: e.count, hasPause: false, choose: false, failed: false, stopped: false } : s;
     case "failed":
       return s.phase === "waiting" ? { ...s, phase: "pause", failed: true, gen: g } : s;
     case "notNow":
@@ -72,7 +78,7 @@ export function reduce(s: PlayState, e: PlayEvent): PlayState {
 }
 
 /** True while the sequencer owns the screen (so a paywall or choices must wait). */
-export const isActive = (s: PlayState) => s.phase === "intro" || s.phase === "beat" || s.phase === "pause" || s.phase === "waiting";
+export const isActive = (s: PlayState) => s.phase === "intro" || s.phase === "choose" || s.phase === "beat" || s.phase === "pause" || s.phase === "waiting";
 
 /** Time a step lasts when nothing is spoken (or sound failed): long enough to read, never longer than 12 s. */
 export const readMs = (text: string, scale = timeScale) => Math.round(Math.min(12_000, Math.max(3_000, 1_800 + text.length * 55)) * scale);
@@ -125,11 +131,18 @@ export class StoryPlayer {
   }
 
   /** Begin part 1 (or any part): `intro` is the short spoken answer, then the beats of `story`. */
-  start(story: Story, intro: string, part: 1 | 2 = 1) {
+  start(story: Story, intro: string, part: 1 | 2 = 1, o: { choose?: boolean } = {}) {
     this.quiet();
     this.story = story; this.introText = intro;
     this.state = reduce(this.state, { t: "interrupt" }); // always from a clean state
-    this.apply({ t: "start", count: story.beats.length, hasPause: !!story.pause, part });
+    this.apply({ t: "start", count: story.beats.length, hasPause: !!story.pause, part, choose: o.choose });
+  }
+  /** The chooser's answer. Quick trims the story to beat 1 with no pause (landing: no check exists there). Returns false when not choosing. */
+  pick(quick: boolean): boolean {
+    if (this.state.phase !== "choose" || !this.story) return false;
+    if (quick) this.story = { beats: this.story.beats.slice(0, 1) };
+    this.apply({ t: "pick", quick });
+    return true;
   }
   next() { this.apply({ t: "next" }); }
   /** True if the tap was accepted (the caller then asks the server for part 2). A second tap returns false. */

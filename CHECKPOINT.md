@@ -52,6 +52,7 @@
 
 ## Not verified yet
 - **Landing story taste (30 Nov 2026), cost ESTIMATE, not measured:** the story rules add about 400 input tokens to every taste call (about 1,200 per visitor over 3 tries); a story reply adds about 150-250 output tokens; "Yes, tell me more" is an ordinary try. At the checked Haiku rates that is well under $0.001 per visitor, about $0.03-0.10 a day at the default 600 turns. Caps unchanged (3 tries, 600 output tokens). ElevenLabs: a story speaks 2-3x the characters of a plain reply, still inside the 5,000-character daily landing pool, which runs out sooner (then the browser voice speaks). Story mode has NOT been run against the real model yet.
+- **Landing story output cap (1 Dec 2026, founder-approved), cost ESTIMATE, not measured:** story-eligible taste turns (history, people or places question, not the last try, or a tapped Yes) may use 800 max output tokens, all other turns stay at 600; the 3-tries cap and the 600-turn global daily cap are unchanged. Worst case per story turn about $0.00040 (Haiku output $0.5 per million), about $0.18 to $0.24 per day at the 600-turn global cap. /learn keeps 1500.
 - Real Android phone (Honor X9b): fps, voices, speech recognition, touch.
 - How the browser voices sound for Leo (male) and Mia (female) on that phone.
 - Hosted Supabase Auth settings (Site URL, redirects, SMTP, rate limits) and real sign-in. Tables, RLS and advisors are verified.

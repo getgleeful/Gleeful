@@ -488,3 +488,11 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
   .lp-class [data-testid="taste-live"] .lp-pause .lp-btn-soft { min-height: 48px; }
 }
 @media (min-width: 900px) and (max-height: 800px) { .lp-class [data-testid="taste-live"] .lp-count { white-space: nowrap; flex: 0 0 auto; } }
+
+/* One-line trust strip under the hero (the long sections live on /about). */
+.lp-strip { margin: 0 0 8px; font-weight: 700; font-size: var(--t0); color: #fff; }
+.lp-strip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; margin-left: 6px; color: var(--sun); text-decoration: underline; text-underline-offset: 4px; }
+.lp-about-top { padding-top: clamp(96px, 12vw, 148px); }
+.lp-steps h2 { margin: 0 0 8px; font-family: var(--display); font-weight: 680; font-size: var(--t1); letter-spacing: -0.02em; line-height: 1.2; }
+.lp-about-cta { justify-content: center; margin: 36px 0 0; }
+@media (min-width: 961px) { .lp-about-top .lp-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 2.4vw, 36px); } }

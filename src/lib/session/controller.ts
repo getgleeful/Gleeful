@@ -9,7 +9,7 @@ import type { BrainInput } from "@/lib/brain/types";
 import type { TeacherId } from "@/lib/teacher/rig";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import { safeVisualId } from "@/lib/story/visuals";
-import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY } from "@/lib/learn/story";
+import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY, quickVersion } from "@/lib/learn/story";
 import type { StoryStep } from "@/lib/voice/provider";
 
 /**
@@ -424,8 +424,12 @@ class SessionController {
   // ---------------------------------------------------------------- story (/learn)
   /** A story step from the provider, already turn-checked. The story data was validated by the brain in the browser. */
   private storyStep(step: StoryStep) {
-    const base = { key: ++this.seq, part: step.part, failed: false, picked: null, result: null } as const;
     const st = step.story;
+    const base = { key: ++this.seq, part: step.part, failed: false, picked: null, result: null, full: null, sober: !!st.sober } as const;
+    if (step.kind === "choose") {
+      this.set({ learn: { ...base, phase: "choose", idx: -1, count: st.beats.length, beat: null, pause: null, check: null, full: st } });
+      return;
+    }
     if (step.kind === "beat") {
       this.set({ learn: { ...base, phase: "beat", idx: step.idx, count: step.count, beat: step.beat, pause: st.pause ?? null, check: st.check ?? null } });
       return;
@@ -443,6 +447,20 @@ class SessionController {
     if (turnId !== this.moreTurn || !L || L.phase !== "waiting") return;
     this.moreTurn = -1;
     this.set({ learn: { ...L, phase: "pause", failed: true } });
+  }
+
+  /**
+   * The child chose how much to hear (part 1 only). No model call, so no try is used: the full story is the validated story as
+   * it came, the quick version is beat 1 plus the check (if beat 1 holds its answer), trimmed in code. Waits for the teacher
+   * to finish speaking; never auto-advances (the chooser waits, Escape = quick).
+   */
+  storyChoose(mode: "full" | "quick") {
+    const L = this.s.learn;
+    if (!L || L.phase !== "choose" || !L.full || this.s.status !== "connected" || this.s.conv.state !== "idle" || !this.provider?.playStory) return;
+    const story = mode === "quick" ? quickVersion(L.full) : L.full;
+    this.systemReplyPending = true;
+    this.set({ learn: null });
+    this.provider.playStory(story, 1);
   }
 
   /** Yes at the pause. Counts as one ordinary turn (same limits as any question); a double tap is a no-op. */
@@ -473,11 +491,11 @@ class SessionController {
   storyAnswer(i: number) {
     const L = this.s.learn;
     if (!L || L.phase !== "check" || !L.check || L.picked !== null) return;
-    const r = gradeCheck(L.check, i);
+    const r = gradeCheck(L.check, i, { sober: L.sober });
     if (!r) return;
     this.set({ learn: { ...L, picked: i, result: r } });
     this.provider?.recordAttempt?.({ skill: CHECK_SKILL, questionId: CHECK_QUESTION_ID, answerId: checkAnswerId(i), correct: r.correct, hintsUsed: 0, context: "taught" });
-    this.sayLocal(r.say, r.correct ? "thumbs_up" : "nod");
+    this.sayLocal(r.say, L.sober ? undefined : r.correct ? "thumbs_up" : "nod");
   }
 
   /** Close the story card (the x). Never loses anything the child needs: the words stay in the transcript. */

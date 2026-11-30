@@ -64,7 +64,7 @@ describe("taste prompt: a topic-agnostic initiative arc with curiosity hooks onl
     expect(TASTE_SYSTEM).toMatch(/exactly 2 answers they can tap/);
     expect(TASTE_SYSTEM).toMatch(/react warmly first/);
     expect(TASTE_SYSTEM).toMatch(/tease in one sentence what a full lesson/);
-    expect(TASTE_SYSTEM).not.toMatch(/Giza|Egypt(?!\))/); // pr_pyramids' description may say "pyramids of Egypt" as a prop hint
+    expect(TASTE_SYSTEM.replace(/- STORY MODE IS THE DEFAULT[\s\S]*?(?=- After your spoken sentences)/, "")).not.toMatch(/Giza|Egypt(?!\))/); // the story-mode default and its ONE worked example (Cleopatra) are the only places a topic is named; // pr_pyramids' description may say "pyramids of Egypt" as a prop hint
   });
   it("forbids pressure, guilt, urgency, streaks and talk of paying", () => {
     expect(TASTE_SYSTEM).toMatch(/Never pressure, guilt, fake urgency, streaks/);
@@ -156,7 +156,7 @@ describe("three different topics all get the same arc (not tuned to one subject)
   const topics = [
     { q: "What is 12 divided by 3?", r: "12 split into 3 equal groups is 4 in each.\nBOARD: 12 ÷ 3 = 4\nCHOICES: 3 | 4\nTOPIC: dividing by 3", topic: "dividing by 3", choices: ["3", "4"] },
     { q: "How do frogs grow?", r: "Frogs start as eggs, then tadpoles that grow legs!\nACT: jump\nBOARD: egg, tadpole, frog\nCHOICES: Legs first | Tail first\nTOPIC: how frogs grow", topic: "how frogs grow", choices: ["Legs first", "Tail first"], act: "jump" },
-    { q: "Who was Jose Rizal?", r: "Jose Rizal was a Filipino writer whose books helped people dream of freedom.\nBOARD: Jose Rizal\nCHOICES: Writer | Sailor\nTOPIC: Jose Rizal", topic: "Jose Rizal", choices: ["Writer", "Sailor"] },
+    { q: "Who was Jose Rizal?", r: "Jose Rizal was a Filipino writer whose books helped people dream of freedom.\nBOARD: Jose Rizal\nCHOICES: Writer | Sailor\nTOPIC: Jose Rizal", topic: "Jose Rizal", choices: ["Tell me the story", "Writer"] /* a plain history answer carries the one story offer chip first (1 Dec 2026) */ },
   ];
   for (const t of topics) {
     it(`${t.topic}: answer, show, ask back with 2 choices, topic for the paywall`, async () => {

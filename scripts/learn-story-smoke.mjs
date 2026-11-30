@@ -22,6 +22,7 @@ const BEATS1 = [
 const STORY1 = { beats: BEATS1, pause: { question: "Would you like to know more about the sailors?", topic: "the first sailors" }, check: { question: "Where did the sailors land first?", options: ["Manila", "Cebu", "Davao"], correctIndex: 1, hint: "Think of the beat with the map pin." } };
 const STORY2 = { beats: [{ visual: "title_card", card: "A new home", text: "The sailors stayed for a while." }, { visual: "date_card", card: "1565", text: "Later, more ships came from far away." }], check: { question: "What came later?", options: ["More ships", "Nothing"], correctIndex: 0, hint: "Listen for what arrived next." } };
 const reply1 = (story = STORY1) => ({ segments: [{ say: "Magellan's fleet reached the Philippines in 1521." }], story, model: "default" });
+const STORYK = { ...STORY1, beats: [{ visual: "flag_philippines", card: "Cebu", text: "Brave sailors first landed near Cebu, on a wide sea." }, BEATS1[1], BEATS1[2]] };
 const reply2 = (story = STORY2) => ({ segments: [{ say: "Let's carry on." }], story, model: "default" });
 
 const browser = await puppeteer.launch({
@@ -73,6 +74,13 @@ const ask = async (page, text) => {
   await page.type('[data-testid="text-input"]', text);
   await page.keyboard.press("Enter");
 };
+/** Ask a story question, wait for the chooser, then pick (full by default). The chooser never auto-advances. */
+const askStory = async (page, text, mode = "full") => {
+  await ask(page, text);
+  if (!(await waitPhase(page, "choose"))) return false;
+  await page.click(`[data-testid="learn-${mode}"]`);
+  return true;
+};
 const ph = (page) => page.evaluate(() => document.querySelector('[data-testid="learn-story"]')?.getAttribute("data-phase") ?? null);
 const vis = (page) => page.evaluate(() => document.querySelector('[data-testid="learn-pic"]')?.getAttribute("data-visual") ?? null);
 const waitPhase = async (page, p, ms = 40000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if ((await ph(page)) === p) return true; await sleep(100); } return false; };
@@ -87,7 +95,7 @@ try {
   {
     const r = await open(stub);
     const { page } = r;
-    await ask(page, "who was magellan?");
+    await askStory(page, "who was magellan?");
     check("A1 first beat is the flag card (title of the story starts at once)", await waitVis(page, "flag_philippines"));
     await shot(page, "01-beat1-flag");
     const lab = await page.evaluate(() => document.querySelector('[data-testid="learn-label"]')?.textContent);
@@ -131,7 +139,7 @@ try {
   {
     const r = await open(stub);
     const { page } = r;
-    await ask(page, "who was magellan?");
+    await askStory(page, "who was magellan?");
     check("C1 pause reached", await waitPhase(page, "pause"));
     await page.click('[data-testid="learn-notnow"]');
     check("C2 Not now goes to part 1's check without a model call", (await waitPhase(page, "check", 4000)) && r.posts.length === 1);
@@ -151,7 +159,7 @@ try {
   {
     const r = await open(stub);
     const { page } = r;
-    await ask(page, "who was magellan?");
+    await askStory(page, "who was magellan?");
     await waitPhase(page, "pause");
     await page.keyboard.press("Escape");
     check("D1 Escape at the pause = Not now (goes to the check)", await waitPhase(page, "check", 4000));
@@ -164,14 +172,14 @@ try {
   {
     const r = await open(stub);
     const { page } = r;
-    await ask(page, "who was magellan?");
+    await askStory(page, "who was magellan?");
     await waitVis(page, "flag_philippines");
     await page.click('[data-testid="interrupt"]');
     await sleep(500);
     check("E1 Stop during a beat removes the card and the teacher goes quiet", (await ph(page)) === null && (await state(page)) === "idle");
     await sleep(7000);
     check("E2 no later beat appears after Stop", (await ph(page)) === null);
-    await ask(page, "who was magellan again?");
+    await askStory(page, "who was magellan again?");
     check("E3 a new story starts after Stop", await waitPhase(page, "pause"));
     await ask(page, "what is a volcano?");
     await sleep(400);
@@ -189,7 +197,7 @@ try {
       return { status: 200, body: reply2() };
     });
     const { page } = r;
-    await ask(page, "who was magellan?");
+    await askStory(page, "who was magellan?");
     await waitPhase(page, "pause");
     await page.click('[data-testid="learn-yes"]');
     const failed = await page.waitForSelector('[data-testid="learn-failed"]', { timeout: 20000 }).then(() => true, () => false);
@@ -224,11 +232,50 @@ try {
       cleanRun(r, `I ${name}`); await r.ctx.close();
     }
     const r = await open(() => ({ status: 200, body: reply1({ ...STORY1, beats: [{ ...BEATS1[0], visual: "https://evil.example/a.png" }, BEATS1[1]] }) }));
-    await ask(r.page, "who was magellan?");
+    await askStory(r.page, "who was magellan?");
     check("I: an unknown/URL visual id becomes the title card, never a load", await waitVis(r.page, "title_card"));
     const loaded = await r.page.evaluate(() => performance.getEntriesByType("resource").some((e) => /evil\.example/.test(e.name)));
     check("I: nothing was requested from the hostile URL", !loaded);
     cleanRun(r, "I url"); await r.ctx.close();
+  }
+
+  // ---- K: the chooser (full story or quick version) comes first, waits, and costs no model call
+  {
+    const r = await open((n, b) => (b?.input?.kind === "more" ? { status: 200, body: reply2() } : { status: 200, body: reply1(STORYK) }));
+    const { page } = r;
+    await ask(page, "who was magellan?");
+    check("K1 chooser appears after the spoken answer, before any beat", await waitPhase(page, "choose") && (await vis(page)) === null);
+    await shot(page, "13-chooser");
+    const box = await page.evaluate(() => { const a = document.querySelector('[data-testid="learn-full"]').getBoundingClientRect(), b = document.querySelector('[data-testid="learn-quick"]').getBoundingClientRect(); return { fh: a.height, qh: b.height, ft: document.querySelector('[data-testid="learn-full"]').textContent, qt: document.querySelector('[data-testid="learn-quick"]').textContent }; });
+    check("K2 two buttons, 44px+, Full story and Quick version", box.fh >= 44 && box.qh >= 44 && /Full story/.test(box.ft) && /Quick version/.test(box.qt), JSON.stringify(box));
+    await sleep(9000);
+    check("K3 it waits: no beat starts by itself, still no model call beyond the question", (await ph(page)) === "choose" && (await vis(page)) === null && r.posts.length === 1);
+    await page.keyboard.press("Escape");
+    check("K4 Escape = Quick: beat 1 plays, no pause follows", await waitVis(page, "flag_philippines"));
+    await shot(page, "14-quick-beat");
+    const dots = await page.$$eval(".ls-progress i", (x) => x.length);
+    check("K5 quick shows one step, then goes straight to the check (no pause), no model call", dots === 1 && (await waitPhase(page, "check", 40000)) && !(await page.$('[data-testid="learn-pause"]')) && r.posts.length === 1, `dots=${dots} posts=${r.posts.length}`);
+    cleanRun(r, "K"); await r.ctx.close();
+  }
+  {
+    // the quick version keeps its check only when beat 1 holds the answer: this story's answer (Cebu) is in beat 3 only
+    const r = await open(stub);
+    await askStory(r.page, "who was magellan?", "quick");
+    await waitVis(r.page, "flag_philippines");
+    await sleep(9000);
+    check("K6 quick with a check that beat 1 cannot answer: just beat 1, then it ends cleanly (no card)", (await ph(r.page)) === null && (await state(r.page)) === "idle");
+    cleanRun(r, "K2"); await r.ctx.close();
+  }
+  {
+    // serious history: sober wording at the chooser, no flags, calm
+    const sober = { beats: [{ visual: "flag_philippines", text: "The Holocaust was a time when millions of people were harmed because of who they were." }, { visual: "date_card", card: "1945", text: "We remember it so it never happens again." }], check: { question: "Why do we remember it?", options: ["So it never happens again", "For fun"], correctIndex: 0 } };
+    const r = await open(() => ({ status: 200, body: reply1(sober) }));
+    await ask(r.page, "tell me about the holocaust");
+    check("K7 serious topic: chooser says it is a serious part of history", await waitPhase(r.page, "choose") && /serious part of history/.test(await r.page.evaluate(() => document.querySelector('[data-testid="learn-choose"]')?.textContent || "")));
+    await shot(r.page, "15-chooser-sober");
+    await r.page.click('[data-testid="learn-full"]');
+    check("K8 serious topic: the flag became a plain title card", await waitVis(r.page, "title_card"));
+    cleanRun(r, "K3"); await r.ctx.close();
   }
 
   // ---- J: a late reply after Stop never starts a story

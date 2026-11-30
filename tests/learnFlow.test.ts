@@ -36,7 +36,16 @@ class Fake implements VoiceProvider {
   getOutputLevel() { return 0; }
   getInputLevel() { return 0; }
   submitToolResult() {}
+  played: { story: LearnStory; part: number }[] = [];
+  playStory(story: LearnStory, part: 1 | 2) { this.played.push({ story, part }); }
   speakLocal(s: Segment[]) { this.local.push(s); }
+  /** Part 1 as the provider sends it now: the answer is spoken, then the chooser (no beats yet). */
+  choose(id: string, st: LearnStory) {
+    this.ev.onResponseCreated(id);
+    this.ev.onAudioStart(id, performance.now());
+    this.ev.onStoryStep?.(id, { kind: "choose", story: st, part: 1 });
+    this.ev.onAudioStop(id);
+  }
   recordAttempt(a: unknown) { this.attempts.push(a); }
   /** One whole story reply: created, audio, every beat, end, stop. `upTo` plays only the first n beats (for interrupts). */
   story(id: string, st: LearnStory, part: 1 | 2 = 1, o: { upTo?: number; stop?: boolean } = {}) {
@@ -218,6 +227,70 @@ describe("local line while the last beat is still speaking", () => {
   });
 });
 
+describe("the chooser (full story or quick version) before any beat", () => {
+  it("shows the chooser, waits (no auto-advance, no model call), full plays the whole story", async () => {
+    const { session, s, p } = await load();
+    session.sendText("who was magellan");
+    p.choose("r1", STORY);
+    expect(s().learn).toMatchObject({ phase: "choose", part: 1, sober: false });
+    vi.advanceTimersByTime(120_000);
+    expect(s().learn!.phase).toBe("choose");
+    expect(p.played).toHaveLength(0);
+    expect(p.events).toHaveLength(0);
+    session.storyChoose("full");
+    expect(p.played).toHaveLength(1);
+    expect(p.played[0].story.beats).toHaveLength(3);
+    expect(p.played[0].story.pause).toBeDefined();
+    expect(s().learn).toBeNull();
+    session.storyChoose("full"); // a double tap is a no-op
+    expect(p.played).toHaveLength(1);
+  });
+  it("quick plays beat 1 only with no pause; the check stays only when beat 1 holds its answer", async () => {
+    const { session, p } = await load();
+    session.sendText("q");
+    const fits = parseLearnStory({ ...RAW, beats: [{ visual: "place_card", card: "Cebu", text: "They first landed near Cebu." }, RAW.beats[1]], check: { question: "Where?", options: ["Cebu", "Manila"], correctIndex: 0 } }, { part: 1, hasScene: false })!;
+    p.choose("r1", fits);
+    session.storyChoose("quick");
+    expect(p.played[0].story.beats).toHaveLength(1);
+    expect(p.played[0].story.pause).toBeUndefined();
+    expect(p.played[0].story.check?.options[p.played[0].story.check!.correctIndex]).toBe("Cebu");
+    session.sendText("q2");
+    p.choose("r2", STORY); // STORY's check answer (Cebu) is in beat 3 only
+    session.storyChoose("quick");
+    expect(p.played[1].story.beats).toHaveLength(1);
+    expect(p.played[1].story.check).toBeUndefined();
+  });
+  it("only works at the chooser, only when idle; a new question or Stop drops the chooser; a late choose step is ignored", async () => {
+    const { session, s, p } = await load();
+    session.storyChoose("full");
+    expect(p.played).toHaveLength(0);
+    session.sendText("q");
+    p.ev.onResponseCreated("r1"); p.ev.onAudioStart("r1", 0);
+    p.ev.onStoryStep!("r1", { kind: "choose", story: STORY, part: 1 });
+    session.storyChoose("full"); // still speaking
+    expect(p.played).toHaveLength(0);
+    p.ev.onAudioStop("r1");
+    session.interrupt();
+    session.sendText("q2");
+    expect(s().learn).toBeNull();
+    p.ev.onStoryStep!("r1", { kind: "choose", story: STORY, part: 1 });
+    expect(s().learn).toBeNull();
+  });
+  it("serious history: sober flag reaches the card state and the check feedback is calm", async () => {
+    const { session, s, p } = await load();
+    session.sendText("q");
+    const sober = parseLearnStory({ beats: [{ visual: "title_card", card: "Remembering", text: "The Holocaust was a time when millions of people were harmed." }, { visual: "date_card", card: "1945", text: "We remember it so it never happens again." }], check: { question: "Why do we remember it?", options: ["So it never happens again", "For fun"], correctIndex: 0 } }, { part: 1, hasScene: false })!;
+    p.choose("r1", sober);
+    expect(s().learn!.sober).toBe(true);
+    session.storyChoose("quick");
+    p.story("r2", { ...sober, beats: [sober.beats[0]], pause: undefined }, 1);
+    const right = sober.check!.correctIndex;
+    session.storyAnswer(right);
+    expect(s().learn!.result!.say).toBe("That's right.");
+    expect(p.local.at(-1)![0].actions).toBeUndefined();
+  });
+});
+
 describe("the check is graded by code and recorded as counts only", () => {
   const toCheck = async () => {
     const t = await load();
@@ -288,14 +361,19 @@ describe("ScriptedProvider plays a story through the normal speaking path", () =
       onStatus() {}, onUserSpeechStart() {}, onUserSpeechStop() {}, onUserTranscript() {}, onResponseCreated: () => order.push("created"),
       onAudioStart: () => order.push("start"), onAudioStop: () => order.push("stop"), onResponseFailed: () => order.push("failed"),
       onAssistantTranscript: (_i, d) => order.push(`say:${d.slice(0, 12)}`), onToolCall: (_i, _c, n) => order.push(`tool:${n}`),
-      onStoryStep: (_i, st) => order.push(st.kind === "beat" ? `beat${st.idx}` : "end"), onUsage() {}, onError() {},
+      onStoryStep: (_i, st) => order.push(st.kind === "beat" ? `beat${st.idx}` : st.kind), onUsage() {}, onError() {},
     };
     const brain: Brain = { kind: "model", respond: () => ({ segments: [{ say: "Magellan sailed here." }], story: STORY }) };
     const store2 = { startSession: async () => ({ version: 1, learnerId: "x", teacher: null, sessions: 1, attempts: [] }), recordAttempt: async () => {} } as never;
     const p = new ScriptedProvider(ev, { teacher: "leo", world: () => "classroom" }, brain, store2);
     p.sendText("who was magellan");
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(order).toEqual(["created", "start", "say:Magellan sai", "beat0", "say:Long ago, br", "beat1", "say:In 1521 a fl", "beat2", "say:They first l", "end", "stop"]);
+    // part 1: the answer, then the chooser; nothing else plays until the child chooses
+    expect(order).toEqual(["created", "start", "say:Magellan sai", "choose", "stop"]);
+    order.length = 0;
+    p.playStory(STORY, 1);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(order).toEqual(["created", "start", "beat0", "say:Long ago, br", "beat1", "say:In 1521 a fl", "beat2", "say:They first l", "end", "stop"]);
     // interrupt in the middle: no later beat and no end
     order.length = 0;
     p.sendText("again");

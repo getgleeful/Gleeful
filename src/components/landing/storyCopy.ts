@@ -19,3 +19,8 @@ export const tryNote = (left: number) => `Yes uses one try. You have ${left} lef
 /** Shown while the next part is on its way, beside a Not now button (so Escape is never the only way out). */
 export const WAITING_NOTE = "Getting the next part…";
 export const SOUND_NOTE = "No sound this time, so you can read along.";
+
+/** The chooser after a history answer (1 Dec 2026): no extra try is used, nothing starts by itself, Esc = quick. */
+export const CHOOSE_ASK = "How much would you like to hear?";
+export const CHOOSE_ASK_SOBER = "This is a serious part of history. How much would you like to hear?";
+export const CHOOSE_NOTE = "This does not use a try. Esc picks the quick version.";

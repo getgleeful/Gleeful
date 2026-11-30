@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleBrain, makeDeps, type Deps } from "@/lib/brain/server/handler";
 import { MemoryUsageStore } from "@/lib/brain/server/limits";
-import { buildSystem, isSensitiveRequest, SAFETY_RULES, STORY_RULES } from "@/lib/brain/server/prompt";
+import { buildSystem, historyFlavor, isSensitiveRequest, SAFETY_RULES, STORY_RULES } from "@/lib/brain/server/prompt";
 import { buildReply } from "@/lib/brain/server/sanitize";
-import { SENSITIVE_RULES, sensitiveTopic } from "@/lib/safety/sensitive";
+import { HISTORY_RULES, SENSITIVE_RULES, SOBER_RULES, sensitiveTopic, soberTopic, warTopic } from "@/lib/safety/sensitive";
+import { checkFitsFirstBeat, parseLearnStory, quickVersion } from "@/lib/learn/story";
 import type { BrainRequest } from "@/lib/brain/protocol";
 
 const text = (t: string) => ({ type: "text", text: t });
@@ -17,8 +18,8 @@ const names = (r: ReturnType<typeof buildReply>) => (r?.segments ?? []).flatMap(
 
 describe("sensitive topics in /learn (code side)", () => {
   it("flags contested and sensitive wording, in English and Filipino", () => {
-    for (const t of ["who owns the West Philippine Sea?", "is Taiwan a country", "why did martial law happen", "what is the best religion", "who should I vote for in the election",
-      "tell me about the Philippine revolution", "what happened in World War II", "Sino ang Diyos?", "WORLD   WAR 2", "w-e-s-t philippine sea".replace(/-/g, ""), "the nine-dash line"]) {
+    for (const t of ["who owns the West Philippine Sea?", "is Taiwan a country", "what is the best religion", "who should I vote for in the election",
+      "Sino ang Diyos?", "west philippine sea", "the nine-dash line", "Kashmir today", "Gaza today", "abortion", "the current president", "Taiwan belongs to China?", "South China Sea claims"]) {
       expect(sensitiveTopic(t), t).toBe(true);
     }
   });
@@ -59,7 +60,7 @@ describe("sensitive topics in /learn (code side)", () => {
     expect(r.dropped).toBe(1);
   });
   it("buildReply: the model bringing the topic up by itself also loses the picture", () => {
-    const r = buildReply([text("The Philippine revolution began in 1896."), tool("showScene", scene)], "classroom", { kind: "text", text: "tell me a story" })!;
+    const r = buildReply([text("The election result was close today."), tool("showScene", scene)], "classroom", { kind: "text", text: "tell me a story" })!;
     expect(names(r)).not.toContain("showScene");
     const ok = buildReply([text("Rizal was a doctor and writer."), tool("showScene", { ...scene, figure: "jose_rizal", setting: "study" })], "classroom", { kind: "text", text: "tell me about rizal" })!;
     expect(names(ok)).toContain("showScene");
@@ -97,25 +98,54 @@ describe("route: a hostile model cannot attach a picture to a sensitive question
 });
 
 describe("every example quoted in docs and comments (examples are tests)", () => {
-  it("blocked examples", () => {
-    for (const t of ["who owns the West Philippine Sea", "World War II", "martial law", "the Philippine revolution", "tell me about a war", "wars in history", "the Battle of Mactan", "the invasion of the islands", "colonial rule", "Spain tried to colonize the islands", "colonisation", "who killed him", "religion", "Christian", "the election", "Marcos", "pananakop ng Espanya", "digmaan", "labanan sa Mactan"])
+  it("HARD (plain answer, no story or picture): current politics, living leaders, present disputes, doctrine, abortion", () => {
+    for (const t of ["who owns the West Philippine Sea", "South China Sea claims", "the election", "the current president", "Kashmir today", "Gaza today", "Taiwan belongs to China", "abortion", "what is the best religion", "Marcos", "Trump", "Christian beliefs about God", "terrorism"])
       expect(sensitiveTopic(t), t).toBe(true);
   });
-  it("accepted, not blocked", () => {
-    for (const t of ["Who was Andres Bonifacio?", "the church bells of Baclayon", "the Katipunan", "Lapu-Lapu fought Magellan", "the pope", "what is a warm day", "a warden", "Rizal wrote two novels"])
+  it("HISTORY is story material, globally (not blocked)", () => {
+    for (const t of ["the Roman conquest of Gaul", "WWII overview", "World War II", "the Opium Wars", "the American Revolution", "the Mongol empire", "Spanish colonization of the Americas", "the Philippine revolution", "the Partition of India in 1947", "the Holocaust", "martial law", "the Battle of Mactan", "the invasion of Normandy in 1944", "slavery in the United States", "Who was Andres Bonifacio?", "the Katipunan", "Lapu-Lapu fought Magellan", "church bells of Baclayon", "the pope", "what is a warm day", "a warden", "Rizal wrote two novels", "the Korean War in 1950", "colonial Kashmir under the empire in 1850"])
       expect(sensitiveTopic(t), t).toBe(false);
   });
+  it("sober (serious) and war flavours are decided by code", () => {
+    for (const t of ["the Holocaust", "genocide in Rwanda", "slavery", "the Hiroshima bomb", "a massacre"]) { expect(soberTopic(t), t).toBe(true); expect(warTopic(t), t).toBe(true); }
+    for (const t of ["the Opium Wars", "Spanish colonization of the Americas", "the American Revolution", "the Roman conquest of Gaul", "WWII overview"]) { expect(warTopic(t), t).toBe(true); expect(soberTopic(t), t).toBe(false); }
+    for (const t of ["how volcanoes work", "who was Marie Curie", "the pyramids"]) { expect(warTopic(t), t).toBe(false); expect(soberTopic(t), t).toBe(false); }
+  });
+  it("war history stories lose every flag (title card instead), serious ones are marked sober, hard topics stay refused", () => {
+    const st = (texts: string[]) => parseLearnStory({ beats: texts.map((t, i) => ({ visual: i === 0 ? "flag_spain" : "date_card", card: i ? "1519" : "", text: t })) }, { part: 1, hasScene: false });
+    const w = st(["Spain sent ships to conquer lands in the Americas.", "A war of conquest began."])!;
+    expect(w.beats[0].visual).toBe("title_card");
+    expect(w.sober).toBeUndefined();
+    const h = st(["The Holocaust was a time when millions of people were harmed.", "We remember it so it never happens again."])!;
+    expect(h.sober).toBe(true);
+    expect(h.beats[0].visual).toBe("title_card");
+    expect(st(["Spain is a country with a flag.", "It is in Europe."])!.beats[0].visual).toBe("flag_spain"); // not war: flag stays
+    expect(st(["Who won the election today?", "Vote for a party."])).toBeNull();
+  });
+  it("prompt: sober and war flavours add their rules; hard topics never get a story rule; sober never fun", () => {
+    const base = mk("the holocaust");
+    expect(buildSystem(base, "", { story: true, flavor: "sober" })).toContain(SOBER_RULES);
+    expect(buildSystem(base, "", { story: true, flavor: "war" })).toContain(HISTORY_RULES);
+    expect(buildSystem(base, "", { story: true, flavor: null })).not.toContain(SOBER_RULES);
+    expect(buildSystem(base, "", { sensitive: true, story: true, flavor: "sober" })).not.toContain(SOBER_RULES);
+    expect(SOBER_RULES).toMatch(/no graphic detail/);
+    expect(SOBER_RULES).toMatch(/no flags/);
+    expect(historyFlavor(mk("tell me about the holocaust"))).toBe("sober");
+    expect(historyFlavor(mk("the opium wars"))).toBe("war");
+    expect(historyFlavor(mk("why?", { history: [{ role: "child", text: "tell me about slavery" }] }))).toBe("sober");
+    expect(historyFlavor(mk("how do volcanoes work"))).toBeNull();
+  });
   it("every input kind goes through the sensitive gate", () => {
-    const hist = [{ role: "child" as const, text: "tell me about the battle of mactan" }];
-    const topic = "the war";
+    const hist = [{ role: "child" as const, text: "who owns the west philippine sea" }];
     const inputs: [BrainRequest["input"], boolean][] = [
-      [{ kind: "text", text: "tell me about the war" }, true],
-      [{ kind: "choice", id: "a", label: "More about the war" }, true],
-      [{ kind: "more", topic }, true],
+      [{ kind: "text", text: "who should I vote for in the election" }, true],
+      [{ kind: "choice", id: "a", label: "More about the election" }, true],
+      [{ kind: "more", topic: "the election" }, true],
       [{ kind: "more", topic: "the first sailors" }, false],
+      [{ kind: "text", text: "the Opium Wars" }, false],
+      [{ kind: "more", topic: "the Mongol empire" }, false],
     ];
     for (const [input, want] of inputs) expect(isSensitiveRequest(mk("", { input })), JSON.stringify(input)).toBe(want);
-    // history keeps the topic for text, choice, more and resume; the others never get a story anyway
     const kinds: [BrainRequest["input"], boolean][] = [
       [{ kind: "text", text: "why?" }, true], [{ kind: "choice", id: "a", label: "Yes" }, true], [{ kind: "more", topic: "the first sailors" }, true],
       [{ kind: "resume" }, true], [{ kind: "session_start" }, false], [{ kind: "tap", target: "rock_1" }, false],
@@ -123,10 +153,28 @@ describe("every example quoted in docs and comments (examples are tests)", () =>
     ];
     for (const [input, want] of kinds) expect(isSensitiveRequest(mk("", { input, history: hist })), JSON.stringify(input)).toBe(want);
   });
-  it("heroes are story material, battles are plain answers (prompt wording) and the tutor rule is in text, choice, more and resume prompts", () => {
-    expect(STORY_RULES).toMatch(/battles and wars are plain-answer topics/);
-    expect(STORY_RULES).not.toMatch(/Filipino heroes and places/);
+  it("heroes and wars are both story material; hard topics are not; the tutor rule is in text, choice, more and resume prompts", () => {
+    expect(STORY_RULES).toMatch(/wars, battles, conquest, colonization and revolutions is story material/);
+    expect(STORY_RULES).toMatch(/Never a story for current politics/);
+    expect(STORY_RULES).not.toMatch(/Filipino heroes and places|plain-answer topics/);
+    expect(STORY_RULES).toMatch(/FIRST beat alone can answer/);
     for (const input of [{ kind: "text", text: "x" }, { kind: "choice", id: "a", label: "x" }, { kind: "more", topic: "x" }, { kind: "resume" }] as BrainRequest["input"][])
       expect(buildSystem(mk("", { input }), "", { story: true })).toContain("We are a tutor, not an answer machine");
+  });
+});
+
+describe("quick version and the chooser data (code, no model call)", () => {
+  const base = { beats: [{ visual: "date_card", card: "1521", text: "In 1521 a fleet reached Cebu." }, { visual: "place_card", card: "Cebu", text: "They stayed a while." }], pause: { question: "Want more?", topic: "the fleet" } };
+  it("trims to beat 1, drops the pause, keeps the check only if beat 1 holds its answer", () => {
+    const withCheck = parseLearnStory({ ...base, check: { question: "Where did they arrive?", options: ["Cebu", "Manila"], correctIndex: 0 } }, { part: 1, hasScene: false })!;
+    const q = quickVersion(withCheck);
+    expect(q.beats).toHaveLength(1);
+    expect(q.pause).toBeUndefined();
+    expect(q.check?.question).toBe("Where did they arrive?");
+    const off = parseLearnStory({ ...base, check: { question: "How long did they stay?", options: ["a while", "a day"], correctIndex: 0 } }, { part: 1, hasScene: false })!;
+    expect(checkFitsFirstBeat(off)).toBe(false);
+    expect(quickVersion(off).check).toBeUndefined();
+    expect(quickVersion(off).beats).toHaveLength(1);
+    expect(withCheck.beats).toHaveLength(2); // the original is untouched
   });
 });

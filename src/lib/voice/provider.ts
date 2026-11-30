@@ -20,6 +20,8 @@ export interface UsageDelta {
 /** Where a story is while it is told. `beat` fires as that beat's sentence starts; `end` once the last sentence has been spoken. */
 export type StoryStep =
   | { kind: "beat"; idx: number; count: number; beat: LearnBeat; part: 1 | 2; story: LearnStory }
+  /** Part 1 only: the answer was spoken; the child picks the full story or the quick version before any beat plays. */
+  | { kind: "choose"; story: LearnStory; part: 1 | 2 }
   | { kind: "end"; story: LearnStory; part: 1 | 2 };
 
 export interface VoiceEvents {
@@ -75,6 +77,8 @@ export interface VoiceProvider {
   submitToolResult(callId: string, output: string): void;
   /** Ask the teacher to open the conversation. */
   greet(): void;
+  /** Play the beats of a story the child chose (no brain call). Part 1 only; part 2 arrives with its beats. */
+  playStory?(story: LearnStory, part: 1 | 2): void;
   /** Say fixed lines that need no brain call (the story check's feedback): spoken like any reply, with the usual actions. */
   speakLocal?(segments: Segment[]): void;
   /** Keep one piece of learner evidence (counts and ids only). */

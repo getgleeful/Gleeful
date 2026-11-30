@@ -20,7 +20,7 @@ const THINK_MS = 250; // small, deliberate: scripted replies are instant
 /** A mid-flight remark is only worth saying while we are still flying, and only if it arrives promptly. */
 export const CRUISE_LATE_MS = 5000;
 
-interface Run { id: string; cancelled: boolean; timers: ReturnType<typeof setTimeout>[]; started: boolean; story?: { story: LearnStory; part: 1 | 2 } }
+interface Run { id: string; cancelled: boolean; timers: ReturnType<typeof setTimeout>[]; started: boolean; story?: { story: LearnStory; part: 1 | 2; played: boolean } }
 /** A spoken step. A story beat is an ordinary sentence plus a note for the screen. */
 type PlaySeg = Segment & { beat?: { idx: number; count: number } };
 
@@ -123,8 +123,9 @@ export class ScriptedProvider implements VoiceProvider {
         const part: 1 | 2 = input.kind === "more" ? 2 : 1;
         const steps: PlaySeg[] = [...reply.segments];
         if (reply.story) {
-          run.story = { story: reply.story, part };
-          reply.story.beats.forEach((b, idx) => steps.push({ say: b.text, beat: { idx, count: reply.story!.beats.length } }));
+          // Part 1: the answer is spoken, then the child chooses (full story or quick version). Part 2 plays straight away.
+          run.story = { story: reply.story, part, played: part === 2 };
+          if (part === 2) reply.story.beats.forEach((b, idx) => steps.push({ say: b.text, beat: { idx, count: reply.story!.beats.length } }));
         }
         run.timers.push(setTimeout(() => this.playSegments(run, steps, 0), wait));
       })
@@ -234,8 +235,18 @@ export class ScriptedProvider implements VoiceProvider {
     if (this.run !== run) return;
     this.run = undefined;
     this.speakingNow = false;
-    if (run.story) this.ev.onStoryStep?.(run.id, { kind: "end", story: run.story.story, part: run.story.part });
+    if (run.story) this.ev.onStoryStep?.(run.id, { kind: run.story.played ? "end" : "choose", story: run.story.story, part: run.story.part });
     this.ev.onAudioStop(run.id);
+  }
+
+  /** The beats of the version the child chose, with no brain call. Same path as any reply, so Stop and interrupts work on it. */
+  playStory(story: LearnStory, part: 1 | 2) {
+    this.cancel();
+    const id = `s_${++this.seq}`;
+    const run: Run = (this.run = { id, cancelled: false, timers: [], started: false, story: { story, part, played: true } });
+    this.ev.onResponseCreated(id);
+    const steps: PlaySeg[] = story.beats.map((b, idx) => ({ say: b.text, beat: { idx, count: story.beats.length } }));
+    run.timers.push(setTimeout(() => this.playSegments(run, steps, 0), 120));
   }
 
   /** Fixed lines with no brain call (the check's feedback). Same path as any reply, so Stop and interrupts work on it too. */

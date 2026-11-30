@@ -26,6 +26,8 @@ async function open(o = {}) {
     // The grown-up step: every run except o.grown === false starts as if a grown-up already said yes this session (voice tests below test voice).
     if (o.grown !== false) { try { sessionStorage.setItem("gleeful.grownup.v1", "yes"); } catch {} }
     window.__media = 0;
+    // The story chooser (full story or quick version) waits for a tap by design; every older story check wants the full story, so tap it for them unless a test says o.chooser === "manual".
+    if (o.chooser !== "manual") setInterval(() => document.querySelector('[data-testid="story-full"]')?.click(), 120);
     try { const m = navigator.mediaDevices; if (m?.getUserMedia) { const g = m.getUserMedia.bind(m); m.getUserMedia = (...a) => { window.__media++; return g(...a); }; } } catch {}
     if (o.nogl) { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; }
     if (o.speech === "fake" || o.speech === "fast") {
@@ -505,7 +507,7 @@ const leaveVia = async (page) => { await page.evaluate(() => { window.__marker =
     await page.click('[data-testid="story-yes"]');
     check("S1 story: Yes sends ONE more request flagged more:true, and uses a second try", await (async () => { await waitCap(page, "faraway empire"); return st.taste === 2 && st.tasteBodies[1].more === true && /2 of 3 used/.test(await text(page, '[data-testid="taste-count"]')); })());
     check("S1 story: the history sent with Yes carries the story told so far", st.tasteBodies[1].history.some((h) => h.role === "teacher" && /Spain's king wanted new lands/.test(h.text)));
-    check("S1 story: part 2 beat 1 shows another flag", (await vis(page)) === "flag_philippines");
+    check("S1 story: part 2 talks about an empire (colonization), so its flag is turned into a plain title card (no flag beside a conquest)", (await vis(page)) === "title_card");
     await shot(page, "5-part2-flag");
     check("S1 story: part 2 beat 2, then it ENDS with no second pause and the tutor's ideas come back", await (async () => { await waitCap(page, "many, many years"); await page.waitForSelector('[data-testid="taste-choices"]', { timeout: 15000 }); return !(await page.$('[data-testid="story-pause"]')) && (await chipsOf(page, '[data-testid="taste-choices"]')).length === 2; })());
     await shot(page, "6-end");
@@ -692,6 +694,27 @@ const leaveVia = async (page) => { await page.evaluate(() => { window.__marker =
     check("S10 no WebGL: a flat picture of the flag is in the card, labelled; no console errors", !!(await page.$('[data-testid="story-flat"]')) && /simplified pretend flag/.test(await text(page, '[data-testid="story-visual-label"]')) && real(errors).length === 0, real(errors).slice(0, 2).join("|"));
     await shot(page, "9-noGL");
     await page.close();
+  }
+  { // S12. The chooser (1 Dec 2026): after the short answer, "Full story" or "Quick version"; waits; no extra try; Escape = quick.
+    const { page, errors, st } = await open({ grown: false, path: P(0.9), taste: stub, chooser: "manual" });
+    await pick(page);
+    await ask(page, "Who conquered the Philippines?");
+    check("S12 chooser appears after the short answer, with no picture yet and no beat", (await waitId(page, "story-choose")) && (await vis(page)) === null && !(await page.$('[data-testid="story-caption"]')));
+    await shot(page, "12-chooser");
+    const b = await page.evaluate(() => { const f = document.querySelector('[data-testid="story-full"]').getBoundingClientRect(), q = document.querySelector('[data-testid="story-quick"]').getBoundingClientRect(); return { fh: f.height, qh: q.height, ft: document.querySelector('[data-testid="story-full"]').textContent, qt: document.querySelector('[data-testid="story-quick"]').textContent }; });
+    check("S12 two buttons 44px+: Full story (primary) and Quick version", b.fh >= 44 && b.qh >= 44 && /Full story/.test(b.ft) && /Quick version/.test(b.qt), JSON.stringify(b));
+    check("S12 the chooser says it does not use a try, and the count is still 1 of 3", /does not use a try/.test(await text(page, '[data-testid="story-choose-note"]')) && /1 of 3 used/.test(await text(page, '[data-testid="taste-count"]')));
+    await sleep(10000);
+    check("S12 it waits: nothing advanced by itself, still one request", !!(await page.$('[data-testid="story-choose"]')) && (await vis(page)) === null && st.taste === 1);
+    await page.keyboard.press("Escape");
+    check("S12 Escape = quick: beat 1 only (flag), one dot, then it ends with NO pause and the ideas come back", await (async () => { await waitCap(page, "new lands"); const dots = await page.$$eval('[data-testid="story-dots"] > span', (x) => x.length); await page.waitForSelector('[data-testid="taste-choices"]', { timeout: 20000 }); return dots === 1 && !(await page.$('[data-testid="story-pause"]')) && st.taste === 1 && /1 of 3 used/.test(await text(page, '[data-testid="taste-count"]')); })());
+    check("S12 quick: no console errors", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await page.close();
+    const f = await open({ grown: false, path: P(0.9), taste: stub, chooser: "manual" });
+    await pick(f.page); await ask(f.page, "Who conquered the Philippines?"); await waitId(f.page, "story-choose");
+    await f.page.click('[data-testid="story-full"]');
+    check("S12 full: all beats and the pause, same as before", (await waitId(f.page, "story-pause", 40000)) && f.st.taste === 1 && real(f.errors).length === 0);
+    await f.page.close();
   }
   { // S11. Leave the page mid-story (client navigation): sound and timers stop, nothing throws.
     const { page, errors } = await open({ grown: true, speech: "fast", path: P(0.5), taste: stub });

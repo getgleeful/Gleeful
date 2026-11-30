@@ -12,6 +12,8 @@ export const TASTE_MODEL = MODELS.default;
 export const TASTE_LIMITS = {
   /** Token ceiling for thinking + reply together. The visible reply is still capped by maxReplyChars. */
   maxOutputTokens: 600,
+  /** Founder-approved 1 Dec 2026: ONLY a story-eligible turn (a history, people or places question that is not the last try, or a tapped Yes) may use this higher ceiling. Everything else stays at maxOutputTokens. */
+  storyMaxOutputTokens: 800,
   /** Longest reply we will pass on, in characters (after cleaning). */
   maxReplyChars: 280,
   maxBodyBytes: 2 * 1024,

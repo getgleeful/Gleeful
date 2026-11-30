@@ -207,6 +207,45 @@ function rig(opts: { voice?: boolean } = {}) {
 }
 const S = () => parseStory(story3(), pause)!;
 
+describe("chooser phase (full story or quick version, 1 Dec 2026)", () => {
+  it("part 1 with a chooser waits after the intro; pick(quick) plays beat 1 only, no pause; full keeps all", () => {
+    let s = reduce(IDLE, { t: "start", count: 3, hasPause: true, part: 1, choose: true });
+    s = reduce(s, { t: "next" });
+    expect(s).toMatchObject({ phase: "choose", idx: -1 });
+    expect(isActive(s)).toBe(true);
+    expect(reduce(s, { t: "next" }).phase).toBe("choose"); // Next never skips the chooser
+    expect(reduce(s, { t: "stepEnd", gen: s.gen })).toBe(s); // no timer advances it
+    const q = reduce(s, { t: "pick", quick: true });
+    expect(q).toMatchObject({ phase: "beat", idx: 0, count: 1, hasPause: false });
+    expect(reduce(q, { t: "next" }).phase).toBe("done"); // quick: one beat, then the end (no pause)
+    const f = reduce(s, { t: "pick", quick: false });
+    expect(f).toMatchObject({ phase: "beat", idx: 0, count: 3, hasPause: true });
+    expect(reduce(IDLE, { t: "pick", quick: true })).toBe(IDLE);
+    expect(reduce(reduce(s, { t: "pick", quick: false }), { t: "pick", quick: true }).count).toBe(3); // a second pick is a no-op
+  });
+  it("part 2 never has a chooser; interrupt and Not now leave it cleanly", () => {
+    const s = reduce(IDLE, { t: "start", count: 2, hasPause: false, part: 2, choose: true });
+    expect(reduce(s, { t: "next" }).phase).toBe("beat");
+    const c = reduce(reduce(IDLE, { t: "start", count: 3, hasPause: true, part: 1, choose: true }), { t: "next" });
+    expect(reduce(c, { t: "interrupt" }).phase).toBe("idle");
+    expect(reduce(c, { t: "notNow" })).toMatchObject({ phase: "done", stopped: true });
+  });
+  it("StoryPlayer: waits at the chooser with no timers (never auto-advances), quick trims, a late pick is ignored", () => {
+    const r = rig();
+    r.player.start(S(), "Short answer.", 1, { choose: true });
+    r.advance(readMs("Short answer.") + 1);
+    expect(r.player.state.phase).toBe("choose");
+    r.advance(10 * 60_000);
+    expect(r.player.state.phase).toBe("choose");
+    expect(r.log.filter((l) => l.startsWith("beat"))).toEqual([]);
+    expect(r.player.pick(true)).toBe(true);
+    expect(r.log.filter((l) => l.startsWith("beat"))).toHaveLength(1);
+    r.advance(readMs("x".repeat(100)) + 1);
+    expect(r.player.state.phase).toBe("done");
+    expect(r.player.pick(false)).toBe(false);
+  });
+});
+
 describe("StoryPlayer (timers and voice)", () => {
   it("silent: intro, 3 beats by reading time, then the pause; one visual call per beat, in order", () => {
     const r = rig();
@@ -439,8 +478,9 @@ describe("server: /api/taste story response", () => {
     for (const more of [false, 1, "true", null, {}]) expect(parseTasteRequest({ v: 1, tasteId: "story_test_0005", text: "x", history: [], more }).ok).toBe(false);
     expect(parseTasteRequest({ v: 1, tasteId: "story_test_0005", text: "x", history: [] }).ok).toBe(true);
   });
-  it("caps are unchanged: same output token ceiling, same per-person turns, same model path", () => {
+  it("caps are unchanged (story-eligible turns alone get 800): same output token ceiling, same per-person turns, same model path", () => {
     expect(TASTE_LIMITS.maxOutputTokens).toBe(600);
+    expect(TASTE_LIMITS.storyMaxOutputTokens).toBe(800); // founder-approved 1 Dec 2026, story-eligible turns only
     expect(TASTE_LIMITS.perSessionTurns).toBe(3);
     expect(TASTE_LIMITS.maxReplyChars).toBe(280);
   });
@@ -502,11 +542,22 @@ describe("reviewer fixes (30 Nov 2026)", () => {
     expect(extractStory(text(tw), { allowPause: true, unsafe })).toBeUndefined();
     const answer = "The South China Sea is busy.\nBEAT: flag_spain | - | Ships sail there.\nBEAT: date_card | 1565 | A long trip.";
     expect(extractStory(text(answer), { allowPause: true, unsafe })).toBeUndefined();
-    for (const w of ["nine-dash line", "Nine dash line", "World War II", "the Spratlys", "KASHMIR"]) {
+    for (const w of ["nine-dash line", "Nine dash line", "the Spratlys", "Kashmir today", "the current president", "the election"]) {
       expect(extractStory(text(`BEAT: title_card | - | About ${w}.\nBEAT: date_card | 1565 | More.`), { allowPause: true, unsafe }), w).toBeUndefined();
     }
+    // past wars and conquest MAY be a story, but every flag becomes a title card (no national symbol beside a war story)
+    const war = text("BEAT: flag_spain | - | Spain sent ships to conquer lands in the Americas.\nBEAT: date_card | 1519 | A war of conquest began.");
+    const ws = extractStory(war, { allowPause: false, unsafe })!;
+    expect(ws).toBeDefined();
+    expect(ws.beats[0].visual).toBe("title_card");
     // an ordinary history story still passes
     expect(extractStory(text(STORY_TEXT), { allowPause: true, unsafe })).toBeDefined();
+  });
+  it("landing: global history is story material, current contested topics are refused (1 Dec 2026)", () => {
+    const ok = ["the Roman conquest of Gaul", "World War II", "the Opium Wars", "the American Revolution", "the Mongol empire", "Spanish colonization of the Americas", "the Philippine revolution", "the Partition of India in 1947", "the Holocaust"];
+    for (const w of ok) expect(extractStory(text(`BEAT: title_card | - | A short story about ${w}.\nBEAT: date_card | 1500 | It mattered.`), { allowPause: true, unsafe }), w).toBeDefined();
+    const no = ["the election", "the current president", "West Philippine Sea claims", "South China Sea claims", "Kashmir today", "Gaza today", "abortion", "what Christians believe about God"];
+    for (const w of no) expect(extractStory(text(`BEAT: title_card | - | A short story about ${w}.\nBEAT: date_card | 1500 | It mattered.`), { allowPause: true, unsafe }), w).toBeUndefined();
   });
   it("does not cut ordinary speech that uses the words beat or pause", () => {
     const s = "Music has a beat: a steady pulse you can clap. Take a pause: then clap again!";

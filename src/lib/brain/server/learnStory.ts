@@ -18,8 +18,8 @@ export const STORY_TOOL_NAME = "tellStory";
 export const STORY_TOOL = {
   name: STORY_TOOL_NAME,
   description:
-    "Tell a short story with pictures for a question about a person, event, place or animal. Call it ONCE, after your one short spoken sentence. 2 or 3 beats, each 1 or 2 short sentences. " +
-    "Use it only for history, geography and nature stories, never for skills (maths, grammar, graphs) and never for wars, disputed lands or seas, religion or politics.",
+    "Tell a short story with pictures for a question about a person, event, place or animal. This is the DEFAULT, expected path for any history, people, places or events question (for example \"Who was the last pharaoh of Egypt?\": one spoken sentence, then call this with title_card Cleopatra VII, place_card Alexandria, date_card 48 BC, a pause and a check). Call it ONCE, after your one short spoken sentence. 2 or 3 beats, each 1 or 2 short sentences. " +
+    "Use it only for history, geography and nature stories in any country (past wars and conquest are fine, told neutrally), never for skills (maths, grammar, graphs) and never for current politics, living leaders, present-day land or sea disputes, religious doctrine or anything graphic.",
   input_schema: {
     type: "object",
     properties: {
@@ -44,7 +44,7 @@ export const STORY_TOOL = {
         required: ["question", "topic"],
       },
       check: {
-        type: "object", description: "ONE question that can be answered from your own beats.",
+        type: "object", description: "ONE question that the FIRST beat alone can answer (the quick version plays only beat 1 and this check).",
         properties: {
           question: { type: "string", maxLength: STORY_LIMITS.questionMax },
           options: { type: "array", minItems: LEARN_STORY.minOptions, maxItems: LEARN_STORY.maxOptions, items: { type: "string", maxLength: LEARN_STORY.optionMax } },
@@ -67,19 +67,19 @@ function clean(v: unknown, max: number): string | null {
 }
 
 /** The story the model asked for, validated and cleaned, or undefined. `hasScene`: this reply also kept a pretend picture. */
-export function extractLearnStory(blocks: unknown, o: { part: 1 | 2; hasScene: boolean }): { story?: LearnStory; refused: boolean } {
+export function extractLearnStory(blocks: unknown, o: { part: 1 | 2; hasScene: boolean; question?: string }): { story?: LearnStory; refused: boolean; why?: string; called?: boolean } {
   if (!Array.isArray(blocks)) return { refused: false };
   const call = blocks.slice(0, 24).find((b) => b && typeof b === "object" && (b as { type?: unknown }).type === "tool_use" && (b as { name?: unknown }).name === STORY_TOOL_NAME) as { input?: unknown } | undefined;
-  if (!call) return { refused: false };
+  if (!call) return { refused: false, called: false };
   const inp = call.input;
-  if (!inp || typeof inp !== "object" || Array.isArray(inp)) return { refused: true };
+  if (!inp || typeof inp !== "object" || Array.isArray(inp)) return { refused: true, called: true, why: "input_shape" };
   const r = inp as Record<string, unknown>;
-  if (!Array.isArray(r.beats) || r.beats.length > LEARN_STORY.maxBeats) return { refused: true };
+  if (!Array.isArray(r.beats) || r.beats.length > LEARN_STORY.maxBeats) return { refused: true, called: true, why: "beat_count" };
   const beats: unknown[] = [];
   for (const b of r.beats) {
     const o2 = b && typeof b === "object" ? (b as Record<string, unknown>) : null;
     const text = o2 ? clean(o2.text, STORY_LIMITS.textMax) : null;
-    if (!o2 || !text) return { refused: true }; // one bad beat spoils the story, not the answer
+    if (!o2 || !text) return { refused: true, called: true, why: "beat_text" }; // one bad beat spoils the story, not the answer
     const card = o2.card === undefined || o2.card === "" || o2.card === "-" ? undefined : (clean(o2.card, STORY_LIMITS.cardMax) ?? undefined);
     beats.push({ visual: typeof o2.visual === "string" ? o2.visual : "", text, ...(card ? { card } : {}) });
   }
@@ -98,7 +98,7 @@ export function extractLearnStory(blocks: unknown, o: { part: 1 | 2; hasScene: b
       : undefined,
   };
   const story = parseLearnStory(raw, o);
-  if (!story) return { refused: true };
+  if (!story) return { refused: true, called: true, why: "validator" };
   if (story.check) story.check = shuffleCheck(story.check);
-  return { story, refused: false };
+  return { story, refused: false, called: true };
 }

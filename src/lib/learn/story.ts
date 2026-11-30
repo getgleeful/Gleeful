@@ -14,7 +14,8 @@
 import { plainOk, topicOk } from "@/lib/taste/boardText";
 import { beatTextOk, cardOk, questionOk, STORY_LIMITS } from "@/lib/story/validate";
 import { safeVisualId, visualById } from "@/lib/story/visuals";
-import { sensitiveTopic } from "@/lib/safety/sensitive";
+import { sensitiveBeatText, soberTopic, stripFlags, warTopic } from "@/lib/safety/sensitive";
+import { TITLE_CARD } from "@/lib/story/visuals";
 
 /** The one non-table visual: the pretend picture (showScene) that the same reply put on screen. */
 export const SCENE_VISUAL = "scene";
@@ -28,13 +29,19 @@ export const LEARN_STORY = {
   hintMax: 140,
   /** The question wording for Yes at the pause (a fixed button label, never model text). */
   yesLabel: "Yes, tell me more",
+  fullLabel: "Full story",
+  quickLabel: "Quick version",
   notNowLabel: "Not now",
 } as const;
 
 export interface LearnBeat { text: string; visual: string; card?: string }
 export interface LearnPause { question: string; topic: string }
 export interface LearnCheck { question: string; options: string[]; correctIndex: number; hint?: string }
-export interface LearnStory { beats: LearnBeat[]; pause?: LearnPause; check?: LearnCheck }
+export interface LearnStory {
+  beats: LearnBeat[]; pause?: LearnPause; check?: LearnCheck;
+  /** Set by CODE from the words (Holocaust, genocide, slavery ...), never by the model: serious tone, no cheer or pulse in the UI. */
+  sober?: boolean;
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const optionOk = (v: unknown): v is string => plainOk(v, LEARN_STORY.optionMax) && !(v as string).includes("|");
@@ -57,7 +64,7 @@ export function parseCheck(v: unknown): LearnCheck | null {
  * A valid story or null. `hasScene`: the same reply really showed a pretend picture, so a beat may point at it (else
  * that beat becomes a title card). `part` 2 never has a pause (the story ends kindly).
  */
-export function parseLearnStory(raw: unknown, o: { part: 1 | 2; hasScene: boolean }): LearnStory | null {
+export function parseLearnStory(raw: unknown, o: { part: 1 | 2; hasScene: boolean; question?: string }): LearnStory | null {
   if (!isObj(raw) || !Array.isArray(raw.beats)) return null;
   if (raw.beats.length < LEARN_STORY.minBeats || raw.beats.length > LEARN_STORY.maxBeats) return null;
   const beats: LearnBeat[] = [];
@@ -76,7 +83,11 @@ export function parseLearnStory(raw: unknown, o: { part: 1 | 2; hasScene: boolea
   if (o.part === 1 && isObj(raw.pause) && questionOk(raw.pause.question) && topicOk(raw.pause.topic)) story.pause = { question: raw.pause.question, topic: raw.pause.topic };
   const check = parseCheck(raw.check);
   if (check) story.check = check;
-  if (sensitiveTopic(storyText(story))) return null; // war, disputed place, religion, politics: plain answer only
+  const all = storyText(story);
+  if (sensitiveBeatText(all)) return null; // narrow list on beats (current politics, living leaders, present-day disputes, doctrine claims, graphic); the question and the spoken answer got the strict list on the server
+  // War, conquest, colonization and serious history are story material, but no national symbol sits beside them ("who was right").
+  if (stripFlags(o.question, all)) for (const b of story.beats) if (visualById(b.visual)?.kind === "flag") b.visual = TITLE_CARD;
+  if (soberTopic(all)) story.sober = true;
   return story;
 }
 
@@ -106,12 +117,12 @@ const RIGHT = ["Yes! You were listening well.", "That's right! Nice thinking.", 
  * Code grades the check. `picked` is the child's tap (an index); anything else returns null. The feedback is fixed wording
  * around the validated hint and option: a kind nudge, then the right answer (never a "wrong!").
  */
-export function gradeCheck(c: LearnCheck, picked: unknown): CheckResult | null {
+export function gradeCheck(c: LearnCheck, picked: unknown, o: { sober?: boolean } = {}): CheckResult | null {
   if (typeof picked !== "number" || !Number.isInteger(picked) || picked < 0 || picked >= c.options.length) return null;
   const answer = c.options[c.correctIndex];
   const correct = picked === c.correctIndex;
   const say = correct
-    ? RIGHT[(picked + c.question.length) % RIGHT.length]
+    ? o.sober ? "That's right." : RIGHT[(picked + c.question.length) % RIGHT.length]
     : `Not quite. ${c.hint ? c.hint.replace(/[.!?]*$/, ".") : "Think back to the story."} The answer is ${answer}.`;
   return { correct, picked, correctIndex: c.correctIndex, answer, say, show: say };
 }
@@ -120,3 +131,25 @@ export function gradeCheck(c: LearnCheck, picked: unknown): CheckResult | null {
 export const CHECK_SKILL = "story.recall";
 export const CHECK_QUESTION_ID = "story_check";
 export const checkAnswerId = (i: number) => `opt_${Math.max(0, Math.min(9, Math.floor(i)))}`;
+
+const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** The check is usable after the quick version only if its right answer is actually said in beat 1 (lexical guard; code-held). */
+export function checkFitsFirstBeat(s: LearnStory): boolean {
+  const c = s.check, b = s.beats[0];
+  if (!c || !b) return false;
+  const hay = ` ${norm(`${b.text} ${b.card ?? ""}`)} `;
+  const has = (o: string) => { const n = norm(o); return n.length >= 4 && hay.includes(` ${n} `); }; // whole words, at least 4 characters
+  if (!has(c.options[c.correctIndex] ?? "")) return false;
+  // If a WRONG option is also said in beat 1 the beat does not settle the question: do not offer the check after the quick version.
+  return !c.options.some((o, i) => i !== c.correctIndex && has(o));
+}
+/**
+ * The quick version: beat 1 only, no pause, plus the check when beat 1 really contains its answer (else just the beat).
+ * No second model call: it is the same validated story, trimmed in code, on the server's reply already in hand.
+ */
+export function quickVersion(s: LearnStory): LearnStory {
+  const q: LearnStory = { beats: [s.beats[0]] };
+  if (s.check && checkFitsFirstBeat(s)) q.check = s.check;
+  if (s.sober) q.sober = true;
+  return q;
+}

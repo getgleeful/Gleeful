@@ -7,7 +7,7 @@ import type { TeacherId } from "@/lib/teacher/rig";
 import type { WorldId } from "@/lib/worlds/registry";
 import type { WidgetSpec } from "@/lib/widgets/spec";
 import type { StoryFrame } from "@/lib/scene/frame";
-import type { CheckResult, LearnBeat, LearnCheck, LearnPause } from "@/lib/learn/story";
+import type { CheckResult, LearnBeat, LearnCheck, LearnPause, LearnStory } from "@/lib/learn/story";
 
 export interface TranscriptLine { id: number; role: "child" | "teacher"; text: string; turnId: number }
 export interface Directive { id: number; turnId: number; command: SceneCommand }
@@ -22,7 +22,11 @@ export interface Transit { from: WorldId; to: WorldId; t0: number; style: "space
  */
 export interface LearnUi {
   key: number;
-  phase: "beat" | "pause" | "waiting" | "check";
+  phase: "choose" | "beat" | "pause" | "waiting" | "check";
+  /** Phase "choose": the whole validated story, played in full or trimmed to the quick version when the child picks. */
+  full: LearnStory | null;
+  /** Serious history (set by code): sober wording, no pulse, no cheer. */
+  sober: boolean;
   part: 1 | 2;
   idx: number;
   count: number;
