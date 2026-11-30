@@ -17,9 +17,10 @@ import { askTaste } from "@/lib/taste/client";
 import { openerLine, paywallCopy, STARTERS, tapChips } from "./tasteCopy";
 import { parseStory, cardCaption, type Story } from "@/lib/story/validate";
 import { visualById } from "@/lib/story/visuals";
-import { IDLE, isActive, setTimeScale, StoryPlayer, type PlayState } from "@/lib/story/sequencer";
-import { MORE_ASK, moreFailCopy, SOUND_NOTE, STORY_CLOSER, tryNote, type MoreFail } from "./storyCopy";
+import { IDLE, isActive, setTimeScale, StoryPlayer, timeScale, type PlayState } from "@/lib/story/sequencer";
+import { MORE_ASK, moreFailCopy, SOUND_NOTE, STORY_CLOSER, tryNote, WAITING_NOTE, type MoreFail } from "./storyCopy";
 import StoryFlat from "./StoryFlat";
+import { storyDigest } from "./storyHistory";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -43,7 +44,10 @@ function hasWebgl() {
  */
 /** What the next request sends as history: a story's teacher line carries its beats too (capped by the server). */
 const historyOf = (lines: Line[]) => lines.slice(-4).map((l) => ({ role: l.role, text: (l.hist ?? l.text).slice(0, 280) }));
-const digest = (reply: string, st: Story) => [reply, ...st.beats.map((b) => b.text)].join(" ");
+/** Every beat fits inside the server's per-line cap (storyHistory.ts), so part 2 knows what was already told. */
+const digest = (reply: string, st: Story) => storyDigest(reply, st.beats.map((b) => b.text));
+/** A "Yes" that has not been answered after this long gets the calm "taking too long" note and Yes / Not now again (scaled down only in test builds). */
+const MORE_TIMEOUT_MS = 20_000;
 /** The fixed motions of a story beat, by beat number: point at the board where the picture hangs, open hands, point again. Validated again by tasteMotion. */
 const BEAT_MOTION = [{ pointAt: "board" }, { gesture: "open_hands" }, { pointAt: "board" }] as const;
 
@@ -104,9 +108,12 @@ export default function ClassroomHero() {
   const [soundNote, setSoundNote] = useState(false);
   const teacherRef = useRef<Teacher | null>(null);
   const api = useRef<{ speak: (t: string, done: (spoke: boolean) => void) => { stop(): void } | null; beat: (i: number, part: 1 | 2) => void; intro: (part: 1 | 2) => void; state: (s: PlayState) => void }>({ speak: () => null, beat: () => {}, intro: () => {}, state: () => {} });
-  const sayRef = useRef<HTMLDivElement>(null);
   /** The tutor stepped aside (to the desk) so the picture on the board is not hidden; walk back when the story ends. */
   const stepped = useRef(false);
+  /** When the story last sent the tutor back to the middle. A new turn (a question, Stop, the mic) clears every queued motion, so for a few seconds after that the walk back is sent again in the new turn (a no-op if already there). */
+  const homeAt = useRef(0);
+  /** Phones and narrow windows: the story picture is a framed panel in the page (the 3D board is small there). */
+  const [narrow, setNarrow] = useState(false);
   const endStoryRef = useRef<() => void>(() => {});
   const sv = useSession((s) => s.storyVisual);
 
@@ -126,6 +133,9 @@ export default function ClassroomHero() {
       if (q) setTimeScale(Number(q[1]));
     }
     setWebgl(hasWebgl());
+    const mq = window.matchMedia?.("(max-width: 899px)");
+    const onMq = () => setNarrow(!!mq?.matches);
+    onMq(); mq?.addEventListener?.("change", onMq);
     setMic(recognitionAvailable() ? "ok" : "none");
     const earlier = readGate(); // this browser session only; a hostile or missing value is "closed"
     gateRef.current = earlier; setGate(earlier);
@@ -149,6 +159,7 @@ export default function ClassroomHero() {
     window.addEventListener("keydown", esc);
     return () => {
       window.removeEventListener("keydown", esc);
+      mq?.removeEventListener?.("change", onMq);
       alive.current = false;
       player.current?.interrupt(); player.current = null;
       window.removeEventListener("pagehide", leave);
@@ -213,13 +224,20 @@ export default function ClassroomHero() {
     timer.current = setTimeout(showPaywall, ms);
   }
 
+  /** Call right AFTER anything that starts a new turn (tasteAsked, tasteStop): the new turn dropped every queued or running
+   *  motion, so a story's walk to the desk, or the walk back to the middle just after a story, is sent again in the new turn. */
+  function keepPlace() {
+    if (stepped.current && player.current?.active) session.tasteMotion({ spot: "desk_side" });
+    else if (Date.now() - homeAt.current < 6000) session.tasteMotion({ spot: "center" });
+  }
+
   /** Silence the tutor (Stop button, mute, a new question, the mic). */
   function hush(interrupt: boolean) {
     const was = voice.current;
     voice.current = null;
     was?.stop();
     setSpeaking(false); setRecorded(false);
-    if (interrupt) session.tasteStop();
+    if (interrupt) { session.tasteStop(); keepPlace(); }
     if (was && player.current?.active) player.current.voiceStopped(); // a story goes on by reading time, silently
     else if (was) paywallSoon(1500); // Stop pressed on the last answer: the visitor has heard enough
   }
@@ -277,6 +295,7 @@ export default function ClassroomHero() {
     setMicNote(null); setTrouble(false);
     setListening(true);
     session.tasteListening(true);
+    keepPlace();
     listen.current = listenOnce({
       onStart: () => {},
       onInterim: (t) => setText(t.slice(0, TASTE_MAX_INPUT)),
@@ -304,6 +323,7 @@ export default function ClassroomHero() {
     if (listen.current) { listen.current(); listen.current = null; setListening(false); session.tasteListening(false); }
     if (voiceAllowed(gateRef.current) && elevenLandingAvailable()) primeAudio();
     session.tasteAsked(); // a new turn: the tutor nods and thinks; anything left from the last answer is dropped
+    keepPlace(); // a story was interrupted: the walk back to the middle was dropped with the old turn, so it is sent again here
     const body: TasteRequest = { v: 1, tasteId: id.current, text: q, teacher, history: historyOf(lines) };
     const ctl = (postCtl.current = new AbortController());
     try {
@@ -348,10 +368,15 @@ export default function ClassroomHero() {
     busyRef.current = true;
     setBusy(true); setMoreFail(null); setTrouble(false); setBusyNote(false); hush(false);
     session.tasteAsked();
+    keepPlace();
     const body: TasteRequest = { v: 1, tasteId: id.current, text: MORE_ASK, teacher, history: historyOf(lines), more: true };
     const ctl = (postCtl.current = new AbortController());
+    let slow = false;
+    const guard = setTimeout(() => { slow = true; ctl.abort(); }, MORE_TIMEOUT_MS * timeScale);
     try {
       const r = await askTaste(body, { signal: ctl.signal, alive: () => alive.current });
+      clearTimeout(guard);
+      if (slow && alive.current && player.current?.state.phase === "waiting") { session.tasteSpeaking(false); setMoreFail("slow"); player.current.failed(); return; } // taking too long: calm note, Yes / Not now again (the server may still count it)
       if (!alive.current || r.kind === "aborted") return;
       if (r.kind === "reply") {
         const { reply, left } = r.reply;
@@ -373,17 +398,20 @@ export default function ClassroomHero() {
         else { setMoreFail(r.kind === "busy" ? "busy" : r.kind === "rate_limited" ? "rate" : typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "trouble"); player.current?.failed(); }
       }
     } finally {
+      clearTimeout(guard);
       busyRef.current = false;
       if (postCtl.current === ctl) postCtl.current = null;
-      if (alive.current) { setBusy(false); setTimeout(() => { if (alive.current) sayRef.current?.focus({ preventScroll: true }); }, 60); }
+      if (alive.current) { setBusy(false); setTimeout(focusCard, 60); }
     }
   }
+  /** After the visitor's own Yes / Not now: focus goes to the card (a named group, NOT the live caption, so the caption is announced once, by the live region). */
+  function focusCard() { if (alive.current) cardRef.current?.focus({ preventScroll: true }); }
   /** "Not now", or Escape anywhere in the story: stop the sound and end it gracefully. The picture stays; the tutor's ideas come back. */
   function endStory() {
     if (!player.current?.active) return;
     postCtl.current?.abort(); // a pending "Yes" is dropped; a late answer is ignored
     player.current.notNow();
-    setTimeout(() => { if (alive.current) sayRef.current?.focus({ preventScroll: true }); }, 30);
+    setTimeout(focusCard, 30);
   }
 
   teacherRef.current = teacher;
@@ -407,7 +435,7 @@ export default function ClassroomHero() {
       setPlay(s);
       if (voice.current) { const was = voice.current; voice.current = null; was.stop(); setSpeaking(false); session.tasteSpeaking(false); } // the sequencer stopped a line: no stale "speaking"
       if (s.phase === "pause" && !s.failed) { const q = storyRef.current?.story.pause?.question; const t = teacherRef.current; if (q && t) say(q, t); }
-      if ((s.phase === "done" || s.phase === "idle") && stepped.current) { stepped.current = false; session.tasteMotion({ spot: "center" }); }
+      if ((s.phase === "done" || s.phase === "idle") && stepped.current) { stepped.current = false; homeAt.current = Date.now(); session.tasteMotion({ spot: "center" }); }
       if (s.phase === "done" || s.phase === "idle") paywallSoon(1500); // the story is over: now the last-try card may follow
     },
   };
@@ -437,6 +465,8 @@ export default function ClassroomHero() {
           {!name && <p className="lp-class-sub">A real AI tutor for kids. Pick one and ask away.</p>}
         </div>
 
+        {sv && (!webgl || narrow) && phase === "live" && teacher && <StoryFlat shown={sv} flat={!webgl} />}
+
         {phase === "unavailable" && (
           <div className="lp-card" data-testid="taste-unavailable">
             <p className="lp-tag">The live tutor is resting</p>
@@ -457,26 +487,35 @@ export default function ClassroomHero() {
         )}
 
         {phase === "live" && teacher && (!over || lines.length > 0) && (
-          <div className="lp-card" data-testid="taste-live" ref={cardRef}>
-            <div className={storyOn || play.phase === "done" ? "lp-say lp-say-story" : "lp-say"} aria-live="polite" aria-atomic="true" tabIndex={-1} ref={sayRef}>
+          <div className="lp-card" data-testid="taste-live" ref={cardRef} tabIndex={-1} role="group" aria-label={`Talking with ${name}`}>
+            <div className={storyOn || play.phase === "done" ? "lp-say lp-say-story" : "lp-say"} aria-live="polite" aria-atomic="true">
               {busy ? <p data-testid="taste-thinking" className="lp-wait">{name} is thinking…</p>
-                : caption && caption.text ? <p data-testid={caption.id}><b>{name}:</b> {caption.text}</p>
+                : caption && caption.text ? <p key={`${play.gen}-${caption.id}`} className="lp-cap-in" data-testid={caption.id}><b>{name}:</b> {caption.text}</p>
                 : last ? <p data-testid="taste-reply"><b>{name}:</b> {last.text}</p>
                 : <p className="lp-greet" data-testid="taste-opener">{openerLine(name ?? "your tutor")}</p>}
               {recorded && !busy && !last && <p className="lp-greet-note" data-testid="greeting-note">Recorded greeting, not live voice.</p>}
             </div>
-            {!webgl && sv && <StoryFlat visual={sv.visual} card={sv.card} />}
             {sv && vdef && (
               <div className="lp-visual-row">
                 <p className="lp-fine-print" data-testid="story-visual-label">{vdef.label}<span className="lp-sr"> Showing {vdef.name}.</span></p>
-                {cur && (play.phase === "beat" || play.phase === "pause") && <span className="lp-dots" aria-hidden data-testid="story-dots">{cur.story.beats.map((_, i) => <span key={i} className={i <= play.idx ? "lp-dot lp-dot-on" : "lp-dot"} />)}</span>}
+                {cur && (play.phase === "beat" || play.phase === "pause") && (
+                  <span className="lp-beats" aria-hidden data-testid="story-dots">
+                    {cur.story.beats.map((_, i) => <span key={i} className={i < play.idx || play.phase === "pause" ? "lp-beat lp-beat-done" : i === play.idx ? "lp-beat lp-beat-now" : "lp-beat"} />)}
+                  </span>
+                )}
               </div>
             )}
             {soundNote && storyOn && <p className="lp-fine-print" data-testid="story-sound-note">{SOUND_NOTE}</p>}
+            {play.phase === "waiting" && (
+              <div className="lp-pause lp-pause-wait" data-testid="story-waiting">
+                <p className="lp-fine-print">{WAITING_NOTE}</p>
+                <button type="button" className="lp-btn lp-btn-soft" onClick={endStory} data-testid="story-no-wait">Not now</button>
+              </div>
+            )}
             {play.phase === "pause" && !busy && (
               <div className="lp-pause" role="group" aria-label="Keep going with the story?" data-testid="story-pause">
                 <div className="lp-pause-btns">
-                  <button type="button" className="lp-btn lp-btn-main" onClick={() => void more()} data-testid="story-yes">Yes, tell me more</button>
+                  <button type="button" className="lp-btn lp-btn-main lp-yes" onClick={() => void more()} data-testid="story-yes">Yes, tell me more</button>
                   <button type="button" className="lp-btn lp-btn-soft" onClick={endStory} data-testid="story-no">Not now</button>
                 </div>
                 <p className="lp-fine-print" data-testid="story-try-note">{tryNote(Math.max(0, TASTE_MAX_TURNS - used))}</p>

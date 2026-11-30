@@ -481,7 +481,7 @@ const leaveVia = async (page) => { await page.evaluate(() => { window.__marker =
   const capText = (page) => page.$eval('[data-testid="story-caption"]', (e) => e.textContent).catch(() => null);
   const waitCap = (page, sub, ms = 12000) => page.waitForFunction((s) => document.querySelector('[data-testid="story-caption"]')?.textContent?.includes(s), { timeout: ms }, sub).then(() => true).catch(() => false);
   const rmTag = process.env.RM ? "rm-" : "";
-  const shot = (page, name) => page.screenshot({ path: `${OUT}story-${rmTag}${TAG}-${name}.png` });
+  const shot = async (page, name) => { await sleep(260); await page.screenshot({ path: `${OUT}story-${rmTag}${TAG}-${name}.png` }); }; // 260 ms: the caption and picture entrances (220 ms) have finished
 
   { // S1. The whole story, silent, slow enough to look at: answer, flag, date card, place card, pause, Yes, part 2, end.
     const { page, errors, st } = await open({ grown: false, path: P(0.9), taste: stub });
@@ -517,8 +517,8 @@ const leaveVia = async (page) => { await page.evaluate(() => { window.__marker =
     await pick(page); await ask(page, "Who conquered the Philippines?");
     await waitId(page, "story-pause", 20000);
     await page.click('[data-testid="story-no"]'); await sleep(400);
-    const f = await page.evaluate(() => ({ cls: document.activeElement?.className ?? "", cap: document.querySelector('[data-testid="story-closer"]')?.textContent ?? "" }));
-    check("S2 Not now: a kind closing line, no pause, ideas back, no second request, focus on the caption", /No problem/.test(f.cap) && !(await page.$('[data-testid="story-pause"]')) && (await chipsOf(page, '[data-testid="taste-choices"]')).length === 2 && st.taste === 1 && /lp-say/.test(f.cls), JSON.stringify(f));
+    const f = await page.evaluate(() => ({ id: document.activeElement?.dataset?.testid ?? "", live: document.activeElement?.getAttribute("aria-live") ?? null, cap: document.querySelector('[data-testid="story-closer"]')?.textContent ?? "" }));
+    check("S2 Not now: a kind closing line, no pause, ideas back, no second request, focus on the card (not the live caption, so it is announced once)", /No problem/.test(f.cap) && !(await page.$('[data-testid="story-pause"]')) && (await chipsOf(page, '[data-testid="taste-choices"]')).length === 2 && st.taste === 1 && f.id === "taste-live" && f.live === null, JSON.stringify(f));
     check("S2 Not now: the picture stays and the counter did not move (1 of 3)", (await vis(page)) === "place_card" && /1 of 3 used/.test(await text(page, '[data-testid="taste-count"]')));
     await page.close();
     const b = await open({ grown: false, path: P(0.9), taste: stub });
@@ -543,7 +543,7 @@ const leaveVia = async (page) => { await page.evaluate(() => { window.__marker =
     check("S3 keyboard: a focused Yes shows an outline", ring !== "none", ring);
     await page.keyboard.press("Enter");
     await waitCap(page, "faraway empire", 15000);
-    check("S3 keyboard: Enter on Yes continued the story (one more request), focus is on the caption, not lost", st.taste === 2 && /lp-say/.test(await page.evaluate(() => document.activeElement?.className ?? "")));
+    check("S3 keyboard: Enter on Yes continued the story (one more request), focus is on the card (a named group, not the live caption), not lost", st.taste === 2 && (await page.evaluate(() => document.activeElement?.dataset?.testid === "taste-live" && !document.activeElement.closest("[aria-live]"))));
     check("S3 keyboard: no console errors", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
     await page.close();
   }
@@ -554,6 +554,9 @@ const leaveVia = async (page) => { await page.evaluate(() => { window.__marker =
     await page.waitForFunction(() => document.querySelector('[data-testid="taste-reply"]')?.textContent?.includes("Answer 2"), { timeout: 10000 }).catch(() => {});
     await sleep(3500);
     check("S4 interrupt: the new answer is on screen, the old story did not come back, visual cleared, no pause", /Answer 2/.test((await text(page, '[data-testid="taste-reply"]')) ?? "") && !(await page.$('[data-testid="story-caption"], [data-testid="story-pause"]')) && (await vis(page)) === null);
+    // The tutor stepped to the desk for the story; the new question must not strand him there (the walk back used to be dropped with the old turn).
+    const pos = await page.evaluate(() => { const t = window.__teacher?.rig?.root; if (!t) return null; const v = t.getWorldPosition(new t.position.constructor()); return { x: v.x, z: v.z }; });
+    check("S4 interrupt: the tutor is back in the middle of the room (not left at the desk)", pos !== null && Math.abs(pos.x - -0.15) < 0.3 && Math.abs(pos.z - -0.7) < 0.3, JSON.stringify(pos));
     check("S4 interrupt: no console errors", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
     await page.close();
   }
@@ -569,6 +572,28 @@ const leaveVia = async (page) => { await page.evaluate(() => { window.__marker =
     check("S4b Escape while waiting for Yes: the story ends, the slow answer is NOT shown or played (no part 2 caption, no pause)", !(await page.$('[data-testid="story-caption"]')) && !(await page.$('[data-testid="story-pause"]')) && !/faraway empire/.test(await dump(page)));
     check("S4b Escape while waiting: the request is dropped at once and the box is usable again (the counter catches up with the server at the next answer)", !(await page.$eval("#class-q", (e) => e.disabled)) && !!(await page.$('[data-testid="story-closer"]')), await dump(page));
     check("S4b late reply: no console errors", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await page.close();
+  }
+  { // S4c. Yes is slow (no answer at all): while waiting there is a visible Not now; after the client timeout a calm note and Yes / Not now again.
+    const { page, errors } = await open({ grown: false, path: P(0.1), taste: stub });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 20000);
+    await page.evaluate(() => { const f = window.fetch; window.fetch = (u, i) => (i?.method === "POST" && /"more":true/.test(i.body || "") ? new Promise((_, rej) => { i.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError"))); }) : f(u, i)); });
+    await page.click('[data-testid="story-yes"]'); await sleep(300);
+    check("S4c waiting: a visible Not now is on screen (Escape is not the only way out)", !!(await page.$('[data-testid="story-no-wait"]')) && !!(await page.$('[data-testid="story-waiting"]')));
+    const failed = await waitId(page, "story-more-fail", 8000);
+    const msg = failed ? await text(page, '[data-testid="story-more-fail"]') : "";
+    check("S4c no answer: after the timeout a calm 'taking too long' note, Yes and Not now are back, nothing blames the visitor", failed && /taking too long/.test(msg) && /on us, not you/.test(msg) && !!(await page.$('[data-testid="story-yes"]')) && !!(await page.$('[data-testid="story-no"]')), msg);
+    await page.click('[data-testid="story-no"]'); await sleep(300);
+    check("S4c then Not now: ends gracefully, no console errors", !!(await page.$('[data-testid="story-closer"]')) && real(errors).length === 0, real(errors).slice(0, 2).join("|"));
+    await page.close();
+  }
+  { // S4d. Waiting, then the visible Not now: the story ends at once, the late answer is ignored.
+    const { page, errors } = await open({ grown: false, path: P(0.1), taste: stub });
+    await pick(page); await ask(page, "Who conquered the Philippines?"); await waitId(page, "story-pause", 20000);
+    await page.evaluate(() => { const f = window.fetch; window.fetch = (u, i) => (i?.method === "POST" && /"more":true/.test(i.body || "") ? new Promise((r) => setTimeout(() => r(f(u, i)), 4000)) : f(u, i)); });
+    await page.click('[data-testid="story-yes"]'); await waitId(page, "story-no-wait", 4000); await sleep(250); // the entrance (220 ms) must finish before a real tap
+    await page.click('[data-testid="story-no-wait"]'); await sleep(4500); // longer than the delay: the late part 2 arrives and must be ignored
+    check("S4d Not now while waiting: closing line, the late part 2 is never shown, the box is usable, focus on the card", !!(await page.$('[data-testid="story-closer"]')) && !/faraway empire/.test(await dump(page)) && !(await page.$eval("#class-q", (e) => e.disabled)) && (await page.evaluate(() => document.activeElement?.dataset?.testid)) === "taste-live" && real(errors).length === 0, await dump(page));
     await page.close();
   }
   { // S5. Rapid double Yes: one request.

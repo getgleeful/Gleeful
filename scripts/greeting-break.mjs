@@ -35,7 +35,7 @@ async function open({ grown = false, audio = "real" } = {}) {
     r.continue();
   });
   await page.goto(ORIGIN + "/?test=1", { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 30000 }).catch(() => {});
+  await page.waitForSelector('[data-testid="pick-leo"]', { timeout: 60000 }).catch(() => {}); // hydration can be slow on a loaded 2-core box
   await sleep(800); return { page, st };
 }
 const note = (page) => page.$('[data-testid="greeting-note"]').then((e) => !!e);
@@ -91,14 +91,24 @@ for (const who of ["leo", "mia"]) {
   check("interrupt: the recording does not resume or restart afterwards", (await page.evaluate(() => window.__aud.length)) === 1 && (await aud(page))[0].paused);
   await page.close(); }
 // 4. mute mid-play, then unmute
-{ const { page, st } = await open();
-  await page.click('[data-testid="pick-leo"]'); await waitNote(page);
-  await page.click('[data-testid="taste-mute"]'); await sleep(300);
+{ let page, st, hit = false;
+  // The control is only mounted while a recording plays (or after muting), and the clip is ~3 s. A puppeteer click is several CDP round trips,
+  // so on a loaded box the clip can end between "found" and "clicked" and the node is legitimately gone ('detached node'). Click atomically
+  // in the page, and retry on a fresh page if the clip had already ended (a script race, not a lost click: see greeting-break-note.md).
+  for (let tryN = 0; tryN < 4 && !hit; tryN++) {
+    ({ page, st } = await open());
+    await page.click('[data-testid="pick-leo"]'); await waitNote(page);
+    hit = await page.evaluate(() => { const b = document.querySelector('[data-testid="taste-mute"]'); if (!b || !document.querySelector('[data-testid="greeting-note"]')) return false; b.click(); return true; });
+    if (!hit) await page.close();
+  }
+  check("mute mid-play: the control was clickable while the recording played (within 4 fresh tries)", hit);
+  await sleep(300);
   const a = await aud(page);
   check("mute mid-play: the recording pauses, the label goes, the control stays pressed and says 'Voice is off', caption kept", a[0]?.paused && !(await note(page)) && (await page.$eval('[data-testid="taste-mute"]', (e) => e.getAttribute("aria-pressed"))) === "true" && /Voice is off/.test(await page.$eval('[data-testid="voice-off"]', (e) => e.textContent).catch(() => "")) && (await has(page, "taste-opener")), JSON.stringify(a));
   check("mute mid-play: no browser voice takes over (no double speech)", (await page.evaluate(() => window.__spoken.length)) === 0);
   await page.screenshot({ path: `${OUT}${TAG}-greeting-muted.png` });
-  await page.click('[data-testid="taste-mute"]'); await sleep(300);
+  await page.waitForSelector('[data-testid="taste-mute"]', { timeout: 5000 }); // muted: the control must stay mounted
+  await page.evaluate(() => document.querySelector('[data-testid="taste-mute"]').click()); await sleep(300);
   check("unmute: pressed false, 'Voice is off' gone, the recording does not restart by itself", (await page.evaluate(() => window.__aud.length)) === 1 && (await aud(page))[0].paused && !(await has(page, "voice-off")));
   check("mute/unmute: no console errors", st.errors.length === 0, st.errors.join("|"));
   await page.close(); }

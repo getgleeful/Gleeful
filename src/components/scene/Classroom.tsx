@@ -1,10 +1,10 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useSession } from "@/lib/session/store";
 import { ContactShadow, drawEarthTexture, fx, Highlight, registry, useCanvasTexture, useRegister } from "./shared";
-import { drawVisual } from "@/lib/story/drawVisual";
+import { drawVisual, storyFontsReady } from "@/lib/story/drawVisual";
 import { visualById } from "@/lib/story/visuals";
 
 // Warm mint classroom: sun-yellow board frame, pink rug, brand colours (kept in one place).
@@ -61,33 +61,71 @@ function Board() {
         <boxGeometry args={[2.9, 0.05, 0.12]} />
         <meshStandardMaterial color="#a57a4d" roughness={0.7} />
       </mesh>
-      <Highlight name="board" radius={0.9} />
+      <Highlight name="board" radius={0.9} mute={() => !!useSession.getState().storyVisual} />
     </group>
   );
 }
 
 /**
- * The story visual: a simplified pretend flag (or a plain card) hung on a short pole on the left half of the board, waving gently.
- * Drawn on-device from our own tables (src/lib/story); nothing is loaded. Reduced motion: no waving, only a quick fade between visuals.
+ * The story visual: a simplified pretend flag (or a card) hung on a short pole on the left half of the board, waving gently.
+ * Drawn on-device from our own tables (src/lib/story); nothing is loaded. Each beat comes in with a short ease-out (fade, a
+ * small rise and grow, 220 ms) while the last picture fades out behind it (180 ms, ~20% shorter). Reduced motion: no waving,
+ * no rise or grow, fades only. Narrow screens (< 900 px wide) show the picture as a framed panel in the page instead
+ * (StoryFlat.tsx), because the board is small there, so the cloth is hidden.
  */
-const CLOTH_W = 1.3, CLOTH_H = 0.867, SEG_X = 22, SEG_Y = 12;
+const CLOTH_W = 1.3, CLOTH_H = 0.867, SEG_X = 22, SEG_Y = 12, IN_S = 0.22, OUT_S = 0.18;
+const easeOut = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 function StoryVisual({ calm }: { calm: boolean }) {
   const sv = useSession((s) => s.storyVisual);
   /** Phone shape: the camera shows less of the wall and follows the tutor, so the picture sits nearer the middle and a little smaller. */
   const portrait = useThree((s) => s.size.width / s.size.height < 0.9);
-  const mesh = useRef<THREE.Mesh>(null);
-  const mat = useRef<THREE.MeshStandardMaterial>(null);
+  const narrow = useThree((s) => s.size.width < 900);
+  const group = useRef<THREE.Group>(null);
+  const front = useRef<THREE.Mesh>(null), back = useRef<THREE.Mesh>(null);
   const since = useRef(0);
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => { let on = true; void storyFontsReady().then(() => { if (on) setFontTick((n) => n + 1); }); return () => { on = false; }; }, []);
   const geo = useMemo(() => new THREE.PlaneGeometry(CLOTH_W, CLOTH_H, SEG_X, SEG_Y), []);
   const base = useMemo(() => Float32Array.from(geo.attributes.position.array as ArrayLike<number>), [geo]);
-  const tex = useCanvasTexture((ctx, w, h) => { if (sv) drawVisual(ctx, w, h, sv.visual, sv.card); }, 768, 512, [sv?.key]);
-  useEffect(() => { since.current = performance.now(); }, [sv?.key]);
-  useEffect(() => () => geo.dispose(), [geo]);
+  /** Two textures: the one showing now, and the one before it (fading out behind). They swap roles on each new beat. */
+  const pair = useMemo(() => [0, 1].map(() => { const c = document.createElement("canvas"); c.width = 768; c.height = 512; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }), []);
+  const cur = useRef(0);
+  const hadPrev = useRef(false);
+  useEffect(() => {
+    if (!sv) { hadPrev.current = false; return; }
+    cur.current = 1 - cur.current;
+    const t = pair[cur.current], ctx = (t.image as HTMLCanvasElement).getContext("2d");
+    if (ctx) { drawVisual(ctx, 768, 512, sv.visual, sv.card); t.needsUpdate = true; }
+    since.current = performance.now();
+    const f = front.current, bk = back.current;
+    if (f && bk) {
+      (bk.material as THREE.MeshStandardMaterial).map = pair[1 - cur.current];
+      (f.material as THREE.MeshStandardMaterial).map = t;
+      (bk.material as THREE.MeshStandardMaterial).needsUpdate = (f.material as THREE.MeshStandardMaterial).needsUpdate = true;
+      bk.visible = hadPrev.current; // the first beat has nothing to fade out
+    }
+    hadPrev.current = true;
+  }, [sv?.key, pair]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The display font arrived after the first drawing: redraw the current picture once (same key, no new entrance).
+  useEffect(() => {
+    if (!sv || !fontTick) return;
+    const t = pair[cur.current], ctx = (t.image as HTMLCanvasElement).getContext("2d");
+    if (ctx) { drawVisual(ctx, 768, 512, sv.visual, sv.card); t.needsUpdate = true; }
+  }, [fontTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { geo.dispose(); pair.forEach((t) => t.dispose()); }, [geo, pair]);
   useFrame(({ clock }) => {
-    const m = mesh.current, mt = mat.current;
-    if (!m || !mt) return;
+    const f = front.current, bk = back.current, g = group.current;
+    if (!f || !bk || !g) return;
     const age = (performance.now() - since.current) / 1000;
-    mt.opacity = Math.min(1, age / 0.35);
+    const kIn = easeOut(age / IN_S), kOut = Math.min(1, age / OUT_S);
+    (f.material as THREE.MeshStandardMaterial).opacity = kIn;
+    (bk.material as THREE.MeshStandardMaterial).opacity = 1 - kOut;
+    if (bk.visible && kOut >= 1) bk.visible = false;
+    const s0 = portrait ? 0.85 : 1;
+    // Entrance: rise 4 cm and grow from 94% (ease-out). Reduced motion: no movement, the fade alone.
+    f.scale.setScalar(calm ? 1 : 0.94 + 0.06 * kIn);
+    f.position.y = calm ? 0 : -0.04 * (1 - kIn);
+    g.scale.setScalar(s0);
     if (calm) return; // static cloth
     const t = clock.elapsedTime, pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
@@ -101,9 +139,12 @@ function StoryVisual({ calm }: { calm: boolean }) {
   });
   const def = visualById(sv?.visual);
   return (
-    <group position={[portrait ? -0.12 : -0.4, 2.1, -2.8]} scale={portrait ? 0.85 : 1} visible={!!sv} name={def?.id ?? "story_visual"}>
-      <mesh ref={mesh} geometry={geo} castShadow>
-        <meshStandardMaterial ref={mat} map={tex} roughness={0.85} side={THREE.DoubleSide} transparent opacity={0} />
+    <group ref={group} position={[portrait ? -0.12 : -0.4, 2.1, -2.8]} visible={!!sv && !narrow} name={def?.id ?? "story_visual"}>
+      <mesh ref={back} geometry={geo} position={[0, 0, -0.004]} renderOrder={1} visible={false}>
+        <meshStandardMaterial map={pair[1]} roughness={0.85} side={THREE.DoubleSide} transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh ref={front} geometry={geo} castShadow renderOrder={2}>
+        <meshStandardMaterial map={pair[0]} roughness={0.85} side={THREE.DoubleSide} transparent opacity={0} />
       </mesh>
       {/* the pole: a thin rod with a gold ball on top, standing at the cloth's left edge */}
       <mesh position={[-CLOTH_W / 2 - 0.02, -0.04, 0.01]}><cylinderGeometry args={[0.018, 0.018, CLOTH_H + 0.42, 10]} /><meshStandardMaterial color="#8a6a48" roughness={0.7} /></mesh>

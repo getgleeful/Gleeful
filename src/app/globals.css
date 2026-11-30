@@ -369,3 +369,42 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
 .safety-list li { background: #fffaf0; border: 1px solid #e3d3b5; border-radius: 12px; padding: 0.7rem 0.9rem; line-height: 1.4; }
 .safety-list li[data-status="flag"], .safety-list li[data-status="error"] { border-color: #d0623f; }
 .safety-list li[data-status="ok"] { border-color: #2a6f63; }
+
+/* /learn story card (30 Nov 2026): picture for the beat, the pause, the one check. Motion tokens: 200ms ease-out in, press 0.97, one pulse on a right answer. */
+.app .lstory { position:relative; background:rgba(255,250,241,.97); border-radius:22px; padding:10px 12px 12px; max-width:560px; width:100%; box-shadow:0 8px 28px rgba(60,40,10,.2); display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.app .lstory .widget-close { position:absolute; top:6px; right:6px; z-index:2; }
+.app .ls-fig { margin:0; display:grid; gap:4px; }
+.app .ls-pic { width:auto; max-width:100%; height:min(28vh, 230px); aspect-ratio:3 / 2; border-radius:16px; background:#fff; border:2px solid var(--edge); justify-self:center; }
+.app .ls-label { font-size:var(--t-xs); color:#4a3f2e; text-align:center; }
+.app .ls-progress { display:flex; align-items:center; justify-content:center; gap:6px; font-size:var(--t-xs); font-weight:800; color:var(--ink-2); }
+.app .ls-progress i { width:22px; height:6px; border-radius:6px; background:var(--edge); display:block; }
+.app .ls-progress i.on { background:var(--board); }
+.app .ls-progress span { margin-left:6px; }
+.app .ls-ask { display:grid; gap:8px; text-align:center; }
+.app .ls-q { margin:0; font-weight:800; font-size:var(--t-m); }
+.app .ls-note { margin:0; font-size:var(--t-s); color:var(--coral-deep); font-weight:700; }
+.app .ls-btns { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.app .ls-btns button { min-height:46px; }
+.app .ls-btns button:disabled { opacity:1; background:#e3e6ee; color:#2b3550; box-shadow:0 0 0 2px #aab4cc inset; }
+.app .ls-opts { display:flex; flex-direction:column; gap:8px; }
+.app .ls-opts button { background:#fff; color:var(--ink); border-radius:var(--pill); padding:12px 18px; min-height:46px; font-weight:800; font-size:var(--t-m); box-shadow:0 4px 0 var(--edge), 0 6px 16px rgba(60,40,10,.12); }
+.app .ls-opts button:active:not(:disabled) { transform:scale(.97); }
+.app .ls-opts button:disabled { opacity:1; background:#eef0f5; color:#2b3550; box-shadow:0 0 0 2px #aab4cc inset; }
+.app .ls-opts button.right { background:#e3f5ec; box-shadow:0 0 0 3px var(--board) inset; color:#0c3a33; }
+.app .ls-opts button.wrong { background:#fdeee9; box-shadow:0 0 0 3px var(--coral) inset; color:#5b2412; }
+.app .ls-mark { font-weight:900; font-size:var(--t-s); margin-left:8px; }
+.app .ls-result { margin:0; font-weight:800; font-size:var(--t-m); }
+.app .ls-result.yes { color:var(--board-deep); }
+.app .ls-result.no { color:#5b2412; }
+.app :is(.ls-opts button, .ls-btns button):focus-visible { outline:3px solid var(--night, #14213d); outline-offset:3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .app .lstory { animation:lsIn .2s ease-out; }
+  .app .ls-opts button.right { animation:lsPulse .35s ease-out 1; }
+}
+@keyframes lsIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+@keyframes lsPulse { 0% { transform:scale(1); } 50% { transform:scale(1.04); } 100% { transform:scale(1); } }
+@media (max-width:560px) {
+  .app .lstory { padding:8px 10px 10px; gap:6px; }
+  .app .ls-pic { height:min(22vh, 170px); }
+  .app .ls-q { font-size:.98rem; }
+}

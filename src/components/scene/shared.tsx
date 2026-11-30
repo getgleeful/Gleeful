@@ -37,12 +37,13 @@ export const TEST_HOOKS =
   process.env.NEXT_PUBLIC_TEST_HOOKS === "1" && typeof window !== "undefined" && /[?&](test|dev)=1(&|$)/.test(window.location.search);
 
 /** Soft pulsing ring on whatever the teacher is pointing at, or what we invite the child to tap. */
-export function Highlight({ name, radius, extra, flat }: { name: string; radius: number; extra?: () => boolean; flat?: boolean }) {
+/** `mute`: while it returns true the ring stays off even when the teacher points here (a story picture on the board: the point is enough, the ring only cluttered the picture). */
+export function Highlight({ name, radius, extra, flat, mute }: { name: string; radius: number; extra?: () => boolean; flat?: boolean; mute?: () => boolean }) {
   const ref = useRef<THREE.Mesh>(null);
   useFrame(({ clock, camera }) => {
     const m = ref.current;
     if (!m) return;
-    const on = pointedRef.current === name || !!extra?.();
+    const on = !mute?.() && (pointedRef.current === name || !!extra?.());
     const mat = m.material as THREE.MeshBasicMaterial;
     mat.opacity += ((on ? 0.9 : 0) - mat.opacity) * 0.15;
     m.visible = mat.opacity > 0.02;

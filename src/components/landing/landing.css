@@ -19,6 +19,10 @@
   --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
   --t-1: 0.9rem; --t0: 1.125rem; --t1: 1.406rem; --t2: 1.758rem; --t3: 2.197rem; --t4: 2.747rem; --t5: 3.433rem;
   --focus: var(--night);
+  /* Motion tokens (docs/DESIGN_LAWS.md "Motion"): entrances ease-out 150-250 ms, exits ~20% shorter, 30 ms stagger, press scale 0.97,
+   * one pulse for a yes/correct moment, no bounce on everyday UI. prefers-reduced-motion turns every entrance into a plain fade. */
+  --m-in: 220ms; --m-out: 176ms; --m-fast: 120ms; --m-stagger: 30ms; --m-press: 0.97; --m-rise: 8px;
+  --m-ease-out: cubic-bezier(.22, 1, .36, 1); --m-ease-in: cubic-bezier(.55, 0, 1, .45);
   font-family: var(--body); font-size: var(--t0); line-height: 1.55; color: var(--night); background: var(--cloud);
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
@@ -189,7 +193,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-taste .lp-h2 { color: #fff; }
 .lp-tag { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: var(--t-1); background: rgba(255, 255, 255, .12); }
 .lp-tag-live { background: var(--sun); color: var(--night); }
-.lp-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--night); animation: lp-pulse 1.6s ease-in-out infinite; }
+.lp-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--night); animation: lp-pulse 1.6s ease-in-out 3; } /* a few beats to say "live", then still: nothing on screen moves forever */
 @keyframes lp-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .lp-dot { animation: none; } }
 .lp-host { margin: 0 0 24px; padding: 22px 26px; border-left: 6px solid var(--sun); background: rgba(255, 255, 255, .07); border-radius: 0 20px 20px 0; min-height: 5.5em; }
@@ -277,12 +281,58 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-class .lp-pause .lp-btn-soft { min-height: 52px; padding: 0 12px; font-size: var(--t0); }
 @media (max-width: 430px) { .lp-pause-btns .lp-btn, .lp-class .lp-pause .lp-btn-soft { font-size: var(--t-1); } }
 .lp-visual-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.lp-dots { display: inline-flex; gap: 5px; flex: 0 0 auto; }
-.lp-dot { display: block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--night); background: #fff; }
-.lp-dot-on { background: var(--pink); }
-.lp-flat { width: min(192px, 50%); height: auto; aspect-ratio: 3 / 2; justify-self: start; border-radius: 8px; border: 2px solid var(--night); }
-.lp-say:focus, .lp-say:focus-visible { outline: none; }
+.lp-class [data-testid="taste-live"]:focus { outline: none; }
+.lp-class [data-testid="taste-live"]:focus-visible { outline: 3px solid var(--night); outline-offset: 4px; border-radius: 28px; }
 .lp-say.lp-say-story { min-height: 0; }
+
+/* Story picture as a framed panel (phones, narrow windows, no WebGL): a sun-yellow frame, the picture crossfades per beat. */
+.lp-story-panel { position: absolute; z-index: 6; top: 84px; left: 0; right: 0; margin: 0 auto; width: min(292px, calc(100% - 40px)); pointer-events: none; animation: lp-enter var(--m-in) var(--m-ease-out) backwards; }
+.lp-sp-frame { padding: 7px; background: var(--sun); border: 3px solid var(--night); border-radius: 24px; box-shadow: 0 5px 0 var(--night), 0 18px 36px rgba(20, 33, 61, .32); }
+.lp-sp-win { position: relative; aspect-ratio: 3 / 2; border: 2px solid var(--night); border-radius: 15px; overflow: hidden; background: var(--paper); }
+.lp-sp-pic { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lp-sp-in { animation: lp-enter var(--m-in) var(--m-ease-out) backwards; }
+.lp-sp-out { animation: lp-fade-out var(--m-out) var(--m-ease-in) forwards; }
+@media (max-width: 899px) {
+  /* the panel takes the headline's place while a story plays (the h1 stays for screen readers) */
+  .lp-class:has(.lp-story-panel) .lp-class-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; box-shadow: none; white-space: nowrap; }
+}
+@media (min-width: 900px) { .lp-story-panel { top: 92px; left: clamp(16px, 4vw, 56px); right: auto; margin: 0; width: clamp(240px, calc(50vw - 360px), 400px); } }
+
+/* Beat progress: done = filled, now = a longer pink pill, still to come = hollow. Reads at a glance (goal-gradient). */
+.lp-beats { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.lp-beat { display: block; width: 12px; height: 12px; border-radius: 999px; border: 2px solid var(--night); background: #fff; transition: width var(--m-in) var(--m-ease-out), background-color var(--m-in) var(--m-ease-out); }
+.lp-beat-done { background: var(--night); }
+.lp-beat-now { width: 30px; background: var(--pink); }
+.lp-pause-wait { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lp-pause-wait .lp-fine-print { font-weight: 700; color: var(--night); }
+
+/* ---- Motion: one set of entrances for the hero's cards and controls (tokens at the top of .lp) */
+@keyframes lp-enter { from { opacity: 0; transform: translateY(var(--m-rise)) scale(.98); } }
+@keyframes lp-fade-in { from { opacity: 0; } }
+@keyframes lp-fade-out { to { opacity: 0; } }
+@keyframes lp-pulse-once { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.045); } }
+.lp-class .lp-card, .lp-class .lp-pause, .lp-class .lp-gate { animation: lp-enter var(--m-in) var(--m-ease-out) backwards; }
+.lp-cap-in { animation: lp-fade-in 180ms var(--m-ease-out) backwards; }
+.lp-class .lp-chips > * { animation: lp-enter var(--m-in) var(--m-ease-out) backwards; }
+.lp-class .lp-chips > :nth-child(2) { animation-delay: calc(var(--m-stagger) * 1); }
+.lp-class .lp-chips > :nth-child(3) { animation-delay: calc(var(--m-stagger) * 2); }
+.lp-class .lp-chips > :nth-child(4) { animation-delay: calc(var(--m-stagger) * 3); }
+.lp-class .lp-chips > :nth-child(5) { animation-delay: calc(var(--m-stagger) * 4); }
+/* Yes: the one pulse (once, after it has arrived). Everyday buttons never bounce. */
+.lp-class .lp-yes { animation: lp-pulse-once 420ms var(--m-ease-out) 260ms 1; }
+/* Press feedback: scale 0.97 on every pill, on top of the pressed shadow. */
+.lp-btn { transition: transform var(--m-fast) var(--m-ease-out), box-shadow var(--m-fast) var(--m-ease-out), background-color var(--m-fast) var(--m-ease-out); }
+.lp-btn:active:not(:disabled), .lp-btn-nav:active { transform: scale(var(--m-press)); }
+.lp-btn-main:active:not(:disabled) { transform: translateY(4px) scale(var(--m-press)); }
+.lp-class .lp-btn-main:active:not(:disabled) { transform: translateY(3px) scale(var(--m-press)); }
+.lp-class .lp-btn-soft:active:not(:disabled) { transform: translateY(2px) scale(var(--m-press)); box-shadow: 0 1px 0 var(--night); }
+.lp-class .lp-chip:active:not(:disabled) { transform: translateY(2px) scale(var(--m-press)); }
+@media (prefers-reduced-motion: reduce) {
+  .lp-class .lp-card, .lp-class .lp-pause, .lp-class .lp-gate, .lp-class .lp-chips > *, .lp-story-panel, .lp-sp-in { animation-name: lp-fade-in; }
+  .lp-class .lp-yes { animation: none; }
+  .lp-beat, .lp-btn { transition: none; }
+  .lp-btn:active:not(:disabled), .lp-btn-nav:active, .lp-class .lp-btn-main:active:not(:disabled), .lp-class .lp-btn-soft:active:not(:disabled), .lp-class .lp-chip:active:not(:disabled) { transform: none; }
+}
 
 /* Counter: three dots plus words, one pill. No bare "0" (the body font draws a slashed zero). */
 .lp-taste-meta { display: grid; gap: 6px; }
@@ -318,7 +368,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
  * desktop puts them side by side along the bottom (each capped in height, scrolling inside if long); phones keep them short and the headline pill is visually hidden (the h1 stays for screen readers). */
 @media (min-width: 900px) {
   .lp-class-ui:has(.lp-paywall) { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: flex-end; align-items: flex-end; gap: 16px; }
-  .lp-class-ui:has(.lp-paywall) > .lp-card { margin-top: 0; width: min(480px, calc(50% - 8px)); max-height: min(400px, 52svh); overflow-y: auto; overscroll-behavior: contain; }
+  .lp-class-ui:has(.lp-paywall) > .lp-card { margin-top: 0; width: min(480px, calc(50% - 8px)); max-height: min(440px, 62svh); /* must not be shorter than the content at common heights: a card that scrolls by a few px becomes a composited scroller and Chrome then leaves a stale rectangle of the 3D canvas over the teacher (1280x720, 30 Nov 2026) */ overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-width: 899px) {
   .lp-class:has(.lp-paywall) .lp-class-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; box-shadow: none; white-space: nowrap; }
@@ -420,3 +470,21 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 }
 /* Muted: the control stays and says so in words, not only in an icon. */
 .lp-voice-state { font-size: var(--t-1); font-weight: 700; color: #3b4660; }
+
+/* Short desktop windows (<= 800px tall, e.g. 1280x720): keep the live card compact so the tutor's eyes and mouth stay visible while a story is paused, waiting, failed or on its last try.
+ * Same content and 44px+ targets; only gaps, padding and the meta row change (tries chip and small print share one row; Yes / Not now sit beside the one-line hint). */
+@media (min-width: 900px) and (max-height: 800px) {
+  .lp-class-ui { padding-bottom: 16px; }
+  .lp-class [data-testid="taste-live"] { padding: 12px 18px 10px; gap: 6px; }
+  .lp-class [data-testid="taste-live"] .lp-say { font-size: 1rem; line-height: 1.4; }
+  .lp-class [data-testid="taste-live"] .lp-taste-meta { display: flex; align-items: center; gap: 12px; margin: 0; }
+  .lp-class [data-testid="taste-live"] .lp-taste-meta > .lp-fine-print { line-height: 1.3; }
+  .lp-class [data-testid="taste-live"] .lp-pause { gap: 4px; padding: 8px 10px; }
+  .lp-class [data-testid="taste-live"] .lp-pause:not(.lp-pause-wait) { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
+  .lp-class [data-testid="taste-live"] .lp-pause:not(.lp-pause-wait) .lp-pause-btns { flex-wrap: nowrap; }
+  .lp-class [data-testid="taste-live"] .lp-pause:not(.lp-pause-wait) .lp-pause-btns .lp-btn { flex: 0 0 auto; min-height: 48px; padding: 0 16px; }
+  .lp-class [data-testid="taste-live"] .lp-pause [data-testid="story-more-fail"] { grid-column: 1 / -1; font-size: .95rem; line-height: 1.3; }
+  .lp-class [data-testid="taste-live"] .lp-taste-err { font-size: .95rem; line-height: 1.3; }
+  .lp-class [data-testid="taste-live"] .lp-pause .lp-btn-soft { min-height: 48px; }
+}
+@media (min-width: 900px) and (max-height: 800px) { .lp-class [data-testid="taste-live"] .lp-count { white-space: nowrap; flex: 0 0 auto; } }

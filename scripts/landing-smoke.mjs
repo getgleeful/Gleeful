@@ -129,6 +129,7 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   await sleep(8000);
   check("8 s later everything is still there (no auto-dismiss)", !!(await page.$('[data-testid="paywall"]')) && /answer 3/.test(await page.$eval('[data-testid="taste-reply"]', (e) => e.textContent).catch(() => "")));
   check("paywall CTA goes to sign-in", (await page.$eval('[data-testid="start-trial"]', (e) => e.getAttribute("href")).catch(() => "")) === "/sign-in");
+  check("paywall card does not scroll at common heights (a scrolling card made Chrome leave a stale beige slab of the 3D canvas over the teacher at 1280x720)", await page.evaluate(() => { const e = document.querySelector('[data-testid="paywall"]'); return innerHeight < 640 || e.scrollHeight <= e.clientHeight + 1; }));
   await page.screenshot({ path: `${OUT}${TAG}-paywall.png` });
   check("no console or CSP errors on the full journey", real(errors).length === 0, real(errors).slice(0, 3).join(" | "));
   await page.close();
