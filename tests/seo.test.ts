@@ -110,3 +110,23 @@ describe("page titles do not overclaim (the public demo is scripted)", () => {
     expect(layout).toMatch(/scripted/i);
   });
 });
+
+describe("/about is private (the long copy moved off the landing page)", () => {
+  it("is a private prefix, never in the sitemap, and noindex even when indexing is on", () => {
+    expect(isPrivatePath("/about")).toBe(true);
+    expect(PUBLIC_PATHS).not.toContain("/about");
+    expect(sitemapEntries(SITE).map((e) => e.url)).not.toContain(`${SITE}/about`);
+    expect(robotsConfig(true, SITE).rules[0].disallow).toContain("/about");
+    expect(PRIVATE_ROUTE_SOURCES).toContain("/about/:path*");
+    expect(readFileSync("src/app/(marketing)/about/page.tsx", "utf8")).toMatch(/robots:\s*\{\s*index:\s*false/);
+  });
+  it("the landing page no longer carries the long sections, and links to /about", () => {
+    const land = readFileSync("src/components/landing/Landing.tsx", "utf8");
+    expect(land).not.toMatch(/Ask\. Watch\. Explore|Answerable to parents|Honest status|Philippines/);
+    expect(land).toMatch(/href="\/about"/);
+  });
+  it("the about copy makes no live-voice, lip-sync, latency or Philippines claims", () => {
+    const copy = readFileSync("src/components/landing/aboutCopy.ts", "utf8");
+    expect(copy).not.toMatch(/lip.?sync|live voice|latency|milliseconds|Philippine|remembers|memory/i);
+  });
+});

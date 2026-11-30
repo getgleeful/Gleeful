@@ -114,7 +114,7 @@ export default function HeroTrack() {
               <>
                 <div className="lp-ctas">
                   <a className="lp-btn lp-btn-main" href="/learn" data-testid="cta-demo">Try the demo lesson</a>
-                  <a className="lp-btn lp-btn-alt" href="#how" data-testid="cta-how">How it works</a>
+                  <a className="lp-btn lp-btn-alt" href="/about" data-testid="cta-how">How it works</a>
                 </div>
                 <p className="lp-status">Early access. The demo lesson is scripted; the Ask box below is the real AI; full live lessons are in private testing. The other worlds here are previews. Scroll to fly.</p>
               </>
