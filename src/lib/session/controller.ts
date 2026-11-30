@@ -9,6 +9,8 @@ import type { BrainInput } from "@/lib/brain/types";
 import type { TeacherId } from "@/lib/teacher/rig";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import { safeVisualId } from "@/lib/story/visuals";
+import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY } from "@/lib/learn/story";
+import type { StoryStep } from "@/lib/voice/provider";
 
 /**
  * Single owner of conversation flow. Provider events come in here, pass
@@ -48,6 +50,8 @@ class SessionController {
   /** The last thing the child was asked to answer or tap, per world, until they respond. */
   private lastPrompt?: { world: WorldId; choices: SessionStore["choices"]; question: SessionStore["question"]; invite: SessionStore["invite"] };
   private strandTimer?: ReturnType<typeof setTimeout>;
+  /** The turn that asked for part 2 of a story ("Yes, tell me more"), so a failed answer can put the pause card back. */
+  private moreTurn = -1;
 
   get set() { return useSession.setState; }
   get s(): SessionStore { return useSession.getState(); }
@@ -67,10 +71,16 @@ class SessionController {
       patch.directives = [];
       patch.choices = [];
       patch.invite = null;
+      patch.learn = null; // a story card belongs to the turn that made it
       if (dropped) patch.staleDropped = this.s.staleDropped + dropped;
       this.finalize(before.turnId, conv.interrupted);
     }
     this.set(patch);
+    const lq = this.localQueue;
+    if (lq && (conv.turnId !== lq.turn || conv.state === "idle")) {
+      this.localQueue = undefined;
+      if (conv.turnId === lq.turn) this.sayLocal(lq.say, lq.gesture);
+    }
     // Queued teacher lines wait for a turn to end NATURALLY. An interrupt is the
     // child taking the floor, so it must never release a queued line.
     const endedNaturally = conv.state === "idle" && before.state !== "idle" && conv.turnId === before.turnId &&
@@ -136,7 +146,7 @@ class SessionController {
         if (this.strandTimer) clearTimeout(this.strandTimer);
         if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
         this.dispatch({ type: "DISCONNECTED" });
-        this.set({ listening: false, interim: "", choices: [], question: null, widget: null, scene: null, invite: null, inspecting: null, transit: null, world: "classroom" });
+        this.set({ listening: false, interim: "", choices: [], question: null, widget: null, scene: null, learn: null, invite: null, inspecting: null, transit: null, world: "classroom" });
         if (detail) this.set({ banner: { kind: "error", text: `${detail} Tap Start to reconnect.` } });
       }
     },
@@ -189,6 +199,12 @@ class SessionController {
       if (turnId === undefined) return;
       this.dispatch({ type: "RESPONSE_AUDIO_STOP", turnId });
       this.finalize(turnId);
+      this.moreFailed(turnId);
+    },
+    onStoryStep: (id, step) => {
+      const turnId = this.responseTurn.get(id);
+      if (turnId === undefined || turnId !== this.s.conv.turnId) { this.set({ staleDropped: this.s.staleDropped + 1 }); return; }
+      this.storyStep(step);
     },
     onBrainKind: (kind) => this.set({ brainKind: kind }),
     onReplyDropped: (id) => { this.responseTurn.delete(id); this.set({ staleDropped: this.s.staleDropped + 1 }); },
@@ -200,6 +216,7 @@ class SessionController {
       this.finalize(turnId);
       this.dispatch({ type: "RESPONSE_FAILED", turnId });
       this.set({ banner: { kind: "error", text: `The teacher could not answer (${reason}). Please try again.` } });
+      this.moreFailed(turnId);
     },
     onAssistantTranscript: (id, delta, newSegment) => {
       const turnId = this.responseTurn.get(id);
@@ -256,7 +273,7 @@ class SessionController {
     const style = WORLDS[to].transit === "space_flight" && from === "classroom" ? "space_flight"
       : WORLDS[from].transit === "space_flight" && to === "classroom" ? "space_return" : "fade";
     const t0 = performance.now();
-    this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, scene: null });
+    this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, scene: null, learn: null });
     // The 3D director normally lands the trip. If it can't (no WebGL, lost
     // context, tab hidden), land it anyway so the lesson can't get stuck.
     if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
@@ -318,7 +335,7 @@ class SessionController {
     if (this.s.status !== "disconnected" || !teacher) return;
     this.set({
       banner: null, status: "connecting", transcript: [], usage: { ...emptyUsage }, directives: [],
-      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, scene: null,
+      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, scene: null, learn: null,
       invite: null, inspecting: null, listening: false, interim: "",
     });
     this.firstTurnDone = false;
@@ -403,6 +420,80 @@ class SessionController {
 
   /** Closing the card must not strand the child: if nothing else is on screen, the strand guard puts the prompt back. */
   closeInspect() { this.set({ inspecting: null }); this.guardStranded(); }
+
+  // ---------------------------------------------------------------- story (/learn)
+  /** A story step from the provider, already turn-checked. The story data was validated by the brain in the browser. */
+  private storyStep(step: StoryStep) {
+    const base = { key: ++this.seq, part: step.part, failed: false, picked: null, result: null } as const;
+    const st = step.story;
+    if (step.kind === "beat") {
+      this.set({ learn: { ...base, phase: "beat", idx: step.idx, count: step.count, beat: step.beat, pause: st.pause ?? null, check: st.check ?? null } });
+      return;
+    }
+    const last = st.beats[st.beats.length - 1] ?? null;
+    const view = { ...base, idx: st.beats.length - 1, count: st.beats.length, beat: last, pause: st.pause ?? null, check: st.check ?? null };
+    if (st.pause && step.part === 1) this.set({ learn: { ...view, phase: "pause" } });
+    else if (st.check) this.set({ learn: { ...view, phase: "check" } });
+    else this.set({ learn: null });
+  }
+
+  /** "Yes, tell me more" came back without the next part (offline, the script answered, no story): put the pause card back, with a note. */
+  private moreFailed(turnId: number) {
+    const L = this.s.learn;
+    if (turnId !== this.moreTurn || !L || L.phase !== "waiting") return;
+    this.moreTurn = -1;
+    this.set({ learn: { ...L, phase: "pause", failed: true } });
+  }
+
+  /** Yes at the pause. Counts as one ordinary turn (same limits as any question); a double tap is a no-op. */
+  storyMore() {
+    const L = this.s.learn;
+    if (!L || L.phase !== "pause" || !L.pause || this.s.status !== "connected") return;
+    const turn = this.s.conv.turnId;
+    this.userInput({ kind: "more", topic: L.pause.topic }, LEARN_STORY.yesLabel);
+    if (this.s.conv.turnId === turn) return; // nothing was sent
+    this.moreTurn = this.s.conv.turnId;
+    this.set({ learn: { ...L, key: ++this.seq, phase: "waiting", failed: false } });
+  }
+
+  /** Not now at the pause (or Escape): end the story kindly. Part 1's check, if there is one, still comes: the session ends on a question the child can win. */
+  storyNotNow() {
+    const L = this.s.learn;
+    if (!L || L.phase !== "pause") return;
+    if (L.check) {
+      this.set({ learn: { ...L, key: ++this.seq, phase: "check", pause: null } });
+      this.sayLocal("That's okay! Here is one quick question about what we heard.");
+    } else {
+      this.set({ learn: null });
+      this.sayLocal("That's okay. Ask me anything you like.");
+    }
+  }
+
+  /** The child tapped an option of the check. Code grades it from the validated story data; a second tap is ignored. */
+  storyAnswer(i: number) {
+    const L = this.s.learn;
+    if (!L || L.phase !== "check" || !L.check || L.picked !== null) return;
+    const r = gradeCheck(L.check, i);
+    if (!r) return;
+    this.set({ learn: { ...L, picked: i, result: r } });
+    this.provider?.recordAttempt?.({ skill: CHECK_SKILL, questionId: CHECK_QUESTION_ID, answerId: checkAnswerId(i), correct: r.correct, hintsUsed: 0, context: "taught" });
+    this.sayLocal(r.say, r.correct ? "thumbs_up" : "nod");
+  }
+
+  /** Close the story card (the x). Never loses anything the child needs: the words stay in the transcript. */
+  storyClose() { this.set({ learn: null }); }
+
+  /** The teacher says a fixed line with no brain call (only when idle, so it never talks over another reply). */
+  private sayLocal(say: string, gesture?: "thumbs_up" | "nod") {
+    if (!this.provider?.speakLocal || this.s.status !== "connected") return;
+    const st = this.s.conv.state;
+    // Still speaking (the last beat's sentence): wait for it to end naturally, then speak. Any new turn drops the queued line.
+    if (st === "speaking" || st === "thinking") { this.localQueue = { say, gesture, turn: this.s.conv.turnId }; return; }
+    if (st !== "idle") return;
+    this.systemReplyPending = true;
+    this.provider.speakLocal([{ say, ...(gesture ? { actions: [{ name: "gesture", args: { gesture } }] } : {}) }]);
+  }
+  private localQueue?: { say: string; gesture?: "thumbs_up" | "nod"; turn: number };
 
   closeWidget() { this.set({ widget: null }); }
   closeScene() { this.set({ scene: null }); }
@@ -522,7 +613,7 @@ class SessionController {
       const s = this.s;
       if (s.status !== "connected" || s.conv.state !== "idle" || s.conv.turnId !== turn) return;
       if (s.listening || this.listenRequested || s.transit || this.queued.length || this.systemReplyPending) return;
-      if (s.choices.length || s.question || s.invite || s.inspecting) return;
+      if (s.choices.length || s.question || s.invite || s.inspecting || s.learn) return; // a story card (pause, check) is already asking
       const p = this.lastPrompt;
       if (p && p.world === s.world) this.set({ choices: p.choices, question: p.question, invite: p.invite });
       else this.deliverSystem({ kind: "resume" });

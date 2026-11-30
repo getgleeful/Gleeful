@@ -10,6 +10,7 @@ import { playPreview, stopPreview } from "@/lib/voice/preview";
 import { actors } from "./scene/TeacherActor";
 import WidgetPanel from "./WidgetPanel";
 import StoryPanel from "./StoryPanel";
+import LearnStoryCard from "./LearnStoryCard";
 
 const TEACHERS: TeacherId[] = ["leo", "mia"];
 /** One-line personality for the picker. Flavour only: it makes no claim about what the teacher can do. */
@@ -187,6 +188,8 @@ export default function Hud() {
   const world = useSession((s) => s.world);
   const transit = useSession((s) => s.transit);
   const teacher = useSession((s) => s.teacher);
+  // While a story beat shows its own card, the old pretend picture steps aside (one picture at a time); a "scene" beat brings it back.
+  const hidePanel = useSession((s) => !!s.learn && s.learn.phase !== "check" && !!s.learn.beat && s.learn.beat.visual !== "scene");
   const [typing, setTyping] = useState(false);
   const [showWords, setShowWords] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -288,7 +291,8 @@ export default function Hud() {
             <div className="caption thinking" data-testid="thinking" aria-label={`${name} is thinking`}><b className="who">{name}</b><span className="dots" aria-hidden><i /><i /><i /></span></div>
           )}
           {listening && <div className="caption you" data-testid="interim"><b className="who">You</b><span className="say">{interim || "I'm listening. Tap the mic when you're done."}</span></div>}
-          <StoryPanel />
+          {!hidePanel && <StoryPanel />}
+          <LearnStoryCard />
           <WidgetPanel />
           <QuestionCard />
           {choices.length > 0 && !busy && (

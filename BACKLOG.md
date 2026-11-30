@@ -20,6 +20,7 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 - [ ] Portrait fallback: Wikimedia public-domain files (needs approval to browse), licence rows.
 
 ## Next
+- [ ] Math board for algebra/calculus live sessions (founder, 30 Nov, FB AI-blackboard reel): handwritten equation -> live graph -> child drags a slider -> curve moves, story beat before the check. Spec in docs/MATH_BOARD.md. Brain-driven (Haiku chooses equations, code validates + draws, safe parser); not started; needs Kiko's answers on first grade band and sliders-vs-handwriting.
 - [ ] Signed-in sidebar/burger; per-learner lesson summaries table (RLS, tests/db, mutant); privacy/consent update.
 - [ ] `brain_signals` aggregates table (after Kiko OKs what is logged).
 - [ ] Nightly scheduled task + weekly 5-line report.

@@ -7,6 +7,7 @@
 import type { WorldId } from "@/lib/worlds/registry";
 import type { LearnerProfile } from "@/lib/learner/profile";
 import type { TeacherId } from "@/lib/teacher/rig";
+import type { LearnStory } from "@/lib/learn/story";
 
 export type BrainInput =
   | { kind: "text"; text: string }
@@ -19,11 +20,13 @@ export type BrainInput =
   /** The child set a teaching widget (number line / fraction bars). `target` is what the brain asked for, if anything. */
   | { kind: "widget"; widget: "number_line" | "fraction_bars"; value: string; target?: string }
   /** The child went quiet (Stop, failed mic) with nothing on screen: give one short nudge. */
-  | { kind: "resume" };
+  | { kind: "resume" }
+  /** "Yes, tell me more" at a story pause (a normal turn). */
+  | { kind: "more"; topic: string };
 
 export interface Action { name: string; args: Record<string, unknown> }
 export interface Segment { say: string; actions?: Action[] }
-export interface BrainReply { segments: Segment[] }
+export interface BrainReply { segments: Segment[]; /** Story mode (validated again in the browser). */ story?: LearnStory }
 
 export interface BrainContext {
   world: WorldId | "transit";

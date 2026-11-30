@@ -6,6 +6,7 @@
 import type { WorldId } from "@/lib/worlds/registry";
 import type { TeacherId } from "@/lib/teacher/rig";
 import type { Segment } from "./types";
+import type { LearnStory } from "@/lib/learn/story";
 
 export const BRAIN_ENDPOINT = "/api/brain";
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -21,7 +22,9 @@ export type WireInput =
   | { kind: "answer"; questionId: string; optionId: string }
   /** The child set a teaching widget (number line / fraction bars). `target` is what the brain asked for, if anything. */
   | { kind: "widget"; widget: "number_line" | "fraction_bars"; value: string; target?: string }
-  | { kind: "resume" };
+  | { kind: "resume" }
+  /** The child tapped "Yes, tell me more" at a story pause. `topic` is the pause's own topic (2 to 4 plain words); it counts as one normal turn. */
+  | { kind: "more"; topic: string };
 
 export type WireSkillStatus = "not_seen" | "learning" | "needs_check" | "independent";
 
@@ -44,6 +47,8 @@ export interface BrainRequest {
 
 export interface BrainResponse {
   segments: Segment[];
+  /** Story mode: validated beats, an optional pause and an optional check. Absent = the plain answer. */
+  story?: LearnStory;
   /** Which model answered: "default" (Haiku) or "hard" (Sonnet). */
   model: "default" | "hard";
 }

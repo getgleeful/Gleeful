@@ -1,0 +1,132 @@
+import { describe, expect, it, vi } from "vitest";
+import { handleBrain, makeDeps, type Deps } from "@/lib/brain/server/handler";
+import { MemoryUsageStore } from "@/lib/brain/server/limits";
+import { buildSystem, isSensitiveRequest, SAFETY_RULES, STORY_RULES } from "@/lib/brain/server/prompt";
+import { buildReply } from "@/lib/brain/server/sanitize";
+import { SENSITIVE_RULES, sensitiveTopic } from "@/lib/safety/sensitive";
+import type { BrainRequest } from "@/lib/brain/protocol";
+
+const text = (t: string) => ({ type: "text", text: t });
+const tool = (name: string, input: unknown) => ({ type: "tool_use", id: "tu_1", name, input });
+const scene = { setting: "seaside", era: "The sea today", props: [], figure: "magellan" };
+const mk = (t: string, over: Partial<BrainRequest> = {}): BrainRequest => ({
+  v: 1, learnerId: "learner_1", sessionId: "sess_1", tz: "Asia/Manila", world: "classroom", teacher: "leo", session: 2,
+  input: { kind: "text", text: t }, hintsUsed: 0, history: [], skills: [], ...over,
+});
+const names = (r: ReturnType<typeof buildReply>) => (r?.segments ?? []).flatMap((s) => (s.actions ?? []).map((a) => a.name));
+
+describe("sensitive topics in /learn (code side)", () => {
+  it("flags contested and sensitive wording, in English and Filipino", () => {
+    for (const t of ["who owns the West Philippine Sea?", "is Taiwan a country", "why did martial law happen", "what is the best religion", "who should I vote for in the election",
+      "tell me about the Philippine revolution", "what happened in World War II", "Sino ang Diyos?", "WORLD   WAR 2", "w-e-s-t philippine sea".replace(/-/g, ""), "the nine-dash line"]) {
+      expect(sensitiveTopic(t), t).toBe(true);
+    }
+  });
+  it("does not flag everyday learning or normal Philippine history", () => {
+    for (const t of ["why is the sky blue", "who was Jose Rizal", "tell me about Lapu-Lapu and Magellan", "how do volcanoes work", "what is 3/4 + 1/2", "the Pyramids of Egypt", "what is a hellebore", "why do we have a godparent", "Shellfish and the Scarbo"]) {
+      // "godparent"/"Scarbo" must not match: whole-word only
+      expect(sensitiveTopic(t), t).toBe(false);
+    }
+  });
+  it("is robust to hostile input", () => {
+    expect(sensitiveTopic("a".repeat(100_000))).toBe(false);
+    expect(sensitiveTopic(undefined as never)).toBe(false);
+    expect(sensitiveTopic("__proto__")).toBe(false);
+  });
+  it("a follow-up 'why?' keeps the topic from the child's earlier lines, a teacher line does not", () => {
+    expect(isSensitiveRequest(mk("why?", { history: [{ role: "child", text: "who owns the west philippine sea" }, { role: "teacher", text: "Countries disagree." }] }))).toBe(true);
+    expect(isSensitiveRequest(mk("why?", { history: [{ role: "teacher", text: "the west philippine sea is a place" }] }))).toBe(false);
+    expect(isSensitiveRequest(mk("", { input: { kind: "tap", target: "rock_1" } as never, history: [{ role: "child", text: "martial law" }] }))).toBe(false);
+  });
+  it("prompt: sensitive turns get the neutral rules; normal history is no longer blocked by the violence line", () => {
+    expect(buildSystem(mk("x"), "", { sensitive: true })).toContain(SENSITIVE_RULES);
+    expect(buildSystem(mk("x"))).not.toContain(SENSITIVE_RULES);
+    expect(SAFETY_RULES).not.toMatch(/\(bodies, violence/);
+    expect(SAFETY_RULES).toMatch(/World War II/);
+    expect(SAFETY_RULES).toMatch(/gore/);
+    expect(SAFETY_RULES).toMatch(/\(bodies, drugs, self-harm\)/); // personal topics still go to a grown-up
+  });
+  it("honesty: the prompt no longer promises a second showScene that the code drops", () => {
+    expect(SAFETY_RULES).not.toMatch(/call showScene again to move/i);
+    expect(SAFETY_RULES).toMatch(/at most once per reply/);
+    const r = buildReply([text("a"), tool("showScene", { setting: "study", era: "x", props: [] }), tool("showScene", { setting: "seaside", era: "y", props: [] })], "classroom", { kind: "text", text: "x" });
+    expect(names(r).filter((n) => n === "showScene")).toHaveLength(1);
+  });
+  it("buildReply: a sensitive request drops the scene and figure but keeps the words, and clears an older picture", () => {
+    const r = buildReply([text("Countries disagree about this sea."), tool("showScene", scene)], "classroom", { kind: "text", text: "west philippine sea" }, { sensitive: true })!;
+    expect(r.segments[0].say).toBe("Countries disagree about this sea.");
+    expect(names(r)).toEqual(["hideScene"]);
+    expect(r.dropped).toBe(1);
+  });
+  it("buildReply: the model bringing the topic up by itself also loses the picture", () => {
+    const r = buildReply([text("The Philippine revolution began in 1896."), tool("showScene", scene)], "classroom", { kind: "text", text: "tell me a story" })!;
+    expect(names(r)).not.toContain("showScene");
+    const ok = buildReply([text("Rizal was a doctor and writer."), tool("showScene", { ...scene, figure: "jose_rizal", setting: "study" })], "classroom", { kind: "text", text: "tell me about rizal" })!;
+    expect(names(ok)).toContain("showScene");
+    expect(names(ok)).not.toContain("hideScene");
+  });
+  it("buildReply: not while travelling (no hideScene exists there)", () => {
+    const r = buildReply([text("Here we go to the Spratly Islands.")], "transit", { kind: "text", text: "x" }, { sensitive: true })!;
+    expect(names(r)).toEqual([]);
+  });
+});
+
+describe("route: a hostile model cannot attach a picture to a sensitive question", () => {
+  const f = (content: unknown) => vi.fn(async () => new Response(JSON.stringify({ content, usage: { input_tokens: 100, output_tokens: 20 } }), { status: 200 }));
+  const deps = (fetchImpl: ReturnType<typeof f>): Deps => makeDeps({ env: { apiKey: "k-not-real-0000", disabled: false }, parent: async () => ({ id: "p1", consented: true }), usage: new MemoryUsageStore(), fetchImpl: fetchImpl as unknown as typeof fetch, now: () => Date.UTC(2026, 10, 30, 12), log: () => {} });
+  const post = (d: Deps, r: BrainRequest) => handleBrain(new Request("https://gleeful.test/api/brain", { method: "POST", headers: { "content-type": "application/json", host: "gleeful.test", "x-forwarded-for": "203.0.113.9" }, body: JSON.stringify(r) }), d);
+  it("sends the neutral rules to the model and returns no scene", async () => {
+    const fetchImpl = f([text("Different countries say different things about this sea. Ask a grown-up to talk it over with you."), tool("showScene", scene)]);
+    const res = await post(deps(fetchImpl), mk("who owns the West Philippine Sea?"));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const acts = body.segments.flatMap((s: { actions?: { name: string }[] }) => (s.actions ?? []).map((a) => a.name));
+    expect(acts).not.toContain("showScene");
+    const sent = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(JSON.stringify(sent.system)).toContain("SENSITIVE TOPIC");
+  });
+  it("normal history still gets its picture and no neutral rules", async () => {
+    const fetchImpl = f([text("Rizal was a doctor and a writer."), tool("showScene", { setting: "study", era: "Philippines, 1890", props: [], figure: "jose_rizal" })]);
+    const res = await post(deps(fetchImpl), mk("who was Jose Rizal?"));
+    const body = await res.json();
+    const acts = body.segments.flatMap((s: { actions?: { name: string }[] }) => (s.actions ?? []).map((a) => a.name));
+    expect(acts).toContain("showScene");
+    const sent = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(JSON.stringify(sent.system)).not.toContain("SENSITIVE TOPIC");
+  });
+});
+
+describe("every example quoted in docs and comments (examples are tests)", () => {
+  it("blocked examples", () => {
+    for (const t of ["who owns the West Philippine Sea", "World War II", "martial law", "the Philippine revolution", "tell me about a war", "wars in history", "the Battle of Mactan", "the invasion of the islands", "colonial rule", "Spain tried to colonize the islands", "colonisation", "who killed him", "religion", "Christian", "the election", "Marcos", "pananakop ng Espanya", "digmaan", "labanan sa Mactan"])
+      expect(sensitiveTopic(t), t).toBe(true);
+  });
+  it("accepted, not blocked", () => {
+    for (const t of ["Who was Andres Bonifacio?", "the church bells of Baclayon", "the Katipunan", "Lapu-Lapu fought Magellan", "the pope", "what is a warm day", "a warden", "Rizal wrote two novels"])
+      expect(sensitiveTopic(t), t).toBe(false);
+  });
+  it("every input kind goes through the sensitive gate", () => {
+    const hist = [{ role: "child" as const, text: "tell me about the battle of mactan" }];
+    const topic = "the war";
+    const inputs: [BrainRequest["input"], boolean][] = [
+      [{ kind: "text", text: "tell me about the war" }, true],
+      [{ kind: "choice", id: "a", label: "More about the war" }, true],
+      [{ kind: "more", topic }, true],
+      [{ kind: "more", topic: "the first sailors" }, false],
+    ];
+    for (const [input, want] of inputs) expect(isSensitiveRequest(mk("", { input })), JSON.stringify(input)).toBe(want);
+    // history keeps the topic for text, choice, more and resume; the others never get a story anyway
+    const kinds: [BrainRequest["input"], boolean][] = [
+      [{ kind: "text", text: "why?" }, true], [{ kind: "choice", id: "a", label: "Yes" }, true], [{ kind: "more", topic: "the first sailors" }, true],
+      [{ kind: "resume" }, true], [{ kind: "session_start" }, false], [{ kind: "tap", target: "rock_1" }, false],
+      [{ kind: "world_ready", world: "mars" }, false], [{ kind: "transit_cruise", to: "mars" }, false],
+    ];
+    for (const [input, want] of kinds) expect(isSensitiveRequest(mk("", { input, history: hist })), JSON.stringify(input)).toBe(want);
+  });
+  it("heroes are story material, battles are plain answers (prompt wording) and the tutor rule is in text, choice, more and resume prompts", () => {
+    expect(STORY_RULES).toMatch(/battles and wars are plain-answer topics/);
+    expect(STORY_RULES).not.toMatch(/Filipino heroes and places/);
+    for (const input of [{ kind: "text", text: "x" }, { kind: "choice", id: "a", label: "x" }, { kind: "more", topic: "x" }, { kind: "resume" }] as BrainRequest["input"][])
+      expect(buildSystem(mk("", { input }), "", { story: true })).toContain("We are a tutor, not an answer machine");
+  });
+});

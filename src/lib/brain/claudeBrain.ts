@@ -11,6 +11,7 @@
 import type { Action, Brain, BrainContext, BrainInput, BrainReply, Segment } from "./types";
 import { BRAIN_ENDPOINT, type BrainRequest, type BrainResponse, type WireInput } from "./protocol";
 import { skillStatus } from "@/lib/learner/profile";
+import { CHECK_SKILL, parseLearnStory } from "@/lib/learn/story";
 import { WORLDS } from "@/lib/worlds/registry";
 import { clearTesterCode, getTesterCode, TESTER_HEADER } from "./tester";
 import { noteAccessLost, noteEntitlementLost, probeBrain, probeState, refreshReach, resetReach } from "./reach";
@@ -33,12 +34,13 @@ export function toWire(input: BrainInput): WireInput {
   switch (input.kind) {
     case "text": return { kind: "text", text: input.text.slice(0, 300) };
     case "choice": return { kind: "choice", id: input.id, label: input.label.slice(0, 48) };
+    case "more": return { kind: "more", topic: input.topic.slice(0, 80) };
     default: return input;
   }
 }
 
 /** Defence in depth: the server already cleaned this, but a bad reply must never reach the lesson. */
-export function checkReply(v: unknown): BrainReply {
+export function checkReply(v: unknown, o: { part?: 1 | 2; allowStory?: boolean } = {}): BrainReply {
   const segs = (v as BrainResponse | null)?.segments;
   if (!Array.isArray(segs) || segs.length < 1 || segs.length > 4) throw new BrainUnavailable("bad_shape");
   const out: Segment[] = [];
@@ -51,7 +53,12 @@ export function checkReply(v: unknown): BrainReply {
     }
     out.push(actions.length ? { say: s.say, actions } : { say: s.say });
   }
-  return { segments: out };
+  // The browser never trusts the server's story: validate it again. Anything wrong = the plain answer (never an error).
+  const rawStory = (v as BrainResponse | null)?.story;
+  if (rawStory === undefined || rawStory === null || o.allowStory === false) return { segments: out }; // a story only answers a question, a tapped suggestion or "Yes, tell me more"
+  const hasScene = out.some((s) => s.actions?.some((a) => a.name === "showScene"));
+  const story = parseLearnStory(rawStory, { part: o.part ?? 1, hasScene });
+  return story ? { segments: out, story } : { segments: out };
 }
 
 /** The probe result lives in reach.ts, shared with the honesty copy, so the page asks the server once. */
@@ -80,7 +87,7 @@ export class ClaudeBrain implements Brain {
       input: wire,
       hintsUsed: answer?.prior ?? 0,
       history: this.history.slice(-MAX_HISTORY),
-      skills: [...new Set(ctx.profile.attempts.map((a) => a.skill))].slice(0, 10).map((skill) => ({ skill, status: skillStatus(ctx.profile.attempts, skill).kind })),
+      skills: [...new Set(ctx.profile.attempts.map((a) => a.skill))].filter((s) => s !== CHECK_SKILL).slice(0, 10).map((skill) => ({ skill, status: skillStatus(ctx.profile.attempts, skill).kind })),
     };
 
     const reply = await this.call(req);
@@ -94,6 +101,8 @@ export class ClaudeBrain implements Brain {
     if (input.kind === "text") this.push("child", input.text);
     else if (input.kind === "choice") this.push("child", input.label);
     for (const s of reply.segments) this.push("teacher", s.say);
+    // What the child has been told so far, so "Yes, tell me more" can continue from it (the server keeps nothing between turns).
+    if (reply.story) for (const b of reply.story.beats) this.push("teacher", b.text);
     return reply;
   }
 
@@ -164,7 +173,7 @@ export class ClaudeBrain implements Brain {
         if (code === "sign_in_required" || code === "consent_required") { noteAccessLost(); refreshReach(true); } // signed out or consent withdrawn since the probe: stop claiming AI
         throw new BrainUnavailable(code, res.status);
       }
-      return checkReply(await res.json());
+      return checkReply(await res.json(), { part: req.input.kind === "more" ? 2 : 1, allowStory: req.input.kind === "text" || req.input.kind === "choice" || req.input.kind === "more" });
     } catch (e) {
       if (e instanceof BrainUnavailable) throw e;
       throw new BrainUnavailable(e instanceof Error && e.name === "AbortError" ? "timeout" : "network");

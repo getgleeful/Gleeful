@@ -70,6 +70,8 @@ export class ScriptedBrain implements Brain {
       case "resume":
         if (this.pending) return { segments: [S("Take your time. Which one do you pick?", A("askQuestion", { questionId: this.pending.q.id }))] };
         return { segments: [this.nudge(ctx)] };
+      // Only the model tells stories, so a "tell me more" that reaches the script means the model could not be reached just now. Say so plainly.
+      case "more": return { segments: [S("I can't carry on with that story right now, sorry. Ask me something else and we'll try again.")] };
       case "tap": return this.tap(input.target, ctx);
       case "answer": return this.answer(input.questionId, input.optionId, ctx);
       case "widget": return this.widget(input.value, input.target, ctx);

@@ -230,3 +230,6 @@ Fresh read-only agent, verdict **PASS WITH FIXES**, no blocker. Verified: typech
 - OPEN for the lawyer / EU review: the `gl_src` first-party campaign cookie is set on landing visits without a consent prompt (httpOnly, 30 days, only utm tags + referrer host, used once at sign-up). Dropping it is a one-line change in `src/proxy.ts`.
 - Notes: a sign-up is "account created in the last 2 hours" (a later magic-link click is missed); `active_day` is recorded when a signed-in parent SENDS a message, before the model replies (a failed reply still counts); sign-ups before the table existed are not counted.
 - NOT verified: the migration and queries against the live Supabase pooler; the Vercel Analytics script (only renders when `VERCEL=1`; switch Analytics on in the Vercel dashboard); the real sign-up flow end to end.
+
+## /learn story mode + safety (30 Nov 2026, not committed)
+Code-side sensitive-topic check, `tellStory` story mode (beats, pause, Yes/Not now, one code-graded check), tutor rule for problems. Model STUBBED everywhere: real behaviour unverified. See SECURITY.md "/learn story mode" and scripts/out/learn-progress.md.

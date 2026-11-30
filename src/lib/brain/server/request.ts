@@ -68,6 +68,7 @@ function parseInput(v: unknown, ctx: ReturnType<typeof contextFor>): WireInput |
     case "text": { const text = childText(v.text); return text ? { kind: "text", text } : null; }
     case "session_start": return { kind: "session_start" };
     case "resume": return { kind: "resume" };
+    case "more": { const topic = childText(v.topic, 80); return topic ? { kind: "more", topic } : null; }
     case "transit_cruise": return isWorldId(v.to) ? { kind: "transit_cruise", to: v.to } : null;
     case "world_ready": return isWorldId(v.world) ? { kind: "world_ready", world: v.world } : null;
     case "tap": {

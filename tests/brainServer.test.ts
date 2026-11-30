@@ -75,7 +75,19 @@ describe("brain route: happy path", () => {
     expect(names).not.toContain("inviteTap"); // classroom has nothing tappable
     const ow = sent.tools.find((t: { name: string }) => t.name === "openWorld");
     expect(ow.input_schema.properties.world.enum).toEqual(["mars", "market"]);
-    expect(sent.tools).toEqual(toolsFor(contextFor("classroom")));
+    expect(sent.tools.slice(0, -1)).toEqual(toolsFor(contextFor("classroom")));
+    expect(sent.tools.at(-1).name).toBe("tellStory"); // story mode is offered on a typed question (src/lib/learn/story.ts)
+  });
+  it("the tutor rule (teach the steps, never the answer first) is always in the system prompt", () => {
+    for (const w of ["classroom", "mars", "market"] as const) {
+      for (const opts of [{}, { sensitive: true }, { story: true }]) {
+        const sys = buildSystem(req({ world: w }), "", opts);
+        expect(sys).toContain("We are a tutor, not an answer machine");
+        expect(sys).toContain("do NOT state the final answer in your first reply");
+        expect(sys).toContain("work a DIFFERENT example fully");
+      }
+    }
+    expect(buildSystem(req())).not.toMatch(/answer directly/);
   });
   it("builds the world's facts from the registry, never from the request", () => {
     const sys = buildSystem(req());

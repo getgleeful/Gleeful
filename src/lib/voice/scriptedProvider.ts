@@ -1,5 +1,7 @@
 import type { VoiceEvents, VoiceProvider, SessionInfo } from "./provider";
 import type { Brain, BrainInput, Segment } from "@/lib/brain/types";
+import type { LearnStory } from "@/lib/learn/story";
+import type { Attempt } from "@/lib/learner/profile";
 import { createBrain } from "@/lib/brain";
 import { LOOKS } from "@/lib/teacher/rig";
 import { learnerStore, type LearnerStore } from "@/lib/learner/store";
@@ -18,7 +20,9 @@ const THINK_MS = 250; // small, deliberate: scripted replies are instant
 /** A mid-flight remark is only worth saying while we are still flying, and only if it arrives promptly. */
 export const CRUISE_LATE_MS = 5000;
 
-interface Run { id: string; cancelled: boolean; timers: ReturnType<typeof setTimeout>[]; started: boolean }
+interface Run { id: string; cancelled: boolean; timers: ReturnType<typeof setTimeout>[]; started: boolean; story?: { story: LearnStory; part: 1 | 2 } }
+/** A spoken step. A story beat is an ordinary sentence plus a note for the screen. */
+type PlaySeg = Segment & { beat?: { idx: number; count: number } };
 
 export class ScriptedProvider implements VoiceProvider {
   readonly mode = "demo" as const;
@@ -114,7 +118,15 @@ export class ScriptedProvider implements VoiceProvider {
           return;
         }
         const wait = Math.max(0, THINK_MS - (performance.now() - startedAt));
-        run.timers.push(setTimeout(() => this.playSegments(run, reply.segments, 0), wait));
+        // A story is the answer sentence(s), then one spoken step per beat. The same machinery speaks them, so an interrupt,
+        // a late reply or a failed voice behaves exactly as for any other reply.
+        const part: 1 | 2 = input.kind === "more" ? 2 : 1;
+        const steps: PlaySeg[] = [...reply.segments];
+        if (reply.story) {
+          run.story = { story: reply.story, part };
+          reply.story.beats.forEach((b, idx) => steps.push({ say: b.text, beat: { idx, count: reply.story!.beats.length } }));
+        }
+        run.timers.push(setTimeout(() => this.playSegments(run, steps, 0), wait));
       })
       .catch(() => {
         if (run.cancelled || this.run !== run) return;
@@ -131,7 +143,7 @@ export class ScriptedProvider implements VoiceProvider {
   }
 
   // ---------------------------------------------------------------- output
-  private playSegments(run: Run, segs: Segment[], i: number) {
+  private playSegments(run: Run, segs: PlaySeg[], i: number) {
     if (run.cancelled) return;
     if (i >= segs.length) return this.finish(run);
     const seg = segs[i];
@@ -141,6 +153,7 @@ export class ScriptedProvider implements VoiceProvider {
       this.speakingNow = true;
       this.envT0 = performance.now();
       seg.actions?.forEach((a, k) => this.ev.onToolCall(run.id, `${run.id}_${i}_${k}`, a.name, JSON.stringify(a.args)));
+      if (seg.beat && run.story) this.ev.onStoryStep?.(run.id, { kind: "beat", idx: seg.beat.idx, count: seg.beat.count, beat: run.story.story.beats[seg.beat.idx], part: run.story.part, story: run.story.story });
       this.ev.onAssistantTranscript(run.id, seg.say, true);
     };
     const next = () => {
@@ -221,7 +234,23 @@ export class ScriptedProvider implements VoiceProvider {
     if (this.run !== run) return;
     this.run = undefined;
     this.speakingNow = false;
+    if (run.story) this.ev.onStoryStep?.(run.id, { kind: "end", story: run.story.story, part: run.story.part });
     this.ev.onAudioStop(run.id);
+  }
+
+  /** Fixed lines with no brain call (the check's feedback). Same path as any reply, so Stop and interrupts work on it too. */
+  speakLocal(segments: Segment[]) {
+    this.cancel();
+    const id = `s_${++this.seq}`;
+    const run: Run = (this.run = { id, cancelled: false, timers: [], started: false });
+    this.ev.onResponseCreated(id);
+    run.timers.push(setTimeout(() => this.playSegments(run, segments, 0), 120));
+  }
+
+  /** Learner evidence from a check the app graded itself: in memory at once, saved in the background, never blocks. */
+  recordAttempt(a: Omit<Attempt, "at" | "session" | "sessionId">) {
+    this.profile.attempts.push({ ...a, session: this.profile.sessions, at: new Date().toISOString() });
+    void this.store.recordAttempt(a).catch(() => {});
   }
 
   private tickEnvelope() {

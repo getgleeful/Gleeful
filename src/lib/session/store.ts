@@ -7,12 +7,34 @@ import type { TeacherId } from "@/lib/teacher/rig";
 import type { WorldId } from "@/lib/worlds/registry";
 import type { WidgetSpec } from "@/lib/widgets/spec";
 import type { StoryFrame } from "@/lib/scene/frame";
+import type { CheckResult, LearnBeat, LearnCheck, LearnPause } from "@/lib/learn/story";
 
 export interface TranscriptLine { id: number; role: "child" | "teacher"; text: string; turnId: number }
 export interface Directive { id: number; turnId: number; command: SceneCommand }
 
 /** A trip between worlds. `t0` is performance.now() when it began. */
 export interface Transit { from: WorldId; to: WorldId; t0: number; style: "space_flight" | "space_return" | "fade" }
+
+/**
+ * The story on screen in /learn (the beat card, then the "want to know more?" pause, then the check). One object, one phase,
+ * cleared by any new turn (a new question, Stop, a trip) so an old card never lingers. Nothing here came from the model
+ * unvalidated: every field passed src/lib/learn/story.ts in the browser.
+ */
+export interface LearnUi {
+  key: number;
+  phase: "beat" | "pause" | "waiting" | "check";
+  part: 1 | 2;
+  idx: number;
+  count: number;
+  beat: LearnBeat | null;
+  pause: LearnPause | null;
+  /** The check that follows this part: part 1's is shown only if the child says "Not now"; part 2's at the end. */
+  check: LearnCheck | null;
+  /** "Yes" could not be answered (the model was not reached): the pause card says so and offers it again. */
+  failed: boolean;
+  picked: number | null;
+  result: CheckResult | null;
+}
 
 export interface SessionStore {
   mode: "live" | "demo" | null;
@@ -42,6 +64,8 @@ export interface SessionStore {
   scene: { id: number; frame: StoryFrame } | null;
   /** The landing story's current visual (a flag or a card from the fixed table), drawn in the classroom. `key` changes with each one. Never anything the model drew. */
   storyVisual: { key: number; visual: string; card: string | null } | null;
+  /** The /learn story on screen, if any. */
+  learn: LearnUi | null;
   /** Object the teacher has invited the child to tap. */
   invite: string | null;
   /** Object currently picked up for inspection. */
@@ -79,6 +103,7 @@ export const initialStore = (): SessionStore => ({
   widget: null,
   scene: null,
   storyVisual: null,
+  learn: null,
   invite: null,
   inspecting: null,
   results: [],

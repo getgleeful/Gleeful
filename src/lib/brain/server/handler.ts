@@ -16,9 +16,12 @@ import { LIMITS } from "./config";
 import { callAnthropic, UpstreamError } from "./anthropic";
 import { RateLimiter, SessionCounter, type UsageStore } from "./limits";
 import { curriculumContext } from "@/lib/curriculum/retrieve";
-import { buildSystem, buildUserMessage, isHardTurn, modelFor } from "./prompt";
+import { buildSystem, buildUserMessage, isHardTurn, isSensitiveRequest, modelFor } from "./prompt";
 import { parseRequest } from "./request";
 import { buildReply } from "./sanitize";
+import { extractLearnStory, STORY_TOOL } from "./learnStory";
+import { sensitiveTopic } from "@/lib/safety/sensitive";
+import type { LearnStory } from "@/lib/learn/story";
 import type { BrainErrorCode, BrainResponse } from "../protocol";
 import { clientIp, crossOrigin, readBody } from "@/lib/http/request";
 export { clientIp, readBody };
@@ -195,17 +198,23 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   d.sessionTotals.add(sessionKey, now);
 
   const ctx = contextFor(r.world);
+  const sensitive = isSensitiveRequest(r);
+  // Story mode is offered for a typed or spoken question, a tapped suggestion and "Yes, tell me more", never in transit or on a sensitive topic.
+  const storyOffered = !sensitive && r.world !== "transit" && (r.input.kind === "text" || r.input.kind === "choice" || r.input.kind === "more");
+  const part: 1 | 2 = r.input.kind === "more" ? 2 : 1;
   const curriculum = r.input.kind === "text" ? await curriculumContext(r.input.text).catch(() => "") : "";
   // The model sometimes answers with actions only (no spoken sentence), or with a line the
   // narration guard drops. One automatic retry, with a firm reminder, beats falling back to the script.
   const REMIND = "\n\n(Reminder: your reply MUST include at least one short spoken sentence to the child, in the words a teacher would say out loud, before any tool calls.)";
   let reply: ReturnType<typeof buildReply> = null;
+  let story: LearnStory | undefined;
+  let storyScene = false;
   for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     let up;
     try {
       up = await callAnthropic({
         fetchImpl: d.fetchImpl, apiKey: d.env.apiKey, model: modelFor(hard),
-        system: buildSystem(r, curriculum), user: buildUserMessage(r) + (attempt ? REMIND : ""), tools: toolsFor(ctx),
+        system: buildSystem(r, curriculum, { sensitive, story: storyOffered }), user: buildUserMessage(r) + (attempt ? REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
       });
     } catch (e) {
       const err = e instanceof UpstreamError ? e : new UpstreamError("failed");
@@ -215,7 +224,14 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
       return fail(502, "upstream_failed");
     }
     await d.usage.addTokens(usage, up.usage.input, up.usage.output);
-    reply = buildReply(up.content, r.world, r.input);
+    reply = buildReply(up.content, r.world, r.input, { sensitive });
+    if (reply && storyOffered) {
+      const hasScene = reply.segments.some((s) => s.actions?.some((a) => a.name === "showScene"));
+      const x = extractLearnStory(up.content, { part, hasScene });
+      // A story whose spoken answer touches a war, disputed place, religion or politics is never played (the words alone still are).
+      if (x.story && !reply.segments.some((s) => sensitiveTopic(s.say))) { story = x.story; storyScene = hasScene && x.story.beats.some((b) => b.visual === "scene"); }
+      else { story = undefined; storyScene = false; if (x.refused || x.story) d.log("story_refused", { part }); }
+    }
     if (!reply) {
       // Shape only (block types, stop reason, token count), never the child's words or the model's.
       const types = Array.isArray(up.content) ? up.content.slice(0, 8).map((x) => String((x as { type?: unknown })?.type ?? "?").slice(0, 16)).join(",") : "none";
@@ -226,7 +242,13 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   if (parentUsage && d.countTurn) { try { await d.countTurn(parentUsage); } catch { d.log("billing_count_error", { kind: 1 }); } }
   if (reply.dropped) d.log("dropped_parts", { count: reply.dropped });
   if (reply.moderated) d.log("moderated", { count: reply.moderated }); // a count only, never the text
-  const body: BrainResponse = { segments: reply.segments, model: hard ? "hard" : "default" };
+  if (story) {
+    // The story is the question: no second question, widget or trip beside it, and no picture unless a beat uses it.
+    const keep = (a: { name: string }) => !(a.name === "askQuestion" || a.name === "offerChoices" || a.name === "showWidget" || a.name === "openWorld" || (a.name === "showScene" && !storyScene));
+    for (const s of reply.segments) if (s.actions) { s.actions = s.actions.filter(keep); if (!s.actions.length) delete s.actions; }
+    d.log("story", { part, beats: story.beats.length, pause: story.pause ? 1 : 0, check: story.check ? 1 : 0 }); // counts only
+  }
+  const body: BrainResponse = { segments: reply.segments, ...(story ? { story } : {}), model: hard ? "hard" : "default" };
   if (activeNoted) await activeNoted; // already settled in practice; bounded by its own short deadline
   return new Response(JSON.stringify(body), { status: 200, headers: HEADERS });
 }

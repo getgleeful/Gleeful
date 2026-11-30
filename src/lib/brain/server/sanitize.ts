@@ -11,6 +11,7 @@ import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import type { WireInput } from "../protocol";
 import { widgetToArgs } from "@/lib/widgets/spec";
 import { frameToArgs } from "@/lib/scene/frame";
+import { sensitiveTopic } from "@/lib/safety/sensitive";
 
 /**
  * Anything that looks like a link or address is removed. We never speak or show one.
@@ -85,7 +86,7 @@ export function unsafeOutput(text: string): boolean { return UNSAFE.some((re) =>
 
 export interface Block { type?: unknown; text?: unknown; name?: unknown; input?: unknown }
 
-export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput): { segments: Segment[]; dropped: number; moderated: number } | null {
+export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean } = {}): { segments: Segment[]; dropped: number; moderated: number } | null {
   if (!Array.isArray(blocks)) return null;
   const segments: Segment[] = [];
   const pending: Action[] = [];
@@ -169,6 +170,18 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
     } else dropped++;
   }
   if (!segments.length) return null;
+  // Sensitive topic (war, disputed place, religion, politics): the words stay, the picture goes. Decided on the request
+  // (opts.sensitive) AND on the reply itself, so a model that brings the topic up on its own gets no figure or scene either.
+  if (opts.sensitive || segments.some((s) => sensitiveTopic(s.say))) {
+    for (const s of segments) {
+      if (!s.actions) continue;
+      const kept = s.actions.filter((a) => a.name !== "showScene");
+      dropped += s.actions.length - kept.length;
+      s.actions = kept;
+    }
+    // A picture from an earlier turn must not stay next to this answer either.
+    if (w !== "transit") (segments[0].actions ??= []).unshift({ name: "hideScene", args: {} });
+  }
   for (const s of segments) if (!s.actions?.length) delete s.actions;
 
   // Honesty enforced in code, not left to the model: arriving somewhere simulated must say so.

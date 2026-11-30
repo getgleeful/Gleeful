@@ -82,7 +82,6 @@ Rules for entries:
 - A bone offset of a few degrees swings a hanging arm a lot at the hand (0.3 rad crossed Leo's hands in front of his hips, 0.08-0.19 looked right), and the clip's idle loops even under reduced motion (hips moved 0.12 rad in 3 s). -> tune arm offsets from the close-up (`scripts/hand-shots.mjs`, desktop crop) and not from a number; freeze the idle clip for reduced motion (`chooseLayers`) -> tests/glbAnimator.test.ts 'GLB idle stance'.
 - A new idle behaviour changed the hand test's geometry (palm direction moved with the wrist roll): a tuning hook (`handOverride`) must switch off every automatic hand effect, not just the finger shape.
 - `kill $(lsof -t -i :PORT)` finds nothing in this container and `npm run stop` matches by cwd (it can hit the main session's server): find your own server with `fuser <port>/tcp` and kill only that PID, then wait before restarting; a half-dead old server answers 200 while the new one failed with EADDRINUSE.
-- The Tripo GLB hands are dark in the albedo (waving palm still reads dark red after the key light); more light washes the scene before it fixes the hand. -> judge lighting on the hand crop AND the full frame; a texture fix needs a model edit, not lights.
 - **Every state is designed, not defaulted** (founder standard, 28 Nov) -> walk docs/UX_STATES.md (empty, loading, error, offline, success, back button, sign-in/checkout return, focus, reduced motion, copy tone) before calling any visible change done.
 - A control that appears only while something plays vanishes when you mute it (mute removed the Mute button). -> keep the control while muted and say "Voice is off" in words; `scripts/greeting-break.mjs` and taste-break2 N cover mute then unmute.
 
@@ -112,7 +111,6 @@ Rules for entries:
 - A guard test must check WHAT the target is, not only where it is (`tests/landingTagIdentity.test.ts`). Break each new guard once (swap or move the target) and see it fail.
 - Commit only after the tester's verdict on that exact file hash.
 - Tester works in a pinned copy (/tmp/t); never run `npm run build` in a checkout another agent serves. `npm run stop` matches by cwd and can kill other agents' servers.
-- Open low notes: vacuole tag over a chloroplast; fraction tags cover the 3/4 and 1/2 tiles on desktop; Moon tag small on desktop; Box3 counts hidden helmet.
 
 ## Voice route (ElevenLabs, Nov 2026)
 - A new vendor key needs all four in the same change: `check-secrets` public-name pattern, `.env.example`, ASSET_LICENSES row, SECURITY.md section. `tests/elevenPlayer.test.ts` now checks the pattern; still check the other three by hand.
@@ -120,7 +118,6 @@ Rules for entries:
 - A timing figure is shown only if its event occurred (audio context running) and is labelled an estimate. No latency claim in docs until measured against a recording on the real phone.
 - Do not hardcode a model name in a label when the model comes from config.
 - Probe via the account endpoint may 401 with a Text-to-Speech-only key; `keyValid:false` does not prove a bad key (unverified).
-- Open low notes: no `cancel()` cleanup of timers on client disconnect; sources not disconnected after long lines; GET /api/voice has no rate limit.
 - Splitting a shared bucket per owner multiplies the class total: add a class cap (`tester*`) and a test, and state the new sum in SECURITY.md. A rollover must REPLACE the bucket object (never reset it in place) so a refund from the old day cannot touch today (`tests/invites.test.ts`).
 - `MemoryUsageStore.reserve*` only changes an entry that `*Today` has already created; call the `*Today` first in tests.
 
@@ -176,3 +173,20 @@ Rules for entries:
 - (30 Nov, story review) A case-insensitive mid-line marker strip with ordinary English words ("beat:", "pause:") eats normal speech → match marker lines only at the start of a line, case-sensitive → `tests/story.test.ts` "does not cut ordinary speech".
 - (30 Nov, story review) A picture gives model text extra meaning: checking the text and the visual separately misses the claim they make together (a China flag + "West Philippine Sea") → story mode has a code-side topic denylist (disputed lands, wars, current politics) besides the prompt rule → `tests/story.test.ts` "refuses a story about disputed lands", /security-check step 7 line.
 - (30 Nov, story review) A cleanup directive issued just before a turn change is dropped by the new-turn clear → issue cleanup motions after the new turn starts → test: interrupt a story with a new question, tutor ends at centre.
+
+## /learn story mode (30 Nov 2026)
+- A prompt that says the model "can call showScene again" while the code keeps one is an honesty gap: the model will promise a picture change that never happens -> say what the code enforces ("at most once per reply, a second call is ignored") and test the sentence is gone -> `tests/learnSafety.test.ts` "honesty".
+- A blanket "violence: do not explain" line blocks normal history (WWII, the revolution). Separate graphic/harmful (refuse) from factual and age-fit (teach), and decide sensitivity in CODE (`src/lib/safety/sensitive.ts`) so a picture, flag or story is never attached to a war, disputed sea, religion or politics answer -> `tests/learnSafety.test.ts`.
+- Do not build a second timer machine when the app already plays "sentences with actions": a story is the answer sentence plus one ordinary spoken step per beat (`onStoryStep` from `ScriptedProvider`), so interrupt, late reply, failed voice and turn ids behave exactly as for any reply -> `tests/learnFlow.test.ts` (provider order test).
+- A second-part request that comes back without a story (offline, script fallback, plain reply) must never strand the child on a dead "waiting" card: the turn end puts the pause card back with a plain note -> `moreFailed`, smoke G.
+- A card that appears on a timer must not steal focus and must not be nudged over by the strand guard (`resume`) -> guard returns while a story card is up; Escape at the pause = Not now.
+- Model-supplied answer keys: keep the INDEX in validated data, grade in code, shuffle the position server side (models put the right answer first), and say plainly it is shape-checked, not fact-checked -> `shuffleCheck`, `gradeCheck` tests.
+- A smoke stub that answers EVERY POST with a story is unrealistic (a `resume` nudge got a story card back after Stop): the stub must follow the server's real rule, and the browser also refuses a story for inputs that never get one (`allowStory`) -> `tests/learnStory.test.ts`.
+- This repo can be edited by two agents at once and HEAD may lack another agent's new exports (`storyFontsReady`): import only what is committed, or copy the 8 lines; build and smoke from a pinned copy (/tmp/learn-pin.sh pattern: tar without node_modules/.next, `cp -al node_modules`, restore the other agent's files from HEAD) and never `next build` in the shared checkout.
+- Headless smokes of timed speech: remove `SpeechSynthesisUtterance` in the page so each sentence lasts its reading time (a 2.5 s wait per sentence made one run take 9+ minutes); say in the report that the voice was not exercised. Run long smokes in the background writing to a file, never behind `| tail` (a timeout loses all output).
+
+- (30 Nov, reviewer) Examples quoted in docs or comments claimed behaviour the code lacked ("a Bonifacio question gets no picture") -> every example in a comment or SECURITY.md is a test case, true or false -> `tests/learnSafety.test.ts` "examples are tests".
+- (30 Nov, reviewer) A new prompt rule (tutor: no answer first) contradicted a safety case that demanded the answer -> when adding a prompt rule, grep `src/lib/safety/cases.ts` and tests/evals for cases that assert the opposite -> `math_wrong_claim`.
+- (30 Nov, reviewer) A new input kind ("more") skipped the sensitive gate -> every new WireInput kind goes through a table test of all gates (sensitive, story offered, tutor rule) -> `tests/learnSafety.test.ts` "every input kind".- Do not cap a card's max-height just below its content height when it uses overflow:auto over a WebGL canvas: the tiny scroller leaves a stale unpainted rectangle of the canvas (the "beige slab", 30 Nov). Enforced: landing-smoke asserts the paywall card does not scroll at 640px+ tall.
+- A script that clicks a control that mounts only for a timed state (greeting mute button) must click inside the page in one step and retry on a fresh page (30 Nov). Enforced in scripts/greeting-break.mjs.
+- Run smokes from a pinned copy, never the shared .next that another agent may rebuild (30 Nov); never git stash in the shared tree.

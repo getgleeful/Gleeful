@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import Hud from "@/components/Hud";
 import DevPanel from "@/components/DevPanel";
+import { session } from "@/lib/session/controller";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false, loading: () => <div className="loading">Getting the classroom ready…</div> });
 
@@ -18,6 +19,8 @@ export default function Page() {
       if (!(c.getContext("webgl2") || c.getContext("webgl"))) setWebgl(false);
     } catch { setWebgl(false); }
   }, []);
+  // Leaving the page (back button, a link) ends the lesson: no voice or story timer keeps running behind another page.
+  useEffect(() => () => { session.stop(); }, []);
   return (
     <main className="app">
       {webgl ? <Stage onQuality={setQuality} flash={flash} /> : <div className="loading">This device cannot show the 3D classroom. You can still talk or type to your teacher.</div>}

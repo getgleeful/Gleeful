@@ -2,7 +2,9 @@
  * Small provider boundary. The scene/teacher engine only knows this
  * interface, so the brain and voice backends can change without touching it.
  */
-import type { BrainInput } from "@/lib/brain/types";
+import type { BrainInput, Segment } from "@/lib/brain/types";
+import type { LearnBeat, LearnStory } from "@/lib/learn/story";
+import type { Attempt } from "@/lib/learner/profile";
 import type { TeacherId } from "@/lib/teacher/rig";
 import type { WorldId } from "@/lib/worlds/registry";
 
@@ -14,6 +16,11 @@ export interface UsageDelta {
   outputTokens: number;
   cachedTokens: number;
 }
+
+/** Where a story is while it is told. `beat` fires as that beat's sentence starts; `end` once the last sentence has been spoken. */
+export type StoryStep =
+  | { kind: "beat"; idx: number; count: number; beat: LearnBeat; part: 1 | 2; story: LearnStory }
+  | { kind: "end"; story: LearnStory; part: 1 | 2 };
 
 export interface VoiceEvents {
   onStatus(status: ConnectionStatus, detail?: string): void;
@@ -31,6 +38,8 @@ export interface VoiceEvents {
   /** newSegment: the delta starts a new sentence/segment (caption replaces instead of appends). */
   onAssistantTranscript(responseId: string, delta: string, newSegment?: boolean): void;
   onToolCall(responseId: string, callId: string, name: string, args: string): void;
+  /** Story mode (/learn): a beat started, or the story ended. Optional so a provider without stories needs nothing. */
+  onStoryStep?(responseId: string, step: StoryStep): void;
   onUsage(u: UsageDelta): void;
   /** Who actually answered the last turn: the model, or the built-in script (a fallback counts as scripted). */
   onBrainKind?(kind: "scripted" | "model"): void;
@@ -66,4 +75,8 @@ export interface VoiceProvider {
   submitToolResult(callId: string, output: string): void;
   /** Ask the teacher to open the conversation. */
   greet(): void;
+  /** Say fixed lines that need no brain call (the story check's feedback): spoken like any reply, with the usual actions. */
+  speakLocal?(segments: Segment[]): void;
+  /** Keep one piece of learner evidence (counts and ids only). */
+  recordAttempt?(a: Omit<Attempt, "at" | "session" | "sessionId">): void;
 }
