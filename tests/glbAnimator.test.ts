@@ -9,7 +9,11 @@ import { glbEnabled } from "@/lib/teacher/glbFlag";
 import { loadNode } from "./helpers/glb";
 
 let files: Record<"clips" | "leo" | "mia", Awaited<ReturnType<typeof loadNode>>>;
-beforeAll(async () => { files = { clips: await loadNode("clips.glb"), leo: await loadNode("leo.glb"), mia: await loadNode("mia.glb") }; });
+beforeAll(async () => {
+  files = { clips: await loadNode("clips.glb"), leo: await loadNode("leo.glb"), mia: await loadNode("mia.glb") };
+  // The node loader strips textures; the face shader hook needs a base-colour map to attach to, so give each character a blank one.
+  for (const id of ["leo", "mia"] as const) files[id].scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && !Array.isArray(m) && !m.map) m.map = new THREE.Texture(); });
+});
 const rigOf = (id: TeacherId): GlbRig => assembleGlbRig(id, files[id].scene, files.clips.scene, files.clips.animations);
 
 const targets: Record<string, THREE.Vector3> = { mars_globe: new THREE.Vector3(1.75, 1.07, -1.25), board: new THREE.Vector3(0.25, 1.72, -2.94) };
@@ -213,12 +217,17 @@ describe("GLB animator: acting out", () => {
   });
 });
 
-describe("GLB animator: speaking has body language but no mouth", () => {
-  it("never reports a mouth, moves the body while speaking, and responds to the voice level", () => {
+describe("GLB animator: speaking has body language; the painted mouth moves but is never called lip sync", () => {
+  it("never claims a lip-sync mouth value, moves the body while speaking, and responds to the voice level", () => {
     const idle = harness("glb"), talk = harness("glb");
     idle.step({ state: "idle" }, 180);
     talk.step({ state: "speaking", turnId: 1, outputLevel: 0.12 }, 180);
     expect(talk.anim.debug.mouthOpen).toBe(0);
+    expect(talk.anim.debug.face.swap).toBe(true);
+    expect(talk.anim.debug.face.mouth).toBeGreaterThan(0); // the painted mouth moves while speaking
+    expect(idle.anim.debug.face.mouth).toBe(0);
+    const calm = harness("glb", "mia"); calm.step({ state: "speaking", turnId: 1, outputLevel: 0.3, reducedMotion: true }, 120);
+    expect(calm.anim.debug.face.mouth).toBe(0); expect(calm.anim.debug.face.blink).toBe(0); // reduced motion: static neutral face
     const hand = (r: GlbRig) => r.bones.right.hand.getWorldPosition(new THREE.Vector3());
     const handL = (r: GlbRig) => r.bones.left.hand.getWorldPosition(new THREE.Vector3());
     const moved = Math.max(hand(talk.rig as GlbRig).distanceTo(hand(idle.rig as GlbRig)), handL(talk.rig as GlbRig).distanceTo(handL(idle.rig as GlbRig)));
@@ -227,6 +236,22 @@ describe("GLB animator: speaking has body language but no mouth", () => {
     const head = (h: Harness<GlbTeacherAnimator, GlbRig>) => h.rig.bones.head.getWorldPosition(new THREE.Vector3());
     const quiet = harness("glb"); quiet.step({ state: "speaking", turnId: 1, outputLevel: 0 }, 180);
     expect(head(talk).distanceTo(head(quiet))).toBeGreaterThan(0.001);
+  });
+  it("painted mouth: real silence after sound closes it; no level at all (scripted speech) flaps; an explicit 'known' flag wins", () => {
+    const real = harness("glb");
+    real.step({ state: "speaking", turnId: 1, outputLevel: 0.12 }, 90);
+    expect(real.anim.debug.face.mouth).toBeGreaterThan(0.1);
+    real.step({ state: "speaking", turnId: 1, outputLevel: 0 }, 90); // a real pause between words
+    expect(real.anim.debug.face.mouth).toBe(0);
+    const scripted = harness("glb"); let peak = 0;
+    for (let i = 0; i < 90; i++) { scripted.step({ state: "speaking", turnId: 1, outputLevel: 0 }, 1); peak = Math.max(peak, scripted.anim.debug.face.mouth); }
+    expect(peak).toBeGreaterThan(0.2); // unknown level: steady flap
+    const known = harness("glb");
+    known.step({ state: "speaking", turnId: 1, outputLevel: 0, outputLevelKnown: true } as Partial<FrameInput>, 90);
+    expect(known.anim.debug.face.mouth).toBe(0); // the provider says it measured silence
+    real.step({ state: "idle", turnId: 1 }, 60); expect(real.anim.debug.face.mouth).toBe(0);
+    real.step({ state: "speaking", turnId: 2, outputLevel: 0 }, 90); // a new turn starts unknown again
+    expect(real.anim.debug.face.mouth).toBeGreaterThan(0);
   });
   it("the child's silence after an interruption brings the body back: no frozen pose, all numbers finite", () => {
     const h = harness("glb");

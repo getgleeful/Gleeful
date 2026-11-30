@@ -7,6 +7,7 @@
 // Software rendering: behaviour and screenshots, never fps. Triangle and draw-call counts come from the renderer's info.
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
+import sharp from "sharp";
 import { fileURLToPath } from "node:url";
 const TARGET = process.env.SMOKE_URL || "http://localhost:3333/learn?test=1&rig=glb";
 const OUT = fileURLToPath(new URL("./out/", import.meta.url)); fs.mkdirSync(OUT, { recursive: true });
@@ -171,6 +172,49 @@ check("a new child turn stops the act", stopped);
   console.log(shotDone ? "speaking shot taken" : "NOTE: never reached the speaking state in 14 s (headless voice); no speaking shot");
   const d = await dbg(); note(d);
   if (EXPECT === "glb") check("speaking: no mouth value is ever claimed", d.mouthOpen === 0);
+  if (EXPECT === "glb" && d.face?.swap) {
+    // Painted face states, sampled per frame. The mouth is only counted on frames where the state is 'speaking' (headless voice may never get
+    // there: then that check is skipped with a NOTE, not failed). A blink is independent of speech and must happen within ~7 s. Reduced motion
+    // keeps a static neutral face over the whole window.
+    const f = await page.evaluate((who, rm) => new Promise((res) => {
+      const a = window.__teachers[who].animator; const el = () => document.querySelector('[data-testid="state"]');
+      let b = 0, m = 0, speakMs = 0, last = performance.now(); const t0 = last;
+      const tick = () => {
+        const now = performance.now(), dt = now - last; last = now;
+        const sp = el()?.getAttribute("data-state") === "speaking";
+        b = Math.max(b, a.debug.face.blink);
+        if (sp) { speakMs += dt; m = Math.max(m, a.debug.face.mouth); }
+        if (rm) m = Math.max(m, a.debug.face.mouth); // reduced motion: any mouth value at any time is a failure
+        const el0 = now - t0;
+        if ((el0 >= 7000 && speakMs >= 2000) || el0 >= 14000) res({ b, m, speakMs: Math.round(speakMs), ms: Math.round(el0) }); else requestAnimationFrame(tick);
+      };
+      tick();
+    }), WHO, RM);
+    if (RM) check("reduced motion: static neutral face (no blink, no mouth)", f.b === 0 && f.m === 0, JSON.stringify(f));
+    else {
+      if (f.ms >= 6500) check("face: blinks within the window (painted states)", f.b > 0.9, JSON.stringify(f));
+      if (f.speakMs >= 2000) check("face: the mouth moves while speaking (painted states)", f.m > 0.05, JSON.stringify(f));
+      else console.log(`NOTE: only ${f.speakMs} ms of 'speaking' seen; mouth-moves check skipped`, JSON.stringify(f));
+    }
+    // Pixels: forcing the closed-eye and open-mouth states must change the picture (shader swap really draws the strip). The driver is frozen and the
+    // state set directly and the pose frozen (test hook). Baseline = two identical rest shots; the face shots must differ from rest by far more than that.
+    const force = (e, mo) => page.evaluate((who, e, mo) => { const t = window.__teachers[who]; t.animator.update = () => {}; t.animator.face.update = () => {}; t.rig.face.set(e, mo); }, WHO, e, mo); // freezes the whole pose too, so only the face differs between shots
+    const shotRaw = async () => { const png = await page.screenshot(); const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height }; };
+    const changed = (x, y, th) => { const m = new Uint8Array(x.w * x.h); for (let i = 0; i < m.length; i++) { const q = i * 3; if (Math.abs(x.data[q] - y.data[q]) + Math.abs(x.data[q + 1] - y.data[q + 1]) + Math.abs(x.data[q + 2] - y.data[q + 2]) > th) m[i] = 1; } return m; };
+    const grow = (m, w, h, r) => { const o = new Uint8Array(m.length); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y * w + x]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < h && xx >= 0 && xx < w) o[yy * w + xx] = 1; } return o; };
+    await force(0, 0); await sleep(250); const rest1 = await shotRaw(); await sleep(250); const rest2 = await shotRaw(); await sleep(250); const rest3 = await shotRaw();
+    await force(1, 0); await sleep(250); const closed = await shotRaw();
+    await force(0, 1); await sleep(250); const open = await shotRaw();
+    await page.evaluate((who) => { const t = window.__teachers[who]; delete t.animator.update; delete t.animator.face.update; t.rig.face.set(0, 0); }, WHO);
+    // Anything that changes between identical rest shots (UI, background) is noise: leave those pixels (and a 2 px margin) out of the count.
+    const nm = changed(rest1, rest2, 30), nm2 = changed(rest2, rest3, 30); for (let i = 0; i < nm.length; i++) nm[i] |= nm2[i];
+    const mask = grow(nm, rest1.w, rest1.h, 2);
+    const count = (m) => { let n = 0; for (let i = 0; i < m.length; i++) if (m[i] && !mask[i]) n++; return n; };
+    const dc = count(changed(rest3, closed, 60)), dm = count(changed(rest3, open, 60));
+    console.log(`pixels changed outside the noise mask: eyes closed ${dc}, mouth open ${dm} (noise mask ${mask.reduce((a, b) => a + b, 0)} px)`);
+    check("pixels: eyes-closed state differs from rest at the face", dc > 40, `${dc} px`);
+    check("pixels: mouth-open state differs from rest at the face", dm > 40, `${dm} px`);
+  }
 }
 // ---------------------------------------------------------------- clip names, cost, errors
 if (EXPECT === "glb") {

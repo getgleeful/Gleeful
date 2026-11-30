@@ -3,6 +3,7 @@ import type { Action, Gesture, SceneCommand } from "@/lib/scene/commands";
 import { ACTION_SEC, GESTURE_SEC, type FrameInput } from "./animator";
 import type { ActorAnimator } from "./actor";
 import { actPlan, chooseLayers, fitTimeScale, gesturePlan, type Layer } from "./glbClips";
+import { FaceDriver, type FaceInput } from "./glbFace";
 import { FINGER_NAMES, type ArmBones, type GlbRig, type HandRig } from "./glbRig";
 import type { TeacherState } from "./stateMachine";
 
@@ -19,7 +20,8 @@ import type { TeacherState } from "./stateMachine";
  *  - finger poses (relaxed, open palm, point, thumbs-up fist) written on the finger bones from the character's own rest pose every frame
  *    (the clips' finger tracks are dropped in glbRig.ts), and a wrist roll that turns the palm toward the child for a wave or open hands;
  *  - small procedural head / spine offsets for look-at, listening, thinking, nodding and voice emphasis.
- * No mouth: the models have no face blendshapes. Speech is body and head emphasis, NOT lip sync.
+ * Face: painted eye and mouth states (glbFace.ts). The mouth moves while speaking, driven by the voice level: it is NOT lip sync.
+ * Files without the face strip have no face movement; speech is then body and head emphasis only.
  */
 
 type Active =
@@ -177,10 +179,18 @@ export class GlbTeacherAnimator implements ActorAnimator {
   private stoolK = 0;
   private lookYaw = 0;
   pointed: string | null = null;
-  debug = { mouthOpen: 0, walking: false, gesture: null as string | null, action: null as string | null, pointing: null as string | null, upper: "idle", lower: "idle" };
+  /** mouthOpen is the lip-sync claim and stays 0 on purpose; `face` is what the painted states show (measured, for tests and the smoke run). */
+  debug = { mouthOpen: 0, face: { blink: 0, mouth: 0, swap: false }, walking: false, gesture: null as string | null, action: null as string | null, pointing: null as string | null, upper: "idle", lower: "idle" };
+
+  private face: FaceDriver | null = null;
+  private clock = 0;
+  /** True once a measured voice level has been seen in the current speaking stretch. Until then (and in scripted speech) the level is unknown. */
+  private levelSeen = false;
+  private readonly faceIn: FaceInput = { dt: 0, speaking: false, level: null, reducedMotion: false, t: 0 }; // reused every frame
 
   constructor(private rig: GlbRig) {
     rig.root.position.set(-0.15, 0, -0.7);
+    if (rig.face) this.face = new FaceDriver(rig.face, rig.root.name === "teacher_mia" ? 7 : 3);
     const mine = IDLE_ARMS[rig.root.name.replace(/^teacher_/, "")] ?? IDLE_ARMS.leo;
     this.idleArm = { L: { ...mine.L }, R: { ...mine.R } };
     this.idleShape = clonePose(mine.shape);
@@ -200,6 +210,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
   /** Stop every action and release the mixer's bindings so a discarded animator leaves the shared bones at rest. */
   dispose() {
     this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.rig.model);
+    this.face?.reset();
     restHand(this.rig.hands.left); restHand(this.rig.hands.right); // the mixer does not own the fingers, so put them back by hand
   }
 
@@ -480,7 +491,20 @@ export class GlbTeacherAnimator implements ActorAnimator {
       this.announced = f.turnId;
       f.onFirstAnimation(f.turnId);
     }
-    this.debug.mouthOpen = 0; // no mouth on these models
+    this.debug.mouthOpen = 0; // never claim lip sync
+    this.clock += dt;
+    if (this.face) {
+      // FrameInput.outputLevel is 0 both for real silence and for "no level" (scripted or simulated speech). Unknown = no level has been seen yet in
+      // this speaking stretch, unless the caller says so explicitly with outputLevelKnown. Real silence (level 0 after sound) closes the mouth.
+      const speaking = f.state === "speaking";
+      if (!speaking) this.levelSeen = false;
+      else if (f.outputLevel > 0.002) this.levelSeen = true;
+      const known = (f as { outputLevelKnown?: boolean }).outputLevelKnown ?? this.levelSeen;
+      const fi = this.faceIn;
+      fi.dt = dt; fi.speaking = speaking; fi.level = known ? level : null; fi.reducedMotion = red; fi.t = this.clock;
+      this.face.update(fi);
+      this.debug.face.blink = this.face.blink; this.debug.face.mouth = this.face.mouth; this.debug.face.swap = true;
+    }
     this.debug.walking = !!walking;
     this.debug.gesture = this.active?.kind === "gesture" ? this.active.gesture : null;
     this.debug.action = this.active?.kind === "act" ? this.active.action : null;

@@ -2,14 +2,16 @@ import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { SafeGLTFLoader } from "@/lib/three/safeGltfLoader";
 import { buildHelmet, LOOKS, type TeacherId, type TeacherLook } from "./rig";
+import { installFaceSwap, type FaceSink } from "./glbFace";
 import { bone, CLIP_IDS, HIPS, measureStride, REQUIRED_BONES, retargetClips, type ClipSet, type ClipId } from "./glbClips";
 
 /**
  * Leo and Mia as rigged GLB characters (public/assets/characters, built by scripts/build-characters.mjs), behind a
  * switch (src/lib/teacher/glbFlag.ts, on by default). The procedural rig (rig.ts) is the fallback.
  *
- * Honest limits: the models have NO face blendshapes (no mouth, no blink, no eyes that move). Speech shows as body
- * and head emphasis only; it is not lip sync.
+ * Face: leo.glb and mia.glb carry painted eye and mouth states in a strip under the atlas, switched by UV offset in the material (glbFace.ts;
+ * files without the strip still load). Honest limits: the states are painted on the head texture, not geometry, and the mouth is not lip sync.
+ * Speech also shows as body and head emphasis.
  */
 
 /** Same standing height as the procedural teachers (Leo 2.0 with hair, Mia 0.955 of that), a bit shorter (the procedural Leo is 2.0 with his curls) because these have bigger heads and wider shoulders. */
@@ -49,6 +51,8 @@ export interface GlbRig {
   /** Moves the whole character up or down inside the root (the animator keeps the feet on the floor and lifts the root for jumps). */
   holderOffset(y: number): void;
   skinned: THREE.SkinnedMesh;
+  /** Drives the painted face states (null for a file without the strip). Owns this rig's cloned material. */
+  face: FaceSink | null;
   helmet: THREE.Object3D;
   /** Soft dark blob on the floor under the feet (contact shadow). The animator keeps it on the floor while the body jumps. */
   blob: THREE.Mesh;
@@ -182,6 +186,7 @@ export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene
   model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned = o as THREE.SkinnedMesh; });
   if (!skinned) throw new Error("character has no skinned mesh");
   const sk = skinned as THREE.SkinnedMesh;
+  const face = installFaceSwap(sk);
   for (const b of REQUIRED_BONES) if (!model.getObjectByName(b)) throw new Error(`character has no bone ${b}`);
 
   const holder = new THREE.Group();
@@ -267,9 +272,9 @@ export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene
   blob.renderOrder = 1;
   root.add(blob);
 
-  const disposables: { dispose(): void }[] = [hm, stoolMat, stoolGeo, blobTex, blobMat, blobGeo];
+  const disposables: { dispose(): void }[] = [hm, stoolMat, stoolGeo, blobTex, blobMat, blobGeo, ...(face ? [face] : [])];
   return {
-    look, root, model, holderOffset: (y: number) => { holder.position.y = y; }, skinned: sk, helmet: hm.group, blob, stool, clips,
+    look, root, model, holderOffset: (y: number) => { holder.position.y = y; }, skinned: sk, face, helmet: hm.group, blob, stool, clips,
     bones: {
       hips: find(model, "Hips"), spine: find(model, "Spine"), spine1: find(model, "Spine1"), spine2: find(model, "Spine2"),
       neck: find(model, "Neck"), head, left: plusX, right: minusX,

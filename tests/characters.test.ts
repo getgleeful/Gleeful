@@ -54,7 +54,7 @@ describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
     }
     expect(influenced).toBeGreaterThan(W.count); // more than one bone moves most vertices: it really is skinned
   });
-  it("has exactly one 1024px JPEG colour texture (normal and metal-roughness maps were dropped)", () => {
+  it("has exactly one JPEG colour texture, 1024 wide (the atlas plus the face-state strip; normal and metal-roughness maps were dropped)", () => {
     expect(g.json.images).toHaveLength(1);
     expect(g.json.images[0].mimeType).toBe("image/jpeg");
     const bv = g.json.bufferViews[g.json.images[0].bufferView];
@@ -68,7 +68,9 @@ describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
       if (m === 0xc0 || m === 0xc2) { h = jpg.readUInt16BE(i + 5); w = jpg.readUInt16BE(i + 7); break; }
       i += 2 + jpg.readUInt16BE(i + 2);
     }
-    expect([w, h]).toEqual([1024, 1024]);
+    expect(w).toBe(1024);
+    expect(h).toBeGreaterThanOrEqual(1024); // 1024 = atlas only (older files); taller = atlas + face-state strip
+    expect(h).toBeLessThanOrEqual(1536);
     const mat = g.json.materials[0];
     expect(mat.normalTexture).toBeUndefined();
     expect(mat.pbrMetallicRoughness.metallicRoughnessTexture).toBeUndefined();
@@ -146,5 +148,69 @@ describe("caching the teacher models", async () => {
   });
   it("does not cache anything else under /assets", () => {
     expect(rules.filter((r) => r.headers.some((h) => h.key === "Cache-Control")).map((r) => r.source)).toEqual(["/assets/characters/:path*"]);
+  });
+});
+
+describe.each(["leo", "mia"] as const)("%s.glb face states (painted, switched by UV offset)", (id) => {
+  const g = readGlb(`${id}.glb`);
+  const face = g.json.meshes[0].extras?.gleefulFace;
+  it("declares a face strip that fits the texture, with three states per tile", () => {
+    expect(face).toBeDefined();
+    expect(face.version).toBe(1); expect(face.states).toBe(3);
+    expect(face.bandStart).toBeGreaterThan(0.7); expect(face.bandStart).toBeLessThan(1);
+    expect(face.bandStart + face.rowH * 3).toBeLessThanOrEqual(1.0001);
+  });
+  it("has no morph targets and no extra primitives (one mesh, one material, one draw call)", () => {
+    expect(g.json.meshes[0].primitives).toHaveLength(1);
+    expect(g.json.meshes[0].primitives[0].targets).toBeUndefined();
+    expect(g.json.materials).toHaveLength(1);
+  });
+  it("only face triangles reference the strip, and they stay inside the state-0 rows (the shader adds the state offset)", () => {
+    const p = g.json.meshes[0].primitives[0];
+    const uv = accessor(g, p.attributes.TEXCOORD_0), idx = accessor(g, p.indices);
+    const vOf = (i: number) => uv.data[i * 2 + 1] / 65535;
+    let strip = 0;
+    for (let t = 0; t < idx.count; t += 3) {
+      const vs = [0, 1, 2].map((k) => vOf(idx.data[t + k]));
+      const inStrip = vs.map((v) => v >= face.bandStart);
+      expect(inStrip.every((x) => x === inStrip[0])).toBe(true); // a triangle is wholly in the atlas or wholly in the strip
+      if (inStrip[0]) { strip++; for (const v of vs) expect(v).toBeLessThan(face.bandStart + face.rowH); }
+    }
+    expect(strip).toBeGreaterThan(150); expect(strip).toBeLessThan(600); // eyes and mouth only
+  });
+  it("eye triangles sit at u < eyeTileMaxU and mouth triangles at u >= eyeTileMaxU (the shader picks the eye or mouth weight by that split)", () => {
+    const eyeU = face.eyeTileMaxU ?? 0.5;
+    expect(eyeU).toBeGreaterThan(0); expect(eyeU).toBeLessThan(1);
+    const p = g.json.meshes[0].primitives[0];
+    const uv = accessor(g, p.attributes.TEXCOORD_0), idx = accessor(g, p.indices);
+    let eye = 0, mouth = 0;
+    for (let t = 0; t < idx.count; t += 3) {
+      const vs = [0, 1, 2].map((k) => idx.data[t + k] * 2);
+      if (!vs.every((i) => uv.data[i + 1] / 65535 >= face.bandStart)) continue;
+      const us = vs.map((i) => uv.data[i] / 65535);
+      const isEye = us.map((u) => u < eyeU);
+      expect(isEye.every((x) => x === isEye[0])).toBe(true); // no triangle straddles the split
+      if (isEye[0]) eye++; else mouth++;
+    }
+    expect(eye).toBeGreaterThan(100); expect(mouth).toBeGreaterThan(60); // both eyes (two tiles' worth) and the mouth really are there
+  });
+  it("the painted rows differ: state rows 1 and 2 are not copies of row 0, for the eye tile and the mouth tile (a zero-filled strip fails)", async () => {
+    const { default: sharp } = await import("sharp");
+    const bv = g.json.bufferViews[g.json.images[0].bufferView];
+    const jpg = g.bin.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength);
+    const { data, info } = await sharp(jpg).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const W = info.width, H = info.height, y0 = Math.round(face.bandStart * H), rh = Math.round(face.rowH * H), split = Math.floor((face.eyeTileMaxU ?? 0.5) * W);
+    for (const [name, xa, xb] of [["eye", 0, split], ["mouth", split, W]] as const) {
+      let sum = 0, n = 0; // the strip must hold real content, not a flat fill
+      for (let y = 0; y < rh; y++) for (let x = xa; x < xb; x++) { const q = ((y0 + y) * W + x) * 3; sum += data[q]; n++; }
+      const mean = sum / n; let varSum = 0;
+      for (let y = 0; y < rh; y++) for (let x = xa; x < xb; x++) varSum += (data[((y0 + y) * W + x) * 3] - mean) ** 2;
+      expect(Math.sqrt(varSum / n), `${name} row 0 is not flat`).toBeGreaterThan(5);
+      for (const k of [1, 2]) {
+        let d = 0, m = 0;
+        for (let y = 0; y < rh; y++) for (let x = xa; x < xb; x++) for (let c = 0; c < 3; c++) { d += Math.abs(data[((y0 + y) * W + x) * 3 + c] - data[((y0 + k * rh + y) * W + x) * 3 + c]); m++; }
+        expect(d / m, `${name} state ${k} differs from state 0`).toBeGreaterThan(3);
+      }
+    }
   });
 });
