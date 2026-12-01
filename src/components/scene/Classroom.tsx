@@ -283,7 +283,7 @@ export default function Classroom() {
       right.current.visible = e < 0.99;
     }
     if (floor.current) { floor.current.position.y = -e * e * 12; floor.current.visible = e < 0.98; }
-    if (all.current) all.current.visible = fx.shown === "classroom";
+    if (all.current) all.current.visible = fx.shown === "classroom" && !fx.eraOn; // hidden while the camera is inside a time-travel scene
     // The rug glows a little while it carries us through space.
     if (rug.current) rug.current.position.y = Math.sin(performance.now() / 700) * 0.02 * e;
   });

@@ -10,6 +10,7 @@ import TeacherLoadingNote from "./scene/TeacherLoadingNote";
 import PerfOverlay, { PerfProbe, perfWanted } from "./scene/PerfOverlay";
 import CameraRig from "./scene/CameraRig";
 import Director from "./scene/Director";
+import EraScene from "./scene/EraScene";
 import { fx, resolveTarget, teacherPosRef, TEST_HOOKS } from "./scene/shared";
 import { useSession } from "@/lib/session/store";
 
@@ -28,7 +29,7 @@ function Lights() {
   const key = useRef<THREE.DirectionalLight>(null);
   const rim = useRef<THREE.DirectionalLight>(null);
   useFrame(() => {
-    const L = LIGHTS[WORLDS[fx.shown].framing];
+    const L = LIGHTS[fx.eraOn ? "outdoor" : WORLDS[fx.shown].framing];
     if (hemi.current) { hemi.current.color.set(L.sky); hemi.current.groundColor.set(L.ground); hemi.current.intensity = L.hemi; }
     if (sun.current) {
       sun.current.color.set(L.sun);
@@ -40,9 +41,9 @@ function Lights() {
       sun.current.target.position.set(cx, 0, cz);
       sun.current.target.updateMatrixWorld();
     }
-    if (fill.current) fill.current.intensity = WORLDS[fx.shown].framing === "indoor" ? 0.35 : 0;
+    if (fill.current) fill.current.intensity = !fx.eraOn && WORLDS[fx.shown].framing === "indoor" ? 0.35 : 0;
     // Soft front key (from the camera side, no shadows) so a raised hand or a face is never lost in the sun's shadow; and a faint rim from behind.
-    const indoor = WORLDS[fx.shown].framing === "indoor";
+    const indoor = !fx.eraOn && WORLDS[fx.shown].framing === "indoor";
     const t = teacherPosRef.current;
     const cx = t?.x ?? 0, cz = t?.z ?? 0;
     if (key.current) {
@@ -182,6 +183,7 @@ export default function Stage({ onQuality, flash }: { onQuality?: (q: "high" | "
       <Space />
       <TeacherActor id="leo" reducedMotion={reduced} />
       <TeacherActor id="mia" reducedMotion={reduced} />
+      <EraScene reducedMotion={reduced} />
       <Director flash={flash} reducedMotion={reduced} />
       <CameraRig reducedMotion={reduced} />
       <ScreenTag />

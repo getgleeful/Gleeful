@@ -80,8 +80,10 @@ export default function Director({ flash, reducedMotion }: { flash: React.RefObj
       }
       if (p >= 1) { fired.current = null; session.transitEvent("arrived"); }
     }
-    // Background colour follows where we are.
-    const want = fx.space > 0.02 ? "#04060f" : WORLDS[fx.shown].background;
+    // The time-travel warp (EraScene) draws its own flash through the same overlay: whichever is stronger wins.
+    if (fx.warpFlash > flashO) { flashO = fx.warpFlash; flashColor = fx.warpColor; }
+    // Background colour follows where we are (inside a time-travel scene: that era's sky).
+    const want = fx.space > 0.02 ? "#04060f" : fx.sky ?? WORLDS[fx.shown].background;
     target.set(want);
     bg.current.lerp(target, fx.space > 0.02 ? Math.min(1, fx.space * 1.2) : 1 - Math.exp(-8 * dt));
     gl.setClearColor(bg.current);

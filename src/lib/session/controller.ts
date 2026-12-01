@@ -9,6 +9,7 @@ import type { BrainInput } from "@/lib/brain/types";
 import type { TeacherId } from "@/lib/teacher/rig";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import { safeVisualId } from "@/lib/story/visuals";
+import { eraById, isCamId, MAX_PROPS_ON_STAGE, propOf } from "@/lib/story/eras";
 import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY, quickVersion } from "@/lib/learn/story";
 import type { StoryStep } from "@/lib/voice/provider";
 
@@ -526,7 +527,7 @@ class SessionController {
     this.set({ status: "connected", world: "classroom", boardText: "Ask me a question!" });
     this.dispatch({ type: "CONNECTED" });
   }
-  tasteClose() { this.tasteLevel = null; this.dispatch({ type: "DISCONNECTED" }); this.set({ status: "disconnected", teacher: null, directives: [], storyVisual: null }); }
+  tasteClose() { this.tasteLevel = null; this.dispatch({ type: "DISCONNECTED" }); this.set({ status: "disconnected", teacher: null, directives: [], storyVisual: null, eraStage: null }); }
   /** The mic is open (true) or closed without a question (false). The tutor stops acting and attends. */
   tasteListening(on: boolean) { this.dispatch({ type: on ? "USER_SPEECH_START" : "LISTEN_CANCELLED" }); }
   /** A question (typed or spoken) went to the server: a new turn, so anything from the last answer is dropped. */
@@ -569,6 +570,21 @@ class SessionController {
   tasteVisual(v: { visual: unknown; card?: string | null } | null) {
     if (!v) { if (this.s.storyVisual) this.set({ storyVisual: null }); return; }
     this.set({ storyVisual: { key: ++this.seq, visual: safeVisualId(v.visual), card: v.card && boardOk(v.card) ? v.card : null } });
+  }
+  /**
+   * The landing story's time-travel scene for the current beat: an era id, the props shown so far and a camera preset, ALL looked up in
+   * the fixed table (src/lib/story/eras.ts) again here. Unknown era or sober row = null (cards). Unknown or repeated props and an
+   * unknown camera are dropped, at most 5 props. null clears it (the stage warps back to the classroom).
+   */
+  tasteEra(v: { era: unknown; props?: unknown; cam?: unknown; beat?: number; quick?: boolean } | null) {
+    if (!v) { if (this.s.eraStage) this.set({ eraStage: null }); return; }
+    const era = eraById(v.era);
+    if (!era || era.sober) { if (this.s.eraStage) this.set({ eraStage: null }); return; }
+    const props: string[] = [];
+    if (Array.isArray(v.props)) for (const id of v.props.slice(0, 16)) if (props.length < MAX_PROPS_ON_STAGE && typeof id === "string" && propOf(era, id) && !props.includes(id)) props.push(id);
+    const cam = isCamId(v.cam) ? v.cam : "medium";
+    const beat = typeof v.beat === "number" && Number.isInteger(v.beat) && v.beat >= 0 && v.beat < 8 ? v.beat : 0;
+    this.set({ eraStage: { key: ++this.seq, era: era.id, props, cam, beat, quick: v.quick === true } });
   }
   /** One validated motion for a story beat: point at the board (where the visual hangs) or one of the fixed gestures. Anything else is ignored. */
   tasteMotion(m: { pointAt: "board" } | { gesture: string } | { spot: "desk_side" | "center" }) {

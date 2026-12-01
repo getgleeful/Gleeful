@@ -68,6 +68,8 @@ export interface SessionStore {
   scene: { id: number; frame: StoryFrame } | null;
   /** The landing story's current visual (a flag or a card from the fixed table), drawn in the classroom. `key` changes with each one. Never anything the model drew. */
   storyVisual: { key: number; visual: string; card: string | null } | null;
+  /** The time-travel scene on screen (an era, the props so far, a camera preset), set only through controller.tasteEra which validates every id. null = the classroom / cards. */
+  eraStage: { key: number; era: string; props: string[]; cam: string; beat: number; quick: boolean } | null;
   /** The /learn story on screen, if any. */
   learn: LearnUi | null;
   /** Object the teacher has invited the child to tap. */
@@ -107,6 +109,7 @@ export const initialStore = (): SessionStore => ({
   widget: null,
   scene: null,
   storyVisual: null,
+  eraStage: null,
   learn: null,
   invite: null,
   inspecting: null,

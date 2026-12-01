@@ -12,12 +12,12 @@ export type CamId = (typeof CAM_IDS)[number];
 const CAM_SET: ReadonlySet<string> = new Set(CAM_IDS);
 export const isCamId = (v: unknown): v is CamId => typeof v === "string" && CAM_SET.has(v);
 
-/** [portrait, landscape] pair, like SHOT in CameraRig: camera distance and look-at height as a fraction of Leo's height (tuned in step 3). */
+/** [portrait, landscape] pair, like SHOT in CameraRig: camera distance and look-at height, both in metres (Leo is 1.9 m; tuned in step 3 from screenshots). */
 export type CamPreset = readonly [portrait: readonly [dist: number, lookY: number], landscape: readonly [dist: number, lookY: number]];
 export const CAMS: Readonly<Record<CamId, CamPreset>> = {
-  wide: [[7.5, 0.9], [6.0, 0.9]],
-  medium: [[3.4, 1.15], [3.0, 1.1]],
-  close: [[2.0, 1.4], [1.8, 1.35]],
+  wide: [[8.0, 1.0], [9.0, 1.0]],
+  medium: [[5.0, 1.0], [5.6, 1.0]],
+  close: [[3.3, 1.3], [3.4, 1.35]],
 };
 
 export const SLOT_NAMES = ["backdrop", "left", "right", "front", "far"] as const;
@@ -48,7 +48,7 @@ export interface Era {
   keywords: readonly string[];
 }
 
-const SLOTS: Era["slots"] = { backdrop: [0, -9, 1], left: [-3.2, -1.5, 1], right: [3.2, -1.5, 1], front: [0, 2.5, 0.8], far: [-6, -14, 1] };
+const SLOTS: Era["slots"] = { backdrop: [3, -22, 1], left: [-2.3, -1.2, 1], right: [2.3, -1.2, 1], front: [1.15, 0.8, 1], far: [-4.6, -6.5, 1] };
 const prim = (id: PrimShape, slot: SlotName, color: keyof typeof PRIM_COLORS): EraProp => ({ id, slot, enter: "pop", prim: { shape: id, color } });
 const p = (id: string, slot: SlotName, enter: EraProp["enter"] = "pop"): EraProp => ({ id, slot, enter });
 
@@ -60,7 +60,7 @@ export const GENERIC: Era = {
 };
 
 export const ERAS: readonly Era[] = [
-  { id: "egypt", label: "Ancient Egypt, about 2500 BC", setting: "desert", slots: SLOTS, sober: false, assets: false,
+  { id: "egypt", label: "Ancient Egypt, about 2500 BC", setting: "desert", slots: SLOTS, sober: false, assets: true,
     props: [p("pyramid", "backdrop", "rise"), p("pharaoh", "right"), p("basket", "front"), p("treasure_chest", "left"), p("map_scroll", "front", "fade"), p("sphinx", "left"), p("palm_tree", "far", "rise"), p("obelisk", "far", "rise"), p("reed_boat", "left")],
     keywords: ["egypt", "egyptian", "pharaoh", "pharaohs", "pyramid", "pyramids", "sphinx", "nile", "cleopatra", "tutankhamun"] },
   { id: "rome", label: "Ancient Rome, about 100 AD", setting: "ancient_city", slots: SLOTS, sober: false, assets: false,

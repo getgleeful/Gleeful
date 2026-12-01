@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useSession } from "@/lib/session/store";
 import { fx } from "./shared";
 import { actors } from "./TeacherActor";
+import { CAMS, isCamId } from "@/lib/story/eras";
 
 /**
  * Frames the teacher for landscape and portrait screens and follows gently.
@@ -31,8 +32,12 @@ const SHOT = {
   classroom: { followX: [0.5, 0.35] as PL, camY: [1.62, 1.66] as PL, camZ: [4.1, 4.0] as PL, depthFollow: 0.35, depthOrigin: 0.8, lookFollowX: [0.85, 0.6] as PL, lookY: [1.0, 1.05] as PL },
 } as const;
 
+/** Time-travel scenes: Leo is framed in the part of the canvas the page's card leaves free (fx.eraInset), with the era's wide / medium / close preset. */
+const ERA_FOV: PL = [54, 38];
+
 export default function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
   const { camera, size } = useThree();
+  const inset = useRef(0);
   const lookAt = useRef(new THREE.Vector3(0, 1.2, -1));
   const lastShot = useRef(fx.shot);
   useFrame((_, dt) => {
@@ -40,14 +45,27 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
     const portrait = size.width / size.height < 0.9;
     const s = useSession.getState();
     const onboarding = s.status === "disconnected";
-    const fov = portrait ? 60 : fx.shot === "space" ? 46 : 42;
-    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix(); }
+    const era = fx.eraOn;
+    const fov = era ? pick(ERA_FOV, portrait) + fx.warp * 9 : portrait ? 60 : fx.shot === "space" ? 46 : 42; // the warp punches the field of view
+    if (fx.warp > 0.001 || Math.abs(cam.fov - fov) > 0.05) { cam.fov = fx.warp > 0.001 || fx.eraSnap ? fov : cam.fov + (fov - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix(); }
+    // The page's card covers the bottom of the canvas: shift the projection so the era shot is centred in what is left above it.
+    inset.current += ((era ? fx.eraInset - fx.eraTop : 0) - inset.current) * (reducedMotion || fx.eraSnap ? 1 : Math.min(1, dt * 4));
+    if (Math.abs(inset.current) > 0.002) { cam.setViewOffset(size.width, size.height, 0, Math.round(inset.current * size.height * 0.5), size.width, size.height); }
+    else if (cam.view) { cam.clearViewOffset(); }
 
     const t = s.teacher ? actors[s.teacher]?.rig.root.position : undefined;
     const tx = !onboarding && t ? t.x : -0.1;
     const tz = !onboarding && t ? t.z : -0.85;
     const ty = !onboarding && t ? t.y : 0;
-    if (onboarding) {
+    if (era) {
+      const [dist, lookY] = CAMS[isCamId(fx.eraCam) ? fx.eraCam : "medium"][portrait ? 0 : 1];
+      const aspect = size.width / size.height;
+      // Landscape: Leo on the left third of the free area, the props to his right. Portrait: Leo in the middle, large.
+      const third = portrait ? 0 : Math.tan((pick(ERA_FOV, portrait) * Math.PI) / 360) * dist * aspect * 0.34;
+      const x0 = t ? t.x : fx.eraX, z0 = t ? t.z : 0;
+      pos.set(x0 + third, lookY + 0.28, z0 + dist);
+      look.set(x0 + third, lookY, z0);
+    } else if (onboarding) {
       // Landscape: teachers left of centre, picker card on the right.
       const wide = size.width >= 760 && !portrait;
       const o = SHOT.onboarding, x = wide ? o.wideX : o.x;
@@ -81,8 +99,9 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
       look.set(tx * pick(o.lookFollowX, portrait), pick(o.lookY, portrait), tz);
     }
     // Snap on a world swap (hidden by the flash) so the camera never sweeps across a new world.
-    const snap = fx.shot !== lastShot.current && lastShot.current === "space";
+    const snap = (fx.shot !== lastShot.current && lastShot.current === "space") || fx.eraSnap;
     lastShot.current = fx.shot;
+    if (fx.eraSnap) { fx.eraSnap = false; if (reducedMotion || !fx.warp) { /* a jump is fine: the flash hides it, or the still frame is meant to cut */ } }
     const k = snap ? 1 : 1 - Math.exp(-(reducedMotion ? 4 : 2.2) * dt);
     cam.position.lerp(pos, k);
     lookAt.current.lerp(look, k);

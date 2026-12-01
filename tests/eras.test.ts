@@ -14,8 +14,9 @@ describe("era table", () => {
     for (const id of ["egypt", "rome", "medieval", "greek", "silk_road", "pacific", "china", "maya", "viking", "generic"]) expect(ERA_IDS).toContain(id);
     for (const e of ERAS) expect(e.props.length).toBeLessThanOrEqual(MAX_PROPS_PER_ERA);
     expect(GENERIC.props.length).toBeLessThanOrEqual(MAX_PROPS_PER_ERA);
-    expect(ERAS.every((e) => !e.assets)).toBe(true); // step 1: ids only
-    expect(playableEra(ERAS[0])).toBe(GENERIC);
+    expect(ERAS.filter((e) => e.assets).map((e) => e.id)).toEqual(["egypt"]); // step 3: Egypt has files, every other era is stand-ins (kit shapes) for now
+    expect(playableEra(ERAS[0])).toBe(ERAS[0]);
+    expect(playableEra(ERAS[1])).toBe(GENERIC);
   });
   it("prompt line stays small", () => { expect(ERA_PROMPT.length).toBeLessThan(1100); });
   it("unknown and prototype ids are not eras or props", () => {

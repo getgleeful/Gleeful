@@ -154,6 +154,23 @@ export const fx = {
   shown: "classroom" as WorldId,
   /** Camera mode. */
   shot: "indoor" as "indoor" | "outdoor" | "space",
+  /** Time-travel scene (EraScene): true while the camera is inside an era (after the hidden swap of the warp). */
+  eraOn: false,
+  /** Camera preset id of the era beat (a CamId; "wide" | "medium" | "close"). */
+  eraCam: "medium" as string,
+  /** Where the era group sits in world space (x), and the sky colour behind it (null = the world's own background). */
+  eraX: 400,
+  sky: null as string | null,
+  /** Warp transit: streak strength 0..1 (also the FOV punch), and the colour flash the Director draws (opacity, colour). */
+  warp: 0,
+  warpFlash: 0,
+  warpColor: "#ffffff",
+  /** The share (0..0.6) of the canvas height that the page's own card covers at the bottom: the era camera frames Leo in the free part above it. */
+  eraInset: 0,
+  /** Same for the top: the share covered by the era label under the nav. */
+  eraTop: 0,
+  /** Set for one frame when the camera must jump (hidden by the flash) instead of easing. */
+  eraSnap: false,
 };
 
 /** Soft round contact shadow laid on the floor so furniture reads as standing there. */
