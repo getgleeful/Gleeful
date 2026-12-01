@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import Hud from "@/components/Hud";
+import EraTag from "@/components/EraTag";
 import DevPanel from "@/components/DevPanel";
 import { session } from "@/lib/session/controller";
 
@@ -25,6 +26,7 @@ export default function Page() {
     <main className="app">
       {webgl ? <Stage onQuality={setQuality} flash={flash} /> : <div className="loading">This device cannot show the 3D classroom. You can still talk or type to your teacher.</div>}
       <div ref={flash} className="flash" aria-hidden />
+      <EraTag className="era-tag" />
       <Hud />
       {dev && <DevPanel quality={quality} />}
     </main>

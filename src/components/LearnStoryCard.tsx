@@ -5,6 +5,11 @@ import { session } from "@/lib/session/controller";
 import { drawVisual } from "@/lib/story/drawVisual";
 import { visualById } from "@/lib/story/visuals";
 import { LEARN_STORY } from "@/lib/learn/story";
+import { eraAllowed, eraReady, prepareEraFiles } from "@/lib/story/eraClient";
+import { fx } from "@/components/scene/shared";
+
+/** The stage stays in the scene this long after the card goes (a story step, a new turn): then the warp brings the classroom back. */
+const ERA_LEAVE_MS = 2600;
 
 /**
  * The /learn story card: the picture for the beat being told (a flag or a card drawn in code from the fixed table, nothing
@@ -51,10 +56,37 @@ export default function LearnStoryCard() {
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, []);
+  // ---- 3D era scene (same stage and rules as the landing; opt-in + device gate in eraClient). The picture beat falls back to the card whenever the scene is not on.
+  const eraOn = useSession((s) => !!s.eraStage);
+  const shot = L?.eraShot ?? null, next = L?.eraNext ?? null, key = L?.key ?? -1, count = L?.count ?? 0, has = !!L;
+  useEffect(() => { if (next && eraAllowed()) void prepareEraFiles(next); }, [next]); // files load while the chooser is on screen
+  useEffect(() => {
+    if (shot && eraReady(shot.era)) { session.tasteEra({ ...shot, quick: count === 1 }); return; }
+    if (has) return;
+    const t = setTimeout(() => { if (!useSession.getState().learn) session.tasteEra(null); }, ERA_LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [shot, key, count, has]);
+  useEffect(() => () => { session.tasteEra(null); fx.eraInset = 0; fx.eraTop = 0; }, []);
+  // The footer (caption, card, choices) covers the bottom of the canvas: tell the camera so Leo is framed above it.
+  useEffect(() => {
+    if (!eraOn) { fx.eraInset = 0; fx.eraTop = 0; return; }
+    const upd = () => {
+      const foot = document.querySelector("footer.bottom"), cv = document.querySelector("canvas");
+      if (!foot || !cv) { fx.eraInset = 0; return; }
+      const f = foot.getBoundingClientRect(), v = cv.getBoundingClientRect();
+      fx.eraInset = v.height > 0 ? Math.min(0.6, Math.max(0, (v.bottom - f.top + 14) / v.height)) : 0;
+      const tg = document.querySelector('[data-testid="era-label"]')?.getBoundingClientRect();
+      fx.eraTop = v.height > 0 && tg ? Math.min(0.3, Math.max(0, (tg.bottom + 8 - v.top) / v.height)) : 0.1;
+    };
+    upd();
+    const t = setInterval(upd, 250);
+    window.addEventListener("resize", upd);
+    return () => { clearInterval(t); window.removeEventListener("resize", upd); fx.eraInset = 0; fx.eraTop = 0; };
+  }, [eraOn]);
   if (!L) return null;
   const name = teacher === "mia" ? "Mia" : "Leo";
   // The picture belongs to the beat being told. At the pause and the check the question is the one thing on the card (one thing to do).
-  const showPic = L.beat && L.beat.visual !== "scene" && L.phase === "beat";
+  const showPic = L.beat && L.beat.visual !== "scene" && L.phase === "beat" && !eraOn; // the 3D scene replaces the card picture while it is on
   const def = L.beat ? visualById(L.beat.visual) : undefined;
   const card = L.beat?.card ?? null;
   return (

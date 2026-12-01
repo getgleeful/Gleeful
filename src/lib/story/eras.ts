@@ -16,7 +16,7 @@ export const isCamId = (v: unknown): v is CamId => typeof v === "string" && CAM_
 export type CamPreset = readonly [portrait: readonly [dist: number, lookY: number], landscape: readonly [dist: number, lookY: number]];
 export const CAMS: Readonly<Record<CamId, CamPreset>> = {
   wide: [[8.0, 1.0], [9.0, 1.0]],
-  medium: [[5.0, 1.0], [5.6, 1.0]],
+  medium: [[5.5, 0.95], [5.8, 1.0]],
   close: [[3.3, 1.3], [3.4, 1.35]],
 };
 
@@ -30,8 +30,10 @@ export const MAX_PROPS_ON_STAGE = 5;
 export const MAX_PROPS_PER_ERA = 9;
 
 /** Fixed colour palette for the primitive kit (code picks the colour from the id; the model never gives one). */
-export const PRIM_COLORS = { sand: "#d9b97a", stone: "#a8a29a", clay: "#b5651d", leaf: "#5f9b4a", sea: "#4f8fbf", cloth: "#e8dcc0", wood: "#8a5a2b", sun: "#f2b84b" } as const;
-export type PrimShape = "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower";
+export const PRIM_COLORS = { sand: "#dcc08a", stone: "#b9afa0", clay: "#c4854d", leaf: "#7fa95f", sea: "#6a9ec4", cloth: "#eee2c8", wood: "#9a6b3d", sun: "#f0c05a" } as const;
+export type PrimShape = "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower"
+  /** Not in the model-visible kit: only an era stand-in table (eraAssets.ts) uses it (the Egypt palm), drawn in code until a file exists. */
+  | "palm";
 export interface EraProp { id: string; slot: SlotName; enter: "pop" | "rise" | "fade"; /** Set only for the generic kit: a simple shape drawn by code, no file. */ prim?: { shape: PrimShape; color: keyof typeof PRIM_COLORS } }
 export interface Era {
   id: string;

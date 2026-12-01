@@ -21,14 +21,14 @@ const FILES: ReadonlyMap<string, ReadonlyMap<string, EraFile>> = new Map([
 
 /** A shape in the fixed kit, picked by code from the prop id. Anything unlisted falls back to a plain box in the slot's colour. */
 const STAND_IN: ReadonlyMap<string, { shape: PrimShape; color: keyof typeof PRIM_COLORS; h: number }> = new Map([
-  ["sphinx", { shape: "box", color: "sand", h: 1.6 }], ["palm_tree", { shape: "tree", color: "leaf", h: 3.2 }], ["obelisk", { shape: "pillar", color: "stone", h: 4 }], ["reed_boat", { shape: "boat", color: "wood", h: 0.9 }],
+  ["sphinx", { shape: "box", color: "sand", h: 1.6 }], ["palm_tree", { shape: "palm", color: "leaf", h: 3.6 }], ["obelisk", { shape: "pillar", color: "stone", h: 4 }], ["reed_boat", { shape: "boat", color: "wood", h: 0.9 }],
   ["colosseum", { shape: "tower", color: "stone", h: 5 }], ["column", { shape: "pillar", color: "stone", h: 2.6 }], ["castle", { shape: "tower", color: "stone", h: 5 }], ["temple", { shape: "tower", color: "stone", h: 4 }],
   ["yurt", { shape: "tent", color: "cloth", h: 2.2 }], ["caravel", { shape: "boat", color: "wood", h: 2.4 }], ["galleon", { shape: "boat", color: "wood", h: 2.6 }], ["voyaging_canoe", { shape: "boat", color: "wood", h: 1 }],
   ["longship", { shape: "boat", color: "wood", h: 2 }], ["longhouse", { shape: "tent", color: "clay", h: 2.4 }], ["great_wall", { shape: "tower", color: "stone", h: 4 }], ["pagoda", { shape: "tower", color: "clay", h: 4 }],
   ["step_temple", { shape: "cone", color: "stone", h: 4.5 }], ["olive_tree", { shape: "tree", color: "leaf", h: 3 }], ["ceiba_tree", { shape: "tree", color: "leaf", h: 4 }],
 ]);
 /** Height (metres) of each kit shape; Leo is 1.9. */
-export const PRIM_H: Readonly<Record<PrimShape, number>> = { box: 0.9, sphere: 0.9, cone: 1.8, pillar: 2.4, tree: 3, boat: 0.9, tent: 1.8, tower: 4 };
+export const PRIM_H: Readonly<Record<PrimShape, number>> = { box: 0.9, sphere: 0.9, cone: 1.8, pillar: 2.4, tree: 3, boat: 0.9, tent: 1.8, tower: 4, palm: 3.6 };
 /** Backdrop props are bigger than anything beside Leo; the default stand-in follows the slot. */
 const SLOT_H = { backdrop: 4.5, far: 3, left: 1.4, right: 1.4, front: 0.7 } as const;
 

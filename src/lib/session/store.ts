@@ -34,6 +34,10 @@ export interface LearnUi {
   pause: LearnPause | null;
   /** The check that follows this part: part 1's is shown only if the child says "Not now"; part 2's at the end. */
   check: LearnCheck | null;
+  /** The 3D picture for this step (era, props so far, camera preset), from the validated story; null = cards only. Shown only where the stage allows it (opt-in, device, files ready). */
+  eraShot: { era: string; props: string[]; cam: string; beat: number } | null;
+  /** The era a story at the chooser will use (so its files can load while the child decides). */
+  eraNext: string | null;
   /** "Yes" could not be answered (the model was not reached): the pause card says so and offers it again. */
   failed: boolean;
   picked: number | null;

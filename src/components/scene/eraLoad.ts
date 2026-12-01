@@ -1,6 +1,7 @@
 "use client";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { SafeGLTFLoader } from "@/lib/three/safeGltfLoader";
 import { eraFiles, propDraw } from "@/lib/story/eraAssets";
 import { assetById } from "@/lib/assets/manifest";
@@ -88,40 +89,59 @@ function part(g: THREE.BufferGeometry, color: THREE.Color): THREE.BufferGeometry
 }
 const at = <T extends THREE.BufferGeometry>(g: T, x: number, y: number, z: number): T => { g.translate(x, y, z); return g; };
 
-/** Shapes are 1 unit tall with the pivot at the bottom centre; the caller scales to metres (PRIM_H). */
+/** Rounded box, 1 unit tall style: soft edges so the kit sits beside the matte clay props (not crisp CAD cubes). */
+const rbox = (w: number, h: number, d: number, r = 0.07) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.2, h / 2.2, d / 2.2));
+/** A palm frond: a flattened cone, base at the origin, drooping outward at `yaw`. */
+function frond(yaw: number, len: number, lift: number): THREE.BufferGeometry {
+  const g = new THREE.ConeGeometry(0.06, len, 5).translate(0, len / 2, 0).scale(1, 1, 0.3);
+  g.rotateZ(-(Math.PI / 2 - lift)); // out to the side, then droop by lift
+  g.rotateY(yaw);
+  return g;
+}
+
+/** Shapes are 1 unit tall with the pivot at the bottom centre; the caller scales to metres (PRIM_H). Matte clay look: soft palette, rounded forms, smooth normals. */
 export function primGeometry(shape: PrimShape, color: keyof typeof PRIM_COLORS): THREE.BufferGeometry {
   const base = new THREE.Color(PRIM_COLORS[color]);
-  const dark = shade(PRIM_COLORS[color], 0.78);
+  const dark = shade(PRIM_COLORS[color], 0.82);
   const wood = new THREE.Color(PRIM_COLORS.wood);
   const leaf = new THREE.Color(PRIM_COLORS.leaf);
   const cloth = new THREE.Color(PRIM_COLORS.cloth);
   const parts: THREE.BufferGeometry[] = [];
   switch (shape) {
-    case "box": parts.push(part(at(new THREE.BoxGeometry(1, 1, 1), 0, 0.5, 0), base)); break;
-    case "sphere": parts.push(part(at(new THREE.SphereGeometry(0.5, 14, 10), 0, 0.5, 0), base)); break;
+    case "box": parts.push(part(at(rbox(1, 1, 1, 0.14), 0, 0.5, 0), base)); break;
+    case "sphere": parts.push(part(at(new THREE.SphereGeometry(0.5, 20, 14), 0, 0.5, 0), base)); break;
     case "cone": parts.push(part(at(new THREE.ConeGeometry(0.5, 1, 4, 1).rotateY(Math.PI / 4), 0, 0.5, 0), base)); break;
     case "pillar":
-      parts.push(part(at(new THREE.CylinderGeometry(0.16, 0.19, 0.84, 10), 0, 0.5, 0), base), part(at(new THREE.BoxGeometry(0.5, 0.08, 0.5), 0, 0.04, 0), dark), part(at(new THREE.BoxGeometry(0.46, 0.08, 0.46), 0, 0.96, 0), dark));
+      parts.push(part(at(new THREE.CylinderGeometry(0.16, 0.19, 0.84, 14), 0, 0.5, 0), base), part(at(rbox(0.5, 0.08, 0.5, 0.03), 0, 0.04, 0), dark), part(at(rbox(0.46, 0.08, 0.46, 0.03), 0, 0.96, 0), dark));
       break;
-    case "tree":
-      parts.push(part(at(new THREE.CylinderGeometry(0.05, 0.08, 0.45, 7), 0, 0.225, 0), wood), part(at(new THREE.SphereGeometry(0.34, 10, 8), 0, 0.72, 0), leaf));
+    case "tree": { // a trunk and a soft cloud of three round puffs
+      const lite = shade(PRIM_COLORS.leaf, 1.08);
+      parts.push(part(at(new THREE.CylinderGeometry(0.05, 0.08, 0.45, 10), 0, 0.225, 0), wood), part(at(new THREE.SphereGeometry(0.27, 18, 14), 0, 0.68, 0), leaf), part(at(new THREE.SphereGeometry(0.21, 16, 12), 0.2, 0.6, 0.05), lite), part(at(new THREE.SphereGeometry(0.2, 16, 12), -0.18, 0.62, -0.06), leaf));
       break;
+    }
+    case "palm": { // a leaning trunk in three bent segments and a crown of drooping fronds
+      parts.push(part(at(new THREE.CylinderGeometry(0.032, 0.05, 0.86, 10).rotateZ(-0.1), 0.045, 0.43, 0), wood));
+      for (let i = 0; i < 7; i++) { const f = frond((i / 7) * Math.PI * 2, 0.5, 0.55 + (i % 2) * 0.25); parts.push(part(at(f, 0.09, 0.85, 0), i % 2 ? shade(PRIM_COLORS.leaf, 1.1) : leaf)); }
+      parts.push(part(at(new THREE.SphereGeometry(0.05, 8, 6), 0.09, 0.85, 0), wood));
+      break;
+    }
     case "boat":
-      parts.push(part(at(new THREE.BoxGeometry(1, 0.2, 0.34), 0, 0.1, 0), base), part(at(new THREE.BoxGeometry(0.7, 0.1, 0.5), 0, 0.12, 0), dark), part(at(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), 0, 0.5, 0), wood), part(at(new THREE.BoxGeometry(0.5, 0.5, 0.02), 0.04, 0.62, 0), cloth));
+      parts.push(part(at(rbox(1, 0.2, 0.34, 0.08), 0, 0.1, 0), base), part(at(rbox(0.7, 0.1, 0.5, 0.04), 0, 0.12, 0), dark), part(at(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), 0, 0.5, 0), wood), part(at(new THREE.BoxGeometry(0.5, 0.5, 0.02), 0.04, 0.62, 0), cloth));
       break;
-    case "tent": parts.push(part(at(new THREE.ConeGeometry(0.55, 1, 6), 0, 0.5, 0), base), part(at(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 6), 0, 0.03, 0), dark)); break;
+    case "tent": parts.push(part(at(new THREE.ConeGeometry(0.55, 1, 12), 0, 0.5, 0), base), part(at(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 12), 0, 0.03, 0), dark)); break;
     case "tower":
-      parts.push(part(at(new THREE.BoxGeometry(0.36, 0.78, 0.36), 0, 0.39, 0), base), part(at(new THREE.BoxGeometry(0.46, 0.1, 0.46), 0, 0.83, 0), dark), part(at(new THREE.ConeGeometry(0.3, 0.17, 4).rotateY(Math.PI / 4), 0, 0.915, 0), shade(PRIM_COLORS.clay, 1)));
+      parts.push(part(at(rbox(0.36, 0.78, 0.36, 0.04), 0, 0.39, 0), base), part(at(rbox(0.46, 0.1, 0.46, 0.03), 0, 0.83, 0), dark), part(at(new THREE.ConeGeometry(0.3, 0.17, 8), 0, 0.915, 0), shade(PRIM_COLORS.clay, 1)));
       break;
   }
-  const g = mergeGeometries(parts, false) ?? parts[0];
-  for (const p of parts) if (p !== g) p.dispose();
-  g.computeVertexNormals();
+  const merged = mergeGeometries(parts, false) ?? parts[0];
+  for (const p of parts) if (p !== merged) p.dispose();
+  const g = toCreasedNormals(merged, Math.PI / 3.2); // soft curves stay smooth, box corners stay crisp
+  if (g !== merged) merged.dispose();
   return g;
 }
 
 function propMaterial(vertexColors: boolean) {
-  return new THREE.MeshStandardMaterial({ vertexColors, roughness: 1, metalness: 0, flatShading: vertexColors, transparent: true });
+  return new THREE.MeshStandardMaterial({ vertexColors, roughness: 1, metalness: 0, flatShading: false, transparent: true });
 }
 
 export interface PropInstance { id: string; root: THREE.Group; mats: THREE.Material[]; height: number; kind: "file" | "prim"; asset?: string }

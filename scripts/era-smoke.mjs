@@ -147,7 +147,8 @@ async function fallback(W, H, name, opts, url) {
 if (!process.env.FB) for (const [W, H] of VIEWS) for (const rm of RMS) await run(W, H, rm);
 if (!process.env.ONLY || process.env.FB) {
   await fallback(390, 844, "files-fail", { failFiles: true }, "/?test=1&era=on&storyms=7");
-  await fallback(390, 844, "device-gate", {}, "/?test=1&storyms=7"); // no era=on: this 2-core box is below the 4-core gate, so the gate itself must say no
+  await fallback(390, 844, "device-gate", {}, "/?test=1&era=try&storyms=7"); // era=try: opted in but WITHOUT skipping the device checks; this 2-core box is below the 4-core gate, so the gate itself must say no
+  await fallback(390, 844, "default-off", {}, "/?test=1&storyms=7"); // staged rollout: no opt-in = no 3D scene
 }
 await browser.close();
 console.log(bad ? `${bad} FAILED` : "All passed");

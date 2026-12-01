@@ -22,11 +22,10 @@ import { soberTopic } from "@/lib/safety/sensitive";
 import { IDLE, isActive, setTimeScale, StoryPlayer, timeScale, type PlayState } from "@/lib/story/sequencer";
 import { CHOOSE_ASK, CHOOSE_ASK_SOBER, CHOOSE_NOTE, MORE_ASK, moreFailCopy, SOUND_NOTE, STORY_CLOSER, tryNote, WAITING_NOTE, type MoreFail } from "./storyCopy";
 import StoryFlat from "./StoryFlat";
-import { eraById } from "@/lib/story/eras";
 import { eraShotFor } from "@/lib/story/eraStage";
-import { eraSceneVerdict, readEraEnv } from "@/lib/story/eraGate";
-import { fx, TEST_HOOKS } from "@/components/scene/shared";
-import type * as EraLoad from "@/components/scene/eraLoad";
+import { eraAllowed, eraReady, prepareEraFiles } from "@/lib/story/eraClient";
+import EraTag from "@/components/EraTag";
+import { fx } from "@/components/scene/shared";
 import { storyDigest } from "./storyHistory";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
@@ -126,12 +125,9 @@ export default function ClassroomHero() {
   /** Phones and narrow windows: the story picture is a framed panel in the page (the 3D board is small there). */
   const [narrow, setNarrow] = useState(false);
   /** Time-travel scenes (docs/TIME_TRAVEL.md): allowed on this device (no WebGL / Save-Data / low-end / kill switch = cards). The era files module loads on first use. */
-  const eraOk = useRef(false);
-  const eraMod = useRef<typeof EraLoad | null>(null);
   const eraLeave = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quickRef = useRef(false);
   const eraOn = useSession((s) => !!s.eraStage);
-  const eraLabel = useSession((s) => (s.eraStage ? eraById(s.eraStage.era)?.label ?? null : null));
   const endStoryRef = useRef<() => void>(() => {});
   /** ?perf=1 only: when the last reply arrived / the last line ended, for the voice timing readout. */
   const replyAt = useRef(0);
@@ -149,7 +145,7 @@ export default function ClassroomHero() {
       if (!card || !cv) { fx.eraInset = 0; fx.eraTop = 0; return; }
       const tg = document.querySelector('[data-testid="era-label"]')?.getBoundingClientRect();
       const c = card.getBoundingClientRect(), v = cv.getBoundingClientRect();
-      fx.eraInset = v.height > 0 ? Math.min(0.6, Math.max(0, (v.bottom - c.top) / v.height)) : 0;
+      fx.eraInset = v.height > 0 ? Math.min(0.6, Math.max(0, (v.bottom - c.top + 14) / v.height)) : 0;
       fx.eraTop = v.height > 0 && tg ? Math.min(0.3, Math.max(0, (tg.bottom + 8 - v.top) / v.height)) : 0.08;
     };
     upd();
@@ -174,9 +170,7 @@ export default function ClassroomHero() {
       const q = /[?&]storyms=(0?\.\d+)/.exec(window.location.search);
       if (q) setTimeScale(Number(q[1]));
     }
-    const gl = hasWebgl();
-    setWebgl(gl);
-    eraOk.current = eraSceneVerdict(readEraEnv(gl, TEST_HOOKS)).ok;
+    setWebgl(hasWebgl());
     const mq = window.matchMedia?.("(max-width: 899px)");
     const onMq = () => setNarrow(!!mq?.matches);
     onMq(); mq?.addEventListener?.("change", onMq);
@@ -373,8 +367,7 @@ export default function ClassroomHero() {
   }
   /** Starts loading this story's era files while the chooser is on screen. Never awaited: if they are not ready when the first beat comes, the story plays as cards. */
   function prepareEra(st: Story) {
-    if (!eraOk.current || !st.era) return;
-    void import("@/components/scene/eraLoad").then((m) => { if (!alive.current) return; eraMod.current = m; if (!m.eraBlocked()) void m.preloadEra(st.era!); }).catch(() => { eraOk.current = false; });
+    if (st.era && eraAllowed()) void prepareEraFiles(st.era);
   }
 
   async function send(raw: string) {
@@ -511,7 +504,7 @@ export default function ClassroomHero() {
       session.tasteVisual({ visual: b.visual, card: cardCaption(b, cur.topic) }); // always kept: if the 3D scene is not available (or drops out), these cards are what shows
       if (eraLeave.current) { clearTimeout(eraLeave.current); eraLeave.current = null; }
       // A 3D era scene only when the device allows it, the files are READY now (never wait) and nothing blocked it this session.
-      const m = eraMod.current, shot = eraOk.current && m && !m.eraBlocked() && cur.story.era && m.eraStatus(cur.story.era) === "ready" ? eraShotFor(cur.story, i) : null;
+      const shot = cur.story.era && eraReady(cur.story.era) ? eraShotFor(cur.story, i) : null;
       if (shot) {
         session.tasteEra({ ...shot, quick: quickRef.current });
         if (i === 0) setTimeout(() => { if (alive.current && useSession.getState().eraStage) session.tasteMotion(ERA_MOTION[0]); }, quickRef.current ? 900 : 1700); // the wave comes after the warp, not inside it
@@ -564,12 +557,7 @@ export default function ClassroomHero() {
         </div>
 
         {sv && (!webgl || narrow) && !eraOn && phase === "live" && teacher && <StoryFlat shown={sv} flat={!webgl} />}
-        {eraOn && eraLabel && (
-          <div className="lp-era-tag" data-testid="era-label" role="note">
-            <b>{eraLabel}</b>
-            <span>A pretend picture to help us imagine, not the real thing.</span>
-          </div>
-        )}
+        {eraOn && <EraTag className="lp-era-tag" />}
 
         {phase === "unavailable" && (
           <div className="lp-card" data-testid="taste-unavailable">

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ERAS, GENERIC, CAMS, CAM_IDS, MAX_PROPS_ON_STAGE, PRIM_COLORS } from "@/lib/story/eras";
 import { eraFiles, propDraw, eraHasFiles, PRIM_H } from "@/lib/story/eraAssets";
-import { eraSceneVerdict } from "@/lib/story/eraGate";
+import { eraSceneVerdict, resolveEraOptIn, parseEraParam, ERA_STORAGE_KEY } from "@/lib/story/eraGate";
 import { eraShotFor } from "@/lib/story/eraStage";
 import { ASSETS } from "@/lib/assets/manifest";
 import { initialStore, useSession } from "@/lib/session/store";
@@ -54,17 +54,54 @@ describe("era assets are manifest driven", () => {
 });
 
 describe("gate: when the stage may try 3D at all", () => {
-  const ok = { webgl: true, saveData: false, cores: 8, memoryGb: 8 };
+  const ok = { optIn: true, webgl: true, saveData: false, cores: 8, memoryGb: 8 };
   it("allows a normal phone", () => expect(eraSceneVerdict(ok)).toEqual({ ok: true }));
   it.each([
     [{ ...ok, webgl: false }, "no_webgl"], [{ ...ok, saveData: true }, "save_data"], [{ ...ok, cores: 2 }, "low_end"], [{ ...ok, memoryGb: 2 }, "low_end"],
     [{ ...ok, killSwitch: "0" }, "kill_switch"], [{ ...ok, killSwitch: " OFF " }, "kill_switch"],
   ])("says no: %j", (env, why) => expect(eraSceneVerdict(env)).toEqual({ ok: false, why }));
   it("unknown cores or memory (Safari, Firefox) do not block; the test override never beats the kill switch or no WebGL", () => {
-    expect(eraSceneVerdict({ webgl: true, saveData: false })).toEqual({ ok: true });
+    expect(eraSceneVerdict({ optIn: true, webgl: true, saveData: false })).toEqual({ ok: true });
     expect(eraSceneVerdict({ ...ok, cores: 2, force: true })).toEqual({ ok: true });
     expect(eraSceneVerdict({ ...ok, force: true, killSwitch: "0" })).toEqual({ ok: false, why: "kill_switch" });
     expect(eraSceneVerdict({ ...ok, force: true, webgl: false })).toEqual({ ok: false, why: "no_webgl" });
+  });
+});
+
+describe("staged rollout: off unless the browser opted in", () => {
+  const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }; };
+  it("default is off; the verdict says not_enabled even on a fine device", () => {
+    expect(resolveEraOptIn("", mem())).toBe(false);
+    expect(resolveEraOptIn(null, null)).toBe(false);
+    expect(eraSceneVerdict({ optIn: false, webgl: true, saveData: false, cores: 8, memoryGb: 8 })).toEqual({ ok: false, why: "not_enabled" });
+  });
+  it("?era=on opts in and is remembered; ?era=off clears it", () => {
+    const s = mem();
+    expect(resolveEraOptIn("?era=on&perf=1", s)).toBe(true);
+    expect(s.m.get(ERA_STORAGE_KEY)).toBe("on");
+    expect(resolveEraOptIn("", s)).toBe(true); // a later page view in the same browser session
+    expect(resolveEraOptIn("?era=off", s)).toBe(false);
+    expect(resolveEraOptIn("", s)).toBe(false);
+  });
+  it("only exact words count; storage junk is not believed; storage that throws falls back to the URL", () => {
+    for (const bad of ["?era=ON", "?era=1", "?era=true", "?era=on%20", "?era[]=on", "?xera=on"]) expect(resolveEraOptIn(bad, mem())).toBe(false);
+    const j = mem(); j.m.set(ERA_STORAGE_KEY, "yes"); expect(resolveEraOptIn("", j)).toBe(false);
+    const boom = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } };
+    expect(resolveEraOptIn("?era=on", boom)).toBe(true);
+    expect(resolveEraOptIn("", boom)).toBe(false);
+    expect(parseEraParam("?era=try")).toBe("try");
+  });
+  it("?era=try works only in test builds and never remembers", () => {
+    const s = mem();
+    expect(resolveEraOptIn("?era=try", s, false)).toBe(false);
+    expect(resolveEraOptIn("?era=try", s, true)).toBe(true);
+    expect(s.m.size).toBe(0);
+  });
+  it("production keeps every device check even with ?era=on (only a test build sets force); the kill switch beats the opt-in", () => {
+    const base = { optIn: true, webgl: true, saveData: false };
+    expect(eraSceneVerdict({ ...base, cores: 2 })).toEqual({ ok: false, why: "low_end" });
+    expect(eraSceneVerdict({ ...base, saveData: true })).toEqual({ ok: false, why: "save_data" });
+    expect(eraSceneVerdict({ ...base, killSwitch: "0" })).toEqual({ ok: false, why: "kill_switch" });
   });
 });
 

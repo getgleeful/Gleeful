@@ -9,6 +9,7 @@ import type { BrainInput } from "@/lib/brain/types";
 import type { TeacherId } from "@/lib/teacher/rig";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import { safeVisualId } from "@/lib/story/visuals";
+import { eraShotFor } from "@/lib/story/eraStage";
 import { eraById, isCamId, MAX_PROPS_ON_STAGE, propOf } from "@/lib/story/eras";
 import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY, quickVersion } from "@/lib/learn/story";
 import type { StoryStep } from "@/lib/voice/provider";
@@ -426,17 +427,18 @@ class SessionController {
   /** A story step from the provider, already turn-checked. The story data was validated by the brain in the browser. */
   private storyStep(step: StoryStep) {
     const st = step.story;
-    const base = { key: ++this.seq, part: step.part, failed: false, picked: null, result: null, full: null, sober: !!st.sober } as const;
+    const shotOf = (i: number) => { const e = st.sober ? null : eraShotFor(st, i); return e ? { era: e.era, props: e.props, cam: e.cam, beat: e.beat } : null; }; // serious history never gets a scene
+    const base = { key: ++this.seq, part: step.part, failed: false, picked: null, result: null, full: null, sober: !!st.sober, eraShot: null as ReturnType<typeof shotOf>, eraNext: null as string | null };
     if (step.kind === "choose") {
-      this.set({ learn: { ...base, phase: "choose", idx: -1, count: st.beats.length, beat: null, pause: null, check: null, full: st } });
+      this.set({ learn: { ...base, eraNext: st.sober ? null : st.era ?? null, phase: "choose", idx: -1, count: st.beats.length, beat: null, pause: null, check: null, full: st } });
       return;
     }
     if (step.kind === "beat") {
-      this.set({ learn: { ...base, phase: "beat", idx: step.idx, count: step.count, beat: step.beat, pause: st.pause ?? null, check: st.check ?? null } });
+      this.set({ learn: { ...base, eraShot: shotOf(step.idx), phase: "beat", idx: step.idx, count: step.count, beat: step.beat, pause: st.pause ?? null, check: st.check ?? null } });
       return;
     }
     const last = st.beats[st.beats.length - 1] ?? null;
-    const view = { ...base, idx: st.beats.length - 1, count: st.beats.length, beat: last, pause: st.pause ?? null, check: st.check ?? null };
+    const view = { ...base, eraShot: shotOf(st.beats.length - 1), idx: st.beats.length - 1, count: st.beats.length, beat: last, pause: st.pause ?? null, check: st.check ?? null };
     if (st.pause && step.part === 1) this.set({ learn: { ...view, phase: "pause" } });
     else if (st.check) this.set({ learn: { ...view, phase: "check" } });
     else this.set({ learn: null });
