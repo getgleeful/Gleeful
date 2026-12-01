@@ -40,7 +40,7 @@ export function toWire(input: BrainInput): WireInput {
 }
 
 /** Defence in depth: the server already cleaned this, but a bad reply must never reach the lesson. */
-export function checkReply(v: unknown, o: { part?: 1 | 2; allowStory?: boolean } = {}): BrainReply {
+export function checkReply(v: unknown, o: { part?: 1 | 2; allowStory?: boolean; /** What the child asked (or tapped); "Yes, tell me more" reuses the story's own question. The browser re-checks the story against it. */ question?: string } = {}): BrainReply {
   const segs = (v as BrainResponse | null)?.segments;
   if (!Array.isArray(segs) || segs.length < 1 || segs.length > 4) throw new BrainUnavailable("bad_shape");
   const out: Segment[] = [];
@@ -57,7 +57,7 @@ export function checkReply(v: unknown, o: { part?: 1 | 2; allowStory?: boolean }
   const rawStory = (v as BrainResponse | null)?.story;
   if (rawStory === undefined || rawStory === null || o.allowStory === false) return { segments: out }; // a story only answers a question, a tapped suggestion or "Yes, tell me more"
   const hasScene = out.some((s) => s.actions?.some((a) => a.name === "showScene"));
-  const story = parseLearnStory(rawStory, { part: o.part ?? 1, hasScene, narrow: true });
+  const story = parseLearnStory(rawStory, { part: o.part ?? 1, hasScene, narrow: true, ...(o.question ? { question: o.question } : {}) });
   return story ? { segments: out, story } : { segments: out };
 }
 
@@ -67,6 +67,7 @@ export function resetProbeCache() { resetReach(); }
 export class ClaudeBrain implements Brain {
   readonly kind = "model" as const;
   private sessionId = newId();
+  private lastQuestion = "";
   private history: BrainRequest["history"] = [];
   /** Questions the model has put on screen and the child has not finished, with hints given so far. */
   private open = new Map<string, number>();
@@ -173,7 +174,9 @@ export class ClaudeBrain implements Brain {
         if (code === "sign_in_required" || code === "consent_required") { noteAccessLost(); refreshReach(true); } // signed out or consent withdrawn since the probe: stop claiming AI
         throw new BrainUnavailable(code, res.status);
       }
-      return checkReply(await res.json(), { part: req.input.kind === "more" ? 2 : 1, allowStory: req.input.kind === "text" || req.input.kind === "choice" || req.input.kind === "more" });
+      const inp = req.input;
+      if (inp.kind === "text") this.lastQuestion = inp.text.slice(0, 300); else if (inp.kind === "choice") this.lastQuestion = inp.label.slice(0, 48);
+      return checkReply(await res.json(), { part: req.input.kind === "more" ? 2 : 1, ...(this.lastQuestion ? { question: this.lastQuestion } : {}), allowStory: req.input.kind === "text" || req.input.kind === "choice" || req.input.kind === "more" });
     } catch (e) {
       if (e instanceof BrainUnavailable) throw e;
       throw new BrainUnavailable(e instanceof Error && e.name === "AbortError" ? "timeout" : "network");

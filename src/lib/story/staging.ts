@@ -7,8 +7,8 @@
  * war, conquest, atrocity and contested topics (warTopic / soberTopic) and `sober` era rows get NO staging at all, so the
  * story plays as cards exactly as before. Staging never makes a story fail: the worst case is today's cards.
  */
-import { soberTopic } from "@/lib/safety/sensitive";
-import { MISS_CATEGORIES, MISS_REASONS, eraById, eraFromText, GENERIC, isCamId, MAX_PROPS_ON_STAGE, MAX_PROPS_PER_BEAT, missCategory, propOf, type CamId, type Era, type EraMiss } from "./eras";
+import { normalize, soberTopic } from "@/lib/safety/sensitive";
+import { MISS_CATEGORIES, MISS_REASONS, eraById, eraFromText, eraNamedIn, GENERIC, isCamId, MAX_PROPS_ON_STAGE, MAX_PROPS_PER_BEAT, missCategory, propOf, type CamId, type Era, type EraMiss } from "./eras";
 
 export interface BeatStaging { props?: string[]; cam?: CamId }
 export interface Staging { era?: string; beats: BeatStaging[]; /** Enum-only: why the fallback tier was used, for the server counter (never text). */ miss?: EraMiss }
@@ -18,8 +18,18 @@ export interface Staging { era?: string; beats: BeatStaging[]; /** Enum-only: wh
  * or a short list of hard-conflict words. Everyday history words (ruled, took, army, king, empire, fight) still stage. The broad
  * `warTopic` is NOT used here; it stays the flag-stripping rule in validate.ts / learn/story.ts.
  */
-const HARD_CONFLICT = /(?<![\p{L}\p{N}])(?:battles?|wars?|world\s+war|massacres?|invasions?|invad\p{L}*|conquer\p{L}*|conquests?|crusad\p{L}*|coloni[sz]\p{L}*|raid\p{L}*|bombings?|bombed|bombs?|executions?|executed|beheaded|torture[ds]?|killed|killing|deaths?|died|dead|sacrific\p{L}*|burned|burnt|inquisition)(?![\p{L}\p{N}])/iu;
-export const stagingBlocked = (t: string): boolean => soberTopic(t) || HARD_CONFLICT.test(t);
+const B0 = "(?<![\\p{L}\\p{M}\\p{N}])", B1 = "(?![\\p{L}\\p{M}\\p{N}])";
+const HARD_WORDS = [
+  // English: wars and fighting, killing in every wording (stems), disasters with victims, torture and punishment
+  "battles?", "wars?", "world\\s+war", "massacr\\p{L}*", "slaughter\\p{L}*", "murder\\p{L}*", "kill\\p{L}*", "perish\\p{L}*", "pillag\\p{L}*", "slain", "assassin\\p{L}*", "bloodshed", "hanged", "lynch\\p{L}*", "sack\\s+of",
+  "poison\\p{L}*", "drown\\p{L}*", "invasions?", "invad\\p{L}*", "conquer\\p{L}*", "conquests?", "crusad\\p{L}*", "coloni[sz]\\p{L}*", "raid\\p{L}*", "attack\\p{L}*", "victims?", "genghis", "pompeii", "trojan",
+  "bombings?", "bombed", "bombs?", "executions?", "executed", "beheaded", "torture[ds]?", "deaths?", "died", "dead", "sacrific\\p{L}*", "burned", "burnt", "inquisition",
+  // Spanish, Tagalog, Hindi (the usual words for war, conquest and death)
+  "conquista\\p{L}*", "invasi[o\u00f3]n", "guerra", "murieron", "muerte", "pagpatay", "pinatay", "giyera", "digmaan", "\u092f\u0941\u0926\u094d\u0927", "yuddh", "mare",
+];
+const HARD_CONFLICT = new RegExp(`${B0}(?:${HARD_WORDS.join("|")})${B1}`, "iu");
+/** Serious history, or any of the words above (also when spelled to dodge a filter: spaced letters, k1lled, look-alike letters). Conservative for children: a story about a disaster or a conquest gets cards only. */
+export const stagingBlocked = (t: string): boolean => soberTopic(t) || HARD_CONFLICT.test(t) || HARD_CONFLICT.test(normalize(t));
 
 /** Tiny in-memory tally of era fallbacks, per process (counts only, enum keys, for the dev panel). Resets on cold start. */
 const MISSES = new Map<string, number>();
@@ -47,10 +57,12 @@ export function stageStory(o: { era?: unknown; beats: readonly unknown[]; text: 
   // The model's era is authoritative. With none, a keyword in the QUESTION alone (never the story text) only decides that a scene is fine;
   // it is NOT trusted for a dated label: keyword guesses mislabelled ("camels" -> Silk Road), so the picture is the neutral generic place.
   const kw = named ? undefined : o.question ? eraFromText(o.question) : undefined;
-  const era: Era = named ?? GENERIC;
+  // Allow-list: a scene of a named era only when the QUESTION itself names that era (or one of its strong words). Otherwise the neutral generic place.
+  const justified = !named || o.question === undefined || o.question === "" || named.id === "generic" || eraNamedIn(named, o.question);
+  const era: Era = named && justified ? named : GENERIC;
   if (era.sober) return none;
   let miss: EraMiss | undefined;
-  if (!named) miss = { reason: kw === undefined && (o.era === undefined || o.era === null || o.era === "") ? "no_era_keyword" : "unknown_era_id", category: missCategory(all) };
+  if (!named || !justified) miss = { reason: !!named || (kw === undefined && (o.era === undefined || o.era === null || o.era === "")) ? "no_era_keyword" : "unknown_era_id", category: missCategory(all) };
   let onStage = 0;
   const seen = new Set<string>();
   const beats = o.beats.map((b): BeatStaging => {

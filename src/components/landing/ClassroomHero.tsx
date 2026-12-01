@@ -127,6 +127,8 @@ export default function ClassroomHero() {
   /** Time-travel scenes (docs/TIME_TRAVEL.md): allowed on this device (no WebGL / Save-Data / low-end / kill switch = cards). The era files module loads on first use. */
   const eraLeave = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quickRef = useRef(false);
+  /** The visitor's last real question: part 2 ("Yes") is re-checked against it, since its own text is a fixed phrase. */
+  const askedRef = useRef("");
   const waveT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eraOn = useSession((s) => !!s.eraStage);
   /** A 3D scene was used by the story that just played: after the warp back the card stays compact and the leftover picture card is gone (it would sit over the blackboard and Leo). */
@@ -379,7 +381,7 @@ export default function ClassroomHero() {
     const q = raw.trim();
     if (!q || busyRef.current || busy || !teacher || used >= TASTE_MAX_TURNS || !alive.current) return;
     busyRef.current = true;
-    player.current?.interrupt(); storyRef.current = null; session.tasteVisual(null); leaveEra(); setEraUsed(false); setMoreFail(null); setSoundNote(false); // a new question ends any story cleanly
+    askedRef.current = q; player.current?.interrupt(); storyRef.current = null; session.tasteVisual(null); leaveEra(); setEraUsed(false); setMoreFail(null); setSoundNote(false); // a new question ends any story cleanly
     setBusy(true); setTrouble(false); setBusyNote(false); setMicNote(null); hush(false);
     if (listen.current) { listen.current(); listen.current = null; setListening(false); session.tasteListening(false); }
     if (voiceAllowed(gateRef.current) && elevenLandingAvailable()) primeAudio();
@@ -395,7 +397,7 @@ export default function ClassroomHero() {
         replyAt.current = performance.now(); lineEndAt.current = 0; perfMark("ask to reply (network + server + model)", replyAt.current - askedAt);
         const { reply, left } = r.reply;
         // A story (beats + pause) is checked again here; anything wrong is simply the plain answer, never an error.
-        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, r.reply.pause, { allowPause: left > 0, era: r.reply.era, narrow: true }) : null;
+        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, r.reply.pause, { allowPause: left > 0, era: r.reply.era, narrow: true, question: q }) : null;
         const tp = topicOk(r.reply.topic) ? r.reply.topic : st?.pause?.topic ?? null;
         setLines((l) => [...l, { role: "visitor", text: q }, { role: "teacher", text: reply, ...(st ? { hist: digest(reply, st) } : {}) }]);
         setUsed(TASTE_MAX_TURNS - left);
@@ -444,7 +446,7 @@ export default function ClassroomHero() {
       if (r.kind === "reply") {
         const { reply, left } = r.reply;
         setUsed(TASTE_MAX_TURNS - left);
-        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, undefined, { allowPause: false, era: r.reply.era, narrow: true }) : null;
+        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, undefined, { allowPause: false, era: r.reply.era, narrow: true, ...(askedRef.current ? { question: askedRef.current } : {}) }) : null;
         const part2: Story = st ?? { beats: [] }; // an invalid story is just the plain answer
         const tp = storyRef.current?.topic ?? null;
         const ok = player.current?.loaded(part2, reply) ?? false; // false: the visitor moved on meanwhile; the late answer is not shown or spoken

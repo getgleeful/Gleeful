@@ -64,7 +64,7 @@ export const GENERIC: Era = {
 export const ERAS: readonly Era[] = [
   { id: "egypt", label: "Ancient Egypt, about 2500 BC", setting: "desert", slots: SLOTS, sober: false, assets: true,
     props: [p("pyramid", "backdrop", "rise"), p("pharaoh", "right"), p("basket", "front"), p("treasure_chest", "left"), p("map_scroll", "front", "fade"), p("sphinx", "left"), p("palm_tree", "far", "rise"), p("obelisk", "far", "rise"), p("reed_boat", "left")],
-    keywords: ["egypt", "egyptian", "pharaoh", "pharaohs", "pyramid", "pyramids", "sphinx", "nile", "cleopatra", "tutankhamun"] },
+    keywords: ["egypt", "egyptian", "egyptians", "pharaoh", "pharaohs", "pyramid", "pyramids", "sphinx", "nile", "cleopatra", "tutankhamun"] },
   { id: "rome", label: "Ancient Rome, about 100 AD", setting: "ancient_city", slots: SLOTS, sober: false, assets: false,
     props: [p("colosseum", "backdrop", "rise"), p("column", "left", "rise"), p("chariot", "right"), p("amphora", "front"), p("laurel", "front", "fade")],
     keywords: ["rome", "roman", "romans", "colosseum", "gladiator", "gladiators", "caesar", "aqueduct"] },
@@ -128,6 +128,21 @@ export function eraFromText(text: unknown): Era | undefined {
   if (typeof text !== "string" || text.length > 4000) return undefined;
   for (const [e, re] of KEYWORD_RE) if (re.test(text)) return e;
   return undefined;
+}
+
+/**
+ * Words too general to prove an era ("camels" is not the Silk Road, "castle" is not medieval Europe). They stay in `keywords` for the
+ * (unused by staging) topic guess but never justify a dated scene.
+ */
+const WEAK = new Set(["camel", "camels", "navigator", "navigators", "dynasty", "dynasties", "castle", "castles", "knight", "knights", "philosopher", "philosophers", "olympic", "olympics", "canoe", "caravan", "caravans", "voyaging", "galleon", "caravel", "emperor", "pagoda", "scandinavia"]);
+const STRONG_RE: ReadonlyMap<string, RegExp> = new Map(ERAS.map((e) => {
+  const words = [...e.keywords.filter((k) => !WEAK.has(k)), e.id.replace("_", " ")];
+  return [e.id, new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.map(esc).join("|")})(?![\\p{L}\\p{N}])`, "iu")] as const;
+}));
+/** Does this text (the child's QUESTION) name the era with a strong word? The allow-list for showing a dated scene. */
+export function eraNamedIn(era: Era, text: unknown): boolean {
+  if (typeof text !== "string" || text.length > 4000) return false;
+  return STRONG_RE.get(era.id)?.test(text) ?? false;
 }
 
 /** The prompt lines for both prompts (small: ids only, about 40 tokens). */
