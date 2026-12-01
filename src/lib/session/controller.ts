@@ -428,9 +428,9 @@ class SessionController {
   private storyStep(step: StoryStep) {
     const st = step.story;
     const shotOf = (i: number) => { const e = st.sober ? null : eraShotFor(st, i); return e ? { era: e.era, props: e.props, cam: e.cam, beat: e.beat } : null; }; // serious history never gets a scene
-    const base = { key: ++this.seq, part: step.part, failed: false, picked: null, result: null, full: null, sober: !!st.sober, eraShot: null as ReturnType<typeof shotOf>, eraNext: null as string | null };
+    const base = { key: ++this.seq, part: step.part, failed: false, picked: null, result: null, full: null, sober: !!st.sober, eraShot: null as ReturnType<typeof shotOf>, eraNext: (st.sober ? null : st.era ?? null) as string | null };
     if (step.kind === "choose") {
-      this.set({ learn: { ...base, eraNext: st.sober ? null : st.era ?? null, phase: "choose", idx: -1, count: st.beats.length, beat: null, pause: null, check: null, full: st } });
+      this.set({ learn: { ...base, phase: "choose", idx: -1, count: st.beats.length, beat: null, pause: null, check: null, full: st } });
       return;
     }
     if (step.kind === "beat") {

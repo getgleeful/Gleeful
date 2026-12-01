@@ -16,7 +16,7 @@ import { choicesOk, topicOk } from "@/lib/taste/boardText";
 import { decide, readGate, voiceAllowed, writeGate, type Gate } from "@/lib/taste/grownUp";
 import { askTaste } from "@/lib/taste/client";
 import { openerLine, paywallCopy, STARTERS, tapChips } from "./tasteCopy";
-import { parseStory, cardCaption, type Story } from "@/lib/story/validate";
+import { parseStory, quickOf, cardCaption, type Story } from "@/lib/story/validate";
 import { visualById } from "@/lib/story/visuals";
 import { soberTopic } from "@/lib/safety/sensitive";
 import { IDLE, isActive, setTimeScale, StoryPlayer, timeScale, type PlayState } from "@/lib/story/sequencer";
@@ -127,7 +127,10 @@ export default function ClassroomHero() {
   /** Time-travel scenes (docs/TIME_TRAVEL.md): allowed on this device (no WebGL / Save-Data / low-end / kill switch = cards). The era files module loads on first use. */
   const eraLeave = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quickRef = useRef(false);
+  const waveT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eraOn = useSession((s) => !!s.eraStage);
+  /** A 3D scene was used by the story that just played: after the warp back the card stays compact and the leftover picture card is gone (it would sit over the blackboard and Leo). */
+  const [eraUsed, setEraUsed] = useState(false);
   const endStoryRef = useRef<() => void>(() => {});
   /** ?perf=1 only: when the last reply arrived / the last line ended, for the voice timing readout. */
   const replyAt = useRef(0);
@@ -204,6 +207,7 @@ export default function ClassroomHero() {
       if (timer.current) clearTimeout(timer.current);
       if (maxTimer.current) clearTimeout(maxTimer.current);
       if (eraLeave.current) clearTimeout(eraLeave.current);
+      if (waveT.current) clearTimeout(waveT.current);
       ctl.abort(); postCtl.current?.abort();
       voice.current?.stop(); voice.current = null; listen.current?.();
       session.closeScene(); session.tasteClose();
@@ -362,6 +366,7 @@ export default function ClassroomHero() {
 
   /** Brings the classroom back (the warp out). Always safe: with no scene on screen it does nothing. */
   function leaveEra() {
+    if (waveT.current) { clearTimeout(waveT.current); waveT.current = null; }
     if (eraLeave.current) { clearTimeout(eraLeave.current); eraLeave.current = null; }
     session.tasteEra(null);
   }
@@ -374,7 +379,7 @@ export default function ClassroomHero() {
     const q = raw.trim();
     if (!q || busyRef.current || busy || !teacher || used >= TASTE_MAX_TURNS || !alive.current) return;
     busyRef.current = true;
-    player.current?.interrupt(); storyRef.current = null; session.tasteVisual(null); leaveEra(); setMoreFail(null); setSoundNote(false); // a new question ends any story cleanly
+    player.current?.interrupt(); storyRef.current = null; session.tasteVisual(null); leaveEra(); setEraUsed(false); setMoreFail(null); setSoundNote(false); // a new question ends any story cleanly
     setBusy(true); setTrouble(false); setBusyNote(false); setMicNote(null); hush(false);
     if (listen.current) { listen.current(); listen.current = null; setListening(false); session.tasteListening(false); }
     if (voiceAllowed(gateRef.current) && elevenLandingAvailable()) primeAudio();
@@ -390,7 +395,7 @@ export default function ClassroomHero() {
         replyAt.current = performance.now(); lineEndAt.current = 0; perfMark("ask to reply (network + server + model)", replyAt.current - askedAt);
         const { reply, left } = r.reply;
         // A story (beats + pause) is checked again here; anything wrong is simply the plain answer, never an error.
-        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, r.reply.pause, { allowPause: left > 0, era: r.reply.era }) : null;
+        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, r.reply.pause, { allowPause: left > 0, era: r.reply.era, narrow: true }) : null;
         const tp = topicOk(r.reply.topic) ? r.reply.topic : st?.pause?.topic ?? null;
         setLines((l) => [...l, { role: "visitor", text: q }, { role: "teacher", text: reply, ...(st ? { hist: digest(reply, st) } : {}) }]);
         setUsed(TASTE_MAX_TURNS - left);
@@ -439,7 +444,7 @@ export default function ClassroomHero() {
       if (r.kind === "reply") {
         const { reply, left } = r.reply;
         setUsed(TASTE_MAX_TURNS - left);
-        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, undefined, { allowPause: false, era: r.reply.era }) : null;
+        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, undefined, { allowPause: false, era: r.reply.era, narrow: true }) : null;
         const part2: Story = st ?? { beats: [] }; // an invalid story is just the plain answer
         const tp = storyRef.current?.topic ?? null;
         const ok = player.current?.loaded(part2, reply) ?? false; // false: the visitor moved on meanwhile; the late answer is not shown or spoken
@@ -479,7 +484,7 @@ export default function ClassroomHero() {
     quickRef.current = quick;
     const cur = storyRef.current;
     if (!cur || !player.current?.pick(quick)) return;
-    if (quick) storyRef.current = { ...cur, story: { beats: cur.story.beats.slice(0, 1) } };
+    if (quick) storyRef.current = { ...cur, story: quickOf(cur.story) };
     setTimeout(focusCard, 30);
   }
   chooseRef.current = choose;
@@ -506,8 +511,8 @@ export default function ClassroomHero() {
       // A 3D era scene only when the device allows it, the files are READY now (never wait) and nothing blocked it this session.
       const shot = cur.story.era && eraReady(cur.story.era) ? eraShotFor(cur.story, i) : null;
       if (shot) {
-        session.tasteEra({ ...shot, quick: quickRef.current });
-        if (i === 0) setTimeout(() => { if (alive.current && useSession.getState().eraStage) session.tasteMotion(ERA_MOTION[0]); }, quickRef.current ? 900 : 1700); // the wave comes after the warp, not inside it
+        session.tasteEra({ ...shot, quick: quickRef.current }); setEraUsed(true);
+        if (i === 0) { if (waveT.current) clearTimeout(waveT.current); waveT.current = setTimeout(() => { waveT.current = null; if (alive.current && useSession.getState().eraStage) session.tasteMotion(ERA_MOTION[0]); }, quickRef.current ? 900 : 1700); } // the wave comes after the warp, not inside it
         else session.tasteMotion(ERA_MOTION[i % ERA_MOTION.length]);
         return;
       }
@@ -518,7 +523,7 @@ export default function ClassroomHero() {
       setPlay(s);
       if (voice.current) { const was = voice.current; voice.current = null; was.stop(); setSpeaking(false); session.tasteSpeaking(false); } // the sequencer stopped a line: no stale "speaking"
       if (s.phase === "pause" && !s.failed) { const q = storyRef.current?.story.pause?.question; const t = teacherRef.current; if (q && t) say(q, t); }
-      if ((s.phase === "done" || s.phase === "idle") && useSession.getState().eraStage) { if (eraLeave.current) clearTimeout(eraLeave.current); eraLeave.current = setTimeout(() => { eraLeave.current = null; if (alive.current && !player.current?.active) session.tasteEra(null); }, ERA_LEAVE_MS); }
+      if ((s.phase === "done" || s.phase === "idle") && useSession.getState().eraStage) { if (eraLeave.current) clearTimeout(eraLeave.current); eraLeave.current = setTimeout(() => { eraLeave.current = null; if (alive.current && !player.current?.active) { session.tasteEra(null); session.tasteVisual(null); } }, ERA_LEAVE_MS); }
       if ((s.phase === "done" || s.phase === "idle") && stepped.current) { stepped.current = false; homeAt.current = Date.now(); session.tasteMotion({ spot: "center" }); }
       if (s.phase === "done" || s.phase === "idle") paywallSoon(1500); // the story is over: now the last-try card may follow
     },
@@ -536,10 +541,12 @@ export default function ClassroomHero() {
     : play.phase === "pause" || play.phase === "waiting" ? { id: "story-pause-q", text: cur?.story.pause?.question ?? "" }
     : play.phase === "done" ? (play.stopped ? { id: "story-closer", text: STORY_CLOSER } : { id: "story-caption", text: cur?.story.beats[cur.story.beats.length - 1]?.text ?? cur?.intro ?? "" })
     : null;
+  /** In a 3D scene the question box, mic and Ask fold away while the story plays (Next, sound and the pause buttons stay): the card is short, so Leo and the props stay in view. They return when the story ends. */
+  const eraBeats = eraOn && (play.phase === "intro" || play.phase === "beat" || play.phase === "pause" || play.phase === "waiting");
   const vdef = sv ? visualById(sv.visual) : undefined;
 
   return (
-    <section className={eraOn ? "lp-class lp-class-era" : "lp-class"} aria-labelledby="class-h">
+    <section className={eraOn || eraUsed ? "lp-class lp-class-era" : "lp-class"} aria-labelledby="class-h">
       {perfOn && (
         <div aria-hidden="true" data-testid="voice-perf" style={{ position: "fixed", left: 4, top: 4, zIndex: 60, maxWidth: "min(330px, calc(100vw - 8px))", padding: "3px 6px", borderRadius: 6, background: "rgba(20,33,61,.78)", color: "#fff", font: "11px/1.35 ui-monospace, monospace", pointerEvents: "none" }}>
           {perfMarks().length ? perfMarks().map(([k, v]) => <div key={k}>{k}: {v} ms</div>) : <div>voice timing: ask a question</div>}
@@ -652,7 +659,7 @@ export default function ClassroomHero() {
                 </div>
               );
             })()}
-            {used < TASTE_MAX_TURNS && (
+            {used < TASTE_MAX_TURNS && !(eraBeats && !asking) && (
               <>
               <form className="lp-taste-row" aria-busy={busy} onSubmit={(e) => { e.preventDefault(); void send(text); }}>
                 <label className="lp-sr" htmlFor="class-q">Your question</label>

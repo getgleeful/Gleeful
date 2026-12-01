@@ -18,7 +18,7 @@ export interface Staging { era?: string; beats: BeatStaging[]; /** Enum-only: wh
  * or a short list of hard-conflict words. Everyday history words (ruled, took, army, king, empire, fight) still stage. The broad
  * `warTopic` is NOT used here; it stays the flag-stripping rule in validate.ts / learn/story.ts.
  */
-const HARD_CONFLICT = /(?<![\p{L}\p{N}])(?:battles?|wars?|world\s+war|massacres?|invasions?|invaded|conquests?|bombings?|bombed|bombs?|executions?|executed|beheaded|torture[ds]?)(?![\p{L}\p{N}])/iu;
+const HARD_CONFLICT = /(?<![\p{L}\p{N}])(?:battles?|wars?|world\s+war|massacres?|invasions?|invad\p{L}*|conquer\p{L}*|conquests?|crusad\p{L}*|coloni[sz]\p{L}*|raid\p{L}*|bombings?|bombed|bombs?|executions?|executed|beheaded|torture[ds]?|killed|killing|deaths?|died|dead|sacrific\p{L}*|burned|burnt|inquisition)(?![\p{L}\p{N}])/iu;
 export const stagingBlocked = (t: string): boolean => soberTopic(t) || HARD_CONFLICT.test(t);
 
 /** Tiny in-memory tally of era fallbacks, per process (counts only, enum keys, for the dev panel). Resets on cold start. */
@@ -38,17 +38,19 @@ const SCAN = 16;
  * `era`: what the model named (anything). `beats`: the raw beats (only `props` and `cam` are read). `text`: every string of
  * the story, for the topic checks and the keyword fallback. `question`: what the visitor asked, if known.
  */
-export function stageStory(o: { era?: unknown; beats: readonly unknown[]; text: string; question?: string }): Staging {
+export function stageStory(o: { era?: unknown; beats: readonly unknown[]; text: string; question?: string; /** Browser re-parse of what the server sent: may only NARROW (keep or drop), never add. No era named = no scene, no keyword guess, no generic fallback. */ narrow?: boolean }): Staging {
   const none: Staging = { beats: o.beats.map(() => ({})) };
   const all = `${o.question ?? ""}\n${o.text}`;
   if (stagingBlocked(all)) return none;
   const named = eraById(o.era);
-  const kw = named ? undefined : eraFromText(all);
-  // Fallback tier: no usable era -> the generic row (neutral backdrop + simple shapes), and say why (enums only).
-  const era: Era = named ?? kw ?? GENERIC;
+  if (o.narrow && !named) return none; // the server granted no scene (or a blocked story): the browser must not invent one
+  // The model's era is authoritative. With none, a keyword in the QUESTION alone (never the story text) only decides that a scene is fine;
+  // it is NOT trusted for a dated label: keyword guesses mislabelled ("camels" -> Silk Road), so the picture is the neutral generic place.
+  const kw = named ? undefined : o.question ? eraFromText(o.question) : undefined;
+  const era: Era = named ?? GENERIC;
   if (era.sober) return none;
   let miss: EraMiss | undefined;
-  if (!named && !kw) miss = { reason: o.era === undefined || o.era === null || o.era === "" ? "no_era_keyword" : "unknown_era_id", category: missCategory(all) };
+  if (!named) miss = { reason: kw === undefined && (o.era === undefined || o.era === null || o.era === "") ? "no_era_keyword" : "unknown_era_id", category: missCategory(all) };
   let onStage = 0;
   const seen = new Set<string>();
   const beats = o.beats.map((b): BeatStaging => {

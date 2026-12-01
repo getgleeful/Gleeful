@@ -47,13 +47,14 @@ function Lights() {
     const t = teacherPosRef.current;
     const cx = t?.x ?? 0, cz = t?.z ?? 0;
     if (key.current) {
-      key.current.intensity = indoor ? 0.65 : 0.5;
+      key.current.intensity = fx.eraOn ? 0.9 : indoor ? 0.65 : 0.5;
       key.current.position.set(cx + 0.6, 2.4, cz + 4);
       key.current.target.position.set(cx, 1.2, cz);
       key.current.target.updateMatrixWorld();
     }
     if (rim.current) {
-      rim.current.intensity = 0.28;
+      rim.current.intensity = fx.eraOn ? 0.75 : 0.28; // a warm rim in a time-travel scene so Leo is lit from behind, not cut out
+      rim.current.color.set(fx.eraOn ? "#ffd8a6" : "#e8f0ff");
       rim.current.position.set(cx - 1.8, 3, cz - 3.5);
       rim.current.target.position.set(cx, 1.2, cz);
       rim.current.target.updateMatrixWorld();

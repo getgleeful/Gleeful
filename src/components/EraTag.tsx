@@ -9,7 +9,7 @@ export default function EraTag({ className }: { className: string }) {
   return (
     <div className={className} data-testid="era-label" role="note">
       <b>{label}</b>
-      <span>A pretend picture to help us imagine, not the real thing.</span>
+      <span>A pretend picture, not the real thing.</span>
     </div>
   );
 }

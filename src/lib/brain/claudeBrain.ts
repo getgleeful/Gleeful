@@ -57,7 +57,7 @@ export function checkReply(v: unknown, o: { part?: 1 | 2; allowStory?: boolean }
   const rawStory = (v as BrainResponse | null)?.story;
   if (rawStory === undefined || rawStory === null || o.allowStory === false) return { segments: out }; // a story only answers a question, a tapped suggestion or "Yes, tell me more"
   const hasScene = out.some((s) => s.actions?.some((a) => a.name === "showScene"));
-  const story = parseLearnStory(rawStory, { part: o.part ?? 1, hasScene });
+  const story = parseLearnStory(rawStory, { part: o.part ?? 1, hasScene, narrow: true });
   return story ? { segments: out, story } : { segments: out };
 }
 

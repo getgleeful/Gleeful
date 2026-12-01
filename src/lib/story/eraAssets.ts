@@ -11,8 +11,8 @@ import { eraById, GENERIC, propOf, PRIM_COLORS, type Era, type PrimShape } from 
 export interface EraFile { asset: string; h: number }
 const FILES: ReadonlyMap<string, ReadonlyMap<string, EraFile>> = new Map([
   ["egypt", new Map<string, EraFile>([
-    ["pyramid", { asset: "tp_eg_pyramid", h: 8 }],
-    ["pharaoh", { asset: "tp_eg_pharaoh", h: 1.8 }],
+    ["pyramid", { asset: "tp_eg_pyramid", h: 10 }],
+    ["pharaoh", { asset: "tp_eg_pharaoh", h: 1.5 }],
     ["basket", { asset: "tp_eg_basket", h: 0.7 }],
     ["treasure_chest", { asset: "tp_eg_treasure_chest", h: 0.8 }],
     ["map_scroll", { asset: "tp_eg_map_scroll", h: 0.55 }],

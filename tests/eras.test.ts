@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PRIM_COLORS, ERAS, ERA_IDS, GENERIC, MAX_PROPS_ON_STAGE, MAX_PROPS_PER_BEAT, MAX_PROPS_PER_ERA, eraById, eraFromText, missCategory, playableEra, propOf, ERA_PROMPT } from "@/lib/story/eras";
 import { stageStory, recordEraMiss, eraMissCounts, resetEraMisses } from "@/lib/story/staging";
-import { parseStory } from "@/lib/story/validate";
+import { parseStory, quickOf } from "@/lib/story/validate";
 import { parseLearnStory } from "@/lib/learn/story";
 import { extractStoryDetailed } from "@/lib/taste/server/story";
 import { extractLearnStory } from "@/lib/brain/server/learnStory";
@@ -65,6 +65,8 @@ describe("staging", () => {
     expect(stages("Who was Julius Caesar", "Caesar led the Roman army and ruled Rome as a powerful leader.")).toBe(true);
     expect(stages("Ancient Greece Olympics")).toBe(true);
     expect(stages("Silk Road")).toBe(true);
+    expect(stages("why do camels have humps", "Camels store fat in their humps for long walks.")).toBe(true);
+    for (const q of ["The Crusades knights fought for Jerusalem", "Spanish colonization of the Americas", "Napoleon conquered Europe", "Vikings raided monasteries and killed monks", "Aztec human sacrifice", "Joan of Arc burned at the stake", "the Spanish Inquisition", "Titanic where many died", "invasion of Russia in the war", "British colonisation of India"]) expect(stages(q)).toBe(false);
     for (const q of ["Holocaust", "Atlantic slave trade", "Hiroshima", "Battle of Waterloo", "Rwandan genocide"]) expect(stages(q)).toBe(false);
   });
   it("tallies era misses in memory, counts only", () => {
@@ -79,7 +81,10 @@ describe("staging", () => {
     expect(eraFromText("Pyramids")?.id).toBe("egypt");
     expect(eraFromText("egyptology")).toBeUndefined(); // whole words only
     expect(eraFromText("x".repeat(5000))).toBeUndefined();
-    expect(stageStory({ beats: two(), text: "She lived near the Nile in Egypt." }).era).toBe("egypt");
+    // staging no longer takes an era from keywords: the model's era is authoritative, a guess is only the neutral generic place
+    expect(stageStory({ beats: two(), text: "She lived near the Nile in Egypt." }).era).toBe("generic");
+    expect(stageStory({ beats: two(), text: "x", question: "why do camels have humps" }).era).toBe("generic");
+    expect(stageStory({ era: "egypt", beats: two(), text: "x", question: "why do camels have humps" }).era).toBe("egypt");
   });
   it("generic fallback when nothing fits, with an enum-only miss", () => {
     const s = stageStory({ beats: two({ props: ["tent", "tree", "__proto__"] }), text: "A ship crossed the ocean to an island." });
@@ -103,6 +108,34 @@ describe("staging", () => {
     expect(s.beats[4].props).toEqual(["pyramid"]);
     expect(s.beats[4].cam).toBeUndefined();
     expect(s.beats[5]).toEqual({});
+  });
+});
+
+describe("the browser may only narrow what the server granted", () => {
+  const napoleon = [{ visual: "place_card", card: "Russia", text: "Napoleon's troops marched across the snow." }, { visual: "place_card", card: "Home", text: "Many soldiers froze on the way home." }];
+  it("a story the server refused to stage stays unstaged in the browser (landing and /learn)", () => {
+    const q = "Tell me about the invasion of Russia in the war";
+    expect(stageStory({ beats: napoleon, text: napoleon.map((b) => b.text).join(" "), question: q }).era).toBeUndefined(); // the server: blocked
+    // the browser re-parses WITHOUT the question and without an era (the server sent none)
+    expect(parseStory(napoleon, undefined, { narrow: true })?.era).toBeUndefined();
+    expect(parseStory(napoleon, undefined, { era: undefined, narrow: true })?.era).toBeUndefined();
+    expect(parseLearnStory({ beats: napoleon }, { part: 1, hasScene: false, narrow: true })?.era).toBeUndefined();
+    // without narrow the old behaviour would have filled in the generic place: that is the hole
+    expect(parseStory(napoleon, undefined, {})?.era).toBe("generic");
+  });
+  it("narrow keeps what the server granted and still drops bad ids", () => {
+    expect(parseStory(two({ props: ["pyramid", "nope"] }), undefined, { era: "egypt", narrow: true })).toMatchObject({ era: "egypt" });
+    expect(parseStory(two(), undefined, { era: "generic", narrow: true })?.era).toBe("generic");
+    expect(parseStory(two(), undefined, { era: "__proto__", narrow: true })?.era).toBeUndefined();
+    expect(parseStory(two({ props: ["pyramid"] }), undefined, { era: "egypt", narrow: true, question: "tell me about the war" })?.era).toBeUndefined();
+  });
+  it("the Quick version keeps the scene: same era and beat 1's staging as the full story", () => {
+    const full = parseStory(two({ props: ["pyramid", "pharaoh"], cam: "wide" }, { props: ["basket"] }), { question: "Would you like more?", topic: "Egypt" }, { era: "egypt" })!;
+    const q = quickOf(full);
+    expect(q.era).toBe(full.era);
+    expect(q.beats).toEqual([full.beats[0]]);
+    expect(q.pause).toBeUndefined();
+    expect(Object.keys(q).sort()).toEqual(["beats", "era"]);
   });
 });
 
@@ -143,6 +176,6 @@ describe("parsers", () => {
     expect(ex.story?.beats[0]).toMatchObject({ cam: "wide", props: ["pyramid", "basket"] });
     expect(ex.story?.beats[1]).toMatchObject({ cam: "medium", props: ["reed_boat"] });
     const bare = extractStoryDetailed([{ type: "text", text: "Hi.\nBEAT: place_card | Giza | Workers built a huge tomb.\nBEAT: title_card | - | They used boats." }], { allowPause: false, unsafe: () => false, question: "pyramids?" });
-    expect(bare.story?.era).toBe("egypt"); // keyword fallback, no extra call
+    expect(bare.story?.era).toBe("generic"); // a keyword in the question never picks a dated era; the neutral place is used (no extra call)
   });
 });

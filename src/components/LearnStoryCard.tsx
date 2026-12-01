@@ -62,6 +62,11 @@ export default function LearnStoryCard() {
   useEffect(() => { if (next && eraAllowed()) void prepareEraFiles(next); }, [next]); // files load while the chooser is on screen
   useEffect(() => {
     if (shot && eraReady(shot.era)) { session.tasteEra({ ...shot, quick: count === 1 }); return; }
+    if (shot && eraAllowed()) { // another era than the one on stage (part 2) and its files are not here yet: load them, drop the old scene (cards meanwhile; the next step may warp in)
+      const on = useSession.getState().eraStage;
+      if (on && on.era !== shot.era) { void prepareEraFiles(shot.era); session.tasteEra(null); }
+      return;
+    }
     if (has) return;
     const t = setTimeout(() => { if (!useSession.getState().learn) session.tasteEra(null); }, ERA_LEAVE_MS);
     return () => clearTimeout(t);
@@ -90,7 +95,7 @@ export default function LearnStoryCard() {
   const def = L.beat ? visualById(L.beat.visual) : undefined;
   const card = L.beat?.card ?? null;
   return (
-    <section className={`lstory ${L.phase}${L.sober ? " sober" : ""}`} data-testid="learn-story" data-phase={L.phase} data-part={L.part} aria-label={L.phase === "check" ? "A question about the story" : "The story"} data-sober={L.sober ? "1" : "0"}>
+    <section className={`lstory ${L.phase}${L.sober ? " sober" : ""}${eraOn ? " era" : ""}`} data-testid="learn-story" data-phase={L.phase} data-part={L.part} aria-label={L.phase === "check" ? "A question about the story" : "The story"} data-sober={L.sober ? "1" : "0"}>
       <button className="ghost icon widget-close" aria-label="Close the story card" onClick={() => session.storyClose()}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" fill="none" /></svg>
       </button>

@@ -20,7 +20,7 @@ import { blockEra, buildProp, eraStatus, loadInfo, releaseEra, type PropInstance
  * kit; ids come from the validated store record. Props arrive per beat (pop / rise / fade), earlier ones stay. Leaving (or a
  * failure: fps below 22, context lost) disposes every prop and file, and the page falls back to the cards it always had.
  * Reduced motion (founder, 1 Dec): no streaks and no prop animation; a short colour dip, then a still 3D frame per beat.
- * Budget per era: <= 5 props + ground + <= 6 blob shadows = 12 draw calls (+1 while the warp streaks show); no shadow maps.
+ * Budget per era: <= 5 props + ground + sky + <= 6 blob shadows = 13 draw calls (+1 while the warp streaks show); no shadow maps.
  */
 type Phase = "idle" | "in" | "on" | "out";
 interface Live { x: number; z: number; inst: PropInstance; t0: number; enter: "pop" | "rise" | "fade"; base: number; blob?: THREE.Mesh }
@@ -37,6 +37,18 @@ function groundTexture(ground: string, sky: string) {
   const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   r.addColorStop(0, ground); r.addColorStop(0.5, ground); r.addColorStop(0.97, sky); r.addColorStop(1, sky);
   g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+/** Vertical sky: the horizon colour (matches the ground's edge), a light haze just above it, a pale blue overhead. One 4x128 canvas, one draw call. */
+function skyTexture(horizon: string) {
+  const c = document.createElement("canvas"); c.width = 4; c.height = 128;
+  const g = c.getContext("2d")!;
+  const haze = new THREE.Color(horizon).lerp(new THREE.Color("#ffffff"), 0.4).getStyle();
+  const top = new THREE.Color(horizon).lerp(new THREE.Color("#8fc6ec"), 0.8).getStyle();
+  const r = g.createLinearGradient(0, 0, 0, 128); // canvas y 0 = zenith (sphere v = 1), y 64 = horizon
+  r.addColorStop(0, top); r.addColorStop(0.32, top); r.addColorStop(0.46, haze); r.addColorStop(0.5, horizon); r.addColorStop(1, horizon);
+  g.fillStyle = r; g.fillRect(0, 0, 4, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -62,12 +74,14 @@ export default function EraScene({ reducedMotion }: { reducedMotion: boolean }) 
     const blobMat = new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     const leoBlob = new THREE.Mesh(blobGeo, blobMat); leoBlob.scale.set(1.5, 1, 1.1); leoBlob.position.y = 0.01;
     const props = new THREE.Group();
+    const skyMat = new THREE.MeshBasicMaterial({ map: skyTexture("#f6dcae"), side: THREE.BackSide, depthWrite: false, fog: false });
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 16, 10), skyMat); sky.renderOrder = -10; sky.frustumCulled = false; sky.name = "era_sky";
     root.add(ground, leoBlob, props);
     const sGeo = new THREE.BoxGeometry(1, 1, 1);
     const sMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, fog: false });
     const streaks = new THREE.InstancedMesh(sGeo, sMat, STREAKS); streaks.visible = false; streaks.frustumCulled = false; streaks.matrixAutoUpdate = false; streaks.renderOrder = 50;
     const seeds = Array.from({ length: STREAKS }, (_, i) => ({ a: (i * 2.399963) % (Math.PI * 2), r: 0.45 + ((i * 0.6180339) % 1) * 2.4, q: (i * 0.381966) % 1 }));
-    return { root, ground, groundMat, bt, blobGeo, blobMat, leoBlob, props, streaks, sGeo, sMat, seeds };
+    return { root, sky, skyMat, ground, groundMat, bt, blobGeo, blobMat, leoBlob, props, streaks, sGeo, sMat, seeds };
   }, []);
   const S = useRef({
     phase: "idle" as Phase, t0: 0, dur: 0, swapped: false, era: null as Era | null, quick: false, key: -1,
@@ -83,6 +97,7 @@ export default function EraScene({ reducedMotion }: { reducedMotion: boolean }) 
   useEffect(() => {
     kit.root.position.set(fx.eraX, 0, 0);
     scene.add(kit.root, kit.streaks);
+    kit.root.add(kit.sky);
     const off = useSession.subscribe((s) => { want.current = s.eraStage; });
     // A lost WebGL context ends the scene for this session (the page keeps its cards).
     const lost = () => { blockEra(); session.tasteEra(null); };
@@ -91,7 +106,7 @@ export default function EraScene({ reducedMotion }: { reducedMotion: boolean }) 
       off(); gl.domElement.removeEventListener("webglcontextlost", lost);
       clearProps(); leave(true);
       scene.remove(kit.root, kit.streaks);
-      kit.groundMat.map?.dispose(); kit.groundMat.dispose(); kit.ground.geometry.dispose(); kit.bt.dispose(); kit.blobGeo.dispose(); kit.blobMat.dispose(); kit.sGeo.dispose(); kit.sMat.dispose(); kit.streaks.dispose();
+      kit.skyMat.map?.dispose(); kit.skyMat.dispose(); kit.sky.geometry.dispose(); kit.groundMat.map?.dispose(); kit.groundMat.dispose(); kit.ground.geometry.dispose(); kit.bt.dispose(); kit.blobGeo.dispose(); kit.blobMat.dispose(); kit.sGeo.dispose(); kit.sMat.dispose(); kit.streaks.dispose();
       fx.eraOn = false; fx.sky = null; fx.warp = 0; fx.warpFlash = 0; fx.eraInset = 0;
       releaseEra();
     };
@@ -123,6 +138,7 @@ export default function EraScene({ reducedMotion }: { reducedMotion: boolean }) 
     const set = SETTINGS[era.setting];
     kit.groundMat.map?.dispose();
     kit.groundMat.map = groundTexture(set.ground, set.sky); kit.groundMat.needsUpdate = true;
+    kit.skyMat.map?.dispose(); kit.skyMat.map = skyTexture(set.sky); kit.skyMat.needsUpdate = true;
     kit.root.position.set(fx.eraX, 0, 0);
     kit.root.visible = true;
     fx.sky = set.sky; fx.eraOn = true; fx.eraSnap = true;
@@ -211,7 +227,9 @@ export default function EraScene({ reducedMotion }: { reducedMotion: boolean }) 
       const p = THREE.MathUtils.clamp((now - s.t0) / s.dur, 0, 1);
       fx.warpFlash = (reduced ? 0.9 : 1) * smooth(0, 0.42, p) * (1 - smooth(0.58, 1, p));
       fx.warp = reduced ? 0 : Math.sin(Math.PI * p);
-      if (!s.swapped && p >= 0.5) {
+      if (!s.swapped && p >= 0.5 && s.phase === "in" && !want.current) { // the story ended or was interrupted before the swap: cancel, stay in the classroom
+        s.phase = "idle"; s.era = null; fx.warp = 0; fx.warpFlash = 0; kit.streaks.visible = false;
+      } else if (!s.swapped && p >= 0.5) {
         s.swapped = true;
         if (s.phase === "in" && s.era) { enterWorld(s.era); s.enterAt = s.t0 + s.dur * 0.82; }
         else { leave(false); placeLeo(WORLDS.classroom.spots.center[0], WORLDS.classroom.spots.center[1]); if (s.era) releaseEra(s.era.id); }
@@ -222,6 +240,7 @@ export default function EraScene({ reducedMotion }: { reducedMotion: boolean }) 
         else { s.phase = "idle"; s.era = null; }
       }
     } else { fx.warp = 0; fx.warpFlash = 0; }
+    if (kit.root.visible) kit.sky.position.set(camera.position.x - kit.root.position.x, 0, camera.position.z - kit.root.position.z); // the sky stays around the viewer
     streaks(state.clock.elapsedTime, fx.warp, reduced);
 
     // ---- while inside: props follow the store beat by beat, the camera preset follows the beat
@@ -229,7 +248,7 @@ export default function EraScene({ reducedMotion }: { reducedMotion: boolean }) 
       syncProps(s.era, w.props, now, reduced);
       if (w.cam !== fx.eraCam) { fx.eraCam = w.cam; if (reduced) fx.eraSnap = true; } // still frames: cut, do not glide
     }
-    if (s.live.size) animateProps(now, reduced, state.size.width / state.size.height < 0.9 ? 0.42 : 1);
+    if (s.live.size) animateProps(now, reduced, state.size.width / state.size.height < 0.9 ? 0.36 : 1);
 
     // ---- the 22 fps check, once per scene, after the warp. Software GL in tests (era=on) skips it.
     if (s.phase === "on" && s.measure && dtRaw < 1) {

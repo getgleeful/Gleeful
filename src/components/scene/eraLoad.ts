@@ -93,7 +93,7 @@ const at = <T extends THREE.BufferGeometry>(g: T, x: number, y: number, z: numbe
 const rbox = (w: number, h: number, d: number, r = 0.07) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.2, h / 2.2, d / 2.2));
 /** A palm frond: a flattened cone, base at the origin, drooping outward at `yaw`. */
 function frond(yaw: number, len: number, lift: number): THREE.BufferGeometry {
-  const g = new THREE.ConeGeometry(0.06, len, 5).translate(0, len / 2, 0).scale(1, 1, 0.3);
+  const g = new THREE.SphereGeometry(0.5, 10, 8).scale(0.13, len, 0.05).translate(0, len / 2, 0); // a rounded, soft frond (clay look), not a spike
   g.rotateZ(-(Math.PI / 2 - lift)); // out to the side, then droop by lift
   g.rotateY(yaw);
   return g;

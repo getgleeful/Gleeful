@@ -45,7 +45,7 @@ async function run(W, H, rm, opts = {}) {
     if (r.method() === "GET") return json(200, { available: true, maxTurns: 3, used: 0 });
     return json(200, REPLY(opts.era ?? "egypt", opts.extra));
   });
-  await page.goto(ORIGIN + (opts.url ?? "/?test=1&era=on&storyms=7&perf=1"), { waitUntil: "domcontentloaded", timeout: 90000 });
+  await page.goto(ORIGIN + (opts.url ?? "/?test=1&era=on&storyms=7"), { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 45000 });
   await sleep(1200);
   await page.click('[data-testid="pick-leo"]'); await page.waitForSelector("#class-q"); await sleep(500);
@@ -82,6 +82,8 @@ async function run(W, H, rm, opts = {}) {
   check(`${tag}: camera preset wide on beat 1`, e0cam === "wide", String(e0cam));
   const tag1 = await geom();
   check(`${tag}: pretend label visible`, !!tag1.tag && tag1.tag.right <= tag1.vw && tag1.tag.left >= 0, JSON.stringify(tag1.tag));
+  check(`${tag}: no debug overlay without ?perf=1`, !(await page.$('[data-testid="perf-overlay"]')) && !(await page.$('[data-testid="voice-perf"]')));
+  check(`${tag}: label text is the short pretend line`, (await page.$eval('[data-testid="era-label"]', (e) => e.textContent)).includes("A pretend picture, not the real thing."));
   await shot("beat1");
   const ri = await page.evaluate(() => window.__renderInfo?.());
   console.log(`INFO  ${tag} render counts (software GL, a count not a speed): ${JSON.stringify(ri)}`);
@@ -101,11 +103,15 @@ async function run(W, H, rm, opts = {}) {
   await page.waitForSelector('[data-testid="story-pause"]', { timeout: 60000 }).catch(() => {});
   await sleep(600);
   await shot("pause");
+  const gp = await geom();
+  check(`${tag}: at the pause the card is short (question box folded away) and clear of the label`, gp.live && gp.tag && gp.live.top > gp.tag.bottom + 150, JSON.stringify({ live: gp.live, tag: gp.tag }));
   // Not now: the story ends, the warp brings the classroom back, everything is disposed.
   const no = await page.$('[data-testid="story-no"]'); if (no) await no.click();
   await page.waitForFunction(() => window.__era?.().phase === "idle" && window.__era?.().on === false, { timeout: 30000 }).catch(() => {});
   const e4 = await era();
   check(`${tag}: after the story the classroom is back and the era is disposed (no props, no era on)`, e4 && !e4.on && e4.props.length === 0 && e4.phase === "idle", JSON.stringify({ on: e4?.on, props: e4?.props, phase: e4?.phase, load: e4?.load }));
+  await sleep(2500); // the leftover picture card is cleared a moment after the warp back
+  check(`${tag}: after: no leftover picture card over the blackboard (story-panel gone)`, !(await page.$('[data-testid="story-panel"]')));
   await shot("after");
   check(`${tag}: no page errors`, errors.length === 0, errors.join(" | "));
   await page.close();

@@ -68,7 +68,7 @@ export function parseCheck(v: unknown): LearnCheck | null {
  * A valid story or null. `hasScene`: the same reply really showed a pretend picture, so a beat may point at it (else
  * that beat becomes a title card). `part` 2 never has a pause (the story ends kindly).
  */
-export function parseLearnStory(raw: unknown, o: { part: 1 | 2; hasScene: boolean; question?: string }): LearnStory | null {
+export function parseLearnStory(raw: unknown, o: { part: 1 | 2; hasScene: boolean; question?: string; /** Browser re-parse of a server story: may only narrow what the server granted (no era named = no scene). */ narrow?: boolean }): LearnStory | null {
   if (!isObj(raw) || !Array.isArray(raw.beats)) return null;
   if (raw.beats.length < LEARN_STORY.minBeats || raw.beats.length > LEARN_STORY.maxBeats) return null;
   const beats: LearnBeat[] = [];
@@ -94,7 +94,7 @@ export function parseLearnStory(raw: unknown, o: { part: 1 | 2; hasScene: boolea
   if (soberTopic(all)) story.sober = true;
   // Time-travel staging (era, props, camera): one shared validator; war, sober and contested text gets cards only. A scene beat (showScene picture) means no era.
   if (!story.beats.some((b) => b.visual === SCENE_VISUAL)) {
-    const st = stageStory({ era: raw.era, beats: raw.beats, text: all, ...(o.question !== undefined ? { question: o.question } : {}) });
+    const st = stageStory({ era: raw.era, beats: raw.beats, text: all, narrow: o.narrow === true, ...(o.question !== undefined ? { question: o.question } : {}) });
     if (st.era) { story.era = st.era; st.beats.forEach((x, i) => { if (x.props) story.beats[i].props = x.props; if (x.cam) story.beats[i].cam = x.cam; }); }
   }
   return story;

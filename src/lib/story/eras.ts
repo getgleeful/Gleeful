@@ -15,9 +15,9 @@ export const isCamId = (v: unknown): v is CamId => typeof v === "string" && CAM_
 /** [portrait, landscape] pair, like SHOT in CameraRig: camera distance and look-at height, both in metres (Leo is 1.9 m; tuned in step 3 from screenshots). */
 export type CamPreset = readonly [portrait: readonly [dist: number, lookY: number], landscape: readonly [dist: number, lookY: number]];
 export const CAMS: Readonly<Record<CamId, CamPreset>> = {
-  wide: [[8.0, 1.0], [9.0, 1.0]],
-  medium: [[5.5, 0.95], [5.8, 1.0]],
-  close: [[3.3, 1.3], [3.4, 1.35]],
+  wide: [[9.2, 1.1], [9.0, 1.0]],
+  medium: [[6.4, 1.05], [5.8, 1.0]],
+  close: [[3.9, 1.35], [3.4, 1.35]],
 };
 
 export const SLOT_NAMES = ["backdrop", "left", "right", "front", "far"] as const;
@@ -50,7 +50,7 @@ export interface Era {
   keywords: readonly string[];
 }
 
-const SLOTS: Era["slots"] = { backdrop: [3, -22, 1], left: [-2.3, -1.2, 1], right: [2.3, -1.2, 1], front: [1.15, 0.8, 1], far: [-4.6, -6.5, 1] };
+const SLOTS: Era["slots"] = { backdrop: [3.5, -30, 1], left: [-2.3, -1.2, 1], right: [2.3, -1.2, 1], front: [1.15, 0.8, 1], far: [-3.4, -8, 1] };
 const prim = (id: PrimShape, slot: SlotName, color: keyof typeof PRIM_COLORS): EraProp => ({ id, slot, enter: "pop", prim: { shape: id, color } });
 const p = (id: string, slot: SlotName, enter: EraProp["enter"] = "pop"): EraProp => ({ id, slot, enter });
 

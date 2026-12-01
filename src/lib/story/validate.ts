@@ -53,7 +53,7 @@ export type StoryWhy = "beat_count" | "beat_text" | "no_real_visual" | "sensitiv
 export type StoryCheck = { story: Story; why?: undefined } | { story?: undefined; why: StoryWhy };
 
 /** Same as parseStory but says WHY a story was refused (an enum, never text), for the counts in the logs. */
-export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string; era?: unknown } = {}): StoryCheck {
+export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string; era?: unknown; narrow?: boolean } = {}): StoryCheck {
   if (!Array.isArray(beatsRaw) || beatsRaw.length < STORY_LIMITS.minBeats || beatsRaw.length > STORY_LIMITS.maxBeats) return { why: "beat_count" };
   const beats: StoryBeat[] = [];
   for (const b of beatsRaw) { const p = parseBeat(b); if (!p) return { why: "beat_text" }; beats.push(p); }
@@ -63,7 +63,7 @@ export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause
   // War, conquest, colonization and serious history are fine as a story, but no national symbol sits beside them ("who was right").
   if (stripFlags(o.question, all)) for (const b of beats) if (visualById(b.visual)?.kind === "flag") b.visual = TITLE_CARD;
   const story: Story = { beats };
-  const st = stageStory({ era: o.era, beats: beatsRaw, text: all, ...(o.question !== undefined ? { question: o.question } : {}) });
+  const st = stageStory({ era: o.era, beats: beatsRaw, text: all, narrow: o.narrow === true, ...(o.question !== undefined ? { question: o.question } : {}) });
   if (st.era) { story.era = st.era; st.beats.forEach((x, i) => { if (x.props) beats[i].props = x.props; if (x.cam) beats[i].cam = x.cam; }); }
   if (o.allowPause !== false && isObj(pauseRaw) && questionOk(pauseRaw.question) && topicOk(pauseRaw.topic)) story.pause = { question: pauseRaw.question, topic: pauseRaw.topic };
   return { story };
@@ -73,8 +73,15 @@ export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause
  * Returns a valid story or null. `allowPause: false` (last free try, or the second part) drops any pause.
  * At least one beat must name a REAL visual from the table (otherwise the model made nothing we can show): then null.
  */
-export function parseStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string; era?: unknown } = {}): Story | null {
+export function parseStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string; era?: unknown; narrow?: boolean } = {}): Story | null {
   return checkStory(beatsRaw, pauseRaw, o).story ?? null;
+}
+
+/** The Quick version: beat 1 only, no pause. Keeps the era (and beat 1's props and camera) so the scene does not vanish. */
+export function quickOf(story: Story): Story {
+  const q: Story = { beats: story.beats.slice(0, 1) };
+  if (story.era) q.era = story.era;
+  return q;
 }
 
 /** The text a card shows: its own card text, else the story's topic, else nothing (the card then shows a plain title). */
