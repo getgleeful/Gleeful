@@ -103,3 +103,56 @@ export function speakEleven(text: string, teacher: ElevenTeacher, code: string, 
 
   return { stop, done };
 }
+
+/**
+ * A line fetched ahead of time (the NEXT story beat, while the current one plays). The audio is downloaded in full and held; `start()` plays it
+ * at once, so the beat gap is not the voice server's time-to-first-byte. Short lines only (one chunk, at most 300 characters). `cancel()` drops it.
+ * The characters count against the same daily pool when the fetch is made, even if the story is stopped before this beat plays.
+ */
+export interface Prefetched {
+  /** Plays the held audio (waits for the fetch if it is still running). Same contract as speakEleven's playback. */
+  start(onFirstSound?: (ms: number) => void): ElevenPlayback;
+  cancel(): void;
+}
+export function prefetchEleven(text: string, teacher: ElevenTeacher, code: string): Prefetched {
+  const ctl = new AbortController();
+  const fetched: Promise<{ pcm: Uint8Array; rate: number } | { status: number | null }> = (async () => {
+    try {
+      const r = await fetch(ELEVEN_ENDPOINT, { method: "POST", headers: { "content-type": "application/json", ...(code === PUBLIC_VOICE || code === LANDING_VOICE ? { "x-gleeful-voice": code } : { [TESTER_HEADER]: code }) }, body: JSON.stringify({ text, teacher }), credentials: "same-origin", signal: ctl.signal });
+      if (!r.ok) return { status: r.status };
+      const rate = Number(r.headers.get(ELEVEN_RATE_HEADER)) || ELEVEN_SAMPLE_RATE;
+      return { pcm: new Uint8Array(await r.arrayBuffer()), rate };
+    } catch { return { status: null }; }
+  })();
+  return {
+    cancel() { try { ctl.abort(); } catch { /* done */ } },
+    start(onFirstSound) {
+      const t0 = performance.now();
+      const ac = primeAudio();
+      let src: AudioBufferSourceNode | null = null;
+      let stopped = false;
+      let release: (() => void) | null = null;
+      const timing: ElevenTiming = { firstSoundMs: null, totalMs: null };
+      const stop = () => { stopped = true; try { if (src) { src.onended = null; src.stop(); } } catch { /* not started */ } release?.(); };
+      const done = (async (): Promise<{ result: ElevenResult; status?: number; timing: ElevenTiming }> => {
+        const got = await fetched;
+        if (stopped) return { result: "stopped", timing };
+        if (!ac || !("pcm" in got)) return { result: got && "status" in got && (got.status === 403 || got.status === 429 || got.status === 503) ? "refused" : "error", ...(got && "status" in got && got.status ? { status: got.status } : {}), timing };
+        const { samples } = pcm16ToFloat32(got.pcm);
+        if (!samples.length) return { result: "error", timing };
+        const buf = ac.createBuffer(1, samples.length, got.rate);
+        buf.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+        src = ac.createBufferSource();
+        src.buffer = buf;
+        src.connect(ac.destination);
+        const startAt = ac.currentTime + LEAD_S;
+        if (ac.state === "running") { timing.firstSoundMs = Math.round(performance.now() - t0 + LEAD_S * 1000); onFirstSound?.(timing.firstSoundMs); }
+        src.start(startAt);
+        await new Promise<void>((res) => { release = res; src!.onended = () => res(); });
+        timing.totalMs = Math.round(performance.now() - t0);
+        return { result: stopped ? "stopped" : "ended", timing };
+      })();
+      return { stop, done };
+    },
+  };
+}

@@ -96,6 +96,8 @@ export interface PlayerDeps {
   /** The spoken answer before the beats. */
   onIntro(text: string, part: 1 | 2): void;
   onState(s: PlayState): void;
+  /** Optional: the text of the NEXT step (the next beat), so its voice can be fetched while this one plays. Never called for the chooser or the pause. */
+  prefetch?(text: string): void;
   set(fn: () => void, ms: number): unknown;
   clear(h: unknown): void;
 }
@@ -128,6 +130,12 @@ export class StoryPlayer {
     const later = (ms: number) => { this.timer = this.d.set(() => { this.timer = null; this.apply({ t: "stepEnd", gen }); }, ms); };
     const h = this.d.speak(text, (spoke) => { if (this.state.gen !== gen) return; this.voice = null; later(spoke ? GAP_MS : readMs(text)); });
     if (h) this.voice = h; else later(readMs(text));
+    // The next beat (after the intro or a beat), fetched now so the gap between beats is not the voice server's start-up time. Only while a voice is really playing.
+    if (h && this.d.prefetch && !(s.phase === "intro" && s.choose)) {
+      const nextIdx = s.phase === "intro" ? 0 : s.idx + 1;
+      const nxt = nextIdx >= s.count ? undefined : this.story?.beats[nextIdx]?.text;
+      if (nxt) this.d.prefetch(nxt);
+    }
   }
 
   /** Begin part 1 (or any part): `intro` is the short spoken answer, then the beats of `story`. */

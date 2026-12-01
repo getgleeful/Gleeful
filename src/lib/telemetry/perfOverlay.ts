@@ -33,3 +33,20 @@ export interface RenderCounts { triangles: number; calls: number }
 let renderCounts: (() => RenderCounts) | null = null;
 export function setRenderCounts(f: (() => RenderCounts) | null) { renderCounts = f; }
 export const readRenderCounts = (): RenderCounts | null => (renderCounts ? renderCounts() : null);
+
+/**
+ * Voice timing marks for ?perf=1 (landing): milliseconds measured on this device with performance.now(), by name, last value only.
+ * No child text, no counters sent anywhere. `perfMark` does nothing unless `enableVoicePerf` was called (so it costs nothing by default).
+ */
+const marks = new Map<string, number>();
+const markListeners = new Set<() => void>();
+let voicePerf = false;
+export function enableVoicePerf(on: boolean) { voicePerf = on; }
+export function perfMark(name: string, ms: number) {
+  if (!voicePerf || !Number.isFinite(ms) || ms < 0) return;
+  marks.set(name, Math.round(ms));
+  markListeners.forEach((l) => l());
+}
+export const perfMarks = (): [string, number][] => [...marks.entries()];
+export function onPerfMark(l: () => void) { markListeners.add(l); return () => { markListeners.delete(l); }; }
+export function resetPerfMarks() { marks.clear(); }

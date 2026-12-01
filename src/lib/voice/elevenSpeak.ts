@@ -6,7 +6,8 @@
  */
 import { getTesterCode } from "@/lib/brain/tester";
 import { ELEVEN_ENDPOINT, ELEVEN_MAX_CHARS, LANDING_VOICE, PUBLIC_VOICE, type ElevenTeacher } from "@/lib/tts/elevenVoices";
-import { speakEleven, type ElevenPlayback } from "./elevenPlayer";
+import { speakEleven, type ElevenPlayback, type Prefetched } from "./elevenPlayer";
+import { perfMark } from "@/lib/telemetry/perfOverlay";
 
 let off = false;
 let publicVoice = false;
@@ -79,6 +80,7 @@ export const chunkDeadlineMs = (piece: string) => 12_000 + piece.length * 90;
 export function speakElevenLine(
   text: string, teacher: ElevenTeacher, code: string,
   cb: { onFirstSound: () => void; onEnd: () => void; onFail: (spokeAny: boolean, rest: string) => void },
+  pre?: Prefetched,
 ): ElevenLine {
   const chunks = chunkText(text);
   let stopped = false;
@@ -89,7 +91,8 @@ export function speakElevenLine(
     for (let i = 0; i < chunks.length; i++) {
       const piece = chunks[i];
       if (stopped) return;
-      const pb = (cur = speakEleven(piece, teacher, code, () => { if (!stopped && !spoke) { spoke = true; cb.onFirstSound(); } }));
+      const first = (ms: number) => { perfMark(pre && chunks.length === 1 ? "tts first sound (prefetched)" : "tts first sound", ms); if (!stopped && !spoke) { spoke = true; cb.onFirstSound(); } };
+      const pb = (cur = pre && chunks.length === 1 && i === 0 ? pre.start(first) : speakEleven(piece, teacher, code, first));
       let timer: ReturnType<typeof setTimeout> | undefined;
       const res = await Promise.race([
         pb.done,

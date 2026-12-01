@@ -12,8 +12,22 @@
  * - stop() silences everything; no callback fires after stop().
  */
 import type { TeacherId } from "@/lib/teacher/rig";
-import { elevenLandingAvailable, speakElevenLine, type ElevenLine } from "./elevenSpeak";
+import { elevenLandingAvailable, chunkText, speakElevenLine, type ElevenLine } from "./elevenSpeak";
+import { prefetchEleven, type Prefetched } from "./elevenPlayer";
 import { loadVoices, ttsAvailable, voiceFor } from "./speech";
+
+/** The next story beat's audio, fetched while the current beat plays (ElevenLabs landing pool only; one line at a time). */
+let warm: { text: string; teacher: TeacherId; h: Prefetched } | null = null;
+export function cancelPrefetch() { warm?.h.cancel(); warm = null; }
+/** Starts fetching `text` now so the next line can start without waiting for the voice server. Does nothing without ElevenLabs, for a long line, or for the same line twice. */
+export function prefetchTaste(text: string, teacher: TeacherId): void {
+  const code = elevenLandingAvailable();
+  if (!code || !text.trim()) return;
+  if (warm && warm.text === text && warm.teacher === teacher) return;
+  if (chunkText(text).length !== 1) return;
+  cancelPrefetch();
+  warm = { text, teacher, h: prefetchEleven(text, teacher, code) };
+}
 
 let speaking = false;
 let t0 = 0;
@@ -77,11 +91,13 @@ export function speakTaste(text: string, teacher: TeacherId, ev: TasteVoiceEvent
     let fellBack = false;
     const fallback = (rest: string) => { if (!live() || fellBack) return; fellBack = true; eleven?.stop(); void browser(rest); };
     timers.push(setTimeout(() => { if (!began) fallback(text); }, 6000));
+    const pre = warm && warm.text === text && warm.teacher === teacher ? warm.h : undefined;
+    if (pre) warm = null; else cancelPrefetch(); // a different line is starting: a held one is no longer wanted
     eleven = speakElevenLine(text, teacher, code, {
       onFirstSound: begin,
       onEnd: end,
       onFail: (spokeAny, rest) => { if (spokeAny && !rest.trim()) end(); else fallback(rest); },
-    });
+    }, pre);
   } else void browser(text);
 
   return {
