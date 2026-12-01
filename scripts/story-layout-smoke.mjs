@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 const ORIGIN = process.env.ORIGIN || "http://localhost:4111";
 const OUT = fileURLToPath(new URL("./out/", import.meta.url));
 fs.mkdirSync(OUT, { recursive: true });
-const VIEWS = [[390, 844], [360, 740], [412, 915]];
+const VIEWS = [[390, 844], [360, 740], [412, 915], [360, 640], [320, 568]];
+const ROOM = (W, H) => (H >= 700 ? 150 : H >= 600 ? 90 : 55); // the two small sizes are sanity checks (less room is physically available)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const check = (n, ok, d = "") => { if (!ok) bad++; console.log(`${ok ? "PASS" : "FAIL"}  ${n} ${d}`); };
@@ -42,16 +43,16 @@ async function run(W, H, rm) {
   await page.type("#class-q", "Who was the last pharaoh of Egypt?"); await page.keyboard.press("Enter");
   const geom = () => page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), h: Math.round(b.height) }; };
-    return { panel: r(".lp-story-panel"), live: r('[data-testid="taste-live"]'), ui: r(".lp-class-ui"), vh: innerHeight, vw: innerWidth, docW: document.documentElement.scrollWidth };
+    return { panel: r(".lp-story-panel"), live: r('[data-testid="taste-live"]'), ui: r(".lp-class-ui"), head: r(".lp-class-head"), vh: innerHeight, vw: innerWidth, docW: document.documentElement.scrollWidth };
   });
   const state = async (name, ready) => {
     await page.waitForFunction(ready, { timeout: 40000 }).catch(() => {});
     await sleep(500);
     const g = await geom();
     await page.screenshot({ path: `${OUT}layout-${tag}-${name}.png` });
-    const faceRoom = g.panel && g.live ? g.live.top - g.panel.bottom : null; // the gap the tutor stands in (the picture above, the answer panel below)
+    const faceRoom = g.live ? g.live.top - (g.panel ? g.panel.bottom : g.head ? g.head.bottom : 0) : null; // with no picture (the chooser) the tutor stands between the headline and the panel // the gap the tutor stands in (the picture above, the answer panel below)
     check(`${tag} ${name}: picture and answer panel do not overlap`, !g.panel || !g.live || g.panel.bottom <= g.live.top + 1, JSON.stringify({ panel: g.panel, live: g.live }));
-    check(`${tag} ${name}: room for the tutor between picture and panel (>= 150px)`, faceRoom === null || faceRoom >= 150, `gap=${faceRoom}`);
+    check(`${tag} ${name}: room for the tutor between picture and panel (>= 150px, 90 / 55 on the two sanity sizes)`, faceRoom === null || faceRoom >= ROOM(W, H), `gap=${faceRoom}`);
     check(`${tag} ${name}: nothing clipped (panel inside the viewport, no sideways scroll)`, (!g.panel || (g.panel.top >= 0 && g.panel.bottom <= g.vh)) && g.live && g.live.bottom <= g.vh + 1 && g.docW <= g.vw, JSON.stringify({ live: g.live, vh: g.vh, docW: g.docW }));
   };
   await state("choose", () => !!document.querySelector('[data-testid="story-choose"]'));
@@ -62,7 +63,7 @@ async function run(W, H, rm) {
   await state("pause", () => !!document.querySelector('[data-testid="story-pause"]'));
   await page.close();
 }
-for (const [W, H] of VIEWS) for (const rm of [false, true]) await run(W, H, rm);
+const ONLY = process.env.ONLY; for (const [W, H] of VIEWS.filter(([w, h]) => !ONLY || ONLY === `${w}x${h}`)) for (const rm of [false, true]) await run(W, H, rm);
 await browser.close();
 console.log(bad ? `${bad} FAILED` : "All passed");
 process.exit(bad ? 1 : 0);
