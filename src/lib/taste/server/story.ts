@@ -8,11 +8,14 @@ import "server-only";
  */
 import { looksLikeNarration, sanitizeSay, unsafeOutput } from "@/lib/brain/server/sanitize";
 import { checkStory, STORY_LIMITS, type Story } from "@/lib/story/validate";
+import { stageStory } from "@/lib/story/staging";
+import { isCamId, type EraMiss } from "@/lib/story/eras";
 import { TOPIC_MAX } from "../protocol";
 import { sensitiveTopic } from "@/lib/safety/sensitive";
 import { spokenSensitive } from "@/lib/safety/storyTopic";
 
-const BEAT_RE = /^BEAT:[ \t]*([A-Za-z0-9_]{1,40})[ \t]*\|[ \t]*([^|\n]{1,60})\|[ \t]*([^|\n]{1,400})$/gm;
+const BEAT_RE = /^BEAT:[ \t]*([A-Za-z0-9_]{1,40})[ \t]*\|[ \t]*([^|\n]{1,60})\|[ \t]*([^|\n]{1,400})(?:[ \t]*\|[ \t]*([^|\n]{0,120}))?$/gm;
+const ERA_RE = /^ERA:[ \t]*([A-Za-z0-9_]{1,24})[ \t]*$/m;
 const PAUSE_RE = /^PAUSE:[ \t]*([^|\n]{1,300})\|[ \t]*([^|\n]{1,80})$/m;
 
 /**
@@ -37,7 +40,7 @@ export function sawBeatLines(blocks: unknown): boolean {
 
 /** Why a reply with BEAT lines made no story: an enum for the counts in the logs, never text. */
 export type DropWhy = "contested" | "too_many_beats" | "beat_line_text" | "beat_count" | "beat_text" | "no_real_visual" | "sensitive";
-export type Extracted = { story?: Story; why?: DropWhy; sawBeats: boolean };
+export type Extracted = { story?: Story; why?: DropWhy; sawBeats: boolean; /** Enum-only era fallback reason, for the log counter. */ miss?: EraMiss };
 
 /** `unsafe`: the landing moderation (handler.ts `unsafeForLanding`), passed in so this file does not import the handler. */
 export function extractStoryDetailed(blocks: unknown, o: { allowPause: boolean; unsafe: (t: string) => boolean; question?: string; gate?: string }): Extracted {
@@ -50,7 +53,8 @@ export function extractStoryDetailed(blocks: unknown, o: { allowPause: boolean; 
   if (o.gate !== undefined && contestedTopic(o.gate)) return { why: "contested", sawBeats }; // strict check on the question even for a tapped Yes (more:true), so a client cannot send more:true with any text
   const spoken = all.split("\n").filter((l) => !/^[ \t]*(BEAT|PAUSE)[ \t]*[:\uFF1A]/.test(l)).join("\n");
   if (spokenSensitive(spoken, o.question)) return { why: "contested", sawBeats };
-  const beats: { text: string; visual: string; card?: string }[] = [];
+  const beats: { text: string; visual: string; card?: string; props?: string[]; cam?: string }[] = [];
+  let era: string | undefined;
   let pause: { question: string; topic: string } | undefined;
   for (const b of blocks.slice(0, 8)) {
     if (!b || typeof b !== "object" || (b as { type?: unknown }).type !== "text") continue;
@@ -62,8 +66,12 @@ export function extractStoryDetailed(blocks: unknown, o: { allowPause: boolean; 
       if (!text) return { why: "beat_line_text", sawBeats }; // one bad beat spoils the story, not the answer
       const cardRaw = m[2].trim();
       const card = cardRaw === "-" || cardRaw === "" ? undefined : (clean(cardRaw, STORY_LIMITS.cardMax, o.unsafe) ?? undefined);
-      beats.push({ visual: m[1], text, ...(card ? { card } : {}) });
+      // optional 4th field: "<cam> <prop> <prop>" (ids only; code validates them against the era table)
+      const extra = (m[4] ?? "").trim().split(/[\s,]+/).filter(Boolean).slice(0, 8);
+      const cam = extra.find((x) => isCamId(x)), props = extra.filter((x) => !isCamId(x));
+      beats.push({ visual: m[1], text, ...(card ? { card } : {}), ...(props.length ? { props } : {}), ...(cam ? { cam } : {}) });
     }
+    if (era === undefined) { const e = ERA_RE.exec(t); if (e) era = e[1]; }
     if (!pause && o.allowPause) {
       const p = PAUSE_RE.exec(t);
       if (p) {
@@ -72,8 +80,11 @@ export function extractStoryDetailed(blocks: unknown, o: { allowPause: boolean; 
       }
     }
   }
-  const c = checkStory(beats, pause, { allowPause: o.allowPause, ...(o.question !== undefined ? { question: o.question } : {}) });
-  return c.story ? { story: c.story, sawBeats } : { why: c.why, sawBeats };
+  const q = o.question !== undefined ? { question: o.question } : {};
+  const c = checkStory(beats, pause, { allowPause: o.allowPause, era, ...q });
+  if (!c.story) return { why: c.why, sawBeats };
+  const miss = c.story.era ? stageStory({ era, beats, text: beats.map((b) => b.text).join("\n"), ...q }).miss : undefined;
+  return { story: c.story, sawBeats, ...(miss ? { miss } : {}) };
 }
 
 export function extractStory(blocks: unknown, o: { allowPause: boolean; unsafe: (t: string) => boolean; question?: string; gate?: string }): Story | undefined {

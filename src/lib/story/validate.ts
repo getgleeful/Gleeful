@@ -9,6 +9,8 @@
 import { plainOk, topicOk } from "@/lib/taste/boardText";
 import { safeVisualId, TITLE_CARD, visualById } from "./visuals";
 import { sensitiveBeatText, stripFlags } from "@/lib/safety/sensitive";
+import { stageStory } from "./staging";
+import type { CamId } from "./eras";
 
 export const STORY_LIMITS = {
   minBeats: 2,
@@ -21,9 +23,9 @@ export const STORY_LIMITS = {
   questionMax: 120,
 } as const;
 
-export interface StoryBeat { text: string; visual: string; card?: string }
+export interface StoryBeat { text: string; visual: string; card?: string; /** Staging ids from src/lib/story/eras.ts (validated by staging.ts). */ props?: string[]; cam?: CamId }
 export interface StoryPause { question: string; topic: string }
-export interface Story { beats: StoryBeat[]; pause?: StoryPause }
+export interface Story { beats: StoryBeat[]; pause?: StoryPause; /** An era id from eras.ts (model-named or keyword fallback); absent = cards only. */ era?: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -51,7 +53,7 @@ export type StoryWhy = "beat_count" | "beat_text" | "no_real_visual" | "sensitiv
 export type StoryCheck = { story: Story; why?: undefined } | { story?: undefined; why: StoryWhy };
 
 /** Same as parseStory but says WHY a story was refused (an enum, never text), for the counts in the logs. */
-export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string } = {}): StoryCheck {
+export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string; era?: unknown } = {}): StoryCheck {
   if (!Array.isArray(beatsRaw) || beatsRaw.length < STORY_LIMITS.minBeats || beatsRaw.length > STORY_LIMITS.maxBeats) return { why: "beat_count" };
   const beats: StoryBeat[] = [];
   for (const b of beatsRaw) { const p = parseBeat(b); if (!p) return { why: "beat_text" }; beats.push(p); }
@@ -61,6 +63,8 @@ export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause
   // War, conquest, colonization and serious history are fine as a story, but no national symbol sits beside them ("who was right").
   if (stripFlags(o.question, all)) for (const b of beats) if (visualById(b.visual)?.kind === "flag") b.visual = TITLE_CARD;
   const story: Story = { beats };
+  const st = stageStory({ era: o.era, beats: beatsRaw, text: all, ...(o.question !== undefined ? { question: o.question } : {}) });
+  if (st.era) { story.era = st.era; st.beats.forEach((x, i) => { if (x.props) beats[i].props = x.props; if (x.cam) beats[i].cam = x.cam; }); }
   if (o.allowPause !== false && isObj(pauseRaw) && questionOk(pauseRaw.question) && topicOk(pauseRaw.topic)) story.pause = { question: pauseRaw.question, topic: pauseRaw.topic };
   return { story };
 }
@@ -69,7 +73,7 @@ export function checkStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause
  * Returns a valid story or null. `allowPause: false` (last free try, or the second part) drops any pause.
  * At least one beat must name a REAL visual from the table (otherwise the model made nothing we can show): then null.
  */
-export function parseStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string } = {}): Story | null {
+export function parseStory(beatsRaw: unknown, pauseRaw: unknown, o: { allowPause?: boolean; question?: string; era?: unknown } = {}): Story | null {
   return checkStory(beatsRaw, pauseRaw, o).story ?? null;
 }
 

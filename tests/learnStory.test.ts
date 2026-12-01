@@ -255,7 +255,7 @@ describe("route: story mode end to end with a stubbed model (the real model is u
   it("token cost estimate stays inside the existing output cap", () => {
     // The tool schema + story rules are paid on every offered turn. Estimate at ~4 characters per token (ESTIMATE, not measured).
     const extra = Math.ceil((JSON.stringify(STORY_TOOL).length + STORY_RULES.length) / 4);
-    expect(extra).toBeLessThan(1700); // was 1400 before the default rule and the worked example (1 Dec 2026): about 120 more input tokens at $0.1 per million
+    expect(extra).toBeLessThan(1800); // was 1700 before era/prop/cam ids (about +90); was 1400 before the default rule and the worked example (1 Dec 2026): about 120 more input tokens at $0.1 per million
     expect(Math.ceil(storyText(parseLearnStory(good, p1)!).length / 4)).toBeLessThan(200);
   });
 });

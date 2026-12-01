@@ -16,6 +16,8 @@ import { beatTextOk, cardOk, questionOk, STORY_LIMITS } from "@/lib/story/valida
 import { safeVisualId, visualById } from "@/lib/story/visuals";
 import { sensitiveBeatText, soberTopic, stripFlags, warTopic } from "@/lib/safety/sensitive";
 import { TITLE_CARD } from "@/lib/story/visuals";
+import { stageStory } from "@/lib/story/staging";
+import type { CamId } from "@/lib/story/eras";
 
 /** The one non-table visual: the pretend picture (showScene) that the same reply put on screen. */
 export const SCENE_VISUAL = "scene";
@@ -34,13 +36,15 @@ export const LEARN_STORY = {
   notNowLabel: "Not now",
 } as const;
 
-export interface LearnBeat { text: string; visual: string; card?: string }
+export interface LearnBeat { text: string; visual: string; card?: string; props?: string[]; cam?: CamId }
 export interface LearnPause { question: string; topic: string }
 export interface LearnCheck { question: string; options: string[]; correctIndex: number; hint?: string }
 export interface LearnStory {
   beats: LearnBeat[]; pause?: LearnPause; check?: LearnCheck;
   /** Set by CODE from the words (Holocaust, genocide, slavery ...), never by the model: serious tone, no cheer or pulse in the UI. */
   sober?: boolean;
+  /** An era id from src/lib/story/eras.ts (model-named or keyword fallback), set only by the shared staging validator. Absent = cards only. */
+  era?: string;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -88,6 +92,11 @@ export function parseLearnStory(raw: unknown, o: { part: 1 | 2; hasScene: boolea
   // War, conquest, colonization and serious history are story material, but no national symbol sits beside them ("who was right").
   if (stripFlags(o.question, all)) for (const b of story.beats) if (visualById(b.visual)?.kind === "flag") b.visual = TITLE_CARD;
   if (soberTopic(all)) story.sober = true;
+  // Time-travel staging (era, props, camera): one shared validator; war, sober and contested text gets cards only. A scene beat (showScene picture) means no era.
+  if (!story.beats.some((b) => b.visual === SCENE_VISUAL)) {
+    const st = stageStory({ era: raw.era, beats: raw.beats, text: all, ...(o.question !== undefined ? { question: o.question } : {}) });
+    if (st.era) { story.era = st.era; st.beats.forEach((x, i) => { if (x.props) story.beats[i].props = x.props; if (x.cam) story.beats[i].cam = x.cam; }); }
+  }
   return story;
 }
 
@@ -149,6 +158,7 @@ export function checkFitsFirstBeat(s: LearnStory): boolean {
  */
 export function quickVersion(s: LearnStory): LearnStory {
   const q: LearnStory = { beats: [s.beats[0]] };
+  if (s.era) q.era = s.era;
   if (s.check && checkFitsFirstBeat(s)) q.check = s.check;
   if (s.sober) q.sober = true;
   return q;

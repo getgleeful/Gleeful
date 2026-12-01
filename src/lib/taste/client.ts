@@ -9,7 +9,7 @@ import { TASTE_ENDPOINT, TASTE_MAX_TURNS, type TasteRequest } from "./protocol";
 export interface TasteReply {
   reply: string; left: number;
   scene?: unknown; gesture?: unknown; act?: unknown; board?: unknown; choices?: unknown; topic?: unknown;
-  mode?: unknown; beats?: unknown; pause?: unknown; part?: unknown;
+  mode?: unknown; beats?: unknown; pause?: unknown; part?: unknown; era?: unknown;
 }
 export type TasteTurn =
   | { kind: "reply"; reply: TasteReply }
@@ -30,7 +30,7 @@ export async function askTaste(body: TasteRequest, opts: { signal: AbortSignal; 
       if (gone()) return { kind: "aborted" };
       if (typeof j.reply !== "string" || !j.reply) return { kind: "trouble" };
       const left = typeof j.turnsLeft === "number" ? Math.max(0, Math.min(TASTE_MAX_TURNS, j.turnsLeft)) : 0;
-      return { kind: "reply", reply: { reply: j.reply, left, scene: j.scene, gesture: j.gesture, act: j.act, board: j.board, choices: j.choices, topic: j.topic, mode: j.mode, beats: j.beats, pause: j.pause, part: j.part } };
+      return { kind: "reply", reply: { reply: j.reply, left, scene: j.scene, gesture: j.gesture, act: j.act, board: j.board, choices: j.choices, topic: j.topic, mode: j.mode, beats: j.beats, pause: j.pause, part: j.part, era: j.era } };
     }
     if (res.status === 429 || res.status === 503) {
       const err = (await res.json().catch(() => ({}))) as { error?: unknown };

@@ -57,6 +57,12 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_rocket", name: "Rocket", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/rocket.glb", kb: 1084, tags: ["space", "science", "launch", "flight"] },
   { id: "tp_volcano", name: "Volcano", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/volcano.glb", kb: 1043, tags: ["geology", "earth", "eruption", "lava", "mountain"] },
   { id: "tp_planets", name: "Sun and planets", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/planets.glb", kb: 971, tags: ["space", "solar system", "astronomy", "planets"] },
+  // Egypt time-travel scene props (docs/TIME_TRAVEL.md step 2): 12k triangles, 512px, Y-up, origin bottom centre, 1 unit = 1 m. Leo is about 1.9 units tall.
+  { id: "tp_eg_pyramid", name: "Egyptian pyramid (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/pyramid.glb", kb: 249, tags: ["egypt", "pyramid", "ancient", "history", "desert"] },
+  { id: "tp_eg_pharaoh", name: "Pharaoh-style king (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/pharaoh.glb", kb: 308, tags: ["egypt", "king", "ancient", "history"] },
+  { id: "tp_eg_basket", name: "Woven basket (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/basket.glb", kb: 319, tags: ["egypt", "market", "basket", "grain"] },
+  { id: "tp_eg_treasure_chest", name: "Treasure chest (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/treasure-chest.glb", kb: 300, tags: ["egypt", "treasure", "chest", "history"] },
+  { id: "tp_eg_map_scroll", name: "Papyrus map scroll (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/map-scroll.glb", kb: 325, tags: ["egypt", "scroll", "map", "papyrus", "history"] },
 ];
 
 /**

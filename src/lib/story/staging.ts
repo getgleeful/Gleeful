@@ -1,0 +1,70 @@
+/**
+ * Staging of a story in an era (time-travel scenes, step 1): the ONE validator shared by the landing parser
+ * (validate.ts checkStory) and /learn (learn/story.ts parseLearnStory), on the server and again in the browser.
+ *
+ * Rules, all in code: an unknown era, prop or camera id is dropped (never loaded, never an error); at most 2 props per
+ * beat and 5 on stage in all; if the model names no era a keyword fallback picks one from the words (no model call);
+ * war, conquest, atrocity and contested topics (warTopic / soberTopic) and `sober` era rows get NO staging at all, so the
+ * story plays as cards exactly as before. Staging never makes a story fail: the worst case is today's cards.
+ */
+import { soberTopic } from "@/lib/safety/sensitive";
+import { MISS_CATEGORIES, MISS_REASONS, eraById, eraFromText, GENERIC, isCamId, MAX_PROPS_ON_STAGE, MAX_PROPS_PER_BEAT, missCategory, propOf, type CamId, type Era, type EraMiss } from "./eras";
+
+export interface BeatStaging { props?: string[]; cam?: CamId }
+export interface Staging { era?: string; beats: BeatStaging[]; /** Enum-only: why the fallback tier was used, for the server counter (never text). */ miss?: EraMiss }
+
+/**
+ * The NARROW staging gate (coordinator, 1 Dec): no 3D scene only for serious history (soberTopic: Holocaust, genocide, slavery, atrocity)
+ * or a short list of hard-conflict words. Everyday history words (ruled, took, army, king, empire, fight) still stage. The broad
+ * `warTopic` is NOT used here; it stays the flag-stripping rule in validate.ts / learn/story.ts.
+ */
+const HARD_CONFLICT = /(?<![\p{L}\p{N}])(?:battles?|wars?|world\s+war|massacres?|invasions?|invaded|conquests?|bombings?|bombed|bombs?|executions?|executed|beheaded|torture[ds]?)(?![\p{L}\p{N}])/iu;
+export const stagingBlocked = (t: string): boolean => soberTopic(t) || HARD_CONFLICT.test(t);
+
+/** Tiny in-memory tally of era fallbacks, per process (counts only, enum keys, for the dev panel). Resets on cold start. */
+const MISSES = new Map<string, number>();
+export function recordEraMiss(m: EraMiss): void {
+  if (!(MISS_REASONS as readonly string[]).includes(m.reason) || !(MISS_CATEGORIES as readonly string[]).includes(m.category)) return;
+  const k = `${m.reason}:${m.category}`;
+  MISSES.set(k, (MISSES.get(k) ?? 0) + 1);
+}
+export const eraMissCounts = (): Record<string, number> => Object.fromEntries(MISSES);
+export const resetEraMisses = (): void => MISSES.clear();
+
+/** Read at most this many array entries from the model (hostile JSON may be huge). */
+const SCAN = 16;
+
+/**
+ * `era`: what the model named (anything). `beats`: the raw beats (only `props` and `cam` are read). `text`: every string of
+ * the story, for the topic checks and the keyword fallback. `question`: what the visitor asked, if known.
+ */
+export function stageStory(o: { era?: unknown; beats: readonly unknown[]; text: string; question?: string }): Staging {
+  const none: Staging = { beats: o.beats.map(() => ({})) };
+  const all = `${o.question ?? ""}\n${o.text}`;
+  if (stagingBlocked(all)) return none;
+  const named = eraById(o.era);
+  const kw = named ? undefined : eraFromText(all);
+  // Fallback tier: no usable era -> the generic row (neutral backdrop + simple shapes), and say why (enums only).
+  const era: Era = named ?? kw ?? GENERIC;
+  if (era.sober) return none;
+  let miss: EraMiss | undefined;
+  if (!named && !kw) miss = { reason: o.era === undefined || o.era === null || o.era === "" ? "no_era_keyword" : "unknown_era_id", category: missCategory(all) };
+  let onStage = 0;
+  const seen = new Set<string>();
+  const beats = o.beats.map((b): BeatStaging => {
+    const raw = b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+    const out: BeatStaging = {};
+    if (isCamId(raw.cam)) out.cam = raw.cam;
+    if (Array.isArray(raw.props)) {
+      const props: string[] = [];
+      for (const id of raw.props.slice(0, SCAN)) {
+        if (props.length >= MAX_PROPS_PER_BEAT || onStage >= MAX_PROPS_ON_STAGE) break;
+        if (typeof id !== "string" || !propOf(era, id) || seen.has(id)) { if (!miss && typeof id === "string" && !seen.has(id)) miss = { reason: "unknown_prop_id", category: missCategory(all) }; continue; } // unknown or repeated: dropped
+        seen.add(id); props.push(id); onStage++;
+      }
+      if (props.length) out.props = props;
+    }
+    return out;
+  });
+  return { era: era.id, beats, ...(miss ? { miss } : {}) };
+}

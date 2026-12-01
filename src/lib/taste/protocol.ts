@@ -47,7 +47,9 @@ export interface TasteResponse {
   topic?: string;
   /** "story": `beats` (2 or 3, each with a visual id from the fixed table) follow `reply`, and `pause` (part 1 only) asks whether to go on. Absent = the plain answer. Validated on both sides (src/lib/story/validate.ts). */
   mode?: "story";
-  beats?: { text: string; visual: string; card?: string }[];
+  beats?: { text: string; visual: string; card?: string; props?: string[]; cam?: string }[];
+  /** Era id for the time-travel stage (validated again in the browser via parseStory `era`). */
+  era?: string;
   pause?: { question: string; topic: string };
   /** 1 = the first part, 2 = the part after "Yes". */
   part?: 1 | 2;

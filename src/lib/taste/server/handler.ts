@@ -1,4 +1,5 @@
 import "server-only";
+import { recordEraMiss } from "@/lib/story/staging";
 import { recordEvent } from "@/lib/admin/events";
 /**
  * POST /api/taste and GET /api/taste: the anonymous "ask the teacher" box on the landing page.
@@ -156,7 +157,7 @@ export async function handleTaste(req: Request, d: TasteDeps): Promise<Response>
     if (reply && !redirected && (!last || r.more)) {
       const expected = r.more || storyExpected(qText);
       if (expected) d.log("story_expected", { turn, more: r.more ? 1 : 0 });
-      if (story) d.log("story_made", { turn, beats: story.beats.length, pause: story.pause ? 1 : 0, out: up.usage.output });
+      if (story) { d.log("story_made", { turn, beats: story.beats.length, pause: story.pause ? 1 : 0, out: up.usage.output }); if (ex?.miss) d.log("era_miss", { ...ex.miss }); if (ex?.miss) recordEraMiss(ex.miss); }
       else if (cut && (expected || sawBeatLines(up.content))) d.log("story_dropped_invalid", { why: "cut_off_max_tokens", turn, out: up.usage.output });
       else if (ex?.sawBeats) d.log("story_dropped_invalid", { why: ex.why ?? "unknown", turn, out: up.usage.output });
       else if (expected) d.log("story_expected_plain", { turn, out: up.usage.output });
@@ -173,7 +174,7 @@ export async function handleTaste(req: Request, d: TasteDeps): Promise<Response>
   }
   if (!reply) return fail(502, "bad_model_output");
   const turnsLeft = Math.max(0, TASTE_LIMITS.perSessionTurns - Math.max(done, usedBefore) - 1);
-  const body: TasteResponse = { reply, turnsLeft, ...(scene ? { scene } : {}), ...acts, ...(story ? { mode: "story" as const, part: (r.more ? 2 : 1) as 1 | 2, beats: story.beats, ...(story.pause ? { pause: story.pause } : {}) } : {}) };
+  const body: TasteResponse = { reply, turnsLeft, ...(scene ? { scene } : {}), ...acts, ...(story ? { mode: "story" as const, part: (r.more ? 2 : 1) as 1 | 2, beats: story.beats, ...(story.pause ? { pause: story.pause } : {}), ...(story.era ? { era: story.era } : {}) } : {}) };
   return new Response(JSON.stringify(body), { status: 200, headers: { ...HEADERS, "set-cookie": makeTasteCookie(usedBefore + 1, secret, now, ckExp) } });
 }
 
@@ -204,7 +205,7 @@ export const unsafeForLanding = (t: string) => unsafeOutput(t.replace(BENIGN, " 
 
 const MARKER_STRIP = /\b(SCENE|GESTURE|BOARD|CHOICES|TOPIC)\s*[:\uFF1A][^\n\r]*/gi;
 // Story markers are ordinary words ("a steady beat: ..."), so like ACT they are stripped only at the start of a line, case-sensitive.
-const STORY_STRIP = /(^|\n)[ \t]*(BEAT|PAUSE)[ \t]*[:\uFF1A][^\n\r]*/g;
+const STORY_STRIP = /(^|\n)[ \t]*(BEAT|PAUSE|ERA)[ \t]*[:\uFF1A][^\n\r]*/g;
 /** ACT only at the start of a line ("let's act: ..." mid-sentence is speech, not a marker). */
 const ACT_STRIP = /(^|\n)[ \t]*ACT\s*[:\uFF1A][^\n\r]*/gi;
 const stripSceneLine = (t: unknown) => (typeof t === "string" ? t.replace(/[\u200b-\u200f\u2060\ufeff]/g, "").replace(MARKER_STRIP, "").replace(STORY_STRIP, "$1").replace(ACT_STRIP, "$1") : t);

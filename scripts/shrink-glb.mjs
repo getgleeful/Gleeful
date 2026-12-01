@@ -8,7 +8,11 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { quantize, simplify, weld, textureCompress, prune, dedup } from "@gltf-transform/functions";
 import { MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
-const [,, inp, out, target = "60000", tex = "512"] = process.argv;
+// Profile: add --scene (anywhere) for scene-grade era props: 12k triangles, 512px, JPEG q72 (250-400 KB per file).
+// Run scripts/blender/sceneprop.py first (pivot, scale, decimate); this pass quantizes and caps the texture.
+const argv = process.argv.filter((a) => a !== "--scene");
+const SCENE = argv.length !== process.argv.length;
+const [,, inp, out, target = SCENE ? "12000" : "60000", tex = "512"] = argv;
 await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(inp);
@@ -23,6 +27,6 @@ for (let pass = 0; pass < 10 && tris() > goal * 1.1; pass++) {
 }
 await doc.transform(prune(), dedup(),
   quantize({ quantizePosition: 12, quantizeNormal: 8, quantizeTexcoord: 12 }),
-  textureCompress({ encoder: sharp, targetFormat: "jpeg", resize: [+tex, +tex], quality: 70 }));
+  textureCompress({ encoder: sharp, targetFormat: "jpeg", resize: [+tex, +tex], quality: SCENE ? 72 : 70 }));
 await io.write(out, doc);
 console.log("final triangles", Math.round(tris()));

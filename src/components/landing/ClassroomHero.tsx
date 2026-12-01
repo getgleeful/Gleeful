@@ -8,7 +8,8 @@ import { parseFrame } from "@/lib/scene/frame";
 import { elevenLandingAvailable, probeVoice } from "@/lib/voice/elevenSpeak";
 import { primeAudio } from "@/lib/voice/elevenPlayer";
 import { listenOnce, loadVoices, recognitionAvailable, type Listening } from "@/lib/voice/speech";
-import { playRecorded, speakTaste, tasteLevel, type TasteVoice, type TasteVoiceEvents } from "@/lib/voice/tasteSpeak";
+import { cancelPrefetch, playRecorded, prefetchTaste, speakTaste, tasteLevel, type TasteVoice, type TasteVoiceEvents } from "@/lib/voice/tasteSpeak";
+import { enableVoicePerf, onPerfMark, perfEnabled, perfMark, perfMarks } from "@/lib/telemetry/perfOverlay";
 import { GREETING_AUDIO, PLACEHOLDERS } from "@/lib/voice/greeting";
 import { TASTE_ENDPOINT, TASTE_MAX_INPUT, TASTE_MAX_TURNS, type TasteRequest } from "@/lib/taste/protocol";
 import { choicesOk, topicOk } from "@/lib/taste/boardText";
@@ -108,7 +109,7 @@ export default function ClassroomHero() {
   const [moreFail, setMoreFail] = useState<MoreFail | null>(null);
   const [soundNote, setSoundNote] = useState(false);
   const teacherRef = useRef<Teacher | null>(null);
-  const api = useRef<{ speak: (t: string, done: (spoke: boolean) => void) => { stop(): void } | null; beat: (i: number, part: 1 | 2) => void; intro: (part: 1 | 2) => void; state: (s: PlayState) => void }>({ speak: () => null, beat: () => {}, intro: () => {}, state: () => {} });
+  const api = useRef<{ prefetch: (t: string) => void; speak: (t: string, done: (spoke: boolean) => void) => { stop(): void } | null; beat: (i: number, part: 1 | 2) => void; intro: (part: 1 | 2) => void; state: (s: PlayState) => void }>({ prefetch: () => {}, speak: () => null, beat: () => {}, intro: () => {}, state: () => {} });
   /** The tutor stepped aside (to the desk) so the picture on the board is not hidden; walk back when the story ends. */
   const stepped = useRef(false);
   /** When the story last sent the tutor back to the middle. A new turn (a question, Stop, the mic) clears every queued motion, so for a few seconds after that the walk back is sent again in the new turn (a no-op if already there). */
@@ -116,6 +117,12 @@ export default function ClassroomHero() {
   /** Phones and narrow windows: the story picture is a framed panel in the page (the 3D board is small there). */
   const [narrow, setNarrow] = useState(false);
   const endStoryRef = useRef<() => void>(() => {});
+  /** ?perf=1 only: when the last reply arrived / the last line ended, for the voice timing readout. */
+  const replyAt = useRef(0);
+  const lineEndAt = useRef(0);
+  const [perfOn, setPerfOn] = useState(false);
+  const [, setPerfTick] = useState(0);
+  useEffect(() => { const on = perfEnabled(window.location.search); enableVoicePerf(on); setPerfOn(on); return onPerfMark(() => setPerfTick((n) => n + 1)); }, []);
   const chooseRef = useRef<(quick: boolean) => void>(() => {});
   const sv = useSession((s) => s.storyVisual);
 
@@ -126,6 +133,7 @@ export default function ClassroomHero() {
       onBeat: (_b, i, part) => api.current.beat(i, part),
       onIntro: (_t, part) => api.current.intro(part),
       onState: (st) => api.current.state(st),
+      prefetch: (t) => api.current.prefetch(t),
       set: (fn, ms) => setTimeout(fn, ms),
       clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
     });
@@ -235,6 +243,7 @@ export default function ClassroomHero() {
 
   /** Silence the tutor (Stop button, mute, a new question, the mic). */
   function hush(interrupt: boolean) {
+    cancelPrefetch(); // a held next beat is not wanted after Stop, mute or a new question
     const was = voice.current;
     voice.current = null;
     was?.stop();
@@ -253,9 +262,15 @@ export default function ClassroomHero() {
   /** Starts one spoken line (browser voice, ElevenLabs or a recorded file) and wires the shared callbacks. Only the latest line may change state. */
   function startLine(make: (ev: TasteVoiceEvents) => TasteVoice, after?: (spoke: boolean) => void): TasteVoice {
     const v: TasteVoice = make({
-      onStart: () => { if (voice.current !== v) return; setSpeaking(true); session.tasteSpeaking(true); },
+      onStart: () => {
+        if (voice.current !== v) return;
+        const now = performance.now();
+        if (replyAt.current) { perfMark("reply to audio start", now - replyAt.current); replyAt.current = 0; } else if (lineEndAt.current) perfMark("gap between lines (audio end to next audio start)", now - lineEndAt.current);
+        setSpeaking(true); session.tasteSpeaking(true);
+      },
       onEnd: (spoke) => {
         if (voice.current !== v) return;
+        lineEndAt.current = spoke ? performance.now() : 0;
         voice.current = null; setSpeaking(false); session.tasteSpeaking(false);
         if (after) after(spoke);
         if (!player.current?.active) paywallSoon(1500); // the tease has been heard (a story that is still going decides for itself, when it ends)
@@ -328,13 +343,15 @@ export default function ClassroomHero() {
     keepPlace(); // a story was interrupted: the walk back to the middle was dropped with the old turn, so it is sent again here
     const body: TasteRequest = { v: 1, tasteId: id.current, text: q, teacher, history: historyOf(lines) };
     const ctl = (postCtl.current = new AbortController());
+    const askedAt = performance.now();
     try {
       const r = await askTaste(body, { signal: ctl.signal, alive: () => alive.current });
       if (!alive.current || r.kind === "aborted") return; // the visitor left: no speech, acts, board or timer
       if (r.kind === "reply") {
+        replyAt.current = performance.now(); lineEndAt.current = 0; perfMark("ask to reply (network + server + model)", replyAt.current - askedAt);
         const { reply, left } = r.reply;
         // A story (beats + pause) is checked again here; anything wrong is simply the plain answer, never an error.
-        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, r.reply.pause, { allowPause: left > 0 }) : null;
+        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, r.reply.pause, { allowPause: left > 0, era: r.reply.era }) : null;
         const tp = topicOk(r.reply.topic) ? r.reply.topic : st?.pause?.topic ?? null;
         setLines((l) => [...l, { role: "visitor", text: q }, { role: "teacher", text: reply, ...(st ? { hist: digest(reply, st) } : {}) }]);
         setUsed(TASTE_MAX_TURNS - left);
@@ -383,7 +400,7 @@ export default function ClassroomHero() {
       if (r.kind === "reply") {
         const { reply, left } = r.reply;
         setUsed(TASTE_MAX_TURNS - left);
-        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, undefined, { allowPause: false }) : null;
+        const st = r.reply.mode === "story" ? parseStory(r.reply.beats, undefined, { allowPause: false, era: r.reply.era }) : null;
         const part2: Story = st ?? { beats: [] }; // an invalid story is just the plain answer
         const tp = storyRef.current?.topic ?? null;
         const ok = player.current?.loaded(part2, reply) ?? false; // false: the visitor moved on meanwhile; the late answer is not shown or spoken
@@ -427,6 +444,11 @@ export default function ClassroomHero() {
   teacherRef.current = teacher;
   endStoryRef.current = endStory;
   api.current = {
+    prefetch: (text) => {
+      const t = teacherRef.current;
+      if (!alive.current || !t || !voiceAllowed(gateRef.current) || mutedRef.current) return;
+      prefetchTaste(text, t);
+    },
     speak: (text, done) => {
       const t = teacherRef.current;
       if (!alive.current || !t) return null;
@@ -466,6 +488,12 @@ export default function ClassroomHero() {
 
   return (
     <section className="lp-class" aria-labelledby="class-h">
+      {perfOn && (
+        <div aria-hidden="true" data-testid="voice-perf" style={{ position: "fixed", left: 4, top: 4, zIndex: 60, maxWidth: "min(330px, calc(100vw - 8px))", padding: "3px 6px", borderRadius: 6, background: "rgba(20,33,61,.78)", color: "#fff", font: "11px/1.35 ui-monospace, monospace", pointerEvents: "none" }}>
+          {perfMarks().length ? perfMarks().map(([k, v]) => <div key={k}>{k}: {v} ms</div>) : <div>voice timing: ask a question</div>}
+          <div style={{ opacity: 0.8 }}>measured on this device</div>
+        </div>
+      )}
       <div className="lp-class-stage" aria-hidden>
         {webgl ? <Stage flash={flash} /> : <div className="lp-class-still" />}
         <div ref={flash} className="flash" aria-hidden />

@@ -12,6 +12,8 @@ import { looksLikeNarration, sanitizeSay, unsafeOutput } from "./sanitize";
 import { LEARN_STORY, parseLearnStory, SCENE_VISUAL, shuffleCheck, type LearnStory } from "@/lib/learn/story";
 import { STORY_LIMITS } from "@/lib/story/validate";
 import { VISUAL_IDS } from "@/lib/story/visuals";
+import { stageStory } from "@/lib/story/staging";
+import { MAX_PROPS_PER_BEAT, type EraMiss } from "@/lib/story/eras";
 
 export const STORY_TOOL_NAME = "tellStory";
 
@@ -23,6 +25,7 @@ export const STORY_TOOL = {
   input_schema: {
     type: "object",
     properties: {
+      era: { type: "string", maxLength: 24 },
       beats: {
         type: "array", minItems: LEARN_STORY.minBeats, maxItems: LEARN_STORY.maxBeats,
         items: {
@@ -31,6 +34,8 @@ export const STORY_TOOL = {
             visual: { type: "string", enum: [...VISUAL_IDS, SCENE_VISUAL], description: "A flag_ id only when that country's flag helps this beat; date_card (card = a year or short range such as 1565 to 1898); place_card (card = the place name); title_card (card = a short title); scene only if you also called showScene with a picture of exactly this." },
             card: { type: "string", maxLength: 24, description: "Text for a card, or empty." },
             text: { type: "string", maxLength: STORY_LIMITS.textMax, description: "What you say for this beat: 1 or 2 short plain sentences for a child." },
+            props: { type: "array", maxItems: MAX_PROPS_PER_BEAT, items: { type: "string", maxLength: 24 } },
+            cam: { type: "string", maxLength: 8 },
           },
           required: ["visual", "text"],
         },
@@ -67,7 +72,7 @@ function clean(v: unknown, max: number): string | null {
 }
 
 /** The story the model asked for, validated and cleaned, or undefined. `hasScene`: this reply also kept a pretend picture. */
-export function extractLearnStory(blocks: unknown, o: { part: 1 | 2; hasScene: boolean; question?: string }): { story?: LearnStory; refused: boolean; why?: string; called?: boolean } {
+export function extractLearnStory(blocks: unknown, o: { part: 1 | 2; hasScene: boolean; question?: string }): { story?: LearnStory; refused: boolean; why?: string; called?: boolean; miss?: EraMiss } {
   if (!Array.isArray(blocks)) return { refused: false };
   const call = blocks.slice(0, 24).find((b) => b && typeof b === "object" && (b as { type?: unknown }).type === "tool_use" && (b as { name?: unknown }).name === STORY_TOOL_NAME) as { input?: unknown } | undefined;
   if (!call) return { refused: false, called: false };
@@ -81,11 +86,12 @@ export function extractLearnStory(blocks: unknown, o: { part: 1 | 2; hasScene: b
     const text = o2 ? clean(o2.text, STORY_LIMITS.textMax) : null;
     if (!o2 || !text) return { refused: true, called: true, why: "beat_text" }; // one bad beat spoils the story, not the answer
     const card = o2.card === undefined || o2.card === "" || o2.card === "-" ? undefined : (clean(o2.card, STORY_LIMITS.cardMax) ?? undefined);
-    beats.push({ visual: typeof o2.visual === "string" ? o2.visual : "", text, ...(card ? { card } : {}) });
+    beats.push({ visual: typeof o2.visual === "string" ? o2.visual : "", text, ...(card ? { card } : {}), ...(o2.props !== undefined ? { props: o2.props } : {}), ...(o2.cam !== undefined ? { cam: o2.cam } : {}) }); // staging ids are validated against the era table in parseLearnStory
   }
   const pause = r.pause && typeof r.pause === "object" ? (r.pause as Record<string, unknown>) : null;
   const check = r.check && typeof r.check === "object" && !Array.isArray(r.check) ? (r.check as Record<string, unknown>) : null;
   const raw = {
+    ...(r.era !== undefined ? { era: r.era } : {}),
     beats,
     pause: pause ? { question: clean(pause.question, STORY_LIMITS.questionMax), topic: clean(pause.topic, 80) } : undefined,
     check: check
@@ -99,6 +105,7 @@ export function extractLearnStory(blocks: unknown, o: { part: 1 | 2; hasScene: b
   };
   const story = parseLearnStory(raw, o);
   if (!story) return { refused: true, called: true, why: "validator" };
+  const miss = story.era ? stageStory({ era: r.era, beats, text: beats.map((b) => (b as { text: string }).text).join("\n"), ...(o.question !== undefined ? { question: o.question } : {}) }).miss : undefined;
   if (story.check) story.check = shuffleCheck(story.check);
-  return { story, refused: false, called: true };
+  return { story, refused: false, called: true, ...(miss ? { miss } : {}) };
 }

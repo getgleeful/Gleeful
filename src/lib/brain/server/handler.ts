@@ -1,4 +1,5 @@
 import "server-only";
+import { recordEraMiss } from "@/lib/story/staging";
 import { recordEvent } from "@/lib/admin/events";
 /**
  * POST /api/brain, as a pure function of (Request, deps) so tests can run it
@@ -238,7 +239,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
       // Story observability, counts and enums only (never text): expected by the topic classifier, made, skipped by the model, or dropped by validation.
       const expected = r.input.kind === "more" || (qText !== undefined && r.input.kind === "text" && storyExpected(qText));
       if (expected) d.log("story_expected", { part });
-      if (story) d.log("story_made", { part, out: up.usage.output });
+      if (story) { d.log("story_made", { part, out: up.usage.output }); if (x.miss) d.log("era_miss", { ...x.miss }); if (x.miss) recordEraMiss(x.miss); }
       else if (x.called) d.log("story_dropped_invalid", { part, why: up.stopReason === "max_tokens" ? "cut_off_max_tokens" : (x.why ?? (x.story ? "spoken_answer_sensitive" : "unknown")), out: up.usage.output });
       else if (expected) d.log("story_expected_plain", { part, out: up.usage.output });
       // No story for a benign history or "how does it work" question: one tappable offer (never for a hard topic: `sensitive` already covers the question and the last 3 lines).
