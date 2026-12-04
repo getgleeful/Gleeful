@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { paymentsMode } from "@/lib/billing/config";
 import { activeProvider } from "@/lib/billing/active";
-import { returnUrl } from "@/lib/billing/links";
+import { portalReturnUrl } from "@/lib/billing/links";
 import { pgStore, type BillingStore } from "@/lib/billing/store";
 import { SITE_URL } from "@/lib/seo/site";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
   let customerId: string | null = null;
   try { customerId = await store.customerId(parent.email); } catch { return text(503, "Billing management isn't available right now. Please try again in a minute."); }
   if (!customerId) return go(new URL("/parent", req.url));
-  const link = await provider.createPortal(customerId, returnUrl(SITE_URL));
+  const link = await provider.createPortal(customerId, portalReturnUrl(SITE_URL));
   if (!link) {
     console.warn("[billing] portal not created");
     return text(503, "Billing management isn't available right now. Please try again in a minute.");

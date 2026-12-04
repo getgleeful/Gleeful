@@ -9,7 +9,7 @@ import type { BillingChange } from "@/lib/billing/provider";
 vi.mock("server-only", () => ({}));
 vi.mock("postgres", () => ({ default: () => { throw new Error("no real database in unit tests"); } }));
 const { handleWebhook } = await import("@/lib/billing/webhook");
-const { periodEndFor, ruleFor, statusFor } = await import("@/lib/billing/store");
+const { periodEndFor, ruleFor, statusFor, grantPeriodEnd } = await import("@/lib/billing/store");
 const { dodoConfig, dodoProvider } = await import("@/lib/billing/dodo");
 const { decide } = await import("@/lib/billing/plans");
 const { entitlementFor } = await import("@/lib/auth/parent");
@@ -49,7 +49,8 @@ class FakeStore implements BillingStore {
     const c = { ...change, status: statusFor(change, cur ?? null) };
     this.last.set(email, new Date(c.eventAt ?? now.toISOString()));
     if (v === "stop") { this.subs.set(email, { ...cur!, status: c.status }); return "applied" as const; }
-    this.subs.set(email, { plan: c.plan ?? cur!.plan, status: c.status, periodEnd: c.periodEnd ?? periodEndFor(c, now) });
+    const plan = c.plan ?? cur!.plan;
+    this.subs.set(email, { plan, status: c.status, periodEnd: grantPeriodEnd(c, plan, cur ? { status: cur.status, plan: cur.plan, periodEnd: cur.periodEnd ? new Date(cur.periodEnd) : null, subscriptionId: this.subIds.get(email) ?? null } : null, now) });
     if (c.subscriptionId) this.subIds.set(email, c.subscriptionId);
     return "applied" as const;
   }
@@ -411,8 +412,66 @@ describe("H1/H2: what the parent page offers", () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/app/parent/BillingSection.tsx", "utf8");
     expect(src).toContain("Confirming with Dodo Payments. Refresh this page in a minute.");
+    expect(src).toMatch(/<a href="\/parent"[^>]*>Still not updated after a few minutes\? Show plans<\/a>/);
     expect(src).toContain("Choose a plan (no new free trial)");
-    expect(readFileSync("src/app/parent/page.tsx", "utf8")).toMatch(/billing === "return"/);
+    expect(readFileSync("src/app/parent/page.tsx", "utf8")).toMatch(/justReturned=\{isCheckoutReturn\(/);
+  });
+  it("N1: only the checkout marker means confirming; coming back from the portal never does", async () => {
+    const { isCheckoutReturn, returnUrl, portalReturnUrl } = await import("@/lib/billing/links");
+    expect(isCheckoutReturn(new URL(returnUrl("https://getgleeful.com")).searchParams.get("billing"))).toBe(true);
+    expect(isCheckoutReturn(new URL(portalReturnUrl("https://getgleeful.com")).searchParams.get("billing"))).toBe(false);
+    for (const v of [undefined, "", "portal", "RETURN", ["return"]]) expect(isCheckoutReturn(v), String(v)).toBe(false);
+    expect(offerFor(null, summarize(null, 0, NOW), isCheckoutReturn("portal"))).toBe("trial");
+  });
+});
+
+describe("N2: every access-granting rule against every current status", () => {
+  type St = "none" | "trialing" | "cancelled-trial" | "active" | "past_due" | "canceled" | "refunded";
+  const STATUSES: St[] = ["none", "trialing", "cancelled-trial", "active", "past_due", "canceled", "refunded"];
+  const base: BillingChange = { eventId: "e", type: "x", kind: "renewed", email: "a@b.co", plan: "solo", status: "active", periodEnd: null, eventAt: null, customerId: null, subscriptionId: "sub_1" };
+  const RULES: Record<string, BillingChange> = {
+    "trial start (new subscription)": { ...base, kind: "trial_started", status: "trialing", subscriptionId: "sub_2" },
+    "active without created_at (same subscription)": { ...base, kind: "trial_started", status: "trialing", maybeReactivation: true },
+    "purchase (same subscription)": { ...base, kind: "purchased" },
+    "renewal (same subscription)": { ...base, kind: "renewed" },
+    "renewal (new subscription)": { ...base, kind: "renewed", subscriptionId: "sub_2" },
+    "payment (same subscription)": { ...base, kind: "payment_ok", plan: null },
+    "payment (new subscription)": { ...base, kind: "payment_ok", plan: null, subscriptionId: "sub_2" },
+    "plan change (same subscription)": { ...base, kind: "plan_changed", plan: "family" },
+  };
+  // Expected result status per current status ("-" = ignored). Columns follow STATUSES.
+  const EXPECT: Record<string, string[]> = {
+    "trial start (new subscription)":                ["trialing", "-", "-", "-", "-", "-", "-"],
+    "active without created_at (same subscription)": ["trialing", "-", "-", "-", "active", "-", "-"],
+    "purchase (same subscription)":                  ["active", "active", "active", "active", "active", "active", "active"],
+    "renewal (same subscription)":                   ["active", "active", "-", "active", "active", "-", "active"],
+    "renewal (new subscription)":                    ["active", "active", "active", "active", "active", "active", "active"],
+    "payment (same subscription)":                   ["-", "active", "-", "-", "active", "-", "active"],
+    "payment (new subscription)":                    ["-", "-", "active", "-", "-", "active", "active"],
+    "plan change (same subscription)":               ["-", "trialing", "-", "active", "-", "-", "-"],
+  };
+  for (const [name, change] of Object.entries(RULES)) {
+    STATUSES.forEach((st, i) => {
+      it(`${name} on ${st} -> ${EXPECT[name][i]}`, () => {
+        const status = st === "none" ? null : st === "cancelled-trial" ? "canceled" : st;
+        const cur = status ? { status, lastEventAt: null, subscriptionId: "sub_1" } : null;
+        const v = ruleFor(change, cur, NOW);
+        expect(v === "ignore" ? "-" : statusFor(change, cur)).toBe(EXPECT[name][i]);
+      });
+    });
+  }
+});
+
+describe("N5: a plan change keeps the current period", () => {
+  it("grantPeriodEnd keeps the row's period end for a plan change, even when the event names another date", () => {
+    const pc: BillingChange = { eventId: "e", type: "subscription.plan_changed", kind: "plan_changed", email: "a@b.co", plan: "family", status: "trialing", periodEnd: "2027-02-01T00:00:00.000Z", eventAt: null, customerId: null, subscriptionId: "sub_1" };
+    expect(grantPeriodEnd(pc, "family", { status: "trialing", plan: "solo", periodEnd: new Date("2026-12-08T00:00:00Z"), subscriptionId: "sub_1" }, NOW)).toBe("2026-12-08T00:00:00.000Z");
+  });
+  it("end to end: trial on Solo, switch to Family: still a trial, same trial end", async () => {
+    const st = new FakeStore();
+    await handleWebhook(hook(event("subscription.active", { product_id: PRODUCTS.DODO_PRODUCT_SOLO })), D(st));
+    await handleWebhook(hook(event("subscription.plan_changed", { next_billing_date: "2027-01-01T00:00:00Z" }, { timestamp: "2026-12-02T00:00:00Z" })), D(st));
+    expect(st.subs.get("mum@example.com")).toEqual({ plan: "family", status: "trialing", periodEnd: "2026-12-08T00:00:00.000Z" });
   });
 });
 

@@ -109,6 +109,13 @@ describe("billing: billing_writer can do exactly its job", () => {
       where s.email_norm = $1`;
     expect((await as<{ last_grant: string }>("billing_writer", q, ["ct@c.test"]))[0].last_grant).toBe("trialing");
   });
+  it("N6: the lookup has its partial index on billing_events (email_norm, received_at desc) where applied", async () => {
+    const ix = (await db.query<{ indexdef: string }>(`select indexdef from pg_indexes where schemaname = 'public' and indexname = 'billing_events_email_applied_idx'`)).rows;
+    expect(ix).toHaveLength(1);
+    expect(ix[0].indexdef).toMatch(/\(email_norm, received_at DESC\) WHERE applied/);
+    // the index changes no access: browser roles still read nothing
+    await refused(as("anon", `select * from public.billing_events`), /permission denied/);
+  });
   it("sees nothing else in the database", async () => {
     for (const t of ["public.learners", "public.parental_consents", "public.lesson_sessions", "public.attempts", "public.brain_usage", "auth.users"]) {
       await refused(as("billing_writer", `select * from ${t}`), /permission denied/);

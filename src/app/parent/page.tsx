@@ -8,6 +8,7 @@ import { gradeLabel } from "@/lib/learner/grades";
 import { interestLabel } from "@/lib/learner/interests";
 import LocalHistory from "./LocalHistory";
 import BillingSection from "./BillingSection";
+import { isCheckoutReturn } from "@/lib/billing/links";
 import { AddLearnerForm, ConsentForm, LearnerCard, WithdrawForm } from "./ParentForms";
 
 export const dynamic = "force-dynamic";
@@ -61,7 +62,7 @@ export default async function ParentPage({ searchParams }: { searchParams?: Prom
         </>
       )}
 
-      <BillingSection email={who.email} justReturned={(await searchParams)?.billing === "return"} />
+      <BillingSection email={who.email} justReturned={isCheckoutReturn((await searchParams)?.billing)} />
 
       <p><a href="/feedback">Send us feedback</a></p>
 

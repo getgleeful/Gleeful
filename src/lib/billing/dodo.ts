@@ -29,6 +29,7 @@ import { KIND_STATUS, type BillingChange, type ChangeKind, type CheckoutResult, 
  *  - Refund payload: data.subscription_id (a refund only ends access when it names the CURRENT subscription; without it
  *    the refund is logged as "not acted on". The founder cancels the subscription in Dodo when refunding, and that
  *    subscription.cancelled is what reliably ends access), data.customer.email.
+ *  - Refund payload: data.is_partial (true = partial refund, ignored).
  *  - Portal response field `link`.
  *  - checkout_url host is under dodopayments.com.
  *  - feature_flags.allow_customer_editing_email=false locks the prefilled e-mail.
@@ -164,7 +165,8 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
     case "subscription.failed": kind = "on_hold"; break;
     case "subscription.cancelled": kind = "canceled"; break;
     case "subscription.expired": kind = "expired"; break;
-    case "refund.succeeded": if (!subscriptionId) return null; kind = "refunded"; break;
+    // A partial (goodwill) refund must not switch the teacher off. UNVERIFIED field `is_partial`; absent = full refund rule.
+    case "refund.succeeded": if (!subscriptionId || data.is_partial === true) return null; kind = "refunded"; break;
     default: return null;
   }
 
@@ -180,7 +182,7 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
   if ((kind === "renewed" || kind === "plan_changed") && !plan) return null;
   return {
     eventId, type, kind, email, plan, status: KIND_STATUS[kind],
-    periodEnd: grant && kind !== "payment_ok" ? iso(data.next_billing_date) : null,
+    periodEnd: grant && kind !== "payment_ok" && kind !== "plan_changed" ? iso(data.next_billing_date) : null, // a plan change keeps the current period
     eventAt, customerId, subscriptionId,
     ...(maybeReactivation ? { maybeReactivation } : {}),
   };

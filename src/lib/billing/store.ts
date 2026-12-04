@@ -76,7 +76,8 @@ export function ruleFor(change: BillingChange, cur: CurrentRow | null, now: Date
   }
   if (change.kind === "plan_changed") return change.plan && !otherSub && (cur.status === "trialing" || cur.status === "active") ? "grant" : "ignore";
   if (!change.plan) return "ignore";
-  if (change.kind === "trial_started") return change.maybeReactivation && sameSub ? "grant" : "ignore"; // one trial per e-mail
+  // One trial per e-mail. A same-subscription "active" with no created_at only reactivates a row whose payment failed.
+  if (change.kind === "trial_started") return change.maybeReactivation && sameSub && cur.status === "past_due" ? "grant" : "ignore";
   if (change.kind === "renewed" && cur.status === "refunded" && sameSub) return "grant"; // charged again after the refund
   if (ended && !STARTS.has(change.kind) && !otherSub) return "ignore";
   return "grant";
@@ -88,6 +89,22 @@ export function statusFor(change: BillingChange, cur: { status: SubStatus } | nu
   if (change.kind === "plan_changed") return cur.status;
   if (change.kind === "trial_started" && change.maybeReactivation) return "active";
   return change.status;
+}
+
+/**
+ * The period end to store for a granted change (pure, tested):
+ *  - a plan change keeps the current period (and its usage count); the next renewal sets the new one;
+ *  - else the event's own date;
+ *  - else keep the current future period of the same plan and subscription (not a trial's end after the first payment);
+ *  - else a documented estimate.
+ */
+export function grantPeriodEnd(change: BillingChange, plan: string, cur: { status: SubStatus; plan: string; periodEnd: Date | null; subscriptionId: string | null } | null, now: Date): string | null {
+  if (change.kind === "plan_changed" && cur?.periodEnd) return cur.periodEnd.toISOString();
+  if (change.periodEnd) return change.periodEnd;
+  const keep = cur?.periodEnd && cur.periodEnd.getTime() > now.getTime() && cur.plan === plan
+    && !(cur.status === "trialing" && change.status === "active")
+    && !(cur.subscriptionId && change.subscriptionId && cur.subscriptionId !== change.subscriptionId); // a new subscription gets its own period
+  return keep ? cur!.periodEnd!.toISOString() : periodEndFor({ ...change, periodEnd: null }, now);
 }
 
 export const pgStore: BillingStore = {
@@ -138,11 +155,7 @@ export const pgStore: BillingStore = {
       // A payment carries no product: it keeps the plan we hold (ruleFor only grants it on an existing row).
       const plan = change.plan ?? (cur && isPlanId(cur.plan) ? cur.plan : null);
       if (!plan) return "ignored" as const;
-      const estimate = periodEndFor({ ...change, periodEnd: null }, now);
-      // A trial's end date is not a paid period: a first payment after a trial gets a fresh period (estimate until the renewal event says).
-      const keep = cur?.period_end && cur.period_end.getTime() > now.getTime() && cur.plan === plan && !(prev === "trialing" && change.status === "active")
-        && !(cur.sub_id && change.subscriptionId && cur.sub_id !== change.subscriptionId) ? cur.period_end.toISOString() : null; // a new subscription gets its own period
-      const end = change.periodEnd ?? keep ?? estimate;
+      const end = grantPeriodEnd(change, plan, cur ? { status: prev!, plan: cur.plan, periodEnd: cur.period_end, subscriptionId: cur.sub_id } : null, now);
       // LEGACY COLUMN NAMES: freemius_user_id / freemius_subscription_id now hold the Dodo customer id and subscription id.
       // The columns are kept (tables unchanged, migration already applied live); rename in a later migration if wanted.
       await tx`insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)

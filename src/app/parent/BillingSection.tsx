@@ -38,7 +38,7 @@ export default async function BillingSection({ email, justReturned = false }: { 
           <p data-testid="billing-detail">{body.detail}</p>
           {offer === "confirming" && (
             // Back from Dodo's checkout before its webhook arrived: no buy buttons, so nobody pays twice.
-            <p role="status" data-testid="billing-confirming">Confirming with Dodo Payments. Refresh this page in a minute.</p>
+            <p role="status" data-testid="billing-confirming">Confirming with Dodo Payments. Refresh this page in a minute. <a href="/parent" data-testid="billing-show-plans">Still not updated after a few minutes? Show plans</a></p>
           )}
           {(offer === "trial" || offer === "paid") && (
             <>

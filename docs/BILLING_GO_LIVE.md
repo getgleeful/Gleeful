@@ -20,6 +20,9 @@ Rules the code enforces: `sandbox` only works with `test_mode`, `live` only with
 Delete the old `FREEMIUS_*` variables from Vercel. Redeploy after changing env.
 Note: `sandbox` on the production site also gates real parents (they need a trial to use the live teacher). Prefer a Preview deployment for the test round, or accept that.
 
+## 1b. Database: one new migration to apply (not applied yet)
+Apply `supabase/migrations/20261204072551_billing_events_email_idx.sql` to the live database before `PAYMENTS_MODE` is on (an index only; changes no access). I can do it with the Supabase connector when you say go.
+
 ## 2. Dodo dashboard
 1. Developer → Webhooks → Add endpoint, in BOTH test and live mode: URL `https://getgleeful.com/api/dodo/webhook` (for a Preview test, the preview URL + `/api/dodo/webhook`).
 2. Tick these events: `subscription.active`, `subscription.renewed`, `subscription.plan_changed`, `subscription.on_hold`, `subscription.failed`, `subscription.cancelled`, `subscription.expired`, `payment.succeeded`, `refund.succeeded`. (Not `payment.failed`: Dodo retries a failed card inside its grace period and the parent keeps access; `subscription.on_hold` is what pauses it.)
@@ -33,7 +36,9 @@ Note: `sandbox` on the production site also gates real parents (they need a tria
 2. Back on the parent page: "Free trial" with the end date. /admin shows 1 trial started.
 3. In Dodo (test mode) → Webhooks → the delivery log: every event 200. Send me ONE delivered `subscription.active` and one `payment.succeeded` payload (copy from the log) so I can confirm the UNVERIFIED field names in `src/lib/billing/dodo.ts`. If the Vercel log shows `[billing] event not acted on subscription.active`, stop: a field name differs.
 4. Manage billing → cancel → parent page says "Cancelled" (works until the trial end).
-5. **Refunds:** when you refund in Dodo, ALSO cancel that subscription in Dodo. The cancellation is what reliably ends access; a refund alone only ends access when Dodo's refund message names the current subscription (not confirmed yet), otherwise the Vercel log says `[billing] event not acted on refund.succeeded`.
+5. **Cancelling keeps access until the paid period ends.** A normal cancel (by the parent or by you) leaves the live teacher on until the end of the trial or the month already paid, unless Dodo then sends "expired" earlier. To end access at once (for example right after a refund), cancel with immediate effect in Dodo if it offers that option (UNVERIFIED: not confirmed in Dodo's docs).
+   **No partial or goodwill refunds.** Refund the whole payment or nothing: a partial refund is ignored by our side but is still money back, and if Dodo does not mark it as partial it switches the teacher off for that family. For a goodwill gesture, use a discount code on the next payment instead.
+   **Refunds:** when you refund in Dodo, ALSO cancel that subscription in Dodo. The cancellation is what reliably ends access; a refund alone only ends access when Dodo's refund message names the current subscription (not confirmed yet), otherwise the Vercel log says `[billing] event not acted on refund.succeeded`.
 6. Refund test needs a real charge (a trial has none). If Dodo test mode lets you charge the test subscription now (e.g. change its next billing date), do that, then refund it in Dodo → parent page says "Refunded", teacher off. Otherwise the refund is first checked in the live step below.
 
 ## Before going live: clear test rows from the database (Supabase SQL editor)
@@ -44,6 +49,16 @@ select email_norm, plan, status, freemius_user_id from public.subscriptions wher
 delete from public.subscriptions where freemius_user_id is null or freemius_user_id !~ '^cus_';
 ```
 (The column keeps its old name; it holds the Dodo customer id.) Test-mode Dodo rows also start with `cus_`: delete those by e-mail if you used test e-mails. Run this as the database owner, not `billing_writer` (it cannot delete).
+
+## Runbook: a paying parent is stuck (plan shows "Trial ended" / "Plan ended" after their card was charged)
+Cause: the webhook for that payment did not arrive or failed (Vercel was down, a setting was wrong, the database was unreachable).
+1. Dodo dashboard → Webhooks → the endpoint → delivery log. Find that customer's latest `subscription.renewed` (or `subscription.active` / `payment.succeeded`) and press **Replay** (resend). Our side is idempotent: a replay changes nothing if it was already applied.
+2. Refresh their parent page. If it still shows ended, send me the delivery's status code from the log.
+3. Last resort (SQL editor, as the database owner), only after checking in Dodo that the subscription is active and paid:
+```sql
+update public.subscriptions set status = 'active', period_end = '<next billing date from Dodo, e.g. 2027-01-08T00:00:00Z>', updated_at = now()
+where email_norm = '<their e-mail, lower case>';
+```
 
 ## 4. Live: one real purchase + refund (only after step 3 passes and you decide)
 1. Switch the env to the Live column above, redeploy.

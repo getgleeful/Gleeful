@@ -103,7 +103,7 @@ describe("dodo event mapping (field names UNVERIFIED, see dodo.ts)", () => {
     expect(m(ev("payment.succeeded", { total_amount: 2900, subscription_id: null }))).toBeNull();
   });
   it("plan_changed maps the new product to the plan (the store keeps the row's status)", () => {
-    expect(m(ev("subscription.plan_changed", { product_id: PRODUCTS.family }))).toMatchObject({ kind: "plan_changed", plan: "family", periodEnd: "2026-12-08T00:00:00.000Z" });
+    expect(m(ev("subscription.plan_changed", { product_id: PRODUCTS.family }))).toMatchObject({ kind: "plan_changed", plan: "family", periodEnd: null }); // the store keeps the current period
     expect(m(ev("subscription.plan_changed", { product_id: "pdt_Unknown00001" }))).toBeNull();
   });
   it("holds = past_due; cancel and expire = canceled; refund = refunded; payment.failed is left to Dodo's grace period", () => {
@@ -116,6 +116,11 @@ describe("dodo event mapping (field names UNVERIFIED, see dodo.ts)", () => {
   });
   it("a refund must name its subscription; a stop may name only the subscription (the store resolves the buyer); a grant may not", () => {
     expect(m(ev("refund.succeeded", { subscription_id: undefined }))).toBeNull();
+  });
+  it("N4: a partial refund never switches the teacher off; absent or false is a full refund", () => {
+    expect(m(ev("refund.succeeded", { is_partial: true }))).toBeNull();
+    expect(m(ev("refund.succeeded", { is_partial: false }))).toMatchObject({ kind: "refunded" });
+    expect(m(ev("refund.succeeded"))).toMatchObject({ kind: "refunded" });
     expect(m(ev("refund.succeeded", { customer: { customer_id: "cus_9" } }))).toMatchObject({ kind: "refunded", email: null, subscriptionId: "sub_1" });
     expect(m(ev("subscription.cancelled", { customer: undefined, subscription_id: undefined }))).toBeNull();
     expect(m(ev("subscription.active", { customer: { customer_id: "cus_9" } }))).toBeNull();
@@ -289,8 +294,10 @@ describe("portal route (/api/billing/portal)", () => {
     return (await import("@/app/api/billing/portal/route")).GET;
   };
   const req = () => new NextRequest("https://gleeful.example/api/billing/portal", { headers: { "sec-fetch-site": "same-origin" } });
-  it("redirects to the Dodo portal for a known customer", async () => {
-    const r = await (await load("cus_1"))(req());
+  it("redirects to the Dodo portal for a known customer, returning to /parent?billing=portal (never the checkout marker)", async () => {
+    const calls: string[] = [];
+    const r = await (await load("cus_1", async (...a: unknown[]) => { calls.push(String(a[0])); return new Response(JSON.stringify({ link: "https://customer.dodopayments.com/p/1" })); }))(req());
+    expect(new URL(calls[0]).searchParams.get("return_url")).toMatch(/\/parent\?billing=portal$/);
     expect(r.status).toBe(303);
     expect(r.headers.get("location")).toBe("https://customer.dodopayments.com/p/1");
   });
