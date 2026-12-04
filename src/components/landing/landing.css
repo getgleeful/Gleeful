@@ -696,7 +696,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
   .lp-plans2 { gap: 12px; }
   .lp-plan2 { padding: 18px 16px; }
 }
-@media (max-width: 440px) { .lp-plan2-price span { display: block; font-size: 2.1rem; } .lp-plan2-who { font-size: .95rem; } }
+@media (max-width: 440px) { .lp-plan2-who { font-size: .95rem; } }
 @media (max-width: 340px) { .lp-plans2 { grid-template-columns: minmax(0, 1fr); } } /* 200% zoom: one column */
 
 /* Question 1 (what is this?): the headline, plus one line. While the choose card is up its paragraph says it (with the tutor's
@@ -944,7 +944,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 @media (max-width: 699px) {
   .lp-b4-in { padding-top: 88px; padding-inline: 16px; gap: 10px; }
   .lp-plans-sub { font-size: 1rem; }
-  .lp-bill .lp-plans2 { grid-template-columns: minmax(0, 1fr); gap: 112px; margin-top: 104px; }
+  .lp-bill .lp-plans2, .lp-bill > .lp-plans2:first-child { grid-template-columns: minmax(0, 1fr); gap: 112px; margin-top: 128px; }
   .lp-bill .lp-plan2 { padding: 18px 18px 16px; }
   .lp-bill .lp-plan2-solo { margin-left: 92px; }
   .lp-bill .lp-plan2-family { margin-right: 92px; }
@@ -979,3 +979,104 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-pin .lp-b4 .lp-sec-in { padding-bottom: 120px; }
 /* Links inside FAQ answers: a full 44px target even though they sit in a sentence. */
 .lp-calm .lp-faq2 p a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--ink); text-underline-offset: 4px; text-decoration-thickness: 2px; }
+
+/* ======================================================================================================
+ * TYPE-LED CONTROLS (founder, 4 Dec 2026: "drop pill backdrops on buttons"). Applies to every public page (this file is shared).
+ * No fully rounded capsules. Controls are small uppercase tracked labels with a tiny glyph; state is an underline, a short rule,
+ * a dot or weight. The ONE primary action per view (Try free, Start 7-day free trial, Ask it now, Leo / Mia) is a solid block:
+ * small radius, hard offset shadow, an arrow, and a press that sinks into its shadow. Checked by scripts/landing-smoke.mjs.
+ * ==================================================================================================== */
+.lp { --label: 700 .78rem/1 var(--body); --track: .12em; }
+/* Buttons: blocks with a small radius, never capsules. */
+.lp .lp-btn { border-radius: 8px; }
+.lp-cta { position: relative; gap: 10px; border-radius: 8px !important; text-transform: uppercase; letter-spacing: .08em; font-family: var(--body) !important; font-weight: 700 !important; font-size: .9rem !important;
+  border: 2px solid var(--night) !important; box-shadow: 4px 4px 0 var(--night) !important; transition: transform var(--m-fast) var(--m-ease-out), box-shadow var(--m-fast) var(--m-ease-out), background-color var(--m-fast) var(--m-ease-out); }
+.lp-cta .lp-icon { transition: transform var(--m-fast) var(--m-ease-out); }
+.lp-cta:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--night) !important; }
+.lp-cta:hover .lp-icon { transform: translateX(3px); }
+.lp-cta:active { transform: translate(3px, 3px) !important; box-shadow: 1px 1px 0 var(--night) !important; }
+.lp-cta:focus-visible { outline: 3px solid var(--night); outline-offset: 5px; }
+.lp-cta .lp-up { transform: rotate(180deg); }
+.lp-cta:hover .lp-up { transform: rotate(180deg) translateY(3px); }
+@media (prefers-reduced-motion: reduce) { .lp-cta, .lp-cta .lp-icon { transition: none; } .lp-cta:hover, .lp-cta:active { transform: none !important; } }
+.lp-class .lp-btn-main, .lp-class .lp-btn-soft { border-radius: 8px; }
+.lp-class .lp-mic { border-radius: 8px; }
+.lp-class .lp-chip { border-radius: 6px; }
+.lp-class .lp-taste-input, .lp-taste-input, .lp-form input[type="email"] { border-radius: 10px; }
+.lp-class .lp-taste-input:focus-visible { border-radius: 10px; }
+.lp-btn-nav { border-radius: 6px; }
+
+/* Top bar: one soft band behind the whole bar (no per-item containers), plain uppercase labels, the Try free block. */
+.lp-top::before { content: ""; position: absolute; inset: 0 0 -34px 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(251, 246, 234, .94) 0, rgba(251, 246, 234, .78) 55%, rgba(251, 246, 234, 0) 100%); }
+.lp-pill-cta, .lp-menu summary { border-radius: 6px; }
+.lp-pill-cta.lp-cta { background: var(--st-sun, #FFB627); color: var(--night); min-height: 44px; padding: 0 16px; font-size: .8rem !important; box-shadow: 3px 3px 0 var(--night) !important; }
+.lp-pill-cta.lp-cta:hover { background: #FFC54F; box-shadow: 5px 5px 0 var(--night) !important; }
+.lp-menu summary { background: none; border: 0; box-shadow: none; padding: 0 10px; gap: 8px; text-transform: uppercase; letter-spacing: var(--track); font-size: .8rem; color: var(--night); }
+.lp-menu summary:hover .lp-menu-w, .lp-menu[open] summary .lp-menu-w { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.lp-menu[open] summary { background: none; }
+.lp-menu-list { border-radius: 8px; }
+.lp-menu-list a { border-radius: 4px; }
+.lp-top :focus-visible { border-radius: 6px; }
+.lp-logo { border-radius: 6px; }
+/* Older info pages (/faq, /privacy, /terms, /refunds, /about): the wordmark is plain type, no backdrop. */
+.lp-mark { background: none; border-radius: 0; padding: 4px 0; }
+
+/* Tags, kickers, badges, counters: type, a dot or a hairline; at most a 6px corner. */
+.lp-tag, .lp-card .lp-tag, .lp-v2 .lp-card .lp-tag-live { border-radius: 0; border: 0; background: none !important; padding: 0; gap: 8px; text-transform: uppercase; letter-spacing: var(--track); font-size: .74rem; font-weight: 700; color: var(--night); }
+.lp-kicker { border-radius: 0; border: 0; box-shadow: none; background: none; padding: 0; gap: 8px; font-size: .78rem; letter-spacing: var(--track); }
+.lp-kicker::after { content: ""; display: inline-block; width: 28px; height: 2px; margin-left: 4px; background: currentColor; opacity: .6; }
+.lp-b3 .lp-kicker { background: none; color: var(--st-sun); }
+.lp-count { border-radius: 6px; }
+.lp-beat { border-radius: 3px; }
+.lp-era-tag, .lp-stage-tag { border-radius: 4px; border-width: 1.5px; box-shadow: none; }
+.lp-stage-tag { text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; padding: 6px 10px; }
+.lp-badge { border-radius: 10px; }
+.lp-plan2-badge { display: inline-flex; align-items: center; gap: 7px; padding: 0; border-radius: 0; background: none !important; text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; color: #3D4763 !important; }
+.lp-dot2 { width: 8px; height: 8px; border-radius: 50%; background: #E2A21C; }
+.lp-plan2-family .lp-dot2 { background: #2A9D6F; }
+.lp-textlink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-transform: uppercase; letter-spacing: var(--track); font-weight: 700; font-size: .82rem; color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.lp-textlink:hover .lp-icon { transform: translateX(3px); }
+.lp-b3 .lp-textlink { color: var(--st-chalk); }
+
+/* Monthly / Annual: two words, a sliding underline under the chosen one (still two native radios: no JavaScript needed). */
+.lp-bill .lp-bill-seg, .lp-bill-seg { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; gap: 22px; }
+.lp-bill .lp-bill-seg label, .lp-bill-seg label { position: relative; border-radius: 0; padding: 0 2px; background: none !important; text-transform: uppercase; letter-spacing: var(--track); font-family: var(--body); font-weight: 700; font-size: .82rem; }
+.lp-bill-seg label::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 3px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform 220ms var(--m-ease-out); }
+.lp-bill-r:checked + label::after { transform: scaleX(1); }
+.lp-bill .lp-bill-r:checked + label { color: #FFD27A; }
+.lp-bill-r:not(:checked) + label { opacity: .78; }
+.lp-bill-r:focus-visible + label { outline-offset: 2px; border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { .lp-bill-seg label::after { transition: none; } }
+/* /pricing is the same component; on light pages the chosen word is ink. */
+.lp-bill-page .lp-bill-seg label { color: #FFF6E3; }
+
+/* The lines under the cards: plain text, no capsule. The plans backdrop is held to one screen tall, so these always sit on the light dusk. */
+.lp-bill .lp-bill-fine, .lp-extra summary, .lp-bill .lp-trial-fine a { background: none; border-radius: 0; padding: 0 4px; }
+.lp-b4-bg { height: 100vh; height: 100svh; bottom: auto; }
+.lp-b4 { background: linear-gradient(180deg, #0C1433 0, #0C1433 1px, transparent 1px), #FCEBD0; }
+.lp-b4 .lp-planbg ~ * { position: relative; }
+.lp-pricing2 > .lp-planbg { height: 100vh; height: 100svh; bottom: auto; }
+.lp-pricing-page, .lp-pricing2 { background: #FCEBD0; }
+.lp-trial-fine a, .lp-extra summary { text-transform: uppercase; letter-spacing: .1em; font-size: .8rem; }
+
+/* Step rail: a thin line with numbered ticks; the active tick gets an ink rule and full colour. The counter sits at its left end. */
+.lp-steps-bar { bottom: 0; padding: 26px clamp(14px, 3vw, 40px) max(10px, env(safe-area-inset-bottom)); justify-content: flex-start; gap: 28px;
+  background: linear-gradient(0deg, rgb(251, 246, 234) 0, rgb(251, 246, 234) 64%, rgba(251, 246, 234, 0) 100%); }
+.lp-stepper { flex: 1; display: flex; gap: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; border-top: 2px solid rgba(31, 42, 68, .25); }
+.lp-stepper a { position: relative; flex: 1 1 0; justify-content: flex-start; gap: 8px; min-height: 44px; padding: 0 8px 0 0; border-radius: 0; background: none !important;
+  text-transform: uppercase; letter-spacing: var(--track); font-size: .78rem; font-weight: 700; color: #59627A; }
+.lp-stepper a::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 2px; background: transparent; transition: background-color 220ms; }
+.lp-stepper a:hover { color: var(--night); }
+.lp-stepper a:hover::before { background: rgba(31, 42, 68, .5); }
+.lp-stepper a[aria-current="step"] { color: var(--night); }
+.lp-stepper a[aria-current="step"]::before { top: -3px; height: 4px; background: var(--night); }
+.lp-step-n { font-family: var(--display); font-weight: 650; letter-spacing: .02em; font-size: .9rem; font-variant-numeric: lining-nums; }
+.lp-stepper a[aria-current="step"] .lp-step-n { color: var(--st-coral); }
+.lp-stepper a:focus-visible { outline: 3px solid var(--night); outline-offset: -3px; border-radius: 2px; }
+.lp-count2 { position: static; flex: none; padding: 0; border: 0; border-radius: 0; background: none; font-size: .78rem; min-height: 44px; display: flex; align-items: center; border-top: 2px solid var(--night); }
+@media (max-width: 1099px) { .lp-count2 { display: none; } }
+@media (max-width: 699px) { .lp-steps-bar { padding-inline: 10px; } .lp-stepper a { font-size: .66rem; letter-spacing: .06em; gap: 4px; padding-right: 2px; } .lp-step-n { font-size: .78rem; } }
+@media (max-width: 360px) { .lp-stepper a { font-size: 0; } .lp-step-n { font-size: .85rem; } .lp-stepper a[aria-current="step"] { font-size: .62rem; } }
+@media (prefers-reduced-motion: reduce) { .lp-stepper a::before { transition: none; } }
+/* Phones: the plans beat keeps clear of the rail at the end of its content. */
+@media (max-width: 699px) { .lp-pin .lp-b4 .lp-sec-in, .lp-b4 .lp-sec-in { padding-bottom: 132px; } }

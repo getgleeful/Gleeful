@@ -219,3 +219,11 @@ describe("FAQ (founder, 4 Dec 2026): parent questions, confident answers, number
     expect(prompt).toMatch(/const parts = \[SAFETY_RULES, PROBLEM_RULES/);
   });
 });
+
+describe("SVG ids are unique on the page (a duplicate id inside a hidden copy blanked the plans backdrop with reduced motion)", () => {
+  it("every id= in the landing HTML appears once", () => {
+    const ids = [...grown.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect(dup).toEqual([]);
+  });
+});

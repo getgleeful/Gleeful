@@ -53,7 +53,7 @@ export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial =
               <Cutout who={plan === "solo" ? "leo" : "mia"} eager={variant === "page"} />
               <div className="lp-plan2-top">
                 <H className="lp-plan2-name">{NAME[plan]}</H>
-                <span className="lp-plan2-badge">{BADGE[plan]}</span>
+                <span className="lp-plan2-badge"><span className="lp-dot2" aria-hidden="true" />{BADGE[plan]}</span>
               </div>
               <p className={a ? "lp-plan2-price lp-when-m" : "lp-plan2-price"}><span className="lp-cur">US$</span><span className="lp-num">{m}</span><span className="lp-per"> a month</span></p>
               {a && <p className="lp-plan2-price lp-when-y"><span className="lp-cur">US$</span><span className="lp-num">{y}</span><span className="lp-per"> a year</span></p>}
@@ -75,7 +75,7 @@ export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial =
         <p className="lp-trial-h">{`Start with ${TRIAL_DAYS} days free.`}</p>
         <p className={annualOn ? "lp-trial-note lp-when-m" : "lp-trial-note"} data-testid="trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</p>
         {annualOn && <p className="lp-trial-note lp-when-y" data-testid="trial-note-year"><Icon name="lock" size={16} /> {TRIAL_LINE_YEAR}</p>}
-        <a className="lp-btn lp-btn-sun" href="/sign-in" data-testid="scene-trial">Start 7-day free trial <Icon name="sparkle" size={18} /></a>
+        <a className="lp-btn lp-btn-sun lp-cta" href="/sign-in" data-testid="scene-trial">Start 7-day free trial <Icon name="arrowRight" size={18} /></a>
       </div>
       {(pricingLink || variant === "stage") && (
         <p className="lp-trial-fine">

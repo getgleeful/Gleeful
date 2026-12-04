@@ -20,9 +20,9 @@ export default function Landing({ catalog = NO_EXTRAS }: { catalog?: Catalog }) 
           <img src="/brand/gleeful-wordmark-dark.svg" alt="Gleeful home" width={142} height={48} />
         </a>
         <div className="lp-top-r">
-          <a className="lp-pill-cta" href="#beat-hello" data-testid="nav-try">Try free</a>
+          <a className="lp-pill-cta lp-cta" href="#beat-hello" data-testid="nav-try">Try free <Icon name="arrowRight" size={16} /></a>
           <details className="lp-menu">
-            <summary aria-label="Menu"><Icon name="list" size={20} /><span className="lp-menu-w" aria-hidden>Menu</span></summary>
+            <summary aria-label="Menu"><Icon name="list" size={16} /><span className="lp-menu-w" aria-hidden>Menu</span></summary>
             <nav className="lp-menu-list" aria-label="Main">
               <a href="/pricing">Pricing</a>
               <a href="/about">About</a>

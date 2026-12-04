@@ -35,7 +35,7 @@ export default function StageBeats({ catalog = NO_EXTRAS }: { catalog?: Catalog 
           <h2 id="b-past" className="lp-sec-h"><Split text={SHOWCASE_H2} /></h2>
           <p className="lp-sec-line">{SHOWCASE_LINE}</p>
           <p className="lp-bubble" data-testid="past-ask"><span className="lp-sr">For example: </span>&ldquo;{SHOWCASE.ask}&rdquo;</p>
-          <a className="lp-btn lp-btn-main lp-b2-go" href="#beat-hello" data-testid="past-try">Ask it now <Icon name="arrowDown" size={18} className="lp-up" /></a>
+          <a className="lp-btn lp-btn-main lp-cta lp-b2-go" href="#beat-hello" data-testid="past-try">Ask it now <Icon name="arrowDown" size={18} className="lp-up" /></a>
         </div>
       </section>
 
@@ -52,12 +52,12 @@ export default function StageBeats({ catalog = NO_EXTRAS }: { catalog?: Catalog 
               </li>
             ))}
           </ul>
-          <p className="lp-b3-more"><a className="lp-btn lp-btn-chalk" href="/privacy">Read the privacy notice</a></p>
+          <p className="lp-b3-more"><a className="lp-textlink" href="/privacy">Read the privacy notice <Icon name="arrowRight" size={16} /></a></p>
         </div>
       </section>
 
       <section id="beat-cost" data-beat-n="4" className="lp-sec lp-b4" aria-labelledby="b-cost" data-testid="beat-cost">
-        <PlanBackdrop className="lp-planbg lp-b4-bg" />
+        <PlanBackdrop className="lp-planbg lp-b4-bg" uid="pbb" />
         <div className="lp-sec-in lp-b4-in">
           <h2 id="b-cost" className="lp-plans-h">{COST_H2}</h2>
           <p className="lp-plans-sub"><span className="lp-when-live">{TRIES_LIVE}</span><span className="lp-when-off">{TRIES_OFF}</span></p>

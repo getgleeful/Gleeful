@@ -91,7 +91,7 @@ export default function StageNav() {
       <nav className="lp-stepper" aria-label="Steps on this page">
         {BEATS.map((b) => (
           <a key={b.id} href={`#${b.id}`} onClick={(e) => go(e, b.id)} aria-current={b.n === (beat as BeatN) ? "step" : undefined} data-testid={`step-${b.n}`}>
-            <span className="lp-step-dot" aria-hidden="true" />{b.pill}
+            <span className="lp-step-n" aria-hidden="true">{two(b.n)}</span>{b.pill}
           </a>
         ))}
       </nav>

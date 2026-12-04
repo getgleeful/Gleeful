@@ -60,7 +60,7 @@ export const TRIES_OFF = "Leo and Mia are on a short break. Come back soon to tr
 export const BEATS = [
   { n: 1, id: "beat-hello", pill: "Hello", name: "Hello" },
   { n: 2, id: "beat-past", pill: "The past", name: "Ask about the past" },
-  { n: 3, id: "beat-safe", pill: "Safety", name: "Is it safe" },
+  { n: 3, id: "beat-safe", pill: "Safe", name: "Is it safe" },
   { n: 4, id: "beat-cost", pill: "Plans", name: "What it costs" },
 ] as const;
 export type BeatN = (typeof BEATS)[number]["n"];

@@ -566,7 +566,7 @@ export default function ClassroomHero() {
         <div ref={flash} className="flash" aria-hidden />
       </div>
       <div className="lp-stage-past" data-testid="stage-past"><ScenePoster id="egypt" className="lp-stage-past-pic" bare /><Cutout who="leo" className="lp-past-tutor lp-past-leo" /><Cutout who="mia" className="lp-past-tutor lp-past-mia" /><p className="lp-stage-tag">{PRETEND_LABEL}</p></div>
-      <div className="lp-stage-plans" data-testid="stage-plans"><PlanBackdrop /></div>
+      <div className="lp-stage-plans" data-testid="stage-plans"><PlanBackdrop uid="pbs" /></div>
       <div className="lp-stage-scrim" />
     </div>
     <section id="beat-hello" data-beat-n="1" className={eraOn || eraUsed ? "lp-class lp-sec lp-class-era" : "lp-class lp-sec"} aria-labelledby="class-h">
