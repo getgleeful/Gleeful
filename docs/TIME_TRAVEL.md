@@ -88,3 +88,8 @@ Not doing: live text-to-3D per question. Generation takes far longer than a chil
 - Reduced motion: no streaks, no prop animation, 450 ms colour dip, camera cuts; Leo keeps the still pose (existing rule).
 - Measured (software GL, counts only): Egypt era load 400-1100 ms locally, 1.5 MB, scene frame 11-13 draw calls and 73-85k triangles in total including Leo. fps is NOT measured on a device: Honor X9b test still needed.
 - Smoke: `scripts/era-smoke.mjs` (screenshots scripts/out/era-*.png).
+
+## Egypt fill-ins (4 Dec 2026, builder)
+- New scene files (Tripo H3.1, round 4): `tp_eg_sphinx` (3 m long), `tp_eg_palm_tree` (5 m), `tp_eg_obelisk` (5 m), `tp_eg_reed_boat` (4 m long); `tp_eg_pharaoh` replaced by the plain-crown generation (no cobra). Sphinx forehead knob (cobra shape) smoothed flat with `scripts/blender/flatten.py`.
+- Egypt now has 9 files, 2.51 MB in total: over the 2 MB per-era download cap. The cap is NOT raised: `eraAssets.ts` lists files in load-priority order and an era loads from the top while it stays within `ERA_MAX_KB` (2048). Loaded: pyramid, sphinx, pharaoh, obelisk, palm_tree, reed_boat, treasure_chest (1.88 MB, 7 x 12k triangles; at most 5 on stage = 60k). basket and map_scroll draw kit stand-ins until the order changes or files shrink. Next step if wanted: load by the story's named props instead of a fixed order.
+- Kit stand-ins stay as the fallback for any file that fails to load or is over budget.

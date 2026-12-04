@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { ERAS, GENERIC, CAMS, CAM_IDS, MAX_PROPS_ON_STAGE, PRIM_COLORS } from "@/lib/story/eras";
-import { eraFiles, propDraw, eraHasFiles, PRIM_H } from "@/lib/story/eraAssets";
+import { eraFiles, propDraw, eraHasFiles, PRIM_H, ERA_MAX_KB } from "@/lib/story/eraAssets";
 import { eraSceneVerdict, resolveEraOptIn, parseEraParam, ERA_STORAGE_KEY } from "@/lib/story/eraGate";
 import { eraShotFor } from "@/lib/story/eraStage";
 import { ASSETS } from "@/lib/assets/manifest";
@@ -12,25 +12,31 @@ import { session } from "@/lib/session/controller";
 describe("era assets are manifest driven", () => {
   it("Egypt files exist in the manifest and on disk, within the caps (2 MB, 70k triangles, 20 draw calls)", () => {
     const files = eraFiles("egypt");
-    expect(files.length).toBe(5);
-    let bytes = 0, tris = 0, meshes = 0;
+    expect(files.length).toBe(7); // 9 Egypt files exist (2.51 MB); the first 7 by priority fit the 2 MB budget
+    let bytes = 0, meshes = 0;
+    const tris: number[] = [];
     for (const f of files) {
       const a = ASSETS.find((x) => x.id === f.asset)!;
       expect(a).toBeTruthy();
       const b = fs.readFileSync(path.join(process.cwd(), "public/assets", a.file));
       bytes += b.length;
       const json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString("utf8"));
-      for (const m of json.meshes) for (const p of m.primitives) { meshes++; tris += json.accessors[p.indices].count / 3; }
+      let t = 0;
+      for (const m of json.meshes) for (const p of m.primitives) { meshes++; t += json.accessors[p.indices].count / 3; }
+      tris.push(t);
     }
     expect(bytes).toBeLessThan(2 * 1024 * 1024);
-    expect(tris).toBeLessThan(70_000);
+    expect(bytes / 1024).toBeLessThanOrEqual(ERA_MAX_KB);
+    expect(ERA_MAX_KB).toBe(2048); // the cap is fixed: change the load order, never the budget
+    // triangles: at most MAX_PROPS_ON_STAGE (5) props on stage at once, so the 5 biggest loaded files count
+    expect([...tris].sort((x, y) => y - x).slice(0, MAX_PROPS_ON_STAGE).reduce((n, t) => n + t, 0)).toBeLessThan(70_000);
     // worst case on stage: 5 props (a file may hold several meshes) + ground + 5 blobs + Leo's blob + warp streaks
     expect(meshes / files.length).toBeLessThanOrEqual(1.01 * 2);
     expect(5 * Math.ceil(meshes / files.length) + 1 + 5 + 1 + 1).toBeLessThanOrEqual(20);
   });
   it("a prop without a file is drawn by code (kit shape), never a hole", () => {
-    expect(propDraw("egypt", "pyramid")).toMatchObject({ kind: "file" });
-    for (const id of ["sphinx", "palm_tree", "obelisk", "reed_boat"]) expect(propDraw("egypt", id)).toMatchObject({ kind: "prim" });
+    for (const id of ["pyramid", "sphinx", "pharaoh", "obelisk", "palm_tree", "reed_boat", "treasure_chest"]) expect(propDraw("egypt", id)).toMatchObject({ kind: "file", asset: `tp_eg_${id}` });
+    for (const id of ["basket", "map_scroll"]) expect(propDraw("egypt", id)).toMatchObject({ kind: "prim", shape: "box" }); // over the 2 MB budget: kit stand-in
     expect(propDraw("rome", "colosseum")).toMatchObject({ kind: "prim", shape: "tower" });
     expect(propDraw("generic", "tree")).toMatchObject({ kind: "prim", shape: "tree" });
     expect(propDraw("egypt", "tower")).toMatchObject({ kind: "prim" }); // the generic kit is allowed in any era
