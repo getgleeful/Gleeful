@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fx } from "@/components/scene/shared";
 import { BEATS, type BeatN } from "./scenes";
+import { emitBeat } from "@/lib/sound/events";
 
 /** How far past the middle of the screen a beat's top must come before it takes over (hysteresis, a share of the viewport height). */
 const HYST = 0.06;
@@ -23,7 +24,7 @@ export function beatAt(tops: readonly number[], h: number, current: number): num
  * - Pin: with JavaScript and without reduced motion, `.lp-pin` makes the classroom stage sticky and the beats scroll over it.
  *   Reduced motion or no JavaScript: no pin, the beats are plain sections (landing.css), nothing changes on scroll.
  * - The active beat goes to the wrapper's data-beat (CSS crossfades the stage: Egypt for beat 2, the night-and-pyramids plan scene
- *   for beat 4) and to the four step dots on the right edge (aria-current="step"; labels on hover and focus only, hidden on phones and when not pinned).
+ *   for the last beat) and to the step dots on the right edge (aria-current="step"; labels on hover and focus only, hidden on phones and when not pinned).
  */
 export default function StageNav() {
   const [beat, setBeat] = useState<number>(1);
@@ -52,10 +53,12 @@ export default function StageNav() {
       beatRef.current = next;
       wrap.dataset.beat = String(next);
       setBeat(next);
+      emitBeat(next); // the sound engine crossfades, the tutor stops talking and the 3D canvas pauses when the beat is not the first (see ClassroomHero, Stage)
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
 
     setPin();
+    emitBeat(beatRef.current);
     rm?.addEventListener?.("change", setPin);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });

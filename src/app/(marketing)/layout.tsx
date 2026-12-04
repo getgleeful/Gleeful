@@ -4,6 +4,7 @@ import "@fontsource-variable/unbounded/wght.css"; // only for the story picture 
 import "@fontsource/atkinson-hyperlegible/400.css";
 import "@fontsource/atkinson-hyperlegible/700.css";
 import "@/components/landing/landing.css";
+import "@/components/landing/landing-fx.css"; // stage E: sound button, star cursor, bouncing letters, math beat, backdrop (after landing.css so it wins ties)
 import { PublicAnalytics } from "@/components/PublicAnalytics";
 
 // The landing page is the only part of the site that may be indexed, and only

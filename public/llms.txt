@@ -6,6 +6,7 @@
 - Early test version, in early access.
 - The public demo lesson (/learn) is scripted, not live AI. The Ask box on the home page is answered by a Claude-based AI tutor, with 3 free questions and no card.
 - The pictures on the home page are pretend pictures to help a child imagine a place; the demo lesson today is one trip.
+- The home page has optional music and sound effects (not the tutor's voice). They start only after the first click, tap or key press, and a Sound button in the top bar turns them off.
 
 ## Who it is for
 - Children from kindergarten to grade 12, always under a parent's account. Children never have their own accounts.
@@ -23,7 +24,7 @@
 - Verifiable parental consent (COPPA, GDPR-K, Philippine Data Privacy Act) is required before real children use it, and is not built yet.
 
 ## Pages
-- [Home](/): what Gleeful is, a free try, a pretend picture of ancient Egypt, safety and plans.
+- [Home](/): what Gleeful is, a free try, a pretend picture of ancient Egypt, a pretend maths practice scene (Fair Share Market: 12 oranges shared equally into 3 baskets, 4 in each; about grades 2 to 4), safety and plans.
 - [Pricing](/pricing): the two plans in US dollars and the free trial.
 - [Questions parents ask](/faq): what a child does, privacy, time, the trial and cancelling.
 - [About](/about): how Gleeful works and how it treats kids and parents.

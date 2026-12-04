@@ -29,7 +29,7 @@ for (const [w, h] of SIZES) {
   await page.goto(ORIGIN + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
   await sleep(6000);
   if (process.env.PACKS === "1") await page.evaluate(() => { document.querySelector('[data-testid="bill-annual"]')?.click(); document.querySelectorAll('.lp-extra').forEach((d) => (d.open = true)); }); // needs a server with the catalog env (scripts/plans-catalog-smoke.mjs header)
-  const beats = await page.evaluate(() => ["beat-hello", "beat-past", "beat-safe", "beat-cost"].map((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); return { id, top: r.top + scrollY, h: r.height }; }));
+  const beats = await page.evaluate(() => ["beat-hello", "beat-past", "beat-math", "beat-safe", "beat-cost"].map((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); return { id, top: r.top + scrollY, h: r.height }; }));
   for (const b of beats) {
     const offs = [["top", b.top], ["arriving", b.top - h * 0.5]];
     if (b.h > h * 1.15) offs.push(["end", b.top + b.h - h]);

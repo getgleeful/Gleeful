@@ -1,6 +1,6 @@
 "use client";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import Space from "./scene/Space";
 import { WORLD_SCENES } from "./scene/worlds";
@@ -150,8 +150,30 @@ function Prewarm() {
   return null;
 }
 
+/**
+ * Landing only: the page tells the canvas when the active beat is not the first (event "gleeful:beat"), and the 3D loop pauses until the
+ * visitor scrolls back (docs/LANDING_DIRECTION.md "Step 3"). Nothing sends this event on /learn, so lessons never pause.
+ */
+function BeatPause() {
+  const setFrameloop = useThree((s) => s.setFrameloop);
+  const want = useRef(false), frames = useRef(0);
+  // Pause only after the classroom has drawn some frames (a visitor who reloads half way down the page still sees a classroom, not an empty canvas).
+  useFrame(() => { frames.current++; if (want.current && frames.current >= 24) setFrameloop("never"); });
+  useEffect(() => {
+    const on = (e: Event) => {
+      const b = Number((e as CustomEvent<{ beat: number }>).detail?.beat);
+      want.current = b > 1;
+      if (!want.current) { frames.current = 0; setFrameloop("always"); }
+    };
+    window.addEventListener("gleeful:beat", on);
+    return () => { window.removeEventListener("gleeful:beat", on); setFrameloop("always"); };
+  }, [setFrameloop]);
+  return null;
+}
+
 function TestHooks() {
   const { camera, size, gl } = useThree();
+  const get = useThree((s) => s.get);
   // Draw calls and triangles of the last frame (info.autoReset clears them each frame, so read right after a render).
   (window as any).__renderInfo = () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures });
   (window as any).__project = (name: string) => {
@@ -161,6 +183,7 @@ function TestHooks() {
     return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height, z: v.z };
   };
   (window as any).__fx = fx;
+  (window as any).__frameloop = () => get().frameloop;
   return null;
 }
 
@@ -191,6 +214,7 @@ export default function Stage({ onQuality, flash }: { onQuality?: (q: "high" | "
       <Prewarm />
       {perf && <PerfProbe />}
       {TEST_HOOKS && <TestHooks />}
+      <BeatPause />
       <QualityGuard onLow={() => { setLow(true); onQuality?.("low"); }} />
     </Canvas>
     </>

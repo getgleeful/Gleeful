@@ -1,0 +1,185 @@
+import { describe, expect, it } from "vitest";
+import { SoundEngine, type ContextLike, type Deps } from "@/lib/sound/engine";
+import { BEAT_MIX, DUCK_LEVEL, FINAL_BEAT, FINAL_BEAT_MAX_GAIN, MUSIC_VOLUME, SFX_VOLUME, STORAGE_KEY } from "@/lib/sound/config";
+
+/** A fake AudioContext: records what the engine builds and does, so the state machine is tested with no browser. */
+class FakeParam { value = 0; ramps: [number, number][] = []; cancelScheduledValues() {} setValueAtTime(v: number) { this.value = v; } linearRampToValueAtTime(v: number, t: number) { this.ramps.push([v, t]); this.value = v; } }
+class FakeGain { gain = new FakeParam(); connected: unknown = null; connect(n: unknown) { this.connected = n; } disconnect() { this.connected = null; } }
+class FakeSource { buffer: unknown = null; loop = false; started = 0; stopped = 0; onended: (() => void) | null = null; connect() {} start() { this.started++; } stop() { this.stopped++; } disconnect() {} }
+class FakeCtx implements ContextLike {
+  currentTime = 0; state = "suspended"; destination = {}; gains: FakeGain[] = []; sources: FakeSource[] = []; resumes = 0; suspends = 0;
+  createGain() { const g = new FakeGain(); this.gains.push(g); return g as never; }
+  createBufferSource() { const s = new FakeSource(); this.sources.push(s); return s as never; }
+  decodeAudioData(d: ArrayBuffer) { return Promise.resolve({ decoded: d.byteLength }); }
+  async resume() { this.resumes++; this.state = "running"; }
+  async suspend() { this.suspends++; this.state = "suspended"; }
+}
+function make(opts: { stored?: string; saveData?: boolean; rm?: boolean; ogg?: boolean; ctx?: FakeCtx | null } = {}) {
+  const ctx = opts.ctx === null ? null : opts.ctx ?? new FakeCtx();
+  const store = new Map<string, string>(); if (opts.stored) store.set(STORAGE_KEY, opts.stored);
+  const fetched: string[] = []; const timers: { fn: () => void; ms: number }[] = []; let now = 1000;
+  const deps: Deps = {
+    createContext: () => ctx,
+    fetchBuffer: async (u) => { fetched.push(u); return new ArrayBuffer(8); },
+    storage: { get: (k) => store.get(k) ?? null, set: (k, v) => { store.set(k, v); } },
+    canPlayOgg: () => opts.ogg ?? true, reducedMotion: () => !!opts.rm, saveData: () => !!opts.saveData,
+    schedule: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, now: () => now,
+  };
+  const eng = new SoundEngine(deps);
+  const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+  const run = async () => { while (timers.length) timers.shift()!.fn(); await flush(); };
+  return { eng, ctx, store, fetched, timers, run, flush, tick: (ms: number) => { now += ms; } };
+}
+
+describe("sound engine: default and arming", () => {
+  it("is ON by default, and does nothing (no context, no fetch) until a gesture", async () => {
+    const t = make();
+    t.eng.setBeat(1);
+    await t.flush();
+    const s = t.eng.getSnapshot();
+    expect(s.enabled).toBe(true); expect(s.started).toBe(false); expect(s.ctxState).toBe("none");
+    expect(t.fetched).toEqual([]); expect(s.requested).toEqual([]);
+    expect(t.ctx!.gains).toHaveLength(0);
+  });
+  it("the first gesture starts it, fades in quietly, and fetches only the first beat's bed (ogg when it can play ogg)", async () => {
+    const t = make();
+    t.eng.setBeat(1);
+    t.eng.gesture();
+    await t.flush();
+    const s = t.eng.getSnapshot();
+    expect(s.started).toBe(true);
+    expect(t.ctx!.resumes).toBeGreaterThan(0);
+    expect(t.fetched).toEqual(["/assets/audio/landing/music-classroom.ogg"]);
+    expect(s.targets["music-classroom"]).toBeCloseTo(MUSIC_VOLUME, 5);
+    const master = t.ctx!.gains[0].gain;
+    expect(master.ramps[0][0]).toBe(1); expect(master.ramps[0][1]).toBeGreaterThan(1); // a ramp up over more than a second, not a jump
+    expect(t.ctx!.sources.filter((x) => x.loop && x.started)).toHaveLength(1); // a gapless buffer loop
+    await t.run();
+    expect(t.fetched.length).toBe(6); // the bed plus the five small effects, fetched after the start
+  });
+  it("uses mp3 when ogg is not playable (Safari)", async () => {
+    const t = make({ ogg: false }); t.eng.setBeat(1); t.eng.gesture(); await t.flush();
+    expect(t.fetched[0]).toBe("/assets/audio/landing/music-classroom.mp3");
+  });
+  it("a gesture on the sound button itself does not start audio (the button decides)", async () => {
+    const t = make(); t.eng.setBeat(1); t.eng.gesture(true); await t.flush();
+    expect(t.eng.getSnapshot().started).toBe(false);
+  });
+  it("a browser with no Web Audio is handled: no throw, flagged unsupported", () => {
+    const t = make({ ctx: null }); t.eng.gesture();
+    expect(t.eng.getSnapshot().unsupported).toBe(true); expect(() => t.eng.play("sfx-pop")).not.toThrow();
+  });
+  it("Save-Data starts it off (a stated exception); a saved choice wins over both defaults", () => {
+    expect(make({ saveData: true }).eng.getSnapshot().enabled).toBe(false);
+    expect(make({ saveData: true, stored: "on" }).eng.getSnapshot().enabled).toBe(true);
+    expect(make({ stored: "off" }).eng.getSnapshot().enabled).toBe(false);
+  });
+});
+
+describe("sound engine: the button, the beats, ducking, hidden tabs", () => {
+  it("toggle persists the choice, silences, and a later on restarts; blocked storage does not break it", async () => {
+    const t = make(); t.eng.setBeat(1); t.eng.gesture(); await t.flush();
+    t.eng.toggle();
+    expect(t.store.get(STORAGE_KEY)).toBe("off"); expect(t.eng.getSnapshot().enabled).toBe(false); expect(t.eng.getSnapshot().master).toBe(0);
+    await t.run(); expect(t.ctx!.suspends).toBeGreaterThan(0);
+    t.eng.toggle();
+    expect(t.store.get(STORAGE_KEY)).toBe("on"); expect(t.eng.getSnapshot().master).toBe(1);
+    const blocked = new SoundEngine({ ...({} as Deps), createContext: () => new FakeCtx(), fetchBuffer: async () => new ArrayBuffer(8), storage: { get: () => { throw new Error("blocked"); }, set: () => { throw new Error("blocked"); } }, canPlayOgg: () => true, reducedMotion: () => false, saveData: () => false, schedule: () => 0, now: () => 0 });
+    expect(blocked.getSnapshot().enabled).toBe(true);
+    expect(() => blocked.setEnabled(false)).not.toThrow(); expect(blocked.getSnapshot().enabled).toBe(false);
+  });
+  it("turning sound on from the button is itself a gesture: it starts a never-started engine", async () => {
+    const t = make({ stored: "off" }); t.eng.setBeat(2);
+    t.eng.toggle(); await t.flush();
+    expect(t.eng.getSnapshot().started).toBe(true);
+    expect(t.fetched).toEqual(expect.arrayContaining(["/assets/audio/landing/music-egypt.ogg", "/assets/audio/landing/amb-desert-wind-a.ogg"]));
+  });
+  it("each beat has its own bed, fetched lazily (a beat never visited is never fetched); the final beat's target gain is the quiet value", async () => {
+    const t = make(); t.eng.setBeat(1); t.eng.gesture(); await t.flush(); await t.run();
+    expect(t.fetched.some((u) => /music-egypt|music-night|nile/.test(u))).toBe(false);
+    for (let b = 2; b <= FINAL_BEAT; b++) {
+      t.eng.setBeat(b); await t.flush();
+      const s = t.eng.getSnapshot();
+      for (const [id, share] of Object.entries(BEAT_MIX[b])) expect(s.targets[id as keyof typeof s.targets]).toBeCloseTo(MUSIC_VOLUME * (share as number), 2);
+    }
+    const s = t.eng.getSnapshot();
+    expect(s.beat).toBe(FINAL_BEAT);
+    expect(s.targets["amb-nile-night"]).toBeGreaterThan(0);
+    expect(s.targets["amb-nile-night"]).toBeLessThanOrEqual(FINAL_BEAT_MAX_GAIN);
+    for (const id of ["music-classroom", "music-egypt", "music-night", "amb-desert-wind"] as const) expect(s.targets[id]).toBe(0); // everything else died down
+  });
+  it("a scene change plays a whoosh then a chime (rate limited); the first beat does not", async () => {
+    const t = make(); t.eng.setBeat(1); t.eng.gesture(); await t.flush(); await t.run();
+    const before = t.ctx!.sources.length;
+    t.eng.setBeat(2); await t.flush();
+    expect(t.ctx!.sources.length).toBeGreaterThan(before); // the whoosh (the buffer was fetched after the start)
+    t.eng.setBeat(3); // inside the rate limit window: no second whoosh
+    const n = t.ctx!.sources.filter((x) => !x.loop).length;
+    t.eng.setBeat(4);
+    expect(t.ctx!.sources.filter((x) => !x.loop).length).toBe(n);
+  });
+  it("ducks to 20% while the tutor speaks and restores after", async () => {
+    const t = make(); t.eng.setBeat(1); t.eng.gesture(); await t.flush();
+    expect(t.eng.getSnapshot().master).toBe(1);
+    t.eng.setDucked(true); expect(t.eng.getSnapshot().master).toBe(DUCK_LEVEL); expect(DUCK_LEVEL).toBeCloseTo(0.2, 5);
+    t.eng.setDucked(false); expect(t.eng.getSnapshot().master).toBe(1);
+    t.eng.toggle(); t.eng.setDucked(true); expect(t.eng.getSnapshot().master).toBe(0); // muted stays muted
+  });
+  it("a hidden tab suspends the context; coming back resumes it (unless the visitor turned sound off)", async () => {
+    const t = make(); t.eng.setBeat(1); t.eng.gesture(); await t.flush();
+    const r = t.ctx!.resumes;
+    t.eng.setHidden(true); await t.flush();
+    expect(t.ctx!.suspends).toBe(1); expect(t.ctx!.state).toBe("suspended"); expect(t.eng.getSnapshot().hidden).toBe(true);
+    t.eng.setHidden(false); await t.flush();
+    expect(t.ctx!.resumes).toBe(r + 1); expect(t.ctx!.state).toBe("running");
+    t.eng.toggle(); t.eng.setHidden(true); t.eng.setHidden(false); await t.run();
+    expect(t.ctx!.state).toBe("suspended");
+  });
+  it("attach(): a click starts it, scrolling does not, a modifier key does not, a hidden page suspends, and detach removes every listener", async () => {
+    const t = make(); t.eng.setBeat(1);
+    const L = new Map<string, Set<(e: Event) => void>>();
+    const mk = () => ({ addEventListener: (n: string, f: (e: Event) => void) => { (L.get(n) ?? L.set(n, new Set()).get(n)!).add(f); }, removeEventListener: (n: string, f: (e: Event) => void) => { L.get(n)?.delete(f); } });
+    const doc = Object.assign(mk(), { visibilityState: "visible" as DocumentVisibilityState });
+    const win = Object.assign(mk(), { document: doc }) as never;
+    const detach = t.eng.attach(win);
+    const fire = (n: string, e: unknown) => L.get(n)?.forEach((f) => f(e as Event));
+    expect(L.has("scroll") || L.has("wheel")).toBe(false); // scrolling is never a trigger
+    fire("keydown", { type: "keydown", key: "Shift", target: null }); await t.flush();
+    expect(t.eng.getSnapshot().started).toBe(false);
+    fire("pointerup", { type: "pointerup", target: { closest: (s: string) => (s === "[data-sound-toggle]" ? {} : null) } }); await t.flush();
+    expect(t.eng.getSnapshot().started).toBe(false);
+    fire("click", { type: "click", target: { closest: () => null } }); await t.flush();
+    expect(t.eng.getSnapshot().started).toBe(true);
+    doc.visibilityState = "hidden"; fire("visibilitychange", {}); await t.flush();
+    expect(t.eng.getSnapshot().hidden).toBe(true);
+    detach();
+    expect([...L.values()].every((s) => s.size === 0)).toBe(true);
+  });
+  it("reduced motion: sound stays on but the whoosh and the cursor sparkle stay silent; pop and tap still play", async () => {
+    const t = make({ rm: true }); t.eng.setBeat(1); t.eng.gesture(); await t.flush(); await t.run();
+    const n = () => t.ctx!.sources.filter((x) => !x.loop).length;
+    expect(t.eng.getSnapshot().enabled).toBe(true);
+    t.eng.play("sfx-whoosh"); t.eng.play("sfx-sparkle"); expect(n()).toBe(0);
+    t.eng.play("sfx-pop"); expect(n()).toBe(1);
+    t.tick(1000); t.eng.play("sfx-tap"); expect(n()).toBe(2);
+  });
+  it("effects are rate limited per id and no-ops before the engine runs or while muted", async () => {
+    const t = make(); t.eng.play("sfx-pop"); expect(t.fetched).toEqual([]);
+    t.eng.setBeat(1); t.eng.gesture(); await t.flush(); await t.run();
+    const n = () => t.ctx!.sources.filter((x) => !x.loop).length;
+    t.eng.play("sfx-pop"); t.eng.play("sfx-pop"); expect(n()).toBe(1);
+    t.tick(200); t.eng.play("sfx-pop"); expect(n()).toBe(2);
+    t.eng.toggle(); t.tick(5000); t.eng.play("sfx-tap"); expect(n()).toBe(2);
+  });
+  it("a slow file that arrives after the visitor moved on does not start (stale guard)", async () => {
+    const t = make();
+    t.eng.setBeat(2); t.eng.gesture();
+    t.eng.setBeat(5); // before any decode finished
+    await t.flush(); await t.run();
+    const s = t.eng.getSnapshot();
+    expect(s.targets["music-egypt"]).toBe(0);
+    const started = t.ctx!.sources.filter((x) => x.loop && x.started);
+    expect(started).toHaveLength(1); // only the Nile at night
+    expect(SFX_VOLUME).toBeGreaterThan(MUSIC_VOLUME);
+  });
+});

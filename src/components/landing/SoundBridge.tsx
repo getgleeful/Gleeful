@@ -1,0 +1,54 @@
+"use client";
+import { useEffect, useSyncExternalStore } from "react";
+import { getSoundEngine } from "@/lib/sound";
+import { BEAT_EVENT, SPEAK_EVENT } from "@/lib/sound/events";
+import type { Snapshot } from "@/lib/sound/engine";
+import { Icon } from "./icons";
+import { BEATS } from "./scenes";
+
+/**
+ * The landing's sound wiring (renders nothing). Arms the engine (starts at the first click, tap or key press anywhere, never from scrolling),
+ * passes the active beat and the tutor's speaking state to it, and pauses audio when the tab is hidden. See src/lib/sound/engine.ts.
+ * Test builds only (NEXT_PUBLIC_TEST_HOOKS=1) expose `window.__sound` so the browser smoke can read the state; the production build never installs it.
+ */
+export default function SoundBridge() {
+  useEffect(() => {
+    const eng = getSoundEngine();
+    const detach = eng.attach(window);
+    const onBeat = (e: Event) => { const b = Number((e as CustomEvent<{ beat: number }>).detail?.beat); if (Number.isInteger(b) && b >= 1 && b <= BEATS.length) eng.setBeat(b); };
+    const onSpeak = (e: Event) => eng.setDucked(!!(e as CustomEvent<{ speaking: boolean }>).detail?.speaking);
+    window.addEventListener(BEAT_EVENT, onBeat);
+    window.addEventListener(SPEAK_EVENT, onSpeak);
+    if (process.env.NEXT_PUBLIC_TEST_HOOKS === "1") (window as unknown as { __sound?: unknown }).__sound = { state: () => eng.getSnapshot(), toggle: () => eng.toggle() };
+    return () => {
+      detach();
+      window.removeEventListener(BEAT_EVENT, onBeat);
+      window.removeEventListener(SPEAK_EVENT, onSpeak);
+      eng.setDucked(false);
+      if (process.env.NEXT_PUBLIC_TEST_HOOKS === "1") delete (window as unknown as { __sound?: unknown }).__sound;
+    };
+  }, []);
+  return null;
+}
+
+const SERVER: Pick<Snapshot, "enabled"> = { enabled: true };
+
+/**
+ * The speaker button in the top bar: icon plus the word "Sound" (the word is hidden on very small phones but stays in the accessible name).
+ * One `aria-pressed` toggle with a constant label ("Sound"): pressed = sound on. The saved choice is read after hydration, so the first paint matches the server.
+ * Not a pill: a type-led control with a clay edge, 44 px tall (landing-fx.css).
+ */
+export function SoundButton() {
+  const snap = useSyncExternalStore(
+    (fn) => getSoundEngine().subscribe(fn),
+    () => getSoundEngine().getSnapshot(),
+    () => SERVER as Snapshot,
+  );
+  const on = snap.enabled;
+  return (
+    <button type="button" className="lp-sound" data-sound-toggle data-testid="sound-toggle" aria-pressed={on} onClick={() => getSoundEngine().toggle()}>
+      <Icon name={on ? "soundOn" : "soundOff"} size={18} />
+      <span className="lp-sound-t">Sound</span>
+    </button>
+  );
+}

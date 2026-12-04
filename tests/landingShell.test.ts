@@ -11,7 +11,7 @@ import { ICON_NAMES } from "@/components/landing/icons";
 import { PLANS, TOPUP_PACKS, TRIAL_DAYS } from "@/lib/billing/plans";
 
 /**
- * The landing as ONE stage with four beats (founder, 4 Dec 2026): the no-JavaScript shell, the top bar, the honest money lines.
+ * The landing as ONE stage with five beats (stage E added Fair Share Market) (founder, 4 Dec 2026): the no-JavaScript shell, the top bar, the honest money lines.
  * The browser checks (looks, tap sizes, reduced motion) are in scripts/landing-smoke.mjs and scripts/landing-shots.mjs.
  */
 const grown = renderToStaticMarkup(createElement(Landing));
@@ -19,32 +19,33 @@ const grown = renderToStaticMarkup(createElement(Landing));
 const flat = (html: string) => html.replace(/<\/?span[^>]*>/g, "");
 const text = (html: string) => flat(html).replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
-describe("one stage, four beats, server-rendered (works with no JavaScript, what crawlers read)", () => {
-  it("one h1 (what is this?), then one h2 per beat in order (the past, safety, cost), then the FAQ after the stage", () => {
+describe("one stage, five beats, server-rendered (works with no JavaScript, what crawlers read)", () => {
+  it("one h1 (what is this?), then one h2 per beat in order (the past, math, safety, cost), then the FAQ after the stage", () => {
     expect(grown.match(/<h1[\s>]/g)).toHaveLength(1);
-    expect(grown).toContain(`>${HERO_H1}</h1>`);
+    expect(grown).toContain(`<h1 id="class-h" class="lp-bt lp-class-h" aria-label="${HERO_H1}"`); // BounceText: the heading carries the plain text, the letters are aria-hidden
     expect(grown).toContain(HERO_LINE);
     const h2 = [...grown.matchAll(/<h2 id="([a-z-]+)"/g)].map((m) => m[1]);
-    expect(h2).toEqual(["b-past", "b-safe", "b-cost", "q-faq"]);
+    expect(h2).toEqual(["b-past", "b-math", "b-safe", "b-cost", "q-faq"]);
   });
   it("the beats are real sections in page order, each labelled by its heading, inside ONE stage wrapper (one stage, not stacked blocks)", () => {
     const stage = grown.match(/<div class="lp-stagewrap" data-stage="[^"]*" data-beat="1" data-testid="stage">[\s\S]*<\/main>/)?.[0] ?? "";
     const ids = [...stage.matchAll(/<section id="(beat-[a-z]+)" data-beat-n="(\d)"/g)].map((m) => `${m[2]}:${m[1]}`);
     expect(ids).toEqual(BEATS.map((b) => `${b.n}:${b.id}`));
     expect(stage).toContain('aria-labelledby="class-h"');
-    for (const h of ["b-past", "b-safe", "b-cost"]) expect(stage).toContain(`aria-labelledby="${h}"`);
+    for (const h of ["b-past", "b-math", "b-safe", "b-cost"]) expect(stage).toContain(`aria-labelledby="${h}"`);
     // the FAQ comes after the stage, not as a fifth beat
     expect(grown.indexOf('id="faq"')).toBeGreaterThan(grown.indexOf('id="beat-cost"'));
     expect(grown).not.toMatch(/data-testid="q-(show|safe|cost)"|class="lp-q /);
   });
-  it("the step dots: four in-page links to the beats, the first marked current, no counter text and no bottom bar; no Sound control (no sound ships)", () => {
+  it("the step dots: five in-page links to the beats, the first marked current, no counter text and no bottom bar", () => {
     const nav = grown.match(/<nav class="lp-stepper" aria-label="Steps on this page">[\s\S]*?<\/nav>/)?.[0] ?? "";
     expect([...nav.matchAll(/href="#(beat-[a-z]+)"/g)].map((m) => m[1])).toEqual(BEATS.map((b) => b.id));
     expect(nav.match(/aria-current="step"/g)).toHaveLength(1);
     expect(nav).toMatch(/href="#beat-hello"[^>]*aria-current="step"/);
     expect([...nav.matchAll(/<span class="lp-step-t">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(BEATS.map((b) => b.pill)); // the label is real text (the accessible name), shown only on hover and focus
     expect(grown).not.toMatch(/stage-counter|lp-count2|01 \/ 04/); // founder 4 Dec 20:12: no counter, no bar
-    expect(grown).not.toMatch(/Sound (on|off)|data-testid="(nav-)?sound"/i);
+    expect(BEATS).toHaveLength(5);
+    expect(grown).not.toMatch(/Sound (on|off)/i); // the speaker button is the word Sound plus an icon and aria-pressed: the state is never a changing label
   });
   it("the past: one example that works today (Egypt), its picture says it is pretend and has alt text; nothing says coming soon", () => {
     expect(SHOWCASE.id).toBe("egypt");

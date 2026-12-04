@@ -31,6 +31,9 @@ import ScenePoster from "./ScenePosters";
 import PlanBackdrop from "./PlanBackdrop";
 import Cutout from "./Cutout";
 import { Icon } from "./icons";
+import BounceText from "./BounceText";
+import { Backdrop } from "./Backdrop";
+import { BEAT_EVENT, emitSpeaking } from "@/lib/sound/events";
 import { CHOOSE_LINE, HERO_H1, HERO_LINE, PRETEND_LABEL, TRIAL_LINE } from "./scenes";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
@@ -147,6 +150,14 @@ export default function ClassroomHero() {
   // Scene 6 (server-rendered) says "3 free tries when the live tutor is on"; when it is off, CSS swaps in the resting line.
   useEffect(() => { document.querySelector(".lp")?.setAttribute("data-taste", phase); }, [phase]);
   useEffect(() => { fx.startFrame = "landing"; return () => { fx.startFrame = "learn"; }; }, []);
+  // The sound engine ducks the music while the tutor speaks (event only; the speech players themselves are untouched).
+  useEffect(() => { emitSpeaking(speaking); }, [speaking]);
+  useEffect(() => () => emitSpeaking(false), []);
+  useEffect(() => {
+    const on = (e: Event) => { if (Number((e as CustomEvent<{ beat: number }>).detail?.beat) > 1) leaveBeatRef.current(); };
+    window.addEventListener(BEAT_EVENT, on);
+    return () => window.removeEventListener(BEAT_EVENT, on);
+  }, []);
   useEffect(() => { const on = perfEnabled(window.location.search); enableVoicePerf(on); setPerfOn(on); return onPerfMark(() => setPerfTick((n) => n + 1)); }, []);
   const chooseRef = useRef<(quick: boolean) => void>(() => {});
   const sv = useSession((s) => s.storyVisual);
@@ -501,6 +512,9 @@ export default function ClassroomHero() {
   chooseRef.current = choose;
   teacherRef.current = teacher;
   endStoryRef.current = endStory;
+  /** Leaving the first beat (stage E, reviewer item): any speech stops and a story in progress ends, so nothing talks to a visitor who has scrolled away. Sound ducking and the 3D pause hang off the same event. */
+  const leaveBeatRef = useRef<() => void>(() => {});
+  leaveBeatRef.current = () => { if (voice.current) hush(true); player.current?.interrupt(); };
   api.current = {
     prefetch: (text) => {
       const t = teacherRef.current;
@@ -567,6 +581,7 @@ export default function ClassroomHero() {
       </div>
       <div className="lp-stage-past" data-testid="stage-past"><ScenePoster id="egypt" className="lp-stage-past-pic" bare /><Cutout who="leo" className="lp-past-tutor lp-past-leo" /><Cutout who="mia" className="lp-past-tutor lp-past-mia" /><p className="lp-stage-tag">{PRETEND_LABEL}</p></div>
       <div className="lp-stage-plans" data-testid="stage-plans"><PlanBackdrop uid="pbs" /></div>
+      <Backdrop beat="hello" />
       <div className="lp-stage-scrim" />
     </div>
     <section id="beat-hello" data-beat-n="1" className={eraOn || eraUsed ? "lp-class lp-sec lp-class-era" : "lp-class lp-sec"} aria-labelledby="class-h">
@@ -582,7 +597,7 @@ export default function ClassroomHero() {
          *  headline stays at the top and the card at the bottom, as before. The chat and paywall states keep their own layout. */}
         <div className={!teacher && !over ? "lp-intro lp-intro-card" : "lp-intro"}>
           <div className="lp-class-head">
-            <h1 id="class-h" className="lp-class-h">{name ? `Ask ${name} a question.` : HERO_H1}</h1>
+            <BounceText as="h1" id="class-h" className="lp-class-h" text={name ? `Ask ${name} a question.` : HERO_H1} />
             {!name && <p className="lp-class-sub">{HERO_LINE}</p>}
           </div>
           <noscript>

@@ -2,20 +2,27 @@ import ClassroomHero from "./ClassroomHero";
 import StageBeats, { QuietFaq } from "./Scenes";
 import StageNav from "./StageNav";
 import SiteHeader from "./SiteHeader";
+import SoundBridge, { SoundButton } from "./SoundBridge";
+import StarCursor from "./StarCursor";
+import ParallaxDriver from "./ParallaxDriver";
 import { NO_EXTRAS, type Catalog } from "./PlanPicker";
 
 /**
- * The landing page (founder, 4 Dec 2026): ONE stage. The classroom with Leo and Mia stays on screen while four beats scroll over it:
- * hello (the Ask box), the past (Egypt), is it safe, what it costs (docs/LANDING_DIRECTION.md "Step 2: one stage"). After the stage, a
+ * The landing page (founder, 4 Dec 2026): ONE stage. The classroom with Leo and Mia stays on screen while five beats scroll over it:
+ * hello (the Ask box), the past (Egypt), Fair Share Market (math), is it safe, what it costs (docs/LANDING_DIRECTION.md "Step 2: one stage"). After the stage, a
  * calm FAQ and the footer. It answers a parent's questions in order (scenes.ts header) and nothing else.
- * Top bar: logo, Try free, Menu. One audience (grown-ups); no copy modes, no sound control until sound exists.
+ * Top bar: logo, Sound, Try free, Menu. One audience (grown-ups); no copy modes. Stage E added sound (src/lib/sound), the star cursor, bouncing
+ * headline letters, the backdrop (Backdrop.tsx) and the math beat (MarketBeat.tsx); all of it is decoration or opt-out and the page works without it.
  * Pricing, About, FAQ and Sign in sit in the Menu (a <details>, no JavaScript needed) and the footer.
  */
 export default function Landing({ catalog = NO_EXTRAS }: { catalog?: Catalog }) {
   return (
     <div className="lp lp-v2">
       <a className="lp-skip" href="#main">Skip to content</a>
-      <SiteHeader cta={{ label: "Try free", href: "#beat-hello" }} testid="nav-try" />
+      <SoundBridge />
+      <StarCursor />
+      <ParallaxDriver />
+      <SiteHeader cta={{ label: "Try free", href: "#beat-hello" }} testid="nav-try" extra={<SoundButton />} />
 
       <main id="main">
         <div className="lp-stagewrap" data-stage data-beat="1" data-testid="stage">

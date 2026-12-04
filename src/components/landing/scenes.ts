@@ -34,6 +34,24 @@ export const SHOWCASE_H2 = "Ask about the past, then look around.";
 export const SHOWCASE_LINE = "Leo or Mia answers in a sentence or two. Ask about history and the answer often becomes a short story, told step by step, with a picture of the place.";
 export const PRETEND_LABEL = "Pretend picture, not the real place.";
 
+/**
+ * 3b. Math (stage E, 4 Dec 2026): the Fair Share Market practice scene from the `market` world (src/lib/worlds/registry.ts): a crate of 12 oranges,
+ * 3 baskets, "How many in each basket?" (4). It teaches equal sharing / division, written for about grades 2 to 4. We claim only that: no results,
+ * no "mastery". The demo lesson follows a script (it is not the live AI) and the scene says it is pretend.
+ */
+export const MATH = {
+  total: 12, baskets: 3, each: 4,
+  kicker: "Math practice",
+  h2: "Share fairly, one by one.",
+  line: "Scroll and watch 12 oranges hop from the crate into 3 baskets, one at a time, so every basket gets the same. Then comes the question.",
+  question: "How many in each basket?",
+  answer: "12 shared equally into 3 baskets is 4 in each.",
+  note: "A practice scene from the demo lesson on equal sharing, written for about grades 2 to 4. The demo lesson follows a script; it is not the live AI.",
+  label: "Pretend market · a practice scene",
+  cta: "Try the demo lesson",
+  alt: "Twelve oranges shared equally into three baskets, four in each basket.",
+} as const;
+
 /** 4. Is it safe? Each point is backed by the privacy notice, the tutor's rules or the parent area as they are today. */
 export const SAFETY_H2 = "Is it safe for my child?";
 export const SAFETY: readonly { title: string; body: string }[] = [
@@ -54,13 +72,14 @@ export const TRIES_LIVE = `Try it first: ask Leo or Mia ${TASTE_MAX_TURNS} quest
 export const TRIES_OFF = "Leo and Mia are on a short break. Come back soon to try them free, no card.";
 
 /**
- * The one stage (docs/LANDING_DIRECTION.md "Step 2: one stage"): four beats on one pinned classroom, in page order.
+ * The one stage (docs/LANDING_DIRECTION.md "Step 2: one stage"): five beats on one pinned stage, in page order (stage E added the math beat between the past and safety).
  * `pill` is the dot's label (shown on hover and focus); `name` is the beat's full name.
  */
 export const BEATS = [
   { n: 1, id: "beat-hello", pill: "Hello", name: "Hello" },
   { n: 2, id: "beat-past", pill: "The past", name: "Ask about the past" },
-  { n: 3, id: "beat-safe", pill: "Safe", name: "Is it safe" },
-  { n: 4, id: "beat-cost", pill: "Plans", name: "What it costs" },
+  { n: 3, id: "beat-math", pill: "Math", name: "Fair Share Market" },
+  { n: 4, id: "beat-safe", pill: "Safe", name: "Is it safe" },
+  { n: 5, id: "beat-cost", pill: "Plans", name: "What it costs" },
 ] as const;
 export type BeatN = (typeof BEATS)[number]["n"];

@@ -31,7 +31,7 @@ for (const [w, h] of SIZES) {
   });
   await page.goto(ORIGIN + "/" + (process.env.Q ? `?${process.env.Q}` : ""), { waitUntil: "domcontentloaded", timeout: 60000 });
   await sleep(NOJS ? 1500 : 7000);
-  for (const [n, id] of [[1, "beat-hello"], [2, "beat-past"], [3, "beat-safe"], [4, "beat-cost"]]) {
+  for (const [n, id] of [[1, "beat-hello"], [2, "beat-past"], [3, "beat-math"], [4, "beat-safe"], [5, "beat-cost"]]) {
     await page.evaluate((id) => { const el = document.getElementById(id); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY); }, id);
     await sleep(n === 1 ? 600 : 1600);
     await page.screenshot({ path: `${OUT}${tag}-b${n}.png` });

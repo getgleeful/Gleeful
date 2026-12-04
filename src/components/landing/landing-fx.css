@@ -1,0 +1,108 @@
+/*
+ * Stage E (4 Dec 2026): the sound button, the star cursor, bouncing headline letters, the Fair Share Market beat and the richer backdrop.
+ * Loaded after landing.css so it wins ties. House rules: no pills (no 999px / 50% radius on a control or backdrop), type-led small-caps controls,
+ * 44px tap targets, everything decorative is aria-hidden and pointer-events: none, and every motion has a reduced-motion twin.
+ * tests/landingFx.test.ts reads this file and fails on a pill radius.
+ */
+
+/* ---------- Sound button (top bar) ---------- */
+.lp-sound { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 10px; margin: 0; border: 0; border-radius: 6px; background: none; color: var(--night); font: inherit; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: var(--track, .08em); cursor: pointer; }
+.lp-sound:hover .lp-sound-t { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.lp-sound:active { transform: scale(.97); }
+.lp-sound:focus-visible { outline: 3px solid var(--night); outline-offset: 2px; }
+.lp-sound[aria-pressed="false"] .lp-icon { opacity: .75; }
+.lp-sound[aria-pressed="true"] .lp-icon { color: var(--clay-teal, #2A8F80); }
+@media (max-width: 560px) { .lp-sound-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .lp-sound { padding: 0 8px; } }
+
+/* ---------- Bouncing letters ---------- */
+.lp-bw { display: inline-block; white-space: nowrap; }
+.lp-bl { display: inline-block; }
+
+/* ---------- Star cursor (mouse only; the element exists only on (pointer: fine) and (hover: hover)) ---------- */
+.lp-starwrap { position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; }
+.lp-star { position: absolute; left: 0; top: 0; width: 36px; height: 36px; margin: -18px 0 0 -18px; opacity: 0; pointer-events: none; transition: opacity 120ms linear; will-change: transform; }
+.lp-star[data-show="1"] { opacity: 1; }
+.lp-star svg { display: block; overflow: visible; transition: transform 160ms cubic-bezier(.2, .8, .3, 1); transform-origin: 50% 54%; filter: drop-shadow(0 2px 0 rgba(20, 33, 61, .35)); }
+.lp-star[data-mode="link"] svg { transform: scale(1.5) rotate(14deg); }
+.lp-star[data-press="1"] svg { transform: scale(.82); }
+.lp-star[data-mode="link"][data-press="1"] svg { transform: scale(1.2) rotate(14deg); }
+.lp-star-body { fill: var(--sun, #FFB627); stroke: var(--night, #14213D); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; transition: fill 160ms linear; }
+.lp-star[data-mode="link"] .lp-star-body { fill: var(--pink, #FF5E8A); }
+.lp-star-shine { fill: none; stroke: #FFF6D8; stroke-width: 2.2; stroke-linecap: round; }
+.lp-star-spark { position: absolute; left: 0; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; opacity: 0; background: var(--sun, #FFB627); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); pointer-events: none; }
+.lp-star-spark:nth-child(2n) { background: var(--pink, #FF5E8A); }
+.lp-star-spark:nth-child(3n) { background: #FFFFFF; }
+/* The native arrow is hidden only while the star is up (JS sets data-star="on"); over a text field data-star is "text" and the normal text cursor shows. */
+.lp[data-star="on"], .lp[data-star="on"] * { cursor: none !important; }
+
+/* ---------- Backdrop: sky, midground, animals ---------- */
+/* No z-index on the block itself: the sky and midground go BEHIND the beat (negative, so the beat's scrim covers them where words are) and the animals stay in front of the scrim. */
+.lp-bd { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lp-sec > .lp-bd { position: absolute !important; }
+.lp-bd-safe .lp-bd-sky { z-index: 0; }
+.lp-pin .lp-bd-safe { right: auto; width: var(--b3-edge, 100%); } /* the sky stays on the chalkboard panel, never over the classroom beside it */
+.lp-bd-hello { z-index: 2; opacity: 1; transition: opacity 420ms var(--m-ease-out, ease-out); }
+.lp-stagewrap:not([data-beat="1"]) .lp-bd-hello { opacity: 0; }
+.lp-bd-sky, .lp-bd-mid { z-index: -1; }
+.lp-bd-sky { position: absolute; left: 0; top: 0; width: 100%; height: min(62%, 560px); display: block; -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.lp-bd-mid { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: clamp(120px, 24svh, 230px); display: block; }
+.lp-bd-far { transform: translateY(calc(var(--par, 0) * -0.02px)); }
+.lp-bd-near { transform: translateY(calc(var(--par, 0) * 0.03px)); }
+.lp-an { position: absolute; display: block; pointer-events: none; z-index: 0; filter: drop-shadow(0 6px 6px rgba(40, 25, 10, .28)); }
+.lp-an img { display: block; width: 100%; height: auto; }
+.lp-an-gone { display: none; }
+/* the cat sits on the classroom floor, bottom left (desktop: the phone card owns the bottom) */
+.lp-an-cat { display: none; left: clamp(12px, 2.4vw, 44px); bottom: 2.5svh; width: clamp(92px, 8.5vw, 140px); }
+@media (min-width: 900px) and (min-height: 640px) { .lp-an-cat { display: block; } }
+/* the camel walks the dunes beside the pyramid (wide screens only: it needs a free patch of sand) */
+.lp-an-camel { display: none; right: clamp(300px, 35vw, 560px); bottom: 4.6svh; width: clamp(130px, 13vw, 200px); }
+@media (min-width: 1200px) and (min-height: 640px) { .lp-an-camel { display: block; } }
+/* the frog on its lily pad and the little croc stand in the reeds at the Nile edge, under Leo and Mia */
+.lp-an-frog { left: clamp(4px, 5vw, 84px); bottom: 5px; width: clamp(66px, 8vw, 128px); }
+.lp-an-croc { right: clamp(4px, 4.5vw, 72px); bottom: 3px; width: clamp(76px, 9vw, 150px); }
+.lp-tw { transform-box: fill-box; }
+@media (min-width: 700px) { .lp-pl-phone { display: none; } }
+/* on a phone the past beat's words and the pretend label own the bottom: no bushes there */
+@media (max-width: 899px) { .lp-bd-past .lp-bd-mid { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .lp-tw1 { animation: lp-twinkle 4.2s ease-in-out infinite; }
+  .lp-tw2 { animation: lp-twinkle 5.3s ease-in-out -1.7s infinite; }
+  .lp-tw3 { animation: lp-twinkle 6.1s ease-in-out -3.1s infinite; }
+  /* the plans sky lives on the stage layer all the time: it only twinkles while its beat is showing */
+  .lp-stage-plans .lp-tw { animation-play-state: paused; }
+  .lp-stagewrap[data-beat="5"] .lp-stage-plans .lp-tw { animation-play-state: running; }
+}
+@keyframes lp-twinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+/* ---------- Beat 3: Fair Share Market ---------- */
+.lp-bm { position: relative; z-index: 1; background: linear-gradient(180deg, #D3EEF2 0, #E8F5EC 55%, #F5E3BC 100%); color: var(--night); --p: 1; }
+.lp-bm-stick { box-sizing: border-box; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: clamp(20px, 4vw, 64px); max-width: 1360px; min-height: 100vh; min-height: 100svh; margin: 0 auto; padding: 96px clamp(20px, 4vw, 56px) max(48px, calc(env(safe-area-inset-bottom) + 32px)); }
+.lp-pin .lp-bm { height: 300vh; height: 300svh; min-height: 0; }
+.lp-pin .lp-bm-stick { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 0; }
+.lp-bm-text { display: grid; gap: 14px; justify-items: start; align-content: center; }
+.lp-bm-h { max-width: 13ch; }
+.lp-bm .lp-kicker { background: none; border: 0; box-shadow: none; padding: 0; color: var(--night); }
+.lp-bm .lp-bubble { margin: 4px 0 0; }
+.lp-bm-q { font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 640; font-size: clamp(1.3rem, 2.1vw, 1.8rem); line-height: 1.2; margin: 4px 0 0; padding: 10px 18px; background: #fff; border-radius: 16px; box-shadow: 0 5px 0 #B8D8DC; max-width: 24ch; }
+.lp-bm-a { margin: 0; font-weight: 700; font-size: var(--t0); color: #17543C; opacity: clamp(0, calc((var(--p, 1) - .88) * 12), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p, 1) - .88) * 12), 1)) * 8px)); }
+.lp-bm-note { margin: 0; max-width: 46ch; font-size: .92rem; line-height: 1.45; color: #2A3550; }
+.lp-bm-go { justify-self: start; gap: 8px; margin-top: 4px; }
+.lp-bm-fig { margin: 0; display: grid; justify-items: center; gap: 12px; }
+.lp-bm-wrap { position: relative; width: min(100%, 740px); }
+.lp-bm-svg { display: block; width: 100%; height: auto; border-radius: 22px; box-shadow: 0 6px 0 #B8D8DC, 0 22px 40px rgba(20, 60, 70, .18); }
+.lp-bm-tut { position: absolute; right: -1%; bottom: -3%; width: 20%; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(30, 40, 20, .25)); }
+.lp-bm-tut img { display: block; width: 100%; height: auto; }
+.lp-mk-or { --t: clamp(0, calc((var(--p, 1) - var(--s)) * 9), 1);
+  transform: translate(calc(var(--x0) + var(--dx) * var(--t)), calc(var(--y0) + var(--dy) * var(--t) - var(--h) * 4 * var(--t) * (1 - var(--t)))); }
+.lp-mk-n { font-family: var(--display); font-weight: 700; font-size: 26px; fill: #17543C; opacity: clamp(0, calc((var(--p, 1) - .9) * 14), 1); }
+.lp-mk-n12 { fill: #7A3E0C; opacity: clamp(0, calc(1 - var(--p, 1) * 12), 1); }
+@media (max-width: 899px) {
+  .lp-bm-stick { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 84px; align-content: start; }
+  .lp-bm-fig { order: 2; }
+  .lp-bm-text { gap: 8px; }
+  .lp-bm-h { font-size: clamp(2rem, 9vw, 2.6rem); max-width: 16ch; }
+  .lp-bm-note { font-size: .84rem; }
+  .lp-bm-q { font-size: 1.2rem; padding: 8px 14px; }
+}
+@media (max-height: 640px) { .lp-pin .lp-bm { height: auto; } .lp-pin .lp-bm-stick { position: relative; height: auto; min-height: 100svh; } }
+@media (prefers-reduced-motion: reduce) { .lp-bm-a { transform: none; } }
