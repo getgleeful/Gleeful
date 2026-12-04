@@ -8,7 +8,18 @@ Three roles. One builds; two check independently. Neither checker may edit produ
 | **Tester** | `.claude/agents/tester.md` | Runs typecheck, unit tests, build, browser smoke test; looks at screenshots; hunts for behaviour that breaks acceptance checks; may add tests under `tests/` and `scripts/` only | Fix product code, weaken a test to make it pass |
 | **Reviewer** | `.claude/agents/reviewer.md` | Read-only review of the diff against PRODUCT_VISION.md: correctness, cancellation/stale-turn safety, secrets, child safety, honesty of labels and docs, over-engineering | Edit any file |
 
-## Loop for every change
+## Review tiers (token-frugal, founder decision 5 Dec 2026)
+Build a whole batch, then gate once. The tier is set by what the change can break, not by its size.
+
+| Tier | Change | Gate |
+|---|---|---|
+| 0 | Copy, docs, tiny CSS | Main session: typecheck + the related tests. No agents. |
+| 1 | A batch of visible features | One tester + designer pass at the end. Reviewer reads only the new diff. |
+| 2 | Payments, sign-in, database/RLS, child data, security, public claims about the product | Full tester + reviewer (+ designer if visible) + `/security-check`. |
+
+Rules: fix rounds are re-verified by the main session or the reviewer sees only the fix diff; one branch at a time so nothing is reviewed twice; agent briefs carry the diff and a short checklist, not "read all the docs"; a repeat finding becomes an automated test or check, so an agent need not catch it again. When unsure between two tiers, take the higher one. The 4 Dec 2026 round caught two real launch blockers at tier 2 (trial cap not disclosed, staging text on the sign-in page), which is why tier 2 stays full.
+
+## Loop for every change (tier 1 and 2; tier 0 skips the agents)
 ```
 builder ──▶ tester + reviewer (in parallel) ──▶ builder fixes ──▶ re-check what was BLOCK/HIGH ──▶ /retro ──▶ CHECKPOINT + push
    ▲                                                                                                   │
