@@ -44,6 +44,8 @@ export async function handleWebhook(req: Request, d: WebhookDeps): Promise<Respo
   }
   try {
     const result = await d.store.apply(change, d.now());
+    // A refund we could not tie to the CURRENT subscription changes nothing: the founder must see that (end access by cancelling in Dodo).
+    if (result === "ignored" && change.kind === "refunded") console.warn("[billing] event not acted on", change.type);
     return reply(200, { ok: true, handled: result });
   } catch {
     console.warn("[billing] webhook store error"); // no event body, no e-mail

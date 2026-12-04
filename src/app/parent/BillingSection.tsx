@@ -2,21 +2,23 @@ import "server-only";
 import { paymentsMode } from "@/lib/billing/config";
 import { pgStore } from "@/lib/billing/store";
 import { PLANS } from "@/lib/billing/plans";
-import { summarize } from "@/lib/billing/summary";
+import { offerFor, summarize, type Offer } from "@/lib/billing/summary";
 import { activeProvider } from "@/lib/billing/active";
 import { checkoutHref, portalHref } from "@/lib/billing/links";
 
 /** Parent-area plan and usage. Renders nothing while PAYMENTS_MODE is off. Server component: no billing data reaches the browser except these words. */
-export default async function BillingSection({ email }: { email: string | null }) {
+export default async function BillingSection({ email, justReturned = false }: { email: string | null; justReturned?: boolean }) {
   const mode = paymentsMode();
   if (mode === "off") return null;
   let body: ReturnType<typeof summarize> | null = null;
   let hasSub = false;
+  let offer: Offer = "none";
   if (email) {
     try {
       const { sub, usedTurns } = await pgStore.lookup(email);
       body = summarize(sub, usedTurns, new Date());
       hasSub = sub !== null;
+      offer = offerFor(sub, body, justReturned);
     } catch { body = null; }
   }
   // The buttons go through /api/checkout (same site), which creates the Dodo checkout for this e-mail and redirects to it.
@@ -34,13 +36,19 @@ export default async function BillingSection({ email }: { email: string | null }
         <>
           <h3 data-testid="billing-headline">{body.headline}</h3>
           <p data-testid="billing-detail">{body.detail}</p>
-          {body.canSubscribe && (
+          {offer === "confirming" && (
+            // Back from Dodo's checkout before its webhook arrived: no buy buttons, so nobody pays twice.
+            <p role="status" data-testid="billing-confirming">Confirming with Dodo Payments. Refresh this page in a minute.</p>
+          )}
+          {(offer === "trial" || offer === "paid") && (
             <>
-              <p className="fine">Checkout is on Dodo Payments&apos; secure page, for this e-mail: <b>{email}</b>. A card is needed to start the 7-day free trial; you are charged on day 8 unless you cancel.</p>
+              {offer === "paid"
+                ? <p className="fine">You have had a plan before, so there is no new free trial: the live AI teacher starts once your first payment goes through. Checkout is on Dodo Payments&apos; secure page, for this e-mail: <b>{email}</b>.</p>
+                : <p className="fine">Checkout is on Dodo Payments&apos; secure page, for this e-mail: <b>{email}</b>. A card is needed to start the 7-day free trial; you are charged on day 8 unless you cancel.</p>}
               {solo || family ? (
-                <p>
-                  {solo && <a className="ghost" href={solo} rel="noopener">Start 7-day free trial · Solo · US${PLANS.solo.priceUsd}/month</a>}{" "}
-                  {family && <a className="ghost" href={family} rel="noopener">Start 7-day free trial · Family · US${PLANS.family.priceUsd}/month</a>}
+                <p data-testid="billing-buy">
+                  {solo && <a className="ghost" href={solo} rel="noopener">{offer === "paid" ? "Choose a plan (no new free trial)" : "Start 7-day free trial"} · Solo · US${PLANS.solo.priceUsd}/month</a>}{" "}
+                  {family && <a className="ghost" href={family} rel="noopener">{offer === "paid" ? "Choose a plan (no new free trial)" : "Start 7-day free trial"} · Family · US${PLANS.family.priceUsd}/month</a>}
                 </p>
               ) : <p className="fine">Checkout isn&apos;t connected yet.</p>}
             </>

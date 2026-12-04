@@ -33,6 +33,13 @@ export interface Subscription {
   status: SubStatus;
   /** ISO time the trial ends (trialing) or the paid period ends (active/past_due/canceled). */
   periodEnd: string | null;
+  /** True when a canceled row was still a trial when it was cancelled: it keeps the TRIAL allowance until the trial end. */
+  wasTrial?: boolean;
+}
+
+/** The allowance (minutes) that applies to this row: the trial cap for a trial, also after it was cancelled. */
+export function capMinutes(sub: Subscription): number {
+  return sub.status === "trialing" || (sub.status === "canceled" && sub.wasTrial) ? TRIAL_MINUTES : PLANS[sub.plan].monthlyMinutes;
 }
 
 export type Decision =
@@ -45,7 +52,7 @@ export type Decision =
  * - trialing: yes until the trial end, and until the 2 h trial allowance is used.
  * - active: yes until the plan's monthly allowance is used.
  * - past_due: no (payment failed; they can fix it in the Dodo customer portal).
- * - canceled: yes only until the period they already paid for ends.
+ * - canceled: yes only until the period they already paid for ends (a cancelled TRIAL keeps the 2 h trial cap).
  * `usedTurns` is the usage inside the CURRENT period only (the caller resets it each period).
  */
 export function decide(sub: Subscription | null, usedTurns: number, now: Date): Decision {
@@ -58,7 +65,7 @@ export function decide(sub: Subscription | null, usedTurns: number, now: Date): 
   }
   // An active plan always has a period end (the database allows null, the app must not treat it as unlimited).
   if (sub.status === "active" && (!Number.isFinite(end) || end <= now.getTime())) return { allowed: false, reason: "expired" };
-  const capTurns = turnsForMinutes(sub.status === "trialing" ? TRIAL_MINUTES : PLANS[sub.plan].monthlyMinutes);
+  const capTurns = turnsForMinutes(capMinutes(sub));
   const used = Number.isFinite(usedTurns) && usedTurns > 0 ? Math.floor(usedTurns) : 0;
   if (used >= capTurns) return { allowed: false, reason: "cap_reached" };
   return { allowed: true, turnsLeft: capTurns - used, capTurns };

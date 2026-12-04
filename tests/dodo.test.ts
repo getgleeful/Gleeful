@@ -85,7 +85,8 @@ describe("dodo event mapping (field names UNVERIFIED, see dodo.ts)", () => {
   it("subscription.active with no trial, or after the trial window = purchased (active)", () => {
     expect(m(ev("subscription.active", { trial_period_days: 0 }))).toMatchObject({ kind: "purchased", status: "active" });
     expect(m(ev("subscription.active", {}, "2026-12-09T00:00:00Z"))).toMatchObject({ kind: "purchased", status: "active" });
-    expect(m(ev("subscription.active", { created_at: undefined }))).toMatchObject({ kind: "trial_started" }); // unknown age: the smaller allowance
+    expect(m(ev("subscription.active", { created_at: undefined }))).toMatchObject({ kind: "trial_started", maybeReactivation: true }); // unknown age: the smaller allowance, or a reactivation (store decides)
+    expect(m(ev("subscription.active"))).not.toHaveProperty("maybeReactivation");
   });
   it("the product id decides the plan", () => {
     expect(m(ev("subscription.active", { product_id: PRODUCTS.family }))).toMatchObject({ plan: "family" });
@@ -101,22 +102,26 @@ describe("dodo event mapping (field names UNVERIFIED, see dodo.ts)", () => {
     expect(m(ev("payment.succeeded", { total_amount: "2900" }))).toBeNull();
     expect(m(ev("payment.succeeded", { total_amount: 2900, subscription_id: null }))).toBeNull();
   });
-  it("failures and holds = past_due; cancel and expire = canceled; refund = refunded", () => {
-    expect(m(ev("payment.failed"))).toMatchObject({ kind: "payment_failed", status: "past_due" });
-    expect(m(ev("payment.failed", { subscription_id: null }))).toBeNull();
+  it("plan_changed maps the new product to the plan (the store keeps the row's status)", () => {
+    expect(m(ev("subscription.plan_changed", { product_id: PRODUCTS.family }))).toMatchObject({ kind: "plan_changed", plan: "family", periodEnd: "2026-12-08T00:00:00.000Z" });
+    expect(m(ev("subscription.plan_changed", { product_id: "pdt_Unknown00001" }))).toBeNull();
+  });
+  it("holds = past_due; cancel and expire = canceled; refund = refunded; payment.failed is left to Dodo's grace period", () => {
+    expect(m(ev("payment.failed"))).toBeNull();
     expect(m(ev("subscription.on_hold"))).toMatchObject({ kind: "on_hold", status: "past_due" });
     expect(m(ev("subscription.failed"))).toMatchObject({ kind: "on_hold", status: "past_due" });
     expect(m(ev("subscription.cancelled"))).toMatchObject({ kind: "canceled", status: "canceled", periodEnd: null });
     expect(m(ev("subscription.expired"))).toMatchObject({ kind: "expired", status: "canceled" });
     expect(m(ev("refund.succeeded"))).toMatchObject({ kind: "refunded", status: "refunded" });
   });
-  it("a stop may name only the customer id (the store resolves the buyer); a grant may not", () => {
-    expect(m(ev("refund.succeeded", { customer: { customer_id: "cus_9" } }))).toMatchObject({ kind: "refunded", email: null, customerId: "cus_9" });
-    expect(m(ev("refund.succeeded", { customer: undefined }))).toBeNull();
+  it("a refund must name its subscription; a stop may name only the subscription (the store resolves the buyer); a grant may not", () => {
+    expect(m(ev("refund.succeeded", { subscription_id: undefined }))).toBeNull();
+    expect(m(ev("refund.succeeded", { customer: { customer_id: "cus_9" } }))).toMatchObject({ kind: "refunded", email: null, subscriptionId: "sub_1" });
+    expect(m(ev("subscription.cancelled", { customer: undefined, subscription_id: undefined }))).toBeNull();
     expect(m(ev("subscription.active", { customer: { customer_id: "cus_9" } }))).toBeNull();
   });
-  it("not mapped on purpose: past_due (grace keeps access), plan_changed, updated, paused, unknown, junk", () => {
-    for (const t of ["subscription.past_due", "subscription.plan_changed", "subscription.updated", "subscription.paused", "dispute.opened", "constructor", "__proto__"]) expect(m(ev(t)), t).toBeNull();
+  it("not mapped on purpose: payment.failed and past_due (grace keeps access), updated, paused, unknown, junk", () => {
+    for (const t of ["payment.failed", "subscription.past_due", "subscription.updated", "subscription.paused", "dispute.opened", "constructor", "__proto__"]) expect(m(ev(t)), t).toBeNull();
     for (const j of [null, 1, "x", [], {}, { type: "subscription.active" }, { type: "subscription.active", data: [] }]) expect(m(j)).toBeNull();
   });
   it("fails closed on bad e-mails and over-long ids", () => {
@@ -177,7 +182,7 @@ const KEYS = ["PAYMENTS_MODE", "DODO_ENV", "DODO_API_KEY", "DODO_WEBHOOK_SECRET"
 
 describe("checkout route (/api/checkout)", () => {
   beforeEach(() => { vi.resetModules(); vi.unstubAllGlobals(); });
-  const load = async (env: Record<string, string>, opts: { parent?: { id: string; email: string | null } | null; recorded?: unknown[]; fetchImpl?: (u: string, i: RequestInit) => Promise<Response> } = {}) => {
+  const load = async (env: Record<string, string>, opts: { parent?: { id: string; email: string | null } | null; recorded?: unknown[]; fetchImpl?: (u: string, i: RequestInit) => Promise<Response>; status?: string | null | Error } = {}) => {
     vi.resetModules();
     for (const k of KEYS) delete process.env[k];
     Object.assign(process.env, env);
@@ -185,6 +190,8 @@ describe("checkout route (/api/checkout)", () => {
     vi.doMock("@/lib/events/record", () => ({ recordEvent: async (c: string, x: unknown) => { opts.recorded?.push([c, x]); } }));
     vi.doMock("@/lib/supabase/server", () => ({ createServerSupabase: async () => ({}) }));
     vi.doMock("@/lib/auth/parent", () => ({ currentParent: async () => parent }));
+    const st = opts.status ?? null;
+    vi.doMock("@/lib/billing/store", () => ({ pgStore: { lookup: async () => { if (st instanceof Error) throw st; return { sub: st ? { plan: "solo", status: st, periodEnd: "2026-12-30T00:00:00.000Z" } : null, usedTurns: 0 }; } } }));
     vi.stubGlobal("fetch", vi.fn(opts.fetchImpl ?? (async () => new Response(JSON.stringify({ session_id: "cks_1", checkout_url: "https://test.checkout.dodopayments.com/session/cks_1" })))));
     return (await import("@/app/api/checkout/route")).GET;
   };
@@ -227,6 +234,45 @@ describe("checkout route (/api/checkout)", () => {
     expect((await (await load(ENV, { parent: { id: P, email: null }, fetchImpl: f }))(req("plan=solo"))).headers.get("location")).toBe("https://gleeful.example/parent");
     expect((await (await load(ENV, { fetchImpl: f }))(req("plan=solo", { "sec-fetch-site": "cross-site" }))).headers.get("location")).toBe("https://gleeful.example/parent");
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkout route: no double subscription, brake", () => {
+  beforeEach(() => { vi.resetModules(); vi.unstubAllGlobals(); });
+  const load = async (status: string | null | Error, f = vi.fn(async () => new Response(JSON.stringify({ checkout_url: "https://test.checkout.dodopayments.com/s/1" })))) => {
+    vi.resetModules();
+    for (const k of KEYS) delete process.env[k];
+    Object.assign(process.env, ENV);
+    vi.doMock("@/lib/events/record", () => ({ recordEvent: async () => {} }));
+    vi.doMock("@/lib/supabase/server", () => ({ createServerSupabase: async () => ({}) }));
+    vi.doMock("@/lib/auth/parent", () => ({ currentParent: async () => ({ id: P, email: "mum@example.com" }) }));
+    vi.doMock("@/lib/billing/store", () => ({ pgStore: { lookup: async () => { if (status instanceof Error) throw status; return { sub: status ? { plan: "solo", status, periodEnd: null } : null, usedTurns: 0 }; } } }));
+    vi.stubGlobal("fetch", f);
+    return { GET: (await import("@/app/api/checkout/route")).GET, f };
+  };
+  const req = () => new NextRequest("https://gleeful.example/api/checkout?plan=family", { headers: { "sec-fetch-site": "same-origin" } });
+  it("a parent with a trial, a paid plan or a payment being retried is sent to the parent page; no checkout is created", async () => {
+    for (const st of ["trialing", "active", "past_due"]) {
+      const { GET, f } = await load(st);
+      const r = await GET(req());
+      expect(r.headers.get("location"), st).toBe("https://gleeful.example/parent");
+      expect(f).not.toHaveBeenCalled();
+    }
+  });
+  it("an ended plan (cancelled, refunded) may check out again", async () => {
+    for (const st of ["canceled", "refunded"]) expect((await (await load(st)).GET(req())).status, st).toBe(303);
+    expect((await (await load(null)).GET(req())).headers.get("location")).toMatch(/dodopayments\.com/);
+  });
+  it("billing unreadable: 503, because a double subscription cannot be ruled out", async () => {
+    const { GET, f } = await load(new Error("db down"));
+    expect((await GET(req())).status).toBe(503);
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("brake: the 6th checkout in a minute for one parent is a 429 and creates nothing", async () => {
+    const { GET, f } = await load(null);
+    for (let i = 0; i < 5; i++) expect((await GET(req())).status).toBe(303);
+    expect((await GET(req())).status).toBe(429);
+    expect(f).toHaveBeenCalledTimes(5);
   });
 });
 

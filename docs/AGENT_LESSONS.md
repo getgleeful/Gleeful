@@ -148,6 +148,10 @@ Rules for entries:
 - **A webhook body cap checked after a full read is not a cap** → read as a stream with a deadline (`readBody`) → the route uses it.
 - **Checks that depend on `NEXT_PUBLIC_*` cannot be tested on a prebuilt server** → build with the env set, or mark the check unverified.
 - **A vendor's unpublished payload shape is a risk, not a fact** → label UNVERIFIED in code and docs, fail closed, capture a real event before live.
+- **A checkout button must not sell a second subscription** (Dodo review, 4 Dec 2026): `/api/checkout` refuses a parent whose row is trialing/active/past_due (503 if billing is unreadable), the parent page hides buy buttons for a live plan and right after returning from checkout, and the click has a per-parent brake → `tests/dodo.test.ts` "checkout route: no double subscription, brake", `tests/billingServer.test.ts` "H1/H2: what the parent page offers".
+- **A free trial is for new buyers only, in copy AND in the rules** → any existing row sees "no new free trial"; a returning buyer's new trial grants nothing until its first payment, and a NEW subscription id's payment or renewal restarts an ended row → `tests/billingServer.test.ts` "H2: a returning buyer's NEW subscription...".
+- **A refund must be tied to the subscription it refunds** → a refund only stops access when it names the current subscription id (else logged, and the founder cancels in Dodo); a renewal/payment of the same subscription dated after the refund lifts it → `tests/billingServer.test.ts` "H3: ..." and the two end-to-end refund tests.
+- **A cancelled trial is still a trial** → it keeps the 2 h trial cap until the trial end (`capMinutes`, `wasTrial` from the last applied grant event) → `tests/billingServer.test.ts` "H4: a cancelled trial keeps the trial allowance", `tests/db/billing.test.ts` "lookup: a cancelled trial is recognised".
 
 ## Admin numbers, feedback, picker (24 Nov 2026)
 - **Anonymous write endpoints need a database-side cap, not only a per-instance limiter** → `saveFeedback` refuses past 100 an hour / 5000 total (429) → tests/feedback.test.ts. Bots that fill the honeypot get a normal 200.

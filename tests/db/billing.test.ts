@@ -85,7 +85,7 @@ describe("billing: billing_writer can do exactly its job", () => {
     await refused(as("billing_writer", `update public.billing_usage set period_end = now()`), /permission denied/);
     await refused(as("billing_writer", `delete from public.billing_usage`), /permission denied/);
   });
-  it("runs the Dodo store statements: upsert with provider ids, lookup by customer id, subscription id for ordering", async () => {
+  it("runs the Dodo store statements: upsert with provider ids, lookup by subscription id, subscription id for ordering", async () => {
     // The columns keep their original names; they hold the Dodo customer and subscription ids (src/lib/billing/store.ts).
     const up = `insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)
       values ($1, 'solo', 'trialing', now() + interval '7 days', $2, $3, now())
@@ -94,8 +94,20 @@ describe("billing: billing_writer can do exactly its job", () => {
         freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id), updated_at = now()`;
     await as("billing_writer", up, ["dodo@c.test", "cus_0NtKxiqZ40CeCJV26kR0U", "sub_0NtKxiqZ40CeCJV26kR0U"]);
     await as("billing_writer", up, ["dodo@c.test", null, null]);
-    expect(await as("billing_writer", `select email_norm from public.subscriptions where freemius_user_id = $1 limit 2`, ["cus_0NtKxiqZ40CeCJV26kR0U"])).toEqual([{ email_norm: "dodo@c.test" }]);
+    expect(await as("billing_writer", `select email_norm from public.subscriptions where freemius_subscription_id = $1 limit 2`, ["sub_0NtKxiqZ40CeCJV26kR0U"])).toEqual([{ email_norm: "dodo@c.test" }]);
+    expect(await as("billing_writer", `select freemius_user_id as id from public.subscriptions where email_norm = $1`, ["dodo@c.test"])).toEqual([{ id: "cus_0NtKxiqZ40CeCJV26kR0U" }]);
     expect(await as("billing_writer", `select status, freemius_subscription_id as sub_id from public.subscriptions where email_norm = $1 for update`, ["dodo@c.test"])).toEqual([{ status: "trialing", sub_id: "sub_0NtKxiqZ40CeCJV26kR0U" }]);
+  });
+  it("lookup: a cancelled trial is recognised from the last applied grant (keeps the trial cap)", async () => {
+    await as("billing_writer", SUB, ["ct@c.test", "solo", "canceled"]);
+    await as("billing_writer", `insert into public.billing_events (event_id, type, email_norm, status, prev_status, applied, received_at) values ('ct1', 'subscription.active', 'ct@c.test', 'trialing', null, true, now() - interval '2 days'), ('ct2', 'subscription.cancelled', 'ct@c.test', 'canceled', 'trialing', true, now() - interval '1 day'), ('ct3', 'payment.succeeded', 'ct@c.test', 'active', 'canceled', false, now())`);
+    const q = `select s.plan, s.status, s.period_end, u.turns,
+        (select e.status from public.billing_events e where e.email_norm = s.email_norm and e.applied and e.status in ('trialing', 'active')
+          order by e.received_at desc limit 1) as last_grant
+      from public.subscriptions s
+      left join public.billing_usage u on u.email_norm = s.email_norm and u.period_end = s.period_end
+      where s.email_norm = $1`;
+    expect((await as<{ last_grant: string }>("billing_writer", q, ["ct@c.test"]))[0].last_grant).toBe("trialing");
   });
   it("sees nothing else in the database", async () => {
     for (const t of ["public.learners", "public.parental_consents", "public.lesson_sessions", "public.attempts", "public.brain_usage", "auth.users"]) {

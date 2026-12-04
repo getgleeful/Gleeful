@@ -49,39 +49,61 @@ export interface CurrentRow { status: SubStatus; lastEventAt: Date | null; subsc
 
 /**
  * What to do with a change given the row we already hold. Pure, so the ordering rules are unit-tested.
- *  - A stop only touches an existing row, and never one that now belongs to a DIFFERENT (newer) subscription.
+ *  - Nothing but a new trial, purchase or renewal creates a row. A payment or plan change alone never does.
  *  - An event the provider dated BEFORE the last one we applied is stale: ignored (a late retry cannot undo a refund).
- *  - A trial start only ever CREATES a row: it can never downgrade a paying plan or hand out a second trial.
- *  - A cancelled or refunded row only comes back through a new purchase (or a renewal of a NEW subscription id),
- *    never through a late renewal or payment of the old one.
- *  - A successful payment only repairs a trial (first charge) or a failed payment; it never creates access.
- *  - A past_due row is restored by a renewal, a payment or a reactivation.
+ *  - A stop never touches a row that now belongs to a DIFFERENT (newer) subscription. A refund only stops access when it
+ *    names the CURRENT subscription (otherwise we cannot tell what was refunded).
+ *  - A trial start only ever CREATES a row: never a second trial, never a downgrade. A returning buyer's new trial
+ *    (new subscription id) gives access only once its first payment arrives. Exception: subscription.active with no
+ *    created_at for the SAME subscription is a reactivation.
+ *  - An ended row (canceled/refunded) comes back through a new purchase, or any grant for a NEW subscription id; a
+ *    refunded row also through a renewal or payment of the same subscription dated after the refund.
+ *  - A payment repairs a trial (first charge) or a failed payment; a plan change keeps a trial a trial.
  */
 export function ruleFor(change: BillingChange, cur: CurrentRow | null, now: Date): "grant" | "stop" | "ignore" {
   void now;
   const isStop = STOPS.has(change.status);
-  if (!cur) return isStop || !change.plan || change.kind === "payment_ok" ? "ignore" : "grant";
+  if (!cur) return isStop || !change.plan || change.kind === "payment_ok" || change.kind === "plan_changed" ? "ignore" : "grant";
   if (change.eventAt && cur.lastEventAt && Date.parse(change.eventAt) < cur.lastEventAt.getTime()) return "ignore";
+  const sameSub = Boolean(change.subscriptionId && cur.subscriptionId && change.subscriptionId === cur.subscriptionId);
   const otherSub = Boolean(change.subscriptionId && cur.subscriptionId && change.subscriptionId !== cur.subscriptionId);
-  if (isStop) return cur.status === "refunded" || otherSub ? "ignore" : "stop"; // refunded is terminal until a new purchase
-  if (change.kind === "payment_ok") return (cur.status === "trialing" || cur.status === "past_due") && !otherSub ? "grant" : "ignore";
+  const ended = cur.status === "canceled" || cur.status === "refunded";
+  if (change.kind === "refunded") return sameSub && cur.status !== "refunded" ? "stop" : "ignore";
+  if (isStop) return cur.status === "refunded" || otherSub ? "ignore" : "stop"; // refunded is terminal against stops
+  if (change.kind === "payment_ok") {
+    if (otherSub) return ended ? "grant" : "ignore"; // a NEW subscription's payment on an ended row = a new purchase
+    return cur.status === "trialing" || cur.status === "past_due" || (cur.status === "refunded" && sameSub) ? "grant" : "ignore";
+  }
+  if (change.kind === "plan_changed") return change.plan && !otherSub && (cur.status === "trialing" || cur.status === "active") ? "grant" : "ignore";
   if (!change.plan) return "ignore";
-  if (change.kind === "trial_started") return "ignore"; // one trial per e-mail
-  if ((cur.status === "canceled" || cur.status === "refunded") && !STARTS.has(change.kind) && !otherSub) return "ignore";
+  if (change.kind === "trial_started") return change.maybeReactivation && sameSub ? "grant" : "ignore"; // one trial per e-mail
+  if (change.kind === "renewed" && cur.status === "refunded" && sameSub) return "grant"; // charged again after the refund
+  if (ended && !STARTS.has(change.kind) && !otherSub) return "ignore";
   return "grant";
+}
+
+/** The status to record for a granted change: a plan change keeps the row's own status; a reactivation is active. */
+export function statusFor(change: BillingChange, cur: { status: SubStatus } | null): SubStatus {
+  if (!cur) return change.status;
+  if (change.kind === "plan_changed") return cur.status;
+  if (change.kind === "trial_started" && change.maybeReactivation) return "active";
+  return change.status;
 }
 
 export const pgStore: BillingStore = {
   async lookup(email) {
     const sql = db();
-    const rows = await sql<{ plan: string; status: string; period_end: Date | null; turns: number | null }[]>`
-      select s.plan, s.status, s.period_end, u.turns
+    const rows = await sql<{ plan: string; status: string; period_end: Date | null; turns: number | null; last_grant: string | null }[]>`
+      select s.plan, s.status, s.period_end, u.turns,
+        (select e.status from public.billing_events e where e.email_norm = s.email_norm and e.applied and e.status in ('trialing', 'active')
+          order by e.received_at desc limit 1) as last_grant
       from public.subscriptions s
       left join public.billing_usage u on u.email_norm = s.email_norm and u.period_end = s.period_end
       where s.email_norm = ${email.toLowerCase()}`;
     const r = rows[0];
     if (!r || !isPlanId(r.plan)) return { sub: null, usedTurns: 0 };
-    const sub: Subscription = { plan: r.plan, status: r.status as SubStatus, periodEnd: r.period_end ? r.period_end.toISOString() : null };
+    // A cancelled trial keeps the trial allowance: the last access-granting event we applied was a trial.
+    const sub: Subscription = { plan: r.plan, status: r.status as SubStatus, periodEnd: r.period_end ? r.period_end.toISOString() : null, ...(r.status === "canceled" && r.last_grant === "trialing" ? { wasTrial: true } : {}) };
     return { sub, usedTurns: r.turns ?? 0 };
   },
 
@@ -89,9 +111,9 @@ export const pgStore: BillingStore = {
     const sql = db();
     let email = change.email;
     if (!email) {
-      // A stop that names only the provider's customer id (e.g. a refund): find the one buyer it belongs to.
-      if (!change.customerId) return "ignored";
-      const m = await sql<{ email_norm: string }[]>`select email_norm from public.subscriptions where freemius_user_id = ${change.customerId} limit 2`;
+      // A stop that names only the provider's subscription id (e.g. a refund): find the one buyer it belongs to.
+      if (!change.subscriptionId) return "ignored";
+      const m = await sql<{ email_norm: string }[]>`select email_norm from public.subscriptions where freemius_subscription_id = ${change.subscriptionId} limit 2`;
       if (m.length !== 1) return "ignored";
       email = m[0].email_norm;
     }
@@ -102,6 +124,7 @@ export const pgStore: BillingStore = {
       const cur = (await tx<{ status: string; plan: string; period_end: Date | null; last_event_at: Date | null; sub_id: string | null }[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id from public.subscriptions where email_norm = ${change.email} for update`)[0] ?? null;
       const prev = cur ? (cur.status as SubStatus) : null;
       const verdict = ruleFor(change, cur ? { status: prev!, lastEventAt: cur.last_event_at, subscriptionId: cur.sub_id } : null, now);
+      if (verdict !== "ignore") change = { ...change, status: statusFor(change, cur ? { status: prev! } : null) };
       // The event row is both the idempotency key and the history /admin counts from (what happened, what it was before, did it change anything).
       const ins = await tx`insert into public.billing_events (event_id, type, email_norm, status, prev_status, applied) values (${change.eventId}, ${change.type}, ${change.email}, ${change.status}, ${prev}, ${verdict !== "ignore"}) on conflict (event_id) do nothing returning event_id`;
       if (ins.length === 0) return "duplicate" as const;
@@ -117,7 +140,8 @@ export const pgStore: BillingStore = {
       if (!plan) return "ignored" as const;
       const estimate = periodEndFor({ ...change, periodEnd: null }, now);
       // A trial's end date is not a paid period: a first payment after a trial gets a fresh period (estimate until the renewal event says).
-      const keep = cur?.period_end && cur.period_end.getTime() > now.getTime() && cur.plan === plan && !(prev === "trialing" && change.status === "active") ? cur.period_end.toISOString() : null;
+      const keep = cur?.period_end && cur.period_end.getTime() > now.getTime() && cur.plan === plan && !(prev === "trialing" && change.status === "active")
+        && !(cur.sub_id && change.subscriptionId && cur.sub_id !== change.subscriptionId) ? cur.period_end.toISOString() : null; // a new subscription gets its own period
       const end = change.periodEnd ?? keep ?? estimate;
       // LEGACY COLUMN NAMES: freemius_user_id / freemius_subscription_id now hold the Dodo customer id and subscription id.
       // The columns are kept (tables unchanged, migration already applied live); rename in a later migration if wanted.

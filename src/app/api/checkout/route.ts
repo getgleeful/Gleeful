@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { paymentsMode } from "@/lib/billing/config";
 import { activeProvider } from "@/lib/billing/active";
 import { isCheckoutPlan, returnUrl } from "@/lib/billing/links";
+import { pgStore } from "@/lib/billing/store";
 import { SITE_URL } from "@/lib/seo/site";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { currentParent } from "@/lib/auth/parent";
@@ -15,6 +16,21 @@ export const maxDuration = 15;
 
 const H = { "cache-control": "private, no-store", "referrer-policy": "no-referrer" } as const;
 const go = (to: string | URL) => { const r = NextResponse.redirect(to, 303); for (const [k, v] of Object.entries(H)) r.headers.set(k, v); return r; };
+/** Per-parent brake (per warm instance): at most 5 checkouts a minute. Stops a stuck or scripted loop creating sessions. */
+const BRAKE_MAX = 5;
+const BRAKE_MS = 60_000;
+const recent = new Map<string, number[]>();
+function braked(parentId: string, now: number): boolean {
+  const hits = (recent.get(parentId) ?? []).filter((t) => now - t < BRAKE_MS);
+  if (hits.length >= BRAKE_MAX) { recent.set(parentId, hits); return true; }
+  hits.push(now);
+  recent.set(parentId, hits);
+  if (recent.size > 5000) recent.clear(); // bounded memory
+  return false;
+}
+/** A live subscription (trial, paid, payment being retried) must never get a second checkout. */
+const LIVE = new Set(["trialing", "active", "past_due"]);
+
 const text = (status: number, body: string) => new NextResponse(body, { status, headers: { ...H, "content-type": "text/plain; charset=utf-8" } });
 
 /**
@@ -22,7 +38,8 @@ const text = (status: number, body: string) => new NextResponse(body, { status, 
  * The server creates a Dodo hosted checkout for the signed-in parent's VERIFIED e-mail (so the plan matches the account),
  * counts the click, and 303-redirects the browser to Dodo's page, where the card is entered (the product's trial needs one).
  * The plan comes from a fixed list and the destination only from Dodo's API answer on Dodo's own domain: no open redirect.
- * A request started on another site is sent to the parent page instead of creating a checkout.
+ * A request started on another site, or by a parent who already has a trial or plan, is sent to the parent page instead
+ * of creating a checkout (no double subscription). Per-parent brake: 5 a minute.
  */
 export async function GET(req: NextRequest) {
   const plan = req.nextUrl.searchParams.get("plan");
@@ -40,6 +57,13 @@ export async function GET(req: NextRequest) {
   if (!parent) return go(new URL("/sign-in?next=/parent", req.url));
   if (!parent.email) return go(new URL("/parent", req.url)); // the parent page explains: no verified e-mail, no match
 
+  try {
+    const { sub } = await pgStore.lookup(parent.email);
+    if (sub && LIVE.has(sub.status)) return go(new URL("/parent", req.url)); // already subscribed: manage it there
+  } catch {
+    return text(503, "Checkout isn't available right now. Please try again in a minute."); // cannot rule out a double subscription
+  }
+  if (braked(parent.id, Date.now())) return text(429, "Too many checkout attempts. Please wait a minute and try again.");
   const r = await provider.createCheckout({ plan, email: parent.email, returnUrl: returnUrl(SITE_URL) });
   if (!r.ok) {
     console.warn("[billing] checkout not created", r.reason); // no e-mail, no body

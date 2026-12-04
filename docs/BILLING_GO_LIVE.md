@@ -16,12 +16,13 @@ How it works: parent clicks "Start 7-day free trial" → our server creates a Do
 | `NEXT_PUBLIC_SITE_URL` | `https://getgleeful.com` (checkout returns to `/parent`) | same |
 
 Rules the code enforces: `sandbox` only works with `test_mode`, `live` only with `live_mode`; any missing or wrong value = checkout and webhook switched off (503), never a half-working state.
+**Symptom of a wrong or missing Dodo variable while `PAYMENTS_MODE` is on:** the parent page says "Checkout isn't connected yet", the buy link answers "Checkout isn't available right now", and Dodo's webhook log shows 503s. Meanwhile the gate is ON, so parents without a plan cannot use the live teacher. Fix the variable (compare names and test/live pairs with the table) or set `PAYMENTS_MODE=off`, then redeploy. Dodo retries 503s for about a day, and you can replay them from its webhook log.
 Delete the old `FREEMIUS_*` variables from Vercel. Redeploy after changing env.
 Note: `sandbox` on the production site also gates real parents (they need a trial to use the live teacher). Prefer a Preview deployment for the test round, or accept that.
 
 ## 2. Dodo dashboard
 1. Developer → Webhooks → Add endpoint, in BOTH test and live mode: URL `https://getgleeful.com/api/dodo/webhook` (for a Preview test, the preview URL + `/api/dodo/webhook`).
-2. Tick these events: `subscription.active`, `subscription.renewed`, `subscription.on_hold`, `subscription.failed`, `subscription.cancelled`, `subscription.expired`, `payment.succeeded`, `payment.failed`, `refund.succeeded`.
+2. Tick these events: `subscription.active`, `subscription.renewed`, `subscription.plan_changed`, `subscription.on_hold`, `subscription.failed`, `subscription.cancelled`, `subscription.expired`, `payment.succeeded`, `refund.succeeded`. (Not `payment.failed`: Dodo retries a failed card inside its grace period and the parent keeps access; `subscription.on_hold` is what pauses it.)
 3. Copy that endpoint's signing secret into `DODO_WEBHOOK_SECRET`.
 4. Settings → Subscriptions: turn ON "Prevent Trial Misuse" (one free trial per e-mail, matching our own rule). Leave "Allow Subscription Pause" off.
 5. Products: keep "Start the trial without a card" OFF (card on file at trial start) and trial = 7 days. Our checkout never overrides this.
@@ -32,12 +33,22 @@ Note: `sandbox` on the production site also gates real parents (they need a tria
 2. Back on the parent page: "Free trial" with the end date. /admin shows 1 trial started.
 3. In Dodo (test mode) → Webhooks → the delivery log: every event 200. Send me ONE delivered `subscription.active` and one `payment.succeeded` payload (copy from the log) so I can confirm the UNVERIFIED field names in `src/lib/billing/dodo.ts`. If the Vercel log shows `[billing] event not acted on subscription.active`, stop: a field name differs.
 4. Manage billing → cancel → parent page says "Cancelled" (works until the trial end).
-5. Refund test needs a real charge (a trial has none). If Dodo test mode lets you charge the test subscription now (e.g. change its next billing date), do that, then refund it in Dodo → parent page says "Refunded", teacher off. Otherwise the refund is first checked in the live step below.
+5. **Refunds:** when you refund in Dodo, ALSO cancel that subscription in Dodo. The cancellation is what reliably ends access; a refund alone only ends access when Dodo's refund message names the current subscription (not confirmed yet), otherwise the Vercel log says `[billing] event not acted on refund.succeeded`.
+6. Refund test needs a real charge (a trial has none). If Dodo test mode lets you charge the test subscription now (e.g. change its next billing date), do that, then refund it in Dodo → parent page says "Refunded", teacher off. Otherwise the refund is first checked in the live step below.
+
+## Before going live: clear test rows from the database (Supabase SQL editor)
+The subscriptions table must hold only real Dodo customers. Check, then delete anything that did not come from Dodo (Freemius sandbox rows, hand-made test rows). Dodo customer ids start with `cus_`:
+```sql
+select email_norm, plan, status, freemius_user_id from public.subscriptions where freemius_user_id is null or freemius_user_id !~ '^cus_';
+-- if every row listed is a test row:
+delete from public.subscriptions where freemius_user_id is null or freemius_user_id !~ '^cus_';
+```
+(The column keeps its old name; it holds the Dodo customer id.) Test-mode Dodo rows also start with `cus_`: delete those by e-mail if you used test e-mails. Run this as the database owner, not `billing_writer` (it cannot delete).
 
 ## 4. Live: one real purchase + refund (only after step 3 passes and you decide)
 1. Switch the env to the Live column above, redeploy.
 2. Buy Solo with your own card and e-mail → trial shows. Card is not charged until day 8.
-3. Cancel during the trial in Manage billing (no charge), OR let it charge on day 8 and then refund it in Dodo → check "Refunded" on the parent page and the refund on your card.
+3. Cancel during the trial in Manage billing (no charge), OR let it charge on day 8, then refund it in Dodo AND cancel the subscription in Dodo → the parent page says "Refunded" or "Cancelled" and the refund shows on your card. Send me what the parent page said, so we know whether Dodo's refund message names the subscription.
 4. If anything is off: set `PAYMENTS_MODE=off` and redeploy. That switches every billing path off at once.
 
 ## Still open (founder)

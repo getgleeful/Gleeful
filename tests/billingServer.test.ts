@@ -9,13 +9,13 @@ import type { BillingChange } from "@/lib/billing/provider";
 vi.mock("server-only", () => ({}));
 vi.mock("postgres", () => ({ default: () => { throw new Error("no real database in unit tests"); } }));
 const { handleWebhook } = await import("@/lib/billing/webhook");
-const { periodEndFor, ruleFor } = await import("@/lib/billing/store");
+const { periodEndFor, ruleFor, statusFor } = await import("@/lib/billing/store");
 const { dodoConfig, dodoProvider } = await import("@/lib/billing/dodo");
 const { decide } = await import("@/lib/billing/plans");
 const { entitlementFor } = await import("@/lib/auth/parent");
 const { paymentsMode } = await import("@/lib/billing/config");
 const { claimsToEmail } = await import("@/lib/auth/parent");
-const { summarize } = await import("@/lib/billing/summary");
+const { summarize, offerFor } = await import("@/lib/billing/summary");
 
 const KEY = Buffer.alloc(32, 9);
 const NOW = new Date("2026-12-01T00:00:00Z");
@@ -36,19 +36,21 @@ class FakeStore implements BillingStore {
     if (this.fail) throw new Error("db down");
     return { sub: this.subs.get(email) ?? null, usedTurns: this.used.get(email) ?? 0 };
   }
-  async apply(c: BillingChange, now: Date) {
+  async apply(change: BillingChange, now: Date) {
     if (this.fail) throw new Error("db down");
-    if (!c.email) return "ignored" as const;
-    if (this.events.has(c.eventId)) return "duplicate" as const;
-    this.events.add(c.eventId);
-    const cur = this.subs.get(c.email);
-    const last = this.last.get(c.email) ?? null;
-    const v = ruleFor(c, cur ? { status: cur.status, lastEventAt: last, subscriptionId: this.subIds.get(c.email) ?? null } : null, now);
+    const email = change.email;
+    if (!email) return "ignored" as const;
+    if (this.events.has(change.eventId)) return "duplicate" as const;
+    this.events.add(change.eventId);
+    const cur = this.subs.get(email);
+    const last = this.last.get(email) ?? null;
+    const v = ruleFor(change, cur ? { status: cur.status, lastEventAt: last, subscriptionId: this.subIds.get(email) ?? null } : null, now);
     if (v === "ignore") return "ignored" as const;
-    this.last.set(c.email, new Date(c.eventAt ?? now.toISOString()));
-    if (v === "stop") { this.subs.set(c.email, { ...cur!, status: c.status }); return "applied" as const; }
-    this.subs.set(c.email, { plan: c.plan ?? cur!.plan, status: c.status, periodEnd: c.periodEnd ?? periodEndFor(c, now) });
-    if (c.subscriptionId) this.subIds.set(c.email, c.subscriptionId);
+    const c = { ...change, status: statusFor(change, cur ?? null) };
+    this.last.set(email, new Date(c.eventAt ?? now.toISOString()));
+    if (v === "stop") { this.subs.set(email, { ...cur!, status: c.status }); return "applied" as const; }
+    this.subs.set(email, { plan: c.plan ?? cur!.plan, status: c.status, periodEnd: c.periodEnd ?? periodEndFor(c, now) });
+    if (c.subscriptionId) this.subIds.set(email, c.subscriptionId);
     return "applied" as const;
   }
   async addTurn(email: string) { this.used.set(email, (this.used.get(email) ?? 0) + 1); }
@@ -135,9 +137,9 @@ describe("webhook route logic (Dodo)", () => {
     await handleWebhook(hook(event("subscription.cancelled", {}, { timestamp: "2026-12-09T00:00:00Z" })), D(store));
     expect(store.subs.get("mum@example.com")).toMatchObject({ status: "canceled", periodEnd: "2027-01-08T00:00:00.000Z" });
   });
-  it("a failed payment pauses; a later payment restores it with the plan we hold", async () => {
+  it("on_hold pauses; a later payment restores it with the plan we hold", async () => {
     await handleWebhook(hook(event("subscription.active", { trial_period_days: 0 })), D(store));
-    await handleWebhook(hook(event("payment.failed", { payload_type: "Payment", product_id: undefined }, { timestamp: "2026-12-02T00:00:00Z" })), D(store));
+    await handleWebhook(hook(event("subscription.on_hold", {}, { timestamp: "2026-12-02T00:00:00Z" })), D(store));
     expect(store.subs.get("mum@example.com")?.status).toBe("past_due");
     await handleWebhook(hook(event("payment.succeeded", { payload_type: "Payment", product_id: undefined, total_amount: 7900 }, { timestamp: "2026-12-03T00:00:00Z" })), D(store));
     expect(store.subs.get("mum@example.com")).toMatchObject({ status: "active", plan: "family" });
@@ -274,26 +276,49 @@ describe("summarize (what a parent reads)", () => {
 describe("ordering and abuse rules (ruleFor)", () => {
   const ch = (over: Partial<BillingChange>): BillingChange => ({ eventId: "e", type: "x", kind: "renewed", email: "a@b.co", plan: "solo", status: "active", periodEnd: null, eventAt: null, customerId: null, subscriptionId: null, ...over });
   const row = (status: "trialing" | "active" | "past_due" | "canceled" | "refunded", at: string | null = null, subscriptionId: string | null = null) => ({ status, lastEventAt: at ? new Date(at) : null, subscriptionId });
-  it("a stop, an unknown plan or a bare payment never creates access from nothing", () => {
-    expect(ruleFor(ch({ kind: "refunded", status: "refunded" }), null, NOW)).toBe("ignore");
+  const refund = (sub: string | null) => ch({ kind: "refunded", status: "refunded", subscriptionId: sub });
+  it("a stop, an unknown plan, a bare payment or a plan change never creates access from nothing", () => {
+    expect(ruleFor(refund("sub_1"), null, NOW)).toBe("ignore");
     expect(ruleFor(ch({ plan: null }), null, NOW)).toBe("ignore");
     expect(ruleFor(ch({ kind: "payment_ok" }), null, NOW)).toBe("ignore");
+    expect(ruleFor(ch({ kind: "plan_changed" }), null, NOW)).toBe("ignore");
     expect(ruleFor(ch({ kind: "purchased" }), null, NOW)).toBe("grant");
   });
-  it("a late payment or renewal cannot bring back a refunded or cancelled plan", () => {
-    expect(ruleFor(ch({ kind: "payment_ok" }), row("refunded"), NOW)).toBe("ignore");
+  it("a late payment or renewal of the SAME subscription cannot bring back a cancelled plan", () => {
+    expect(ruleFor(ch({ kind: "payment_ok" }), row("canceled"), NOW)).toBe("ignore");
     expect(ruleFor(ch({ kind: "renewed" }), row("canceled"), NOW)).toBe("ignore");
     expect(ruleFor(ch({ kind: "renewed", subscriptionId: "sub_1" }), row("canceled", null, "sub_1"), NOW)).toBe("ignore");
     expect(ruleFor(ch({ kind: "purchased" }), row("canceled"), NOW)).toBe("grant"); // a genuinely new purchase
-    expect(ruleFor(ch({ kind: "renewed", subscriptionId: "sub_2" }), row("canceled", null, "sub_1"), NOW)).toBe("grant"); // renewal of a NEW subscription
   });
-  it("refunded is terminal against later stops too", () => {
+  it("H2: a returning buyer's NEW subscription grants on payment or renewal, never on its trial start", () => {
+    for (const st of ["canceled", "refunded"] as const) {
+      expect(ruleFor(ch({ kind: "trial_started", status: "trialing", subscriptionId: "sub_2" }), row(st, null, "sub_1"), NOW), st).toBe("ignore");
+      expect(ruleFor(ch({ kind: "payment_ok", plan: null, subscriptionId: "sub_2" }), row(st, null, "sub_1"), NOW), st).toBe("grant");
+      expect(ruleFor(ch({ kind: "renewed", subscriptionId: "sub_2" }), row(st, null, "sub_1"), NOW), st).toBe("grant");
+    }
+    // a payment of some OTHER subscription never touches a live row
+    expect(ruleFor(ch({ kind: "payment_ok", plan: null, subscriptionId: "sub_old" }), row("active", null, "sub_new"), NOW)).toBe("ignore");
+    expect(ruleFor(ch({ kind: "payment_ok", plan: null, subscriptionId: "sub_old" }), row("past_due", null, "sub_new"), NOW)).toBe("ignore");
+  });
+  it("H3: a refund only stops access when it names the current subscription", () => {
+    expect(ruleFor(refund("sub_1"), row("active", null, "sub_1"), NOW)).toBe("stop");
+    expect(ruleFor(refund("sub_old"), row("active", null, "sub_new"), NOW)).toBe("ignore");
+    expect(ruleFor(refund(null), row("active", null, "sub_1"), NOW)).toBe("ignore");
+    expect(ruleFor(refund("sub_1"), row("active", null, null), NOW)).toBe("ignore");
+    expect(ruleFor(refund("sub_1"), row("refunded", null, "sub_1"), NOW)).toBe("ignore");
+  });
+  it("H3: a renewal or payment of the same subscription dated after the refund lifts it; an earlier one does not", () => {
+    const r = row("refunded", "2026-12-02T00:00:00.000Z", "sub_1");
+    expect(ruleFor(ch({ kind: "renewed", subscriptionId: "sub_1", eventAt: "2026-12-03T00:00:00.000Z" }), r, NOW)).toBe("grant");
+    expect(ruleFor(ch({ kind: "payment_ok", plan: null, subscriptionId: "sub_1", eventAt: "2026-12-03T00:00:00.000Z" }), r, NOW)).toBe("grant");
+    expect(ruleFor(ch({ kind: "payment_ok", plan: null, subscriptionId: "sub_1", eventAt: "2026-12-01T00:00:00.000Z" }), r, NOW)).toBe("ignore");
+  });
+  it("refunded is terminal against later stops", () => {
     expect(ruleFor(ch({ kind: "canceled", status: "canceled" }), row("refunded"), NOW)).toBe("ignore");
   });
   it("an old subscription's stop cannot end a newer subscription", () => {
     expect(ruleFor(ch({ kind: "expired", status: "canceled", subscriptionId: "sub_old" }), row("active", null, "sub_new"), NOW)).toBe("ignore");
     expect(ruleFor(ch({ kind: "expired", status: "canceled", subscriptionId: "sub_new" }), row("active", null, "sub_new"), NOW)).toBe("stop");
-    expect(ruleFor(ch({ kind: "refunded", status: "refunded", subscriptionId: null }), row("active", null, "sub_new"), NOW)).toBe("stop");
   });
   it("an event dated before the last one applied is stale", () => {
     expect(ruleFor(ch({ kind: "purchased", eventAt: "2026-11-01T00:00:00.000Z" }), row("active", "2026-11-02T00:00:00.000Z"), NOW)).toBe("ignore");
@@ -304,23 +329,90 @@ describe("ordering and abuse rules (ruleFor)", () => {
     expect(ruleFor(t, null, NOW)).toBe("grant");
     for (const s of ["active", "trialing", "canceled", "refunded", "past_due"] as const) expect(ruleFor(t, row(s), NOW)).toBe("ignore");
   });
-  it("a payment only repairs a trial or a failed payment", () => {
+  it("M3: subscription.active without created_at on the SAME subscription is a reactivation (active), not a trial", () => {
+    const re = ch({ kind: "trial_started", status: "trialing", subscriptionId: "sub_1", maybeReactivation: true });
+    expect(ruleFor(re, row("past_due", null, "sub_1"), NOW)).toBe("grant");
+    expect(statusFor(re, { status: "past_due" })).toBe("active");
+    expect(ruleFor(re, row("past_due", null, "sub_2"), NOW)).toBe("ignore");
+    expect(statusFor(re, null)).toBe("trialing"); // brand new: a trial
+  });
+  it("M2: a plan change keeps the row's status (a trial stays a trial) and needs the same subscription", () => {
+    const pc = ch({ kind: "plan_changed", plan: "family", subscriptionId: "sub_1" });
+    expect(ruleFor(pc, row("trialing", null, "sub_1"), NOW)).toBe("grant");
+    expect(statusFor(pc, { status: "trialing" })).toBe("trialing");
+    expect(ruleFor(pc, row("active", null, "sub_1"), NOW)).toBe("grant");
+    expect(ruleFor(pc, row("canceled", null, "sub_1"), NOW)).toBe("ignore");
+    expect(ruleFor(pc, row("active", null, "sub_2"), NOW)).toBe("ignore");
+  });
+  it("a payment only repairs a trial or a failed payment of the same subscription", () => {
     expect(ruleFor(ch({ kind: "payment_ok", plan: null }), row("past_due"), NOW)).toBe("grant");
     expect(ruleFor(ch({ kind: "payment_ok", plan: null }), row("trialing"), NOW)).toBe("grant");
     expect(ruleFor(ch({ kind: "payment_ok", plan: null }), row("active"), NOW)).toBe("ignore");
-    expect(ruleFor(ch({ kind: "payment_ok", plan: null, subscriptionId: "sub_old" }), row("past_due", null, "sub_new"), NOW)).toBe("ignore");
   });
   it("a renewal or reactivation restores a past_due plan", () => {
     expect(ruleFor(ch({ kind: "renewed" }), row("past_due"), NOW)).toBe("grant");
     expect(ruleFor(ch({ kind: "purchased" }), row("past_due"), NOW)).toBe("grant");
   });
-  it("end to end: refund, then a stale retry of the payment, leaves no access", async () => {
+  it("end to end: refund, then a stale retry of the payment, leaves no access; a later renewal of the same subscription lifts it", async () => {
     const st = new FakeStore();
     await handleWebhook(hook(event("subscription.active", { trial_period_days: 0 })), D(st));
     await handleWebhook(hook(event("refund.succeeded", { payload_type: "Refund" }, { timestamp: "2026-12-02T00:00:00Z" })), D(st));
-    await handleWebhook(hook(event("payment.succeeded", { payload_type: "Payment", total_amount: 7900 }, { timestamp: "2026-12-01T00:00:01Z" })), D(st));
-    await handleWebhook(hook(event("subscription.renewed", {}, { timestamp: "2026-12-03T00:00:00Z" })), D(st));
     expect(st.subs.get("mum@example.com")?.status).toBe("refunded");
+    await handleWebhook(hook(event("payment.succeeded", { payload_type: "Payment", total_amount: 7900 }, { timestamp: "2026-12-01T00:00:01Z" })), D(st));
+    expect(st.subs.get("mum@example.com")?.status).toBe("refunded");
+    await handleWebhook(hook(event("subscription.renewed", { next_billing_date: "2027-01-03T00:00:00Z" }, { timestamp: "2026-12-03T00:00:00Z" })), D(st));
+    expect(st.subs.get("mum@example.com")).toMatchObject({ status: "active", periodEnd: "2027-01-03T00:00:00.000Z" });
+  });
+  it("end to end: a refund of an OLD subscription does not end the new one, and is logged as not acted on", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const st = new FakeStore();
+    await handleWebhook(hook(event("subscription.active", { trial_period_days: 0, subscription_id: "sub_new" })), D(st));
+    await handleWebhook(hook(event("refund.succeeded", { payload_type: "Refund", subscription_id: "sub_old" }, { timestamp: "2026-12-02T00:00:00Z" })), D(st));
+    expect(st.subs.get("mum@example.com")?.status).toBe("active");
+    expect(warn).toHaveBeenCalledWith("[billing] event not acted on", "refund.succeeded");
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/example\.com|sub_old/);
+    warn.mockRestore();
+  });
+});
+
+describe("H4: a cancelled trial keeps the trial allowance", () => {
+  it("decide and summarize use the 2 h trial cap until the trial end, not the monthly cap", () => {
+    const cancelledTrial: Subscription = { plan: "family", status: "canceled", periodEnd: "2026-12-05T00:00:00.000Z", wasTrial: true };
+    expect(decide(cancelledTrial, 323, NOW)).toMatchObject({ allowed: true, capTurns: 324 });
+    expect(decide(cancelledTrial, 324, NOW)).toMatchObject({ allowed: false, reason: "cap_reached" });
+    expect(decide({ ...cancelledTrial, wasTrial: false }, 324, NOW)).toMatchObject({ allowed: true });
+    expect(summarize(cancelledTrial, 27, NOW).detail).toContain("of 120 minutes");
+    expect(summarize(cancelledTrial, 27, NOW).detail).toContain("the end of your free trial");
+    expect(summarize(cancelledTrial, 324, NOW)).toMatchObject({ headline: "Trial time used", canSubscribe: false });
+  });
+});
+
+describe("H1/H2: what the parent page offers", () => {
+  const s = (sub: Subscription | null, used = 0) => summarize(sub, used, NOW);
+  const trial: Subscription = { plan: "solo", status: "trialing", periodEnd: "2026-12-05T00:00:00.000Z" };
+  it("a live trial or plan never gets buy buttons (Manage billing instead), even when its time is used or its date passed", () => {
+    for (const sub of [trial, { ...trial, status: "active" as const }, { ...trial, status: "past_due" as const }]) expect(offerFor(sub, s(sub), false), sub.status).toBe("none");
+    expect(offerFor(trial, s(trial, 324), false)).toBe("none");
+    const late = { ...trial, periodEnd: "2026-11-30T00:00:00.000Z" };
+    expect(s(late)).toMatchObject({ headline: "Trial ended", canSubscribe: false });
+    expect(offerFor(late, s(late), false)).toBe("none");
+  });
+  it("a new parent sees the trial; anyone with a row (cancelled, ended, refunded) sees 'no new free trial'", () => {
+    expect(offerFor(null, s(null), false)).toBe("trial");
+    const ended: Subscription = { plan: "solo", status: "canceled", periodEnd: "2026-11-30T00:00:00.000Z" };
+    expect(offerFor(ended, s(ended), false)).toBe("paid");
+    const refunded: Subscription = { plan: "solo", status: "refunded", periodEnd: null };
+    expect(offerFor(refunded, s(refunded), false)).toBe("paid");
+  });
+  it("just back from checkout (?billing=return) before the webhook: confirming, no buttons", () => {
+    expect(offerFor(null, s(null), true)).toBe("confirming");
+  });
+  it("the parent page wires these offers and the return flag", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/app/parent/BillingSection.tsx", "utf8");
+    expect(src).toContain("Confirming with Dodo Payments. Refresh this page in a minute.");
+    expect(src).toContain("Choose a plan (no new free trial)");
+    expect(readFileSync("src/app/parent/page.tsx", "utf8")).toMatch(/billing === "return"/);
   });
 });
 

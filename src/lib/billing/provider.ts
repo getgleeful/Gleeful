@@ -11,9 +11,9 @@ export type ChangeKind =
   | "trial_started" // a new subscription in its free trial
   | "purchased" // a new subscription that is paid (no trial, or reactivated)
   | "renewed" // a period was paid (includes the first charge after a trial)
-  | "payment_ok" // a payment succeeded; only repairs a trial or a failed payment, never creates access
-  | "payment_failed"
-  | "on_hold"
+  | "payment_ok" // a payment succeeded; repairs a trial or a failed payment, or starts a NEW subscription on an ended row
+  | "plan_changed" // same subscription, different product: keeps the current status (a trial stays a trial)
+  | "on_hold" // Dodo stopped renewals after failed payments (its grace period is over)
   | "canceled"
   | "expired"
   | "refunded";
@@ -23,7 +23,7 @@ export const KIND_STATUS: Readonly<Record<ChangeKind, SubStatus>> = Object.freez
   purchased: "active",
   renewed: "active",
   payment_ok: "active",
-  payment_failed: "past_due",
+  plan_changed: "active", // placeholder: the store applies statusFor() (keeps the row's own status) before recording
   on_hold: "past_due",
   canceled: "canceled",
   expired: "canceled",
@@ -48,6 +48,8 @@ export interface BillingChange {
   customerId: string | null;
   /** Provider subscription id (so an old subscription's events cannot touch a newer one). */
   subscriptionId: string | null;
+  /** subscription.active without a created_at: on a row with the SAME subscription id it is a reactivation, not a trial. */
+  maybeReactivation?: boolean;
 }
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: "upstream" | "bad_response" };

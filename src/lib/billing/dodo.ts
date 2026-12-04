@@ -26,8 +26,9 @@ import { KIND_STATUS, type BillingChange, type ChangeKind, type CheckoutResult, 
  *    data.next_billing_date, data.trial_period_days, data.created_at (names from Dodo's SDK model; no sample JSON).
  *  - Payment payload: data.subscription_id, data.total_amount (lowest denomination), data.product_id (may be absent),
  *    data.customer.{customer_id,email}.
- *  - Refund payload: data.customer.email / data.customer.customer_id (if neither is present, a refund cannot be matched
- *    and is logged as "not acted on"; cancel the subscription in Dodo as well when refunding).
+ *  - Refund payload: data.subscription_id (a refund only ends access when it names the CURRENT subscription; without it
+ *    the refund is logged as "not acted on". The founder cancels the subscription in Dodo when refunding, and that
+ *    subscription.cancelled is what reliably ends access), data.customer.email.
  *  - Portal response field `link`.
  *  - checkout_url host is under dodopayments.com.
  *  - feature_flags.allow_customer_editing_email=false locks the prefilled e-mail.
@@ -112,17 +113,20 @@ const ID = /^[A-Za-z0-9_-]{1,40}$/; // fits subscriptions.*_id columns (<= 40 ch
 const idOf = (v: unknown) => { const s = str(v, 40); return s && ID.test(s) ? s : null; };
 const EMAIL = /^[\x21-\x7e]+@[\x21-\x7e]+\.[\x21-\x7e]+$/; // ASCII only: the database lower-cases with its own rules
 
-const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "renewed", "payment_ok"]);
+const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "renewed", "payment_ok", "plan_changed"]);
 
 /**
  * Dodo event -> our change. Null for anything we do not act on or cannot read completely (fail closed: unknown never
  * grants access). Mapping (founder's list, 4 Dec 2026):
  *  subscription.active    -> trial_started if still inside its trial (trial_period_days > 0 and created_at + days is
- *                            after the event time), else purchased
+ *                            after the event time; no created_at = trial, flagged maybeReactivation), else purchased
  *  subscription.renewed   -> renewed          payment.succeeded -> payment_ok (subscription payments over 0 only)
- *  payment.failed         -> payment_failed   subscription.on_hold / subscription.failed -> on_hold
- *  subscription.cancelled -> canceled         subscription.expired -> expired      refund.succeeded -> refunded
- * Not mapped on purpose: subscription.past_due (Dodo's grace period keeps access), plan_changed, updated, paused.
+ *  subscription.plan_changed -> plan_changed (product_id -> plan, the row keeps its status)
+ *  subscription.on_hold / subscription.failed -> on_hold
+ *  subscription.cancelled -> canceled         subscription.expired -> expired
+ *  refund.succeeded       -> refunded, only with a subscription_id (scoped to that subscription)
+ * Not mapped on purpose: payment.failed and subscription.past_due (Dodo retries inside its grace period and access
+ * continues; subscription.on_hold says when it is over), updated, paused.
  */
 export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<Record<PlanId, string>>): BillingChange | null {
   const e = rec(json);
@@ -136,6 +140,7 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
   const subscriptionId = idOf(data.subscription_id);
 
   let kind: ChangeKind;
+  let maybeReactivation = false;
   switch (type) {
     case "subscription.active": {
       const days = typeof data.trial_period_days === "number" && Number.isFinite(data.trial_period_days) ? data.trial_period_days : 0;
@@ -143,6 +148,7 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
       const at = eventAt ? Date.parse(eventAt) : Date.now();
       // No created_at with a trial configured: treat as a trial (the smaller allowance), never as a paid month.
       kind = days > 0 && (!created || Date.parse(created) + days * DAY > at) ? "trial_started" : "purchased";
+      if (kind === "trial_started" && !created) maybeReactivation = true;
       break;
     }
     case "subscription.renewed": kind = "renewed"; break;
@@ -153,12 +159,12 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
       kind = "payment_ok";
       break;
     }
-    case "payment.failed": if (!subscriptionId) return null; kind = "payment_failed"; break;
+    case "subscription.plan_changed": kind = "plan_changed"; break;
     case "subscription.on_hold":
     case "subscription.failed": kind = "on_hold"; break;
     case "subscription.cancelled": kind = "canceled"; break;
     case "subscription.expired": kind = "expired"; break;
-    case "refund.succeeded": kind = "refunded"; break;
+    case "refund.succeeded": if (!subscriptionId) return null; kind = "refunded"; break;
     default: return null;
   }
 
@@ -168,14 +174,15 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
   const customerId = idOf(customer?.customer_id);
   const grant = GRANTS.has(kind);
   if (grant && !email) return null; // a grant must name the buyer
-  if (!grant && !email && !customerId) return null; // a stop must name someone
+  if (!grant && !email && !subscriptionId) return null; // a stop must name someone (the store resolves a subscription id)
   // A new trial or purchase needs a known product. Renewals and payments may still repair a row the store knows.
   if ((kind === "trial_started" || kind === "purchased") && !plan) return null;
-  if (kind === "renewed" && !plan) return null;
+  if ((kind === "renewed" || kind === "plan_changed") && !plan) return null;
   return {
     eventId, type, kind, email, plan, status: KIND_STATUS[kind],
     periodEnd: grant && kind !== "payment_ok" ? iso(data.next_billing_date) : null,
     eventAt, customerId, subscriptionId,
+    ...(maybeReactivation ? { maybeReactivation } : {}),
   };
 }
 
