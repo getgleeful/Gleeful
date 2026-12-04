@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/unbounded/wght.css";
+import "@fontsource-variable/fraunces/soft.css";
+import "@fontsource-variable/unbounded/wght.css"; // only for the story picture cards drawn on canvas (src/lib/story/drawVisual.ts); declared, downloaded only when a card is drawn
 import "@fontsource/atkinson-hyperlegible/400.css";
 import "@fontsource/atkinson-hyperlegible/700.css";
 import "@/components/landing/landing.css";

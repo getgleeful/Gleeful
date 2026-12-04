@@ -158,7 +158,12 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   check("no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   const tiny = await page.$$eval(".lp-class-ui button, .lp-class-ui a.lp-btn", (els) => els.filter((e) => e.getBoundingClientRect().height < 43).map((e) => e.outerHTML.slice(0, 60)));
   check("controls are at least 44px tall", tiny.length === 0, tiny.join(" | "));
-  check("no price on the home page (pricing has its own page)", !/US\$\d/.test(await page.evaluate(() => document.body.innerText)));
+  check("no raw markup shows as text (a <noscript> forced visible with scripting on did this)", !/<\/?(div|p) class=/.test(await page.evaluate(() => document.body.innerText)));
+  { // founder, 4 Dec 2026: the only price on the home page is the trial line, and it says "Card required" in the same sentence
+    const txt = await page.evaluate(() => document.body.innerText);
+    const prices = txt.match(/US\$\d+/g) ?? [];
+    check("the only price on the home page is the trial line, beside 'Card required'", prices.length === 1 && /US\$\d+ a month\. Card required, cancel anytime\./.test(txt), prices.join(","));
+  }
   check("no console errors with reduced motion", real(errors).length === 0, real(errors).slice(0, 3).join(" | "));
   await page.close();
 }

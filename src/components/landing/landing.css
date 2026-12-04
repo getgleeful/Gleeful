@@ -10,12 +10,26 @@
  *   lagoon #0E8A8C  numerals, ocean
  *   leaf   #74C365  "true today" marks
  *   cloud  #F5F8FF  light sections
- * Type: Unbounded (display, wide and chunky), Atkinson Hyperlegible (body; built for low-vision readers).
+ * Type: Fraunces (display, soft serif, SOFT 100 / WONK 0), Atkinson Hyperlegible (body; built for low-vision readers). Unbounded stays loaded only for the canvas story cards.
  * Scale: 1.25 from 18px.
  */
 .lp {
   --night: #14213D; --sun: #FFB627; --pink: #FF5E8A; --lagoon: #0E8A8C; --leaf: #74C365; --cloud: #F5F8FF; --cobalt: #2B59C3;
-  --display: "Unbounded Variable", "Unbounded", "Arial Black", system-ui, sans-serif;
+  /* Display: Fraunces (variable, OFL; the "soft" build has wght + SOFT). Used at SOFT 100 and WONK 0 so it reads round and calm, like the clay. */
+  --display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
+  --display-axes: "SOFT" 100, "WONK" 0;
+  /* Step-1 palette (4 Dec 2026), eyedropped from the 1440x900 classroom render: Leo's jumper, Mia's jacket, the board frame.
+   * Rule: UI colour is the current scene's sky or ink; pink only on the one main button. Contrast is noted where text sits on it. */
+  --paper: #FBF4E6;        /* warm page and cards; ink on paper 13.0:1 */
+  --ink: #1F2A44;          /* softened navy text */
+  --clay-teal: #2A8F80;    /* Leo's jumper (sampled #0C796E-#4BA493) */
+  --clay-orange: #E2793A;  /* Mia's jacket (sampled #E27933) */
+  --clay-mustard: #DEB040; /* board frame (sampled #DEB040) */
+  --sand: #F2D7A6;         /* Egypt sky/ground; ink 10.2:1 */
+  --terracotta: #F7D3B6;   /* Rome, light; ink 10.1:1 */
+  --dusk: #2B3866;         /* Pacific at dusk; paper text 10.3:1 */
+  --space: #141B33;        /* space; paper text 15.5:1 */
+  --lamp: #FFF1D6;         /* evening classroom, lamp-lit */
   --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
   --t-1: 0.9rem; --t0: 1.125rem; --t1: 1.406rem; --t2: 1.758rem; --t3: 2.197rem; --t4: 2.747rem; --t5: 3.433rem;
   --focus: var(--night);
@@ -532,3 +546,130 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 
 .lp-nav .lp-btn-nav { white-space: nowrap; }
 @media (max-width: 380px) { .lp-nav { gap: 8px; } .lp-nav .lp-btn-nav { padding-inline: 12px; } }
+
+/* ======================================================================================================
+ * Landing v2, step 1 (4 Dec 2026, docs/LANDING_DIRECTION.md section 7): type, colour, icons, pill nav, posters shell.
+ * Laws checked (docs/DESIGN_LAWS.md): cognitive load (one headline, one card, one small nav), Von Restorff (pink only on the
+ * main button), Fitts (44px targets), proximity (trial button, price and "card required" in one box), default effect
+ * (Grown-ups words and sound off by default).
+ * ==================================================================================================== */
+.lp { font-variation-settings: var(--display-axes); }
+.lp-icon { display: inline-block; flex: 0 0 auto; vertical-align: -0.15em; }
+
+/* ---- Top bar: logo left, the pill in the middle, Menu right. Nothing else. */
+.lp-top { position: absolute; inset: 0 0 auto 0; z-index: 10; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) clamp(12px, 3vw, 40px) 0; pointer-events: none; }
+.lp-top > * { pointer-events: auto; }
+.lp-logo { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; border-radius: 12px; overflow: hidden; }
+.lp-logo img { display: block; height: 44px; width: auto; max-width: none; }
+.lp-pill, .lp-menu summary { background: rgba(251, 244, 230, .94); border: 1px solid rgba(31, 42, 68, .14); box-shadow: 0 1px 0 rgba(31, 42, 68, .06), 0 10px 28px rgba(31, 42, 68, .16); }
+@supports (backdrop-filter: blur(8px)) { .lp-pill, .lp-menu summary { background: rgba(251, 244, 230, .84); backdrop-filter: blur(10px) saturate(1.2); } }
+.lp-pill { justify-self: center; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; color: var(--ink); }
+.lp-seg { display: flex; padding: 0; border-radius: 999px; background: rgba(31, 42, 68, .07); }
+.lp-seg a, .lp-pill-btn, .lp-pill-cta { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+  font: inherit; font-size: .94rem; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; color: var(--ink);
+  transition: background-color var(--m-fast) var(--m-ease-out), transform var(--m-fast) var(--m-ease-out); }
+.lp-seg a:hover:not([aria-current]) { background: rgba(31, 42, 68, .08); }
+.lp-seg a[aria-current] { background: var(--ink); color: var(--paper); }
+.lp-pill-btn { border: 0; background: transparent; }
+/* Sound: shown so visitors know it is coming, honestly not working yet (aria-disabled keeps it focusable and announced). */
+.lp-sound { color: #535B70; cursor: not-allowed; } /* 5.8:1 on the pill */
+.lp-soon { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 3px 6px 2px; border-radius: 999px; border: 1.5px solid currentColor; }
+.lp-pill-cta { background: var(--ink); color: var(--paper); padding: 0 18px; }
+.lp-pill-cta:hover { background: #2C3A5C; }
+.lp-seg a:active, .lp-pill-cta:active { transform: scale(var(--m-press)); }
+.lp-menu { justify-self: end; position: relative; }
+.lp-menu summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: .94rem; color: var(--ink); cursor: pointer; }
+.lp-menu summary::-webkit-details-marker { display: none; }
+.lp-menu[open] summary { background: var(--paper); }
+.lp-menu-list { position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; display: grid; padding: 8px; border-radius: 20px; background: var(--paper); border: 1px solid rgba(31, 42, 68, .14); box-shadow: 0 18px 40px rgba(31, 42, 68, .22); animation: lp-enter var(--m-in) var(--m-ease-out) backwards; }
+.lp-menu-list a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px; font-weight: 700; text-decoration: none; color: var(--ink); }
+.lp-menu-list a:hover { background: rgba(31, 42, 68, .07); }
+.lp-top :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 999px; }
+.lp-menu-list a:focus-visible { border-radius: 12px; }
+@media (max-width: 560px) {
+  /* Phone: the logo shows its mark only, Sound shows its icon and "soon", Menu its icon. Try free goes: the Leo / Mia card is on the first screen. */
+  .lp-top { grid-template-columns: auto 1fr auto; gap: 8px; }
+  .lp-logo { width: 34px; }
+  .lp-pill { gap: 2px; padding: 3px; }
+  .lp-seg a, .lp-pill-btn { padding: 0 11px; font-size: .9rem; }
+  .lp-sound-w, .lp-menu-w, .lp-pill-cta { display: none; }
+  .lp-menu summary { padding: 0; width: 44px; }
+}
+@media (max-width: 340px) { .lp-sound { display: none; } } /* 200% zoom on a phone: words first */
+@media (prefers-reduced-motion: reduce) { .lp-seg a, .lp-pill-btn, .lp-pill-cta { transition: none; } .lp-seg a:active, .lp-pill-cta:active { transform: none; } .lp-menu-list { animation-name: lp-fade-in; } }
+
+/* ---- Hero headline: Fraunces on the scene itself, no slab. A soft paper halo (not a box) keeps it readable over any 3D frame. */
+.lp-v2 .lp-class-ui { padding-top: 84px; }
+.lp-v2 .lp-class-head { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; color: var(--ink); }
+.lp-v2 .lp-class-h { font-family: var(--display); font-weight: 600; letter-spacing: -0.015em; line-height: 1.02; font-size: clamp(2.2rem, 4.6vw, 4.4rem);
+  text-shadow: 0 0 2px rgba(251, 244, 230, .9), 0 0 18px rgba(251, 244, 230, .95), 0 0 42px rgba(251, 244, 230, .8); }
+.lp-v2 .lp-class-sub { margin-top: 12px; font-size: var(--t0); font-weight: 700; max-width: 26ch; text-shadow: 0 0 2px rgba(251, 244, 230, .95), 0 0 14px rgba(251, 244, 230, .95); }
+@media (min-width: 900px) { .lp-v2 .lp-class-head { top: 104px; max-width: min(400px, 30vw); } }
+@media (max-width: 899px) {
+  .lp-v2 .lp-class-ui { padding-top: 68px; }
+  .lp-v2 .lp-class-head { padding: 0 8px; }
+  .lp-v2 .lp-class-h { font-size: clamp(1.9rem, 8.4vw, 2.6rem); }
+}
+/* The classroom poster is drawn whole ("meet"); the bands around it continue its wall, wainscot and floor. */
+.lp-class-still { overflow: hidden; background: linear-gradient(#DCE3D6 0 56.7%, #A9CDB4 56.7% 76.7%, #C9B89A 76.7%); }
+@media (max-aspect-ratio: 4/3) { .lp-class-still { background: linear-gradient(#DCE3D6 0 50%, #C9B89A 50%); } }
+.lp-v2 .lp-card .lp-tag-live { background: var(--tint); } /* quieter than sun: the pink buttons are the one loud thing */
+.lp-class-poster { display: block; width: 100%; height: 100%; }
+
+/* ---- The resting state (live AI off): warm, quiet, smaller than the live card, read after the headline. */
+.lp-v2 .lp-card.lp-rest { width: min(460px, 100%); padding: 16px 18px; gap: 10px; background: var(--paper); border: 2px solid rgba(31, 42, 68, .22); box-shadow: 0 12px 32px rgba(31, 42, 68, .22); color: var(--ink); }
+.lp-rest-h { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 600; font-size: 1.35rem; line-height: 1.2; letter-spacing: -0.01em; }
+.lp-rest-h .lp-icon { color: var(--clay-teal); }
+.lp-v2 .lp-rest .lp-btn-soft { justify-self: start; font-size: var(--t0); min-height: 48px; }
+
+/* ---- Trial note: price and "card required" right next to the trial button. */
+.lp-trial-note { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ink); }
+.lp-paywall-money .lp-trial-note { display: inline; }
+.lp-paywall-money .lp-trial-note .lp-icon { margin-right: 4px; }
+
+/* ---- Scenes 2-6: server-rendered sections (no JS needed). Each takes its era's colour; grain is a static CSS overlay, never on the 3D canvas. */
+.lp-sc { --bg: var(--paper); --fg: var(--ink); --sub: #3D4763; position: relative; isolation: isolate; padding: clamp(64px, 10vw, 128px) 0; background: var(--bg); color: var(--fg); }
+.lp-sc::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .07; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.lp-sc-egypt { --bg: var(--sand); --sub: #3F3A2E; }
+.lp-sc-rome { --bg: var(--terracotta); --sub: #4A3328; }
+.lp-sc-pacific { --bg: var(--dusk); --fg: var(--paper); --sub: #DDE2F2; --focus: var(--clay-mustard); }
+.lp-sc-space { --bg: var(--space); --fg: var(--paper); --sub: #D5DAEA; --focus: var(--clay-mustard); }
+.lp-sc-evening { --bg: var(--lamp); }
+.lp-sc-pacific::before, .lp-sc-space::before { mix-blend-mode: screen; opacity: .05; filter: invert(1); }
+.lp-sc-wrap { max-width: 1160px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 40px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(28px, 5vw, 80px); align-items: center; }
+.lp-sc:nth-child(even) .lp-sc-fig { order: -1; }
+.lp-sc-n { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--sub); }
+.lp-sc-n > span[aria-hidden] { font-family: var(--display); font-size: 1.05rem; letter-spacing: 0; color: var(--fg); }
+.lp-sc-h { margin: 14px 0 14px; font-family: var(--display); font-weight: 600; font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1.05; letter-spacing: -0.015em; text-wrap: balance; max-width: 16ch; }
+.lp-sc-line { margin: 0; font-size: var(--t1); line-height: 1.5; max-width: 34ch; color: var(--sub); text-wrap: pretty; }
+.lp-sc-fig { margin: 0; }
+.lp-sc-poster { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 28px; box-shadow: 0 2px 0 rgba(20, 27, 51, .08), 0 22px 48px rgba(20, 27, 51, .2); }
+.lp-sc-cap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 14px; font-size: .9rem; font-weight: 700; color: var(--sub); }
+.lp-chip-tag { display: inline-flex; align-items: center; padding: 3px 9px 2px; border-radius: 999px; border: 2px solid currentColor; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.lp-sc-ask { display: grid; justify-items: start; gap: 18px; margin-top: 28px; }
+.lp-sc .lp-btn { font-family: var(--display); font-weight: 600; font-size: 1.1rem; gap: 10px; }
+.lp-sc .lp-btn-main { border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink); color: var(--ink); }
+.lp-up { transform: rotate(180deg); }
+.lp-btn-quiet { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+.lp-btn-quiet:hover { background: var(--paper); }
+.lp-trial { display: grid; justify-items: start; gap: 10px; width: min(460px, 100%); padding: 18px 20px; border-radius: 22px; border: 2px solid rgba(31, 42, 68, .18); background: rgba(255, 255, 255, .62); }
+.lp-trial p { margin: 0; }
+.lp-label { font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #4A3F2A; }
+.lp-trial-fine { font-size: var(--t-1); color: #3D4763; }
+.lp-trial-fine a { font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; }
+@media (max-width: 860px) {
+  .lp-sc-wrap { grid-template-columns: minmax(0, 1fr); }
+  .lp-sc:nth-child(even) .lp-sc-fig { order: 0; }
+  .lp-sc-h { max-width: 20ch; }
+  .lp-sc-line { font-size: var(--t0); }
+  .lp-sc-poster { border-radius: 22px; }
+}
+@media (max-width: 400px) { .lp-sc-h { overflow-wrap: anywhere; } }
+.lp-mark-foot2 { margin: 0; line-height: 0; }
+.lp-mark-foot2 img { height: 40px; width: auto; }
+/* With JavaScript off, the <noscript> note sits where the live card would (bottom), not on top of the headline. */
+/* Only when scripting is really off: with scripting on, a <noscript> holds raw text and must stay display:none (UA default),
+ * or its markup shows as text over the page (seen in the 4 Dec paywall screenshot). */
+@media (scripting: none) { .lp-class-ui > noscript { display: contents; } }

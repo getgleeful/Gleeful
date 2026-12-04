@@ -25,3 +25,11 @@ The app is not allowed to hold Supabase's all-powerful `service_role` key. So th
 - Lawyer review of terms, privacy and parent consent; the "payments are not switched on yet" wording on the site is changed only when payments are truly live (and `tests/tasteArc.test.ts` updated at the same time).
 - Freemius payout/identity steps in your account; Vercel Pro (Hobby is non-commercial); the trial copy ("7 days, card required") must match how the Freemius plans are really configured.
 - Known limits: a buyer who pays with a different e-mail than their Gleeful account is not matched; usage counts are a brake not a ceiling; the `maxChildren` plan limit (Solo 1, Family 4) is not enforced anywhere yet.
+
+## Landing copy to change at go-live (added 4 Dec 2026, landing step 1)
+Change these in the same commit that sets `PAYMENTS_MODE=live`, with the tests named:
+- `src/components/landing/Scenes.tsx` scene 6 trial box: "Payments are not switched on yet, so nothing is charged today." (remove; `tests/landingShell.test.ts` "grown-ups: the trial button...").
+- `src/components/landing/ClassroomHero.tsx` paywall: "Nothing is charged today. Payments are not switched on yet." (the first sentence stays true during a trial; drop the second; `tests/tasteArc.test.ts`, `scripts/landing-smoke.mjs` "hard paywall ... honest about money").
+- `TRIAL_LINE` in `src/components/landing/scenes.ts` ("7 days free, then from US$29 a month. Card required, cancel anytime.") must match the real Freemius plan setup (trial length, card at checkout, Solo price); it reads `src/lib/billing/plans.ts`, which `tests/landingShell.test.ts` keeps equal to `config/pricing.json`.
+- Scene 6 line "3 free tries, no card needed." stays only if the landing taste still gives 3 tries without a card at launch.
+- `/sign-in` is the "Start 7-day free trial" target today; at go-live it should lead on to the Freemius checkout where the card goes on file.

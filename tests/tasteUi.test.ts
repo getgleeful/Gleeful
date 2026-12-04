@@ -20,6 +20,9 @@ describe("landing classroom: honest first paint", () => {
     expect(page).toContain('href="/pricing"');
     expect(page).toContain('href="/faq"');
     expect(page).toContain('data-testid="nav-signin"');
-    expect(page).not.toMatch(/US\$\s?\d/); // prices live on /pricing only
+    // Founder, 4 Dec 2026: the one price on the home page is the trial line, right beside "Card required" (tests/landingShell.test.ts).
+    const prices = page.match(/US\$\s?\d+/g) ?? [];
+    expect(prices).toEqual(["US$29"]);
+    expect(page).toMatch(/then from US\$29 a month\. Card required, cancel anytime\./);
   });
 });

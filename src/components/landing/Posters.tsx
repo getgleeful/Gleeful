@@ -6,7 +6,7 @@ import type { ChapterId } from "./chapters";
  * (they are server-rendered, so the page never starts blank). Drawn for this
  * project; decorative, so hidden from screen readers.
  */
-const Teachers = ({ x = 250, y = 210, helmet = false }: { x?: number; y?: number; helmet?: boolean }) => (
+export const Teachers = ({ x = 250, y = 210, helmet = false }: { x?: number; y?: number; helmet?: boolean }) => (
   <g transform={`translate(${x} ${y})`}>
     {/* Leo */}
     <g>

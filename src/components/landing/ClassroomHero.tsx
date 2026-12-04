@@ -27,6 +27,9 @@ import { eraAllowed, eraReady, prepareEraFiles } from "@/lib/story/eraClient";
 import EraTag from "@/components/EraTag";
 import { fx } from "@/components/scene/shared";
 import { storyDigest } from "./storyHistory";
+import ScenePoster from "./ScenePosters";
+import { Icon } from "./icons";
+import { HERO_SUB, TRIAL_LINE, type Audience } from "./scenes";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -65,7 +68,7 @@ const ERA_LEAVE_MS = 1800;
  *  card is added below it and focus stays where the visitor is: a timer must not move focus (WCAG 3.2.1 / 2.2.1). */
 function focusOnce(el: HTMLElement | null) { if (el && !el.dataset.focused) { el.dataset.focused = "1"; el.focus({ preventScroll: true }); } }
 
-export default function ClassroomHero() {
+export default function ClassroomHero({ aud = "grownups" }: { aud?: Audience }) {
   const [phase, setPhase] = useState<Phase>("checking");
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [used, setUsed] = useState(0);
@@ -557,23 +560,29 @@ export default function ClassroomHero() {
         </div>
       )}
       <div className="lp-class-stage" aria-hidden>
-        {webgl ? <Stage flash={flash} /> : <div className="lp-class-still" />}
+        {webgl ? <Stage flash={flash} /> : <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
         <div ref={flash} className="flash" aria-hidden />
       </div>
       <div className="lp-class-ui">
         <div className="lp-class-head">
           <h1 id="class-h" className="lp-class-h">{name ? `Ask ${name} a question.` : "Meet your tutor."}</h1>
-          {!name && <p className="lp-class-sub">A real AI tutor for kids. Pick one and ask away.</p>}
+          {!name && <p className="lp-class-sub">{HERO_SUB[aud]}</p>}
         </div>
 
         {sv && (!webgl || narrow) && !eraOn && phase === "live" && teacher && <StoryFlat shown={sv} flat={!webgl} />}
         {eraOn && <EraTag className="lp-era-tag" />}
 
+        <noscript>
+          <div className="lp-card lp-rest" data-testid="taste-nojs">
+            <p className="lp-rest-h">Asking needs JavaScript</p>
+            <p>Leo and Mia answer in your browser, so turn on JavaScript to ask a question. You can still scroll down to see what they do.</p>
+          </div>
+        </noscript>
         {phase === "unavailable" && (
-          <div className="lp-card" data-testid="taste-unavailable">
-            <p className="lp-tag">The live tutor is resting</p>
-            <p>The live AI is switched off right now. You can still open the scripted demo lesson, which is not AI.</p>
-            <a className="lp-btn lp-btn-main" href="/learn">Open the demo lesson</a>
+          <div className="lp-card lp-rest" data-testid="taste-unavailable">
+            <p className="lp-rest-h"><Icon name="moonStars" size={22} /> Leo and Mia are resting</p>
+            <p>The live AI tutor is switched off for now. The demo lesson still works: it is scripted, not AI.</p>
+            <a className="lp-btn lp-btn-soft" href="/learn">Open the demo lesson</a>
           </div>
         )}
 
@@ -713,7 +722,7 @@ export default function ClassroomHero() {
               <h2 className="lp-paywall-h" data-testid="paywall-h">{p.heading}</h2>
               <p>{p.body}</p>
               <a className="lp-btn lp-btn-main" href="/sign-in" data-testid="start-trial">Start 7-day free trial</a>
-              <p className="lp-fine-print">Nothing is charged today. Payments are not switched on yet.</p>
+              <p className="lp-fine-print lp-paywall-money"><b className="lp-trial-note" data-testid="paywall-trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</b> Nothing is charged today. Payments are not switched on yet.</p>
               <a className="lp-link" href="/pricing">See pricing</a>
             </div>
           );
