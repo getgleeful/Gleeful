@@ -6,7 +6,7 @@
 - Early test version, in early access.
 - The public demo lesson (/learn) is scripted, not live AI. The Ask box on the home page is answered by a Claude-based AI tutor, with 3 free questions and no card.
 - A history answer can become a short story with simple cards for the place, date or flag. The ancient Egypt scene on the home page is an illustration of the idea; it is a pretend picture, not the real place. The demo lesson today is one trip.
-- The home page has optional music and sound effects (not the tutor's voice). They start only after the first click, tap or key press, and a Sound button in the top bar turns them off.
+- The home page has optional music and sound effects (not the tutor's voice). They start only after the first click, tap or Enter/Space press, and a Sound button in the top bar turns them off.
 
 ## Who it is for
 - Children from kindergarten to grade 12, always under a parent's account. Children never have their own accounts.

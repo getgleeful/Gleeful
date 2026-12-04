@@ -4,7 +4,8 @@ import { playSfx } from "@/lib/sound";
 
 /**
  * The chunky star cursor (landing only). A real DOM element that follows a MOUSE, never a CSS cursor image:
- * - Only where a mouse is the main input: `(pointer: fine) and (hover: hover)`. Touch screens never get it (no element, no listener).
+ * - Only where a mouse is the main input: `(pointer: fine) and (hover: hover)`. Touch screens never get it (no element, no listener). It also steps aside
+ *   under forced colors (high-contrast mode: the system cursor stays), and follows the query if it changes (a mouse plugged in or out).
  * - It grows over links and buttons (and plays a rate-limited sparkle), and over text fields, text areas and editable text it steps aside:
  *   the native text cursor shows instead. The native arrow is hidden only while the star is up (`data-star="on"` on .lp), so if JavaScript fails
  *   or the pointer has not moved yet, the normal cursor is there. When the pointer leaves the window the star is hidden.
@@ -16,7 +17,8 @@ export const TRAIL = 6;
 export const TEXT_TARGETS = "input, textarea, select, [contenteditable=''], [contenteditable='true']";
 export const HOVER_TARGETS = "a[href], button, summary, label, [role='button'], input[type='checkbox'], input[type='radio']";
 /** Pure: may the star exist on this device? (exported for tests) */
-export function starAllowed(mq: ((q: string) => { matches: boolean }) | undefined): boolean { return !!mq && mq(STAR_QUERY).matches; }
+export const FORCED_COLORS = "(forced-colors: active)";
+export function starAllowed(mq: ((q: string) => { matches: boolean }) | undefined): boolean { return !!mq && mq(STAR_QUERY).matches && !mq(FORCED_COLORS).matches; }
 /** Pure: what the star should do over this element. */
 export function starMode(el: Element | null): "text" | "link" | "plain" {
   if (!el?.closest) return "plain";
@@ -32,7 +34,15 @@ export default function StarCursor() {
   const [on, setOn] = useState(false);
   const star = useRef<HTMLDivElement>(null);
   const trail = useRef<(HTMLSpanElement | null)[]>([]);
-  useEffect(() => { setOn(starAllowed(window.matchMedia?.bind(window))); }, []);
+  useEffect(() => {
+    const mm = window.matchMedia?.bind(window);
+    const check = () => setOn(starAllowed(mm));
+    check();
+    if (!mm) return;
+    const qs = [mm(STAR_QUERY), mm(FORCED_COLORS)];
+    qs.forEach((q) => q.addEventListener?.("change", check));
+    return () => qs.forEach((q) => q.removeEventListener?.("change", check));
+  }, []);
   useEffect(() => {
     if (!on) return;
     const root = document.querySelector<HTMLElement>(".lp");

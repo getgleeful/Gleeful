@@ -5,7 +5,7 @@ import {
 
 /**
  * The landing's sound engine (Web Audio API, no library). A small state machine, written so the tests can drive it with a fake AudioContext:
- *   - ON by default (the visitor's saved choice wins; Save-Data starts off). Browsers only allow audio after a click, tap or key press
+ *   - ON by default (the visitor's saved choice wins; Save-Data starts off). Browsers only allow audio after a click, tap or Enter/Space press
  *     (scrolling does not count), so the engine ARMS itself and starts at the first click / tap / key anywhere. Nothing is fetched before that.
  *   - Per beat: a bed (music, ambience) crossfades in, beds are fetched lazily the first time their beat comes; the last beat dies down to
  *     a very quiet river-at-night only. Effects are fetched after the engine has started and are rate limited.
@@ -84,10 +84,12 @@ export class SoundEngine {
   private masterTarget() { return this.enabled ? (this.ducked ? DUCK_LEVEL : 1) : 0; }
 
   /* ---------- the visitor's choices ---------- */
-  /** A click, tap or key press happened anywhere (the browser now allows audio). `onToggle`: it was the sound button itself, which decides on its own. */
+  /** An activation happened anywhere (click, tap, Enter or Space: the browser now allows audio). `onToggle`: it was the sound button itself, which decides on its own.
+   *  Once started, every later activation retries a context that is still not running (a blocked first resume must not be final). */
   gesture(onToggle = false) {
-    if (this.started || this.unsupported || onToggle || !this.enabled) return;
-    this.start();
+    if (this.unsupported || onToggle || !this.enabled) return;
+    if (!this.started) { this.start(); return; }
+    if (!this.hidden && this.ctx && this.ctx.state !== "running") void this.resumeCtx();
   }
   setEnabled(on: boolean) {
     if (on === this.enabled) return;
@@ -184,7 +186,7 @@ export class SoundEngine {
   }
   /** Sets the target of every bed for the current beat, fetching and starting the ones that are newly wanted. */
   private applyMix() {
-    if (!this.started || !this.ctx || this.beat === null) return;
+    if (!this.started || !this.enabled || !this.ctx || this.beat === null) return; // muted or off: nothing is fetched or started
     const mix = BEAT_MIX[this.beat] ?? {};
     for (const id of LOOP_IDS) {
       const target = Math.round(MUSIC_VOLUME * (mix[id] ?? 0) * 1000) / 1000;
@@ -193,6 +195,17 @@ export class SoundEngine {
       l.target = target;
       if (target > 0) void this.ensureLoop(id, l);
       else this.fadeOut(l);
+    }
+    this.freeFarBuffers();
+  }
+  /** Decoded loops are large: keep the ones this beat and its neighbours use (or that are playing), let the rest go. A later visit fetches again (the browser cache usually answers). */
+  private freeFarBuffers() {
+    if (this.beat === null) return;
+    const keep = new Set<string>();
+    for (const b of [this.beat - 1, this.beat, this.beat + 1]) for (const id of LOOP_IDS) if ((BEAT_MIX[b]?.[id] ?? 0) > 0) keep.add(this.url(id));
+    for (const id of LOOP_IDS) {
+      const url = this.url(id);
+      if (!keep.has(url) && !this.layers.get(id)?.src) this.buffers.delete(url);
     }
   }
   private async ensureLoop(id: SoundId, l: Layer) {
@@ -242,22 +255,24 @@ export class SoundEngine {
   attach(win: Pick<Window, "addEventListener" | "removeEventListener"> & { document?: Pick<Document, "addEventListener" | "removeEventListener" | "visibilityState"> }): () => void {
     const doc = win.document;
     const onGesture = (e: Event) => {
-      if (e.type === "keydown" && /^(Shift|Control|Alt|Meta|CapsLock)$/.test((e as KeyboardEvent).key)) return;
+      if (e.type === "keydown" && ((e as KeyboardEvent).ctrlKey || (e as KeyboardEvent).metaKey || (e as KeyboardEvent).altKey)) return;
+      // Only activation keys count: Tab and the rest must reach the Sound button before any music starts (WCAG 1.4.2).
+      if (e.type === "keydown" && !/^(Enter| |Spacebar)$/.test((e as KeyboardEvent).key)) return;
       const t = e.target as Element | null;
       this.gesture(!!t?.closest?.("[data-sound-toggle]"));
     };
     const onVis = () => this.setHidden(doc?.visibilityState === "hidden");
     const onHide = () => this.setHidden(true);
     const onShow = () => this.setHidden(doc?.visibilityState === "hidden");
-    // Capture, passive: never blocks a click. pointerup / click / keydown are the events that count as a user gesture.
+    // Capture, passive: never blocks a click. pointerup, click and Enter/Space keydown are the events that count as a user gesture (no touchend: the click that follows covers it).
     const opts = { capture: true, passive: true } as const;
-    for (const ev of ["pointerup", "click", "keydown", "touchend"]) win.addEventListener(ev, onGesture, opts);
+    for (const ev of ["pointerup", "click", "keydown"]) win.addEventListener(ev, onGesture, opts);
     doc?.addEventListener("visibilitychange", onVis);
     win.addEventListener("pagehide", onHide);
     win.addEventListener("pageshow", onShow);
     if (doc?.visibilityState === "hidden") this.setHidden(true);
     return () => {
-      for (const ev of ["pointerup", "click", "keydown", "touchend"]) win.removeEventListener(ev, onGesture, opts);
+      for (const ev of ["pointerup", "click", "keydown"]) win.removeEventListener(ev, onGesture, opts);
       doc?.removeEventListener("visibilitychange", onVis);
       win.removeEventListener("pagehide", onHide);
       win.removeEventListener("pageshow", onShow);

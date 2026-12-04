@@ -108,6 +108,22 @@ describe("bouncing letters", () => {
   });
 });
 
+describe("sound button without script, privacy line, licence rows", () => {
+  it("the Sound button is hidden when scripting is off", () => {
+    expect(css).toMatch(/@media \(scripting: none\) \{ \.lp-sound \{ display: none; \} \}/);
+  });
+  it("/privacy says the Sound choice is kept in the browser (key gleeful.sound) and the analytics line is unchanged", () => {
+    const priv = readFileSync("src/app/(marketing)/privacy/page.tsx", "utf8");
+    expect(priv).toContain("gleeful.sound");
+    expect(priv).toMatch(/Sound button[^<]*kept in your browser on that device/);
+    expect(priv).toContain("It sets no cookie, stores nothing in your browser");
+  });
+  it("no licence row or cut-out script names a private build-machine path", () => {
+    expect(readFileSync("ASSET_LICENSES.md", "utf8").split("\n").filter((l) => /Backdrop animal cut-out/.test(l) && /\/home\/claude/.test(l))).toEqual([]);
+    expect(readFileSync("scripts/teacher-cutouts/README.md", "utf8")).not.toContain("/home/claude");
+  });
+});
+
 describe("star cursor", () => {
   const mq = (match: boolean) => (q: string) => ({ matches: q === STAR_QUERY && match });
   it("exists only where a mouse is the main input: (pointer: fine) and (hover: hover); never on touch", () => {
@@ -115,6 +131,10 @@ describe("star cursor", () => {
     expect(starAllowed(mq(true))).toBe(true);
     expect(starAllowed(mq(false))).toBe(false);
     expect(starAllowed(undefined)).toBe(false);
+  });
+  it("steps aside under forced colors (high-contrast mode keeps the system cursor)", () => {
+    expect(starAllowed((q: string) => ({ matches: true }))).toBe(false);
+    expect(starAllowed((q: string) => ({ matches: q === STAR_QUERY }))).toBe(true);
   });
   it("renders nothing on the server (no element for crawlers, touch or a failed script) and is a pooled trail of at most 6", () => {
     expect(renderToStaticMarkup(createElement(StarCursor))).toBe("");
@@ -186,9 +206,19 @@ describe("the sound and the tutor, the 3D canvas and the beat change", () => {
     expect(nav).toMatch(/emitBeat\(next\)/);
     expect(nav).not.toMatch(/preventDefault\(\)[\s\S]{0,40}wheel/);
   });
-  it("nothing sound-related is imported by the lesson app", () => {
-    const { execSync } = require("node:child_process") as typeof import("node:child_process");
-    const out = execSync(`grep -rln "lib/sound\\|SoundBridge" src/app/learn src/components/lesson 2>/dev/null || true`, { encoding: "utf8" }).trim();
-    expect(out).toBe("");
+  it("nothing sound-related is imported outside the landing and the sound library (the lesson app included)", () => {
+    const { readdirSync, statSync, existsSync } = require("node:fs") as typeof import("node:fs");
+    const { join } = require("node:path") as typeof import("node:path");
+    // The guard's own targets must exist, or it would pass over nothing.
+    for (const d of ["src", "src/app/learn", "src/components/landing", "src/lib/sound"]) expect(existsSync(d), d).toBe(true);
+    const skip = ["src/components/landing", "src/lib/sound"];
+    const allowed: string[] = []; // files that may import the sound library (none outside the two folders above; Stage.tsx only listens to the "gleeful:beat" event by name)
+    const files: string[] = [];
+    const walk = (dir: string) => { for (const n of readdirSync(dir)) { const f = join(dir, n); if (skip.includes(f)) continue; if (statSync(f).isDirectory()) walk(f); else if (/\.(ts|tsx)$/.test(n)) files.push(f); } };
+    walk("src");
+    expect(files.length).toBeGreaterThan(100); // really scanned the app
+    expect(files.some((f) => f.startsWith(join("src", "app", "learn")))).toBe(true);
+    const bad = files.filter((f) => !allowed.includes(f) && /lib\/sound|SoundBridge/.test(readFileSync(f, "utf8")));
+    expect(bad).toEqual([]);
   });
 });

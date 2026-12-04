@@ -13,8 +13,7 @@ Renders our own 3D models to transparent 2D pictures for the landing page. Free:
     node scripts/teacher-cutouts/encode-animals.mjs    # public/assets/landing/animals/<name>-{220,400}.{avif,webp} + src/components/landing/animalFiles.ts
 
 The animal sources are the raw Tripo GLBs (about 3.5 MB and 100k triangles each). They are NOT in the repo and NOT in public/:
-they live in `/home/claude/tripo-batch/animals/` (README there has the Tripo task ids; originals also on the founder's disk in D:\Downloads as
-gleeful-animal-<name>.glb). `ANIMALS_DIR=/some/folder` points the renderer elsewhere. `tests/soundConfig.test.ts` fails if a raw GLB ever lands in public/.
+they are kept on the build machine and on the founder's disk, named gleeful-animal-<name>.glb (the Tripo task ids are in the ASSET_LICENSES.md rows). `ANIMALS_DIR=/some/folder` points the renderer elsewhere. `tests/soundConfig.test.ts` fails if a raw GLB ever lands in public/.
 Same soft light rig as Leo and Mia (hemisphere + sun + key + warm rim + fill), ACES tone mapping, 700 x 700 render, trimmed, 220 and 400 px wide.
 Each cut-out must stay <= 45 KB (the test checks).
 

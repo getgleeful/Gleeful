@@ -7,6 +7,8 @@
 
 /* ---------- Sound button (top bar) ---------- */
 .lp-sound { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 10px; margin: 0; border: 0; border-radius: 6px; background: none; color: var(--night); font: inherit; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: var(--track, .08em); cursor: pointer; }
+/* the button needs script; with scripting off it would do nothing */
+@media (scripting: none) { .lp-sound { display: none; } }
 .lp-sound:hover .lp-sound-t { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .lp-sound:active { transform: scale(.97); }
 .lp-sound:focus-visible { outline: 3px solid var(--night); outline-offset: 2px; }

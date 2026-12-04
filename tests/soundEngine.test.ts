@@ -76,6 +76,61 @@ describe("sound engine: default and arming", () => {
   });
 });
 
+function listeners(t: ReturnType<typeof make>) {
+  const L = new Map<string, Set<(e: Event) => void>>();
+  const mk = () => ({ addEventListener: (n: string, f: (e: Event) => void) => { (L.get(n) ?? L.set(n, new Set()).get(n)!).add(f); }, removeEventListener: (n: string, f: (e: Event) => void) => { L.get(n)?.delete(f); } });
+  const doc = Object.assign(mk(), { visibilityState: "visible" as DocumentVisibilityState });
+  t.eng.attach(Object.assign(mk(), { document: doc }) as never);
+  return { L, fire: (n: string, e: unknown) => L.get(n)?.forEach((f) => f(e as Event)) };
+}
+
+describe("sound engine: arming rules and retry", () => {
+  it("a resume that is refused once is retried by the next gesture (started is not final)", async () => {
+    class RejectOnce extends FakeCtx { async resume() { this.resumes++; if (this.resumes === 1) throw new Error("not allowed"); this.state = "running"; } }
+    const ctx = new RejectOnce(); const t = make({ ctx }); t.eng.setBeat(1);
+    t.eng.gesture(); await t.flush();
+    expect(t.eng.getSnapshot().started).toBe(true); expect(ctx.state).toBe("suspended");
+    t.eng.gesture(); await t.flush();
+    expect(ctx.resumes).toBe(2); expect(ctx.state).toBe("running"); expect(t.eng.getSnapshot().ctxState).toBe("running");
+    t.eng.gesture(); await t.flush();
+    expect(ctx.resumes).toBe(2); // running: a gesture does not resume again
+  });
+  it("Tab and other keys never arm it; Enter, Space, click and pointerup do; touchend is not listened to", async () => {
+    const t = make(); t.eng.setBeat(1);
+    const { L, fire } = listeners(t);
+    expect(L.has("touchend")).toBe(false);
+    for (const key of ["Tab", "a", "ArrowDown", "Escape", "Shift"]) { fire("keydown", { type: "keydown", key, target: null }); await t.flush(); }
+    expect(t.eng.getSnapshot().started).toBe(false); expect(t.fetched).toEqual([]);
+    fire("keydown", { type: "keydown", key: "Enter", ctrlKey: true, target: null }); await t.flush();
+    expect(t.eng.getSnapshot().started).toBe(false); // a shortcut is not an activation
+    fire("keydown", { type: "keydown", key: " ", target: null }); await t.flush();
+    expect(t.eng.getSnapshot().started).toBe(true);
+    const t2 = make(); t2.eng.setBeat(1); const l2 = listeners(t2);
+    l2.fire("keydown", { type: "keydown", key: "Enter", target: null }); await t2.flush();
+    expect(t2.eng.getSnapshot().started).toBe(true);
+  });
+  it("no fetch while disabled: off after start stops bed fetches on a beat change; on again re-applies", async () => {
+    const t = make(); t.eng.setBeat(1); t.eng.gesture(); await t.run();
+    t.eng.setEnabled(false); await t.run();
+    const before = t.fetched.length;
+    t.eng.setBeat(2); await t.run();
+    expect(t.fetched.length).toBe(before);
+    expect(t.fetched.some((u) => /egypt|desert/.test(u))).toBe(false);
+    t.eng.setEnabled(true); await t.run();
+    expect(t.fetched.some((u) => /egypt/.test(u))).toBe(true);
+  });
+  it("no fetch while disabled: Save-Data (off) never fetches, even after a gesture and beat changes", async () => {
+    const t = make({ saveData: true }); t.eng.setBeat(1); t.eng.gesture(); t.eng.setBeat(2); await t.run();
+    expect(t.fetched).toEqual([]); expect(t.eng.getSnapshot().started).toBe(false);
+  });
+  it("decoded beds far from the current beat are released (the current and neighbouring beats keep theirs)", async () => {
+    const t = make(); t.eng.setBeat(1); t.eng.gesture(); await t.run();
+    for (const b of [2, 3, 4, 5]) { t.eng.setBeat(b); await t.run(); }
+    t.eng.setBeat(1); await t.run();
+    expect(t.fetched.filter((u) => /music-classroom/.test(u)).length).toBeGreaterThan(1); // it had been released, so it came again
+  });
+});
+
 describe("sound engine: the button, the beats, ducking, hidden tabs", () => {
   it("toggle persists the choice, silences, and a later on restarts; blocked storage does not break it", async () => {
     const t = make(); t.eng.setBeat(1); t.eng.gesture(); await t.flush();

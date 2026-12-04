@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { BEATS } from "./scenes";
 
 /**
- * The landing's sound wiring (renders nothing). Arms the engine (starts at the first click, tap or key press anywhere, never from scrolling),
+ * The landing's sound wiring (renders nothing). Arms the engine (starts at the first click, tap or Enter/Space press anywhere, never from scrolling),
  * passes the active beat and the tutor's speaking state to it, and pauses audio when the tab is hidden. See src/lib/sound/engine.ts.
  * Test builds only (NEXT_PUBLIC_TEST_HOOKS=1) expose `window.__sound` so the browser smoke can read the state; the production build never installs it.
  */

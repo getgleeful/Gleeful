@@ -1,12 +1,12 @@
 // Renders the backdrop animals from the raw Tripo GLBs (dev tool, not shipped; free, local headless Chrome).
 //   npx vite build --config scripts/teacher-cutouts/vite.config.mjs && node scripts/teacher-cutouts/render-animals.mjs [name=frog&ry=20 ...]
-// The GLBs (about 3.5 MB each, 100k triangles) live OUTSIDE the repo: ANIMALS_DIR (default /home/claude/tripo-batch/animals).
+// The GLBs (about 3.5 MB each, 100k triangles) live OUTSIDE the repo: ANIMALS_DIR (set it; the folder is outside the repo).
 // Writes transparent PNGs to /tmp/animals/<tag|name>.png. encode-animals.mjs turns them into the shipped AVIF/WebP.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
-const DIR = process.env.ANIMALS_DIR || "/home/claude/tripo-batch/animals";
+const DIR = process.env.ANIMALS_DIR || "./animals-src";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".glb": "model/gltf-binary", ".css": "text/css" };
 const srv = http.createServer((req, res) => {
   const u = decodeURIComponent(new URL(req.url, "http://x").pathname);
