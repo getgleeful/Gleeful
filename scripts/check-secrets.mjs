@@ -19,8 +19,9 @@ const PATTERNS = [
   [/eyJhbGciOi[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/, "JWT (legacy Supabase anon/service key?)"],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, "private key"],
   [/postgres(ql)?:\/\/[^:\s]+:[^@\s]+@/, "database URL with password"],
+  [/whsec_[A-Za-z0-9+/]{24,}/, "webhook signing secret (Dodo / Standard Webhooks)"],
 ];
-const PUBLIC_SECRET = /NEXT_PUBLIC_[A-Z0-9_]*(SECRET|SERVICE|PRIVATE|ANTHROPIC|OPENAI|DEEPGRAM|ELEVEN|XI_|API_KEY|PASSWORD|TOKEN|SB_SECRET|FREEMIUS|BILLING|DATABASE_URL)/;
+const PUBLIC_SECRET = /NEXT_PUBLIC_[A-Z0-9_]*(SECRET|SERVICE|PRIVATE|ANTHROPIC|OPENAI|DEEPGRAM|ELEVEN|XI_|API_KEY|PASSWORD|TOKEN|SB_SECRET|DODO|PAYMENTS|BILLING|DATABASE_URL)/;
 
 const hits = [];
 function walk(dir) {

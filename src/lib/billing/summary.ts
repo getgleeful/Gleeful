@@ -16,7 +16,7 @@ export function summarize(sub: Subscription | null, usedTurns: number, now: Date
   const cap = sub.status === "trialing" ? TRIAL_MINUTES : PLANS[sub.plan].monthlyMinutes;
   const used = `About ${minutes(usedTurns)} of ${cap} minutes used (an estimate).`;
   if (sub.status === "refunded") return { headline: "Refunded", detail: "This purchase was refunded, so the live AI teacher is off. You can start again any time.", canSubscribe: true };
-  if (sub.status === "past_due") return { headline: "Payment didn't go through", detail: "The live AI teacher is paused until the payment is fixed. Freemius e-mailed you a link to update your payment details.", canSubscribe: false };
+  if (sub.status === "past_due") return { headline: "Payment didn't go through", detail: "The live AI teacher is paused until the payment is fixed. Update your card with Manage billing below.", canSubscribe: false };
   if (!d.allowed && d.reason === "expired") return { headline: sub.status === "trialing" ? "Trial ended" : "Plan ended", detail: "Choose a plan to keep using the live AI teacher.", canSubscribe: true };
   if (!d.allowed && d.reason === "cap_reached") return { headline: sub.status === "trialing" ? "Trial time used" : "This month's time is used", detail: `${used} It resets ${sub.status === "trialing" ? "when you choose a plan" : "at your next renewal on " + fmt(sub.periodEnd)}.`, canSubscribe: sub.status === "trialing" };
   if (sub.status === "trialing") return { headline: "Free trial", detail: `${sub.plan[0].toUpperCase() + sub.plan.slice(1)} trial until ${fmt(sub.periodEnd)}, then it renews unless you cancel. ${used}`, canSubscribe: false };

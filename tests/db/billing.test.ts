@@ -85,6 +85,18 @@ describe("billing: billing_writer can do exactly its job", () => {
     await refused(as("billing_writer", `update public.billing_usage set period_end = now()`), /permission denied/);
     await refused(as("billing_writer", `delete from public.billing_usage`), /permission denied/);
   });
+  it("runs the Dodo store statements: upsert with provider ids, lookup by customer id, subscription id for ordering", async () => {
+    // The columns keep their original names; they hold the Dodo customer and subscription ids (src/lib/billing/store.ts).
+    const up = `insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)
+      values ($1, 'solo', 'trialing', now() + interval '7 days', $2, $3, now())
+      on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
+        freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
+        freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id), updated_at = now()`;
+    await as("billing_writer", up, ["dodo@c.test", "cus_0NtKxiqZ40CeCJV26kR0U", "sub_0NtKxiqZ40CeCJV26kR0U"]);
+    await as("billing_writer", up, ["dodo@c.test", null, null]);
+    expect(await as("billing_writer", `select email_norm from public.subscriptions where freemius_user_id = $1 limit 2`, ["cus_0NtKxiqZ40CeCJV26kR0U"])).toEqual([{ email_norm: "dodo@c.test" }]);
+    expect(await as("billing_writer", `select status, freemius_subscription_id as sub_id from public.subscriptions where email_norm = $1 for update`, ["dodo@c.test"])).toEqual([{ status: "trialing", sub_id: "sub_0NtKxiqZ40CeCJV26kR0U" }]);
+  });
   it("sees nothing else in the database", async () => {
     for (const t of ["public.learners", "public.parental_consents", "public.lesson_sessions", "public.attempts", "public.brain_usage", "auth.users"]) {
       await refused(as("billing_writer", `select * from ${t}`), /permission denied/);

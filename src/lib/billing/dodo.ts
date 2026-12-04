@@ -1,0 +1,236 @@
+import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { PaymentsMode } from "./config";
+import type { PlanId } from "./plans";
+import { KIND_STATUS, type BillingChange, type ChangeKind, type CheckoutResult, type PaymentProvider } from "./provider";
+
+/**
+ * Dodo Payments adapter (merchant of record). Server-only: the API key and webhook secret never leave this file's callers.
+ *
+ * Sources read 4 Dec 2026 (docs.dodopayments.com):
+ *  - Checkout Sessions: POST {base}/checkouts, `Authorization: Bearer <key>`, body `product_cart[{product_id, quantity}]`,
+ *    `customer{email}`, `return_url`, `feature_flags{...}`, `metadata`; response `{session_id, checkout_url}`.
+ *    Base URLs https://test.dodopayments.com and https://live.dodopayments.com.
+ *  - Trials and card: the trial length and "Start the trial without a card" live ON THE PRODUCT. With that box unticked
+ *    (founder set it so, 4 Dec 2026) the hosted checkout collects a card for the free trial. `subscription_data.trial_period_days`
+ *    would OVERRIDE the product's trial, so we deliberately send no `subscription_data` at all: nothing here can shorten,
+ *    remove or make card-free the trial the founder configured.
+ *  - Webhooks: Standard Webhooks. Headers webhook-id, webhook-timestamp (unix seconds), webhook-signature
+ *    ("v1,<base64>" entries, space-separated). Signed content `${id}.${timestamp}.${rawBody}`, HMAC-SHA256 with the
+ *    base64-decoded secret after removing "whsec_". 5-minute tolerance. Envelope `{business_id, type, timestamp, data}`.
+ *  - Customer portal: POST {base}/customers/{customer_id}/customer-portal/session (from Dodo's own TypeScript SDK source).
+ *
+ * UNVERIFIED (Dodo publishes no full JSON sample for these; confirm against one real test-mode delivery, Dashboard >
+ * Webhooks > the event's payload, before PAYMENTS_MODE=live). Each is read defensively; anything missing fails closed:
+ *  - Subscription payload: data.subscription_id, data.product_id, data.customer.customer_id, data.customer.email,
+ *    data.next_billing_date, data.trial_period_days, data.created_at (names from Dodo's SDK model; no sample JSON).
+ *  - Payment payload: data.subscription_id, data.total_amount (lowest denomination), data.product_id (may be absent),
+ *    data.customer.{customer_id,email}.
+ *  - Refund payload: data.customer.email / data.customer.customer_id (if neither is present, a refund cannot be matched
+ *    and is logged as "not acted on"; cancel the subscription in Dodo as well when refunding).
+ *  - Portal response field `link`.
+ *  - checkout_url host is under dodopayments.com.
+ *  - feature_flags.allow_customer_editing_email=false locks the prefilled e-mail.
+ */
+
+const DAY = 86_400_000;
+const TOLERANCE_MS = 5 * 60_000;
+const BASE = { test_mode: "https://test.dodopayments.com", live_mode: "https://live.dodopayments.com" } as const;
+export type DodoEnv = keyof typeof BASE;
+
+export interface DodoConfig {
+  env: DodoEnv;
+  baseUrl: string;
+  apiKey: string;
+  webhookKey: Buffer;
+  products: Readonly<Record<PlanId, string>>;
+}
+
+/** Decodes "whsec_<base64>" (or bare base64). Null if it is not a usable key (under 16 bytes). */
+export function webhookKey(secret: string | undefined): Buffer | null {
+  const s = (secret ?? "").trim().replace(/^whsec_/, "");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return null;
+  const k = Buffer.from(s, "base64");
+  return k.length >= 16 ? k : null;
+}
+
+const PRODUCT = /^pdt_[A-Za-z0-9]{6,60}$/;
+
+/**
+ * Everything Dodo needs, or null (callers answer 503). DODO_ENV must match PAYMENTS_MODE (sandbox = test_mode,
+ * live = live_mode) so a "Test mode" page can never take real money and a live site never runs on test keys.
+ */
+export function dodoConfig(mode: PaymentsMode, env: Record<string, string | undefined> = process.env): DodoConfig | null {
+  if (mode === "off") return null;
+  const de = (env.DODO_ENV ?? "").trim();
+  if (de !== "test_mode" && de !== "live_mode") return null;
+  if ((mode === "sandbox") !== (de === "test_mode")) return null;
+  const apiKey = (env.DODO_API_KEY ?? "").trim();
+  if (apiKey.length < 16 || /\s/.test(apiKey)) return null;
+  const key = webhookKey(env.DODO_WEBHOOK_SECRET);
+  if (!key) return null;
+  const solo = (env.DODO_PRODUCT_SOLO ?? "").trim();
+  const family = (env.DODO_PRODUCT_FAMILY ?? "").trim();
+  if (!PRODUCT.test(solo) || !PRODUCT.test(family) || solo === family) return null;
+  return { env: de, baseUrl: BASE[de], apiKey, webhookKey: key, products: Object.freeze({ solo, family }) };
+}
+
+/** Standard Webhooks check. Constant-time compare; never throws. */
+export function verifyDodoSignature(rawBody: string, headers: Headers, key: Buffer, now: Date): { ok: true; eventId: string } | { ok: false } {
+  const id = headers.get("webhook-id") ?? "";
+  const ts = headers.get("webhook-timestamp") ?? "";
+  const sig = headers.get("webhook-signature") ?? "";
+  // The id becomes our idempotency key (billing_events.event_id, 1-80 chars).
+  if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id) || !/^\d{1,12}$/.test(ts) || !sig || sig.length > 2000 || key.length < 16) return { ok: false };
+  if (Math.abs(now.getTime() - Number(ts) * 1000) > TOLERANCE_MS) return { ok: false };
+  const want = createHmac("sha256", key).update(`${id}.${ts}.${rawBody}`, "utf8").digest();
+  let match = false;
+  for (const part of sig.split(" ")) {
+    const comma = part.indexOf(",");
+    if (comma < 1 || part.slice(0, comma) !== "v1") continue;
+    const b64 = part.slice(comma + 1);
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) continue;
+    const given = Buffer.from(b64, "base64");
+    if (given.length === want.length && timingSafeEqual(given, want)) match = true; // keep looping: no early exit timing
+  }
+  return match ? { ok: true, eventId: id } : { ok: false };
+}
+
+function str(v: unknown, max = 200): string | null {
+  return typeof v === "string" && v.length > 0 && v.length <= max ? v : null;
+}
+function rec(v: unknown): Record<string, unknown> | null {
+  return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+function iso(v: unknown): string | null {
+  const s = str(v, 40);
+  if (!s) return null;
+  const t = Date.parse(s);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+const ID = /^[A-Za-z0-9_-]{1,40}$/; // fits subscriptions.*_id columns (<= 40 chars)
+const idOf = (v: unknown) => { const s = str(v, 40); return s && ID.test(s) ? s : null; };
+const EMAIL = /^[\x21-\x7e]+@[\x21-\x7e]+\.[\x21-\x7e]+$/; // ASCII only: the database lower-cases with its own rules
+
+const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "renewed", "payment_ok"]);
+
+/**
+ * Dodo event -> our change. Null for anything we do not act on or cannot read completely (fail closed: unknown never
+ * grants access). Mapping (founder's list, 4 Dec 2026):
+ *  subscription.active    -> trial_started if still inside its trial (trial_period_days > 0 and created_at + days is
+ *                            after the event time), else purchased
+ *  subscription.renewed   -> renewed          payment.succeeded -> payment_ok (subscription payments over 0 only)
+ *  payment.failed         -> payment_failed   subscription.on_hold / subscription.failed -> on_hold
+ *  subscription.cancelled -> canceled         subscription.expired -> expired      refund.succeeded -> refunded
+ * Not mapped on purpose: subscription.past_due (Dodo's grace period keeps access), plan_changed, updated, paused.
+ */
+export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<Record<PlanId, string>>): BillingChange | null {
+  const e = rec(json);
+  if (!e) return null;
+  const type = str(e.type, 80);
+  const data = rec(e.data);
+  if (!type || !data || !eventId) return null;
+  const eventAt = iso(e.timestamp);
+  const productId = str(data.product_id, 80);
+  const plan: PlanId | null = productId === products.solo ? "solo" : productId === products.family ? "family" : null;
+  const subscriptionId = idOf(data.subscription_id);
+
+  let kind: ChangeKind;
+  switch (type) {
+    case "subscription.active": {
+      const days = typeof data.trial_period_days === "number" && Number.isFinite(data.trial_period_days) ? data.trial_period_days : 0;
+      const created = iso(data.created_at);
+      const at = eventAt ? Date.parse(eventAt) : Date.now();
+      // No created_at with a trial configured: treat as a trial (the smaller allowance), never as a paid month.
+      kind = days > 0 && (!created || Date.parse(created) + days * DAY > at) ? "trial_started" : "purchased";
+      break;
+    }
+    case "subscription.renewed": kind = "renewed"; break;
+    case "payment.succeeded": {
+      const amount = data.total_amount;
+      // A 0 payment (e.g. a card check at trial start) must never turn a trial into a paid month.
+      if (!subscriptionId || typeof amount !== "number" || !(amount > 0)) return null;
+      kind = "payment_ok";
+      break;
+    }
+    case "payment.failed": if (!subscriptionId) return null; kind = "payment_failed"; break;
+    case "subscription.on_hold":
+    case "subscription.failed": kind = "on_hold"; break;
+    case "subscription.cancelled": kind = "canceled"; break;
+    case "subscription.expired": kind = "expired"; break;
+    case "refund.succeeded": kind = "refunded"; break;
+    default: return null;
+  }
+
+  const customer = rec(data.customer);
+  const rawEmail = str(customer?.email, 254)?.toLowerCase() ?? null;
+  const email = rawEmail && EMAIL.test(rawEmail) ? rawEmail : null;
+  const customerId = idOf(customer?.customer_id);
+  const grant = GRANTS.has(kind);
+  if (grant && !email) return null; // a grant must name the buyer
+  if (!grant && !email && !customerId) return null; // a stop must name someone
+  // A new trial or purchase needs a known product. Renewals and payments may still repair a row the store knows.
+  if ((kind === "trial_started" || kind === "purchased") && !plan) return null;
+  if (kind === "renewed" && !plan) return null;
+  return {
+    eventId, type, kind, email, plan, status: KIND_STATUS[kind],
+    periodEnd: grant && kind !== "payment_ok" ? iso(data.next_billing_date) : null,
+    eventAt, customerId, subscriptionId,
+  };
+}
+
+type Fetch = typeof fetch;
+const TIMEOUT_MS = 8000;
+
+/** Only an https page on Dodo's own domain is ever used as a redirect target, whatever the API returns. */
+export function safeDodoUrl(v: unknown): string | null {
+  const s = str(v, 2000);
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" && (u.hostname === "dodopayments.com" || u.hostname.endsWith(".dodopayments.com")) && !u.username && !u.password ? u.toString() : null;
+  } catch { return null; }
+}
+
+/** The exact body we send for a checkout. Exported so tests pin it. */
+export function checkoutBody(cfg: Pick<DodoConfig, "products">, plan: PlanId, email: string, returnUrl: string) {
+  return {
+    product_cart: [{ product_id: cfg.products[plan], quantity: 1 }],
+    customer: { email },
+    return_url: returnUrl,
+    // Lock the e-mail we match the plan to (UNVERIFIED that false makes it read-only on the hosted page).
+    feature_flags: { allow_customer_editing_email: false },
+    metadata: { plan },
+    // Deliberately NO subscription_data (would override the product's 7-day card-required trial), NO confirm,
+    // NO payment_method_id: the buyer enters the card on Dodo's page.
+  };
+}
+
+export function dodoProvider(cfg: DodoConfig, fetchImpl: Fetch = fetch): PaymentProvider {
+  const headers = { authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json", accept: "application/json" };
+  return {
+    name: "dodo",
+    async createCheckout({ plan, email, returnUrl }): Promise<CheckoutResult> {
+      let res: Response;
+      try {
+        res = await fetchImpl(`${cfg.baseUrl}/checkouts`, { method: "POST", headers, body: JSON.stringify(checkoutBody(cfg, plan, email, returnUrl)), signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+      } catch { return { ok: false, reason: "upstream" }; }
+      if (!res.ok) return { ok: false, reason: "upstream" };
+      let j: unknown;
+      try { j = await res.json(); } catch { return { ok: false, reason: "bad_response" }; }
+      const url = safeDodoUrl(rec(j)?.checkout_url);
+      return url ? { ok: true, url } : { ok: false, reason: "bad_response" };
+    },
+    async createPortal(customerId, returnUrl) {
+      if (!ID.test(customerId)) return null;
+      try {
+        const q = new URLSearchParams({ return_url: returnUrl });
+        const res = await fetchImpl(`${cfg.baseUrl}/customers/${encodeURIComponent(customerId)}/customer-portal/session?${q}`, { method: "POST", headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+        if (!res.ok) return null;
+        return safeDodoUrl(rec(await res.json())?.link); // UNVERIFIED field name `link`
+      } catch { return null; }
+    },
+    verifyWebhook: (raw, h, now) => verifyDodoSignature(raw, h, cfg.webhookKey, now),
+    parseWebhook: (json, eventId) => mapDodoEvent(json, eventId, cfg.products),
+  };
+}

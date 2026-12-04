@@ -3,23 +3,27 @@ import { paymentsMode } from "@/lib/billing/config";
 import { pgStore } from "@/lib/billing/store";
 import { PLANS } from "@/lib/billing/plans";
 import { summarize } from "@/lib/billing/summary";
-import { checkoutHref, checkoutLink, safeLink } from "@/lib/billing/links";
+import { activeProvider } from "@/lib/billing/active";
+import { checkoutHref, portalHref } from "@/lib/billing/links";
 
 /** Parent-area plan and usage. Renders nothing while PAYMENTS_MODE is off. Server component: no billing data reaches the browser except these words. */
 export default async function BillingSection({ email }: { email: string | null }) {
   const mode = paymentsMode();
   if (mode === "off") return null;
   let body: ReturnType<typeof summarize> | null = null;
+  let hasSub = false;
   if (email) {
     try {
       const { sub, usedTurns } = await pgStore.lookup(email);
       body = summarize(sub, usedTurns, new Date());
+      hasSub = sub !== null;
     } catch { body = null; }
   }
-  // The buttons go through /api/checkout (same site), which counts the click and then forwards to the Freemius link.
-  const solo = checkoutLink("solo") ? checkoutHref("solo") : null;
-  const family = checkoutLink("family") ? checkoutHref("family") : null;
-  const portal = safeLink(process.env.FREEMIUS_PORTAL_URL);
+  // The buttons go through /api/checkout (same site), which creates the Dodo checkout for this e-mail and redirects to it.
+  const connected = activeProvider() !== null;
+  const solo = connected ? checkoutHref("solo") : null;
+  const family = connected ? checkoutHref("family") : null;
+  const portal = connected && hasSub ? portalHref : null;
   return (
     <section aria-labelledby="plan-h" data-testid="billing">
       <h2 id="plan-h">Plan and time</h2>
@@ -32,16 +36,16 @@ export default async function BillingSection({ email }: { email: string | null }
           <p data-testid="billing-detail">{body.detail}</p>
           {body.canSubscribe && (
             <>
-              <p className="fine">When you check out, use this same e-mail: <b>{email}</b>. We match your plan to it.</p>
+              <p className="fine">Checkout is on Dodo Payments&apos; secure page, for this e-mail: <b>{email}</b>. A card is needed to start the 7-day free trial; you are charged on day 8 unless you cancel.</p>
               {solo || family ? (
                 <p>
-                  {solo && <a className="ghost" href={solo} rel="noopener">Solo · US${PLANS.solo.priceUsd}/month · free trial</a>}{" "}
-                  {family && <a className="ghost" href={family} rel="noopener">Family · US${PLANS.family.priceUsd}/month · free trial</a>}
+                  {solo && <a className="ghost" href={solo} rel="noopener">Start 7-day free trial · Solo · US${PLANS.solo.priceUsd}/month</a>}{" "}
+                  {family && <a className="ghost" href={family} rel="noopener">Start 7-day free trial · Family · US${PLANS.family.priceUsd}/month</a>}
                 </p>
               ) : <p className="fine">Checkout isn&apos;t connected yet.</p>}
             </>
           )}
-          {portal && <p><a href={portal} rel="noopener">Manage or cancel (Freemius)</a></p>}
+          {portal && <p><a href={portal} rel="noopener" data-testid="billing-portal">Manage billing or cancel (Dodo Payments)</a></p>}
         </>
       )}
     </section>

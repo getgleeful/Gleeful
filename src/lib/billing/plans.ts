@@ -44,7 +44,7 @@ export type Decision =
  * - no subscription row, refunded: no.
  * - trialing: yes until the trial end, and until the 2 h trial allowance is used.
  * - active: yes until the plan's monthly allowance is used.
- * - past_due: no (payment failed; they can fix it in the Freemius portal).
+ * - past_due: no (payment failed; they can fix it in the Dodo customer portal).
  * - canceled: yes only until the period they already paid for ends.
  * `usedTurns` is the usage inside the CURRENT period only (the caller resets it each period).
  */

@@ -1,0 +1,65 @@
+import type { PlanId, SubStatus } from "./plans";
+
+/**
+ * The one small seam between Gleeful and a payment provider (merchant of record).
+ * Everything after this seam (the store, the ordering rules, the gate, usage, /admin) only sees `BillingChange`,
+ * so swapping provider means writing one adapter, not touching the database path.
+ */
+
+/** What happened, in OUR words. The ordering rules in store.ts decide on these, never on a vendor's raw event name. */
+export type ChangeKind =
+  | "trial_started" // a new subscription in its free trial
+  | "purchased" // a new subscription that is paid (no trial, or reactivated)
+  | "renewed" // a period was paid (includes the first charge after a trial)
+  | "payment_ok" // a payment succeeded; only repairs a trial or a failed payment, never creates access
+  | "payment_failed"
+  | "on_hold"
+  | "canceled"
+  | "expired"
+  | "refunded";
+
+export const KIND_STATUS: Readonly<Record<ChangeKind, SubStatus>> = Object.freeze({
+  trial_started: "trialing",
+  purchased: "active",
+  renewed: "active",
+  payment_ok: "active",
+  payment_failed: "past_due",
+  on_hold: "past_due",
+  canceled: "canceled",
+  expired: "canceled",
+  refunded: "refunded",
+});
+
+export interface BillingChange {
+  /** Idempotency key: the provider's delivery id (Dodo: the `webhook-id` header). */
+  eventId: string;
+  /** The vendor's raw event name, stored for history only. */
+  type: string;
+  kind: ChangeKind;
+  /** Lower-case buyer e-mail. Null only for a stop that names a customer id instead (the store resolves it). */
+  email: string | null;
+  plan: PlanId | null;
+  status: SubStatus;
+  /** ISO time the trial or paid period ends, or null when the event did not say. */
+  periodEnd: string | null;
+  /** When the provider says the event happened (ISO), or null. Used to ignore stale, out-of-order events. */
+  eventAt: string | null;
+  /** Provider customer id (needed for the customer portal). */
+  customerId: string | null;
+  /** Provider subscription id (so an old subscription's events cannot touch a newer one). */
+  subscriptionId: string | null;
+}
+
+export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: "upstream" | "bad_response" };
+
+export interface PaymentProvider {
+  readonly name: string;
+  /** Creates a hosted checkout for one plan, prefilled with the buyer's verified e-mail. Returns the URL to redirect to. */
+  createCheckout(input: { plan: PlanId; email: string; returnUrl: string }): Promise<CheckoutResult>;
+  /** A short-lived customer-portal link (manage card, cancel), or null. */
+  createPortal(customerId: string, returnUrl: string): Promise<string | null>;
+  /** Signature, timestamp and id check over the RAW body. Never throws. */
+  verifyWebhook(rawBody: string, headers: Headers, now: Date): { ok: true; eventId: string } | { ok: false };
+  /** Maps a verified, parsed event to our change, or null for anything we do not act on or cannot read fully. */
+  parseWebhook(json: unknown, eventId: string): BillingChange | null;
+}

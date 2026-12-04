@@ -89,7 +89,7 @@ export function CustomersCard({ d }: { d: Dashboard }) {
   return (
     <section className="ad-card" aria-labelledby="a-cust" data-testid="panel-customers">
       <h2 id="a-cust">Customers right now</h2>
-      <p className="ad-small" style={{ margin: 0 }}>By plan and status. Counts come from Freemius webhooks; sandbox events are included while testing. Buyers who pay with a different e-mail than their Gleeful account still count here.</p>
+      <p className="ad-small" style={{ margin: 0 }}>By plan and status. Counts come from Dodo Payments webhooks; sandbox events are included while testing. Buyers who pay with a different e-mail than their Gleeful account still count here.</p>
       {total === 0 ? <p className="ad-empty">No customers yet. They appear here after the first trial starts.</p> : (
         <div className="ad-donut-row" style={{ marginTop: 12 }}>
           <svg className="ad-donut" viewBox="0 0 150 150" role="img" aria-label={`${total} ${total === 1 ? "person" : "people"} in total. ${rows.map((r) => `${r.count} ${cap(r.plan)} ${STATUS_WORDS[r.status] ?? r.status}`).join(", ")}.`}>

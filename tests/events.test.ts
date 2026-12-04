@@ -186,36 +186,6 @@ describe("Vercel Web Analytics placement", () => {
   });
 });
 
-describe("checkout redirect route", () => {
-  beforeEach(() => { vi.resetModules(); });
-  const load = async (env: Record<string, string>, recorded: unknown[] = []) => {
-    for (const k of ["PAYMENTS_MODE", "FREEMIUS_CHECKOUT_URL_SOLO", "FREEMIUS_CHECKOUT_URL_FAMILY"]) delete process.env[k];
-    Object.assign(process.env, env);
-    vi.doMock("@/lib/events/record", () => ({ recordEvent: async (c: string, x: unknown) => { recorded.push([c, x]); } }));
-    vi.doMock("@/lib/supabase/server", () => ({ createServerSupabase: async () => ({}) }));
-    vi.doMock("@/lib/auth/parent", () => ({ currentParentId: async () => P }));
-    return (await import("@/app/api/checkout/route")).GET;
-  };
-  const req = (q: string, h: Record<string, string> = {}) => new NextRequest("https://gleeful.example/api/checkout?" + q, { headers: h });
-  const ON = { PAYMENTS_MODE: "sandbox", FREEMIUS_CHECKOUT_URL_SOLO: "https://checkout.freemius.com/product/1/plan/2/", FREEMIUS_CHECKOUT_URL_FAMILY: "https://checkout.freemius.com/product/1/plan/3/" };
-  it("counts the click and forwards to the configured link only", async () => {
-    const rec: unknown[] = []; const GET = await load(ON, rec);
-    const r = await GET(req("plan=solo&to=https://evil.example", { "sec-fetch-site": "same-origin" }));
-    expect(r.status).toBe(303); expect(r.headers.get("location")).toBe(ON.FREEMIUS_CHECKOUT_URL_SOLO);
-    expect(rec).toEqual([["checkout_clicked", { parentId: P }]]);
-  });
-  it("a cross-site request is forwarded but not counted", async () => {
-    const rec: unknown[] = []; const GET = await load(ON, rec);
-    expect((await GET(req("plan=family", { "sec-fetch-site": "cross-site" }))).status).toBe(303);
-    expect(rec).toEqual([]);
-  });
-  it("404 when payments are off, the plan is unknown or the link is not a Freemius https link", async () => {
-    expect((await (await load({ ...ON, PAYMENTS_MODE: "off" }))(req("plan=solo"))).status).toBe(404);
-    expect((await (await load(ON))(req("plan=gold"))).status).toBe(404);
-    expect((await (await load({ ...ON, FREEMIUS_CHECKOUT_URL_SOLO: "https://evil.example/x" }))(req("plan=solo"))).status).toBe(404);
-  });
-});
-
 describe("brain route: active day", () => {
   it("is noted once for a signed-in parent, never for a tester passcode, and a failing counter changes nothing", async () => {
     const { handleBrain, makeDeps } = await import("@/lib/brain/server/handler");
