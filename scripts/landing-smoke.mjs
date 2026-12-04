@@ -119,7 +119,7 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   check("no tap answers after the last try", !(await page.$('[data-testid="taste-choices"]')));
   await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
   const wall = await page.$eval('[data-testid="paywall"]', (e) => e.textContent).catch(() => "");
-  check("hard paywall after the 3rd try, honest about money", /7-day free trial/.test(wall) && /nothing is charged today/i.test(wall) && /not switched on/.test(wall));
+  check("hard paywall after the 3rd try, card-required said plainly, no staging note", /7-day free trial/.test(wall) && /Card required/.test(wall) && !/not switched on|nothing is charged/i.test(wall));
   check("paywall talks to the grown-up and names what was explored", /For grown-ups/.test(wall) && /red Mars dust/.test(wall), wall.slice(0, 120));
   check("no ElevenLabs call when the server offers none", posts.voice === 0);
   // WCAG 2.2.1: the card is ADDED below the last answer; nothing the visitor was reading is removed or taken over by a timer.

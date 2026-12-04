@@ -50,8 +50,6 @@ export const COST_H2 = "What does it cost?";
 export const TRIAL_LINE = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`;
 /** The same line when Annual is selected. */
 export const TRIAL_LINE_YEAR = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`;
-/** HONEST STATUS until billing is live. Remove at billing go-live (docs/BILLING_GO_LIVE.md lists it). */
-export const PAYMENTS_OFF_LINE = "Payments are not switched on yet, so nothing is charged today.";
 /** The free tries line follows the live tutor's state (data-taste on .lp, set by the hero). Without JS the qualified line shows. */
 export const TRIES_LIVE = `Try it first: ${TASTE_MAX_TURNS} free questions on this page while the live tutor is on, no card needed.`;
 export const TRIES_OFF = "The live tutor is resting right now. The scripted demo lesson still works.";

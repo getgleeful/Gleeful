@@ -18,7 +18,7 @@ export default function Refunds() {
       <main id="main" className="lp-section">
         <div className="lp-wrap lp-wrap-narrow">
           <h1 className="lp-h2">Refund policy</h1>
-          <p className="lp-lede">Early-access version, 22 November 2026. Payments are not switched on yet, so nothing is charged today. This is how it will work when they are.</p>
+          <p className="lp-lede">Early-access version, 22 November 2026. This is how refunds work.</p>
 
           <h2>The free trial</h2>
           <ul>

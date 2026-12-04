@@ -96,12 +96,12 @@ where email_norm = '<their e-mail, lower case>';
 4. If anything is off: set `PAYMENTS_MODE=off` and redeploy. That switches every billing path off at once.
 
 ## Still open (founder)
-- Honesty: site copy says "Payments are not switched on yet" (pricing, terms, refunds, landing). Change it only when going live (and `tests/tasteArc.test.ts` with it).
+- Launch copy: the public pages no longer say "Payments are not switched on yet" (removed 4 Dec 2026; the founder wants launch prep, not staging notes). So do NOT promote the site until `PAYMENTS_MODE` is on and a test checkout has worked. Tests fail if the line comes back.
 - Lawyer review of terms, privacy and consent; Vercel Pro before charging.
 - `maxChildren` per plan (Solo 1, Family 4) is not enforced yet.
 
 ## Landing copy to change at go-live (landing, 4 Dec 2026)
 Change these in the same commit that sets `PAYMENTS_MODE=live`, with the tests named:
-- `PAYMENTS_OFF_LINE` in `src/components/landing/scenes.ts` ("Payments are not switched on yet, so nothing is charged today."), used by the cost section and the hero paywall: remove it (`tests/landingShell.test.ts` "cost", `tests/tasteArc.test.ts`, `scripts/landing-smoke.mjs` "hard paywall ... honest about money").
+- `PAYMENTS_OFF_LINE` is gone (4 Dec 2026). Nothing to change for it at go-live.
 - `TRIAL_LINE` / the annual trial line in `scenes.ts` must match the real Dodo product setup (trial length, card at checkout, prices from `src/lib/billing/plans.ts`).
 - "3 free questions ... no card needed" (`TRIES_LIVE`) stays only if the landing taste still gives free tries without a card at launch.

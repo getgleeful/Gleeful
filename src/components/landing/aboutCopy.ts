@@ -15,4 +15,4 @@ export const ABOUT_TRUST = [
   { title: `A ${NOUN} on rails`, body: `The ${NOUN} can only do approved things in worlds we built. It can't open links or browse the web.` },
 ];
 
-export const ABOUT_STATUS = "Early access. When it is switched on, the Ask box on the home page is an AI tutor, with 3 free tries. The demo lesson is scripted. Payments are not switched on yet, and nothing is charged.";
+export const ABOUT_STATUS = "Early access. The Ask box on the home page is an AI tutor, with 3 free tries. The demo lesson is scripted.";

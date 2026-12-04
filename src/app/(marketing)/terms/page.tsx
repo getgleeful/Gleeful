@@ -49,7 +49,7 @@ export default function Terms() {
 
           <h2>Subscriptions and payments</h2>
           <ul>
-            <li>Prices are in US dollars, one price in every country, shown on the <a href="/pricing">pricing page</a>. Payments are not switched on yet, so nothing is charged today.</li>
+            <li>Prices are in US dollars, one price in every country, shown on the <a href="/pricing">pricing page</a>.</li>
             <li>When they are, a plan starts with a 7-day free trial that needs a card. Unless you cancel before the trial ends, the first payment is taken on day 8 and then every month, or every year on an annual plan (Solo US${PLANS.solo.annualUsd}, Family US${PLANS.family.annualUsd} a year).</li>
             <li>You can cancel at any time, and the plan stays active until the end of the period you paid for. Our <a href="/refunds">refund policy</a> covers refunds.</li>
             <li>Plans include a monthly number of hours with the tutor; on an annual plan the hours still reset every month. If a plan has a limit, we will show it before you buy.</li>

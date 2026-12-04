@@ -71,14 +71,14 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     expect(PLANS.family.priceUsd).toBe(pricing.plans.find((p) => p.name === "Family")?.price);
     expect(TRIAL_LINE).toBe(`${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`);
   });
-  it("cost, nothing extra configured: monthly prices only, no switch, no packs; trial box says Card required and payments are off", () => {
+  it("cost, nothing extra configured: monthly prices only, no switch, no packs; trial box says Card required, with no staging note", () => {
     for (const p of ["solo", "family"] as const) expect(text(grown)).toContain(`US$${PLANS[p].priceUsd} a month`);
     expect(grown).not.toMatch(/US\$300|US\$850|data-testid="pricing-toggle"|data-testid="pricing-packs"/);
     const box = grown.match(/<div class="lp-trial2" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
     expect(box).toContain('href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>');
     expect(text(box)).toContain(TRIAL_LINE);
     expect(text(box)).not.toContain(TRIAL_LINE_YEAR);
-    expect(text(box)).toMatch(/Payments are not switched on yet, so nothing is charged today\./);
+    expect(text(box)).not.toMatch(/not switched on|nothing is charged/i);
     expect(text(grown)).toContain(`Try it first: ${TASTE_MAX_TURNS} free questions on this page while the live tutor is on, no card needed.`);
   });
   it("cost, annual and packs configured: Monthly by default, both prices in the HTML, annual trial line, packs with the estimate note", () => {

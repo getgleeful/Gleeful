@@ -1,6 +1,6 @@
 import { HOURS_ESTIMATE_NOTE, PLANS, annualSavingPercent, topupPackLabel, type BillingInterval, type PlanId, type TopupPack } from "@/lib/billing/plans";
 import { Icon } from "./icons";
-import { PAYMENTS_OFF_LINE, TRIAL_LINE, TRIAL_LINE_YEAR } from "./scenes";
+import { TRIAL_LINE, TRIAL_LINE_YEAR } from "./scenes";
 
 /**
  * The plans block, ONE implementation for the landing ("What does it cost?") and /pricing (founder, 4 Dec 2026).
@@ -63,7 +63,7 @@ export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial =
         <a className="lp-btn lp-btn-ink" href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>
         <p className={annualOn ? "lp-trial-note lp-when-m" : "lp-trial-note"} data-testid="trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</p>
         {annualOn && <p className="lp-trial-note lp-when-y" data-testid="trial-note-year"><Icon name="lock" size={16} /> {TRIAL_LINE_YEAR}</p>}
-        <p className="lp-trial-fine">{PAYMENTS_OFF_LINE}{pricingLink && <> <a href="/pricing">Full pricing</a></>}</p>
+        {pricingLink && <p className="lp-trial-fine"><a href="/pricing">Full pricing</a></p>}
       </div>
     </div>
   );

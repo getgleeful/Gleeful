@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import PlanPicker from "@/components/landing/PlanPicker";
 import { productCatalog } from "@/lib/billing/catalog";
 
-export const metadata: Metadata = { title: "Pricing · Gleeful", description: "Gleeful prices at launch, in US dollars. Payments are not switched on yet." };
+export const metadata: Metadata = { title: "Pricing · Gleeful", description: "Gleeful prices in US dollars: a 7-day free trial, then monthly or yearly." };
 
 /**
  * One plans implementation (PlanPicker, shared with the landing). Only offers what can be bought: the Annual switch and the

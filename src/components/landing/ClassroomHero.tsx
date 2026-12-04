@@ -29,7 +29,7 @@ import { fx } from "@/components/scene/shared";
 import { storyDigest } from "./storyHistory";
 import ScenePoster from "./ScenePosters";
 import { Icon } from "./icons";
-import { CHOOSE_LINE, HERO_H1, HERO_LINE, PAYMENTS_OFF_LINE, TRIAL_LINE } from "./scenes";
+import { CHOOSE_LINE, HERO_H1, HERO_LINE, TRIAL_LINE } from "./scenes";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -728,7 +728,7 @@ export default function ClassroomHero() {
               <h2 className="lp-paywall-h" data-testid="paywall-h">{p.heading}</h2>
               <p>{p.body}</p>
               <a className="lp-btn lp-btn-main" href="/sign-in" data-testid="start-trial">Start 7-day free trial</a>
-              <p className="lp-fine-print lp-paywall-money"><b className="lp-trial-note" data-testid="paywall-trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</b> {PAYMENTS_OFF_LINE}</p>
+              <p className="lp-fine-print lp-paywall-money"><b className="lp-trial-note" data-testid="paywall-trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</b></p>
               <a className="lp-link" href="/pricing">See pricing</a>
             </div>
           );
