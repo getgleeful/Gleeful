@@ -8,7 +8,8 @@ import { TASTE_COOKIE } from "../protocol";
  * Anthropic spend limit still bound the cost. A missing, forged or damaged cookie is a new visitor (0 used); forging gains nothing over omitting it, and
  * the per-address and global caps hold either way.
  */
-export const TASTE_COOKIE_DAYS = 30;
+/** Soft launch (founder, 4 Dec 2026): the 3 free tries come back 24 hours after the first one. Was 30 days. */
+export const TASTE_COOKIE_DAYS = 1;
 const MAX_USED = 50;
 
 export interface TasteCookie { used: number; exp: number }

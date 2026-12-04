@@ -96,7 +96,7 @@ describe("taste cookie: through the handler", () => {
       expect(f).toHaveBeenCalledTimes(1);
     }
   });
-  it("a forged cookie can never set the expiry: the new cookie's life is 30 days from now", async () => {
+  it("a forged cookie can never set the expiry: the new cookie's life is one window (TASTE_COOKIE_DAYS) from now", async () => {
     const r = await handleTaste(http(body(), { cookie: "gl_taste=1.9999999999999.AAAA" }), deps(model()));
     expect(r.headers.get("set-cookie")).toContain(`Max-Age=${TASTE_COOKIE_DAYS * 86400}`);
   });
