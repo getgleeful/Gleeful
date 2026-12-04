@@ -209,6 +209,10 @@ describe("FAQ (founder, 4 Dec 2026): parent questions, confident answers, number
     expect(t).not.toMatch(/charged today|today's demo|at launch|coming soon|switched (on|off)|early access|for now|scripted|page says so|instead of faking/i);
     expect(t).toMatch(/It can: it's an AI\./);
     expect(t).toMatch(/We never record your child's voice/);
+    expect(t).toMatch(/browser's own speech service \(Google, Microsoft or Apple\)[^.]*typing works instead/); // mic on = a third party turns speech into text
+    expect(t).not.toMatch(/No ads, ever|hands theirs back/); // not what the prompts do / promise; see families-not-advertisers line
+    expect(t).toContain("paid for by families, not advertisers");
+    expect(t).toContain("After a second miss, it walks through the problem and asks your child to redo a similar one"); // prompt.ts PROBLEM_RULES
     expect(t).toMatch(/one step or hint at a time/);
     expect(all.find((f) => /privacy|keep/.test(f.q))?.link?.href).toBe("/privacy");
     expect(all.find((f) => /cancel/.test(f.q))?.link?.href).toBe("/refunds");
@@ -225,5 +229,15 @@ describe("SVG ids are unique on the page (a duplicate id inside a hidden copy bl
     const ids = [...grown.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
     const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
     expect(dup).toEqual([]);
+  });
+});
+
+describe("launch copy on every public page source (founder, 4 Dec 2026): no staging words", () => {
+  const files = ["pricing", "privacy", "refunds", "terms", "faq", "about"].map((d) => `src/app/(marketing)/${d}/page.tsx`).concat(["public/llms.txt", "src/components/landing/aboutCopy.ts"]);
+  it.each(files)("%s has no 'switched on', 'nothing is charged', 'at launch' or 'coming soon'", (f) => {
+    expect(fs.readFileSync(f, "utf8")).not.toMatch(/switched on|nothing is charged|at launch|coming soon/i);
+  });
+  it("the pricing page does not promise yearly plans (an annual product may not be configured)", () => {
+    expect(fs.readFileSync("src/app/(marketing)/pricing/page.tsx", "utf8")).not.toMatch(/monthly or yearly/);
   });
 });

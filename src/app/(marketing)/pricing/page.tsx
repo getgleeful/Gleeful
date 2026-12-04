@@ -4,7 +4,7 @@ import PlanBackdrop from "@/components/landing/PlanBackdrop";
 import { COST_H2 } from "@/components/landing/scenes";
 import { productCatalog } from "@/lib/billing/catalog";
 
-export const metadata: Metadata = { title: "Pricing · Gleeful", description: "Gleeful prices in US dollars: a 7-day free trial, then monthly or yearly." };
+export const metadata: Metadata = { title: "Pricing · Gleeful", description: "Gleeful prices in US dollars: a 7-day free trial, then a monthly plan." };
 
 /**
  * One plans implementation (PlanPicker, shared with the landing). Only offers what can be bought: the Annual switch and the

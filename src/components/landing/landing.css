@@ -85,12 +85,6 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-stage { display: none; position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; z-index: 0; overflow: hidden; background: var(--sun); }
 .lp-hero.is-loading .lp-stage, .lp-hero.is-live .lp-stage { display: block; }
 .lp-canvas, .lp-canvas > div, .lp-stage canvas { width: 100% !important; height: 100% !important; display: block; }
-.lp-bug { position: absolute; top: max(78px, calc(env(safe-area-inset-top) + 64px)); right: clamp(12px, 3vw, 40px); margin: 0;
-  display: none; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-family: var(--display); font-weight: 600; font-size: var(--t-1); }
-.lp-hero.is-live .lp-bug { display: inline-flex; }
-.lp-bug-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 2px #fff; animation: lp-blink 1.6s steps(2, jump-none) infinite; }
-@keyframes lp-blink { 50% { opacity: .2; } }
-@media (prefers-reduced-motion: reduce) { .lp-bug-dot { animation: none; } }
 
 .lp-ch { position: relative; z-index: 1; min-height: 100vh; min-height: 100svh; display: grid; grid-template-rows: 1fr auto; gap: 16px;
   padding: 96px clamp(16px, 4vw, 56px) max(28px, calc(env(safe-area-inset-bottom) + 20px)); background: var(--sky); color: var(--ink); }
@@ -122,7 +116,6 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 
 /* Phones: one calm panel instead of stacked coloured slabs, and no floating pill that collides with the text. */
 @media (max-width: 760px) {
-  .lp-hero.is-live .lp-bug { display: none; }
   .lp-hero.is-live .lp-third { background: rgba(20, 33, 61, .82); color: #fff; padding: 16px 16px 18px; border-radius: 18px; }
   .lp-hero.is-live .lp-episode { background: transparent; color: var(--sun); padding: 0; margin-bottom: 6px; }
   .lp-hero.is-live .lp-headline span { background: none; color: #fff; padding: 0; }

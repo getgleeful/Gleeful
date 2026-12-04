@@ -184,6 +184,7 @@ describe("taste UI helpers: chips and paywall", () => {
     const p = paywallCopy("Mia", "how frogs grow");
     expect(p.heading).toBe("That was how frogs grow, with Mia.");
     expect(p.body).toContain("how frogs grow");
+    expect(p.body).toContain("device"); // the parent view is device-only today (src/app/parent/LocalHistory.tsx); drop this when history is server-side
     const all = p.heading + p.body;
     expect(all).not.toMatch(/hurry|last chance|only today|don't miss|streak|now or never|limited/i);
     expect(paywallCopy("Leo", "<script>").heading).not.toContain("<script>");

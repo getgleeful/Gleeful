@@ -24,13 +24,13 @@ const packLine = (p: Packs) => {
 };
 export function faqItems(packs: Packs = { topup5: false, topup10: false }): readonly Faq[] { return [
   { q: "What does my child actually do?",
-    a: "Asks Leo or Mia a question about science, maths, reading, history or the world, typed or out loud, and gets a short, friendly answer. History questions become a little story with pictures of the place. Then the tutor checks it made sense, and if it didn't, explains it a different way. No ads, ever." },
+    a: "Asks Leo or Mia a question about science, maths, reading, history or the world, typed or out loud, and gets a short, friendly answer. History questions become a little story with pictures of the place. After it explains an idea or a skill, the tutor checks it made sense and, if it didn't, explains it a different way. Gleeful is paid for by families, not advertisers." },
   { q: "Will it just give them the homework answer?",
-    a: "No. In lessons, when your child brings a problem, the tutor asks what they already know and gives one step or hint at a time. Your child does the working, and the tutor checks each step. Stuck after two tries? It walks through a similar example, then hands theirs back." },
+    a: "No. In lessons, when your child brings a problem, the tutor asks what they already know and gives one step or hint at a time. Your child does the working, and the tutor checks each step. After a second miss, it walks through the problem and asks your child to redo a similar one." },
   { q: "What if the tutor gets something wrong?",
     a: "It can: it's an AI. It is told to say only what it is sure of, and to say “I'm not sure, let's find out together with a grown-up” when it isn't. For anything that matters, check it together." },
   { q: "Who hears my child, and what do you keep?",
-    a: "We never record your child's voice. Their question goes as text to Anthropic's Claude to write the reply, and Gleeful doesn't save it. Children have no accounts: you add each child with a nickname and a grade, nothing more. We keep your plan and how much lesson time was used.",
+    a: "We never record your child's voice. If the mic is on, the browser's own speech service (Google, Microsoft or Apple) turns speech into text; typing works instead. The question goes as text to Anthropic's Claude to write the reply, and Gleeful doesn't save it. Children have no accounts: you add each child with a nickname and a grade, nothing more. We keep your plan and how much lesson time was used.",
     link: { href: "/privacy", label: "Read the privacy notice" } },
   { q: "How much time do we get, and what if we run out?",
     a: `Solo is up to ${h(PLANS.solo.monthlyMinutes)} hours a month for one child. Family is up to ${h(PLANS.family.monthlyMinutes)} hours a month for up to ${PLANS.family.maxChildren} children. Hours reset every month, and the parent area shows how much is left.${packLine(packs)}` },
