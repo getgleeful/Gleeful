@@ -9,12 +9,41 @@ import { visualById } from "@/lib/story/visuals";
 
 // Warm mint classroom: sun-yellow board frame, pink rug, brand colours (kept in one place).
 const PAL = { wall: "#e3f6ec", side: "#d3efe0", dado: "#8fd3b4", floor: "#f0d3a8", rug: "#ff5e8a", ring: "#ffffff", board: "#2a5a4e", frame: "#ffb627", chalk: "#fffbe8" };
+/** The chalk pyramid on the landing board, in the board texture's 1024 x 512 space. Its box is 0.5 m x 0.3 m on the 2.72 m x 1.32 m board, its middle 0.21 m below the board's (CameraRig TRIP_BOARD). */
+function chalkPyramid(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const bw = (0.5 / 2.72) * w, bh = (0.3 / 1.32) * h, x0 = w / 2 - bw / 2, y0 = h / 2 + (0.21 / 1.32) * h - bh / 2;
+  const X = (u: number) => x0 + (u / 500) * bw, Y = (u: number) => y0 + (u / 300) * bh, k = bw / 500;
+  const line = (pts: number[][], width: number, alpha: number, close = false) => {
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); if (close) ctx.closePath();
+    ctx.lineWidth = width * k; ctx.globalAlpha = alpha; ctx.stroke();
+  };
+  ctx.save();
+  ctx.strokeStyle = PAL.chalk; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  line([[250, 4], [496, 296], [4, 296]], 7, 1, true);
+  line([[250, 4], [318, 296]], 5, 0.85);
+  for (const [a, b, y] of [[196, 282, 68], [142, 298, 132], [88, 306, 196], [40, 312, 254]]) line([[a, y], [b, y]], 3.5, 0.6);
+  ctx.restore();
+}
 function Board() {
-  const text = useSession((s) => s.boardText);
+  const raw = useSession((s) => s.boardText);
   /** While a story visual hangs on the left half of the board, the chalk title moves to the right half. */
   const shifted = useSession((s) => !!s.storyVisual);
   const ref = useRegister("board");
-  const tex = useCanvasTexture((ctx, w, h) => {
+  /** Landing: the field trip's camera moves right up to the board, so the texture is twice as sharp there and carries the chalk pyramid
+   *  (the same lines as the page's drawn one, trip/art.tsx CHALK) and the trip's first question while nothing else is written. */
+  const trip = fx.startFrame === "landing";
+  const text = trip && raw === "Ask me a question!" ? "How were the pyramids built?" : raw;
+  /** The camera's approach wipes the question off (8 steps of chalk, from the scroll position), so only the drawing is left when the board fills the view. */
+  const [wipe, setWipe] = useState(0);
+  const wipeNow = useRef(0);
+  useFrame(() => {
+    if (!trip) return;
+    const t = Math.min(1, Math.max(0, (fx.tripDolly - 0.28) / 0.42)), n = Math.round(t * t * (3 - 2 * t) * 8);
+    if (n !== wipeNow.current) { wipeNow.current = n; setWipe(n); }
+  });
+  const tex = useCanvasTexture((ctx, W, H) => {
+    const w = 1024, h = 512;
+    ctx.setTransform(W / w, 0, 0, H / h, 0, 0);
     ctx.fillStyle = PAL.board;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "rgba(255,255,255,0.04)";
@@ -26,10 +55,10 @@ function Board() {
     // Wrap onto up to two lines, then shrink to fit (canvas text only, never HTML).
     // Text sits in the upper part of the board and in a narrower column, so it stays
     // readable above the teacher's head and inside a narrow phone frame.
-    const maxW = shifted ? w * 0.4 : w * 0.66, top = h * 0.3, cx = shifted ? w * 0.755 : w / 2;
+    const maxW = shifted ? w * 0.4 : w * 0.66, top = trip && !shifted ? h * 0.24 : h * 0.3, cx = shifted ? w * 0.755 : w / 2;
     let size = 92;
     let lines = [text];
-    const fits = () => lines.every((l) => ctx.measureText(l).width <= maxW) && lines.length * size * 1.15 <= h * 0.6;
+    const fits = () => lines.every((l) => ctx.measureText(l).width <= maxW) && lines.length * size * 1.15 <= h * (trip && !shifted ? 0.4 : 0.6);
     ctx.font = font(size);
     while (!fits() && size > 30) {
       const words = text.split(" ");
@@ -45,8 +74,11 @@ function Board() {
       size -= 6;
       ctx.font = font(size);
     }
+    ctx.globalAlpha = 1 - wipe / 8;
     lines.forEach((l, i) => ctx.fillText(l, cx, top + (i - (lines.length - 1) / 2) * size * 1.15));
-  }, 1024, 512, [text, shifted]);
+    ctx.globalAlpha = 1;
+    if (trip && !shifted) chalkPyramid(ctx, w, h);
+  }, trip ? 2048 : 1024, trip ? 1024 : 512, [text, shifted, trip, wipe]);
   return (
     <group ref={ref} position={[0.25, 2.12, -2.94]}>
       <mesh position={[0, 0, -0.02]} castShadow>

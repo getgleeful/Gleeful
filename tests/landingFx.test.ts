@@ -15,14 +15,9 @@ const landing = renderToStaticMarkup(createElement(Landing));
 const flat = (h: string) => h.replace(/<\/?span[^>]*>/g, "").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 
 describe("beats and dots (stage E: five)", () => {
-  it("five beats, five step dots, in page order, math between the past and safety", () => {
-    expect(BEATS.map((b) => b.id)).toEqual(["beat-hello", "beat-past", "beat-math", "beat-safe", "beat-cost"]);
+  it("the old beat table still numbers the sound engine's beats 1 to 5 (the field trip sends 1 classroom, 2 the past, 3 the market)", () => {
     expect(BEATS.map((b) => b.n)).toEqual([1, 2, 3, 4, 5]);
-    const nav = landing.match(/<nav class="lp-stepper"[\s\S]*?<\/nav>/)?.[0] ?? "";
-    expect([...nav.matchAll(/href="#(beat-[a-z]+)"/g)].map((m) => m[1])).toEqual(BEATS.map((b) => b.id));
-    expect(nav.match(/<a /g)).toHaveLength(5);
-    expect(nav.match(/aria-current="step"/g)).toHaveLength(1); // real links, one current
-    expect([...landing.matchAll(/<section id="(beat-[a-z]+)" data-beat-n="(\d)"/g)].map((m) => `${m[2]}:${m[1]}`)).toEqual(BEATS.map((b) => `${b.n}:${b.id}`));
+    expect(landing).not.toMatch(/lp-stepper/); // no step dots on the field trip
   });
   it("the beat CSS selectors in landing.css use the new numbers (safe = 4, plans = 5)", () => {
     const base = readFileSync("src/components/landing/landing.css", "utf8");
@@ -97,8 +92,8 @@ describe("bouncing letters", () => {
     expect(css).toMatch(/\.lp-bw \{[^}]*white-space: nowrap/); // line breaking can only happen at the spaces, as before
   });
   it("every landing h1 and h2 is a BounceText heading with its plain text as the name (and no duplicate text for a screen reader)", () => {
-    const heads = [...landing.matchAll(/<(h[12]) id="([a-z-]+)"[^>]*>/g)];
-    expect(heads.length).toBeGreaterThanOrEqual(6);
+    const heads = [...landing.matchAll(/<(h1) id="([a-z-]+)"[^>]*>/g)]; // the field trip's scene questions (h2) are plain type: they fade with the camera, they do not bounce
+    expect(heads.length).toBe(1);
     for (const h of heads) { expect(h[0], h[2]).toMatch(/aria-label="[^"]+"/); expect(h[0]).toContain("data-bounce"); }
   });
   it("the bounce is off for reduced motion and does not call preventDefault", () => {

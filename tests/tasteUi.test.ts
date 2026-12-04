@@ -20,11 +20,8 @@ describe("landing classroom: honest first paint", () => {
     expect(page).toContain('href="/pricing"');
     expect(page).toContain('href="/faq"');
     expect(page).toContain('data-testid="nav-signin"');
-    // Founder, 4 Dec 2026: prices appear only in the cost beat ("What does it cost?"), in the same box as "Card required".
-    const cost = page.match(/<section id="beat-cost"[\s\S]*?<\/section>/)?.[0] ?? "";
-    const prices = page.match(/US\$\s?\d+/g) ?? [];
-    expect(prices.length).toBeGreaterThan(0);
-    expect((cost.match(/US\$\s?\d+/g) ?? []).length).toBe(prices.length);
-    expect(cost).toMatch(/Then from US\$29 a month\. Card required, cancel anytime\./);
+    // Founder, 5 Dec 2026: pricing is its own page. The landing's first paint shows no price at all (the paywall, after the free tries, carries the card-required line).
+    expect(page).not.toMatch(/US\$\s?\d+/);
+    expect(page).toContain('data-testid="nav-pricing"');
   });
 });

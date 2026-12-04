@@ -4,7 +4,9 @@ import "@fontsource-variable/unbounded/wght.css"; // only for the story picture 
 import "@fontsource/atkinson-hyperlegible/400.css";
 import "@fontsource/atkinson-hyperlegible/700.css";
 import "@/components/landing/landing.css";
+import "@fontsource/cinzel-decorative/latin-900.css"; // the field trip's place lettering ("Ancient Egypt"); downloaded only when that text is drawn
 import "@/components/landing/landing-fx.css"; // stage E: sound button, star cursor, bouncing letters, math beat, backdrop (after landing.css so it wins ties)
+import "@/components/landing/trip/trip.css";
 import { PublicAnalytics } from "@/components/PublicAnalytics";
 
 // Every public page (the landing, /pricing, /faq, /about, /privacy, /terms, /refunds) and /learn may be indexed, and only

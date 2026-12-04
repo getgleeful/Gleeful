@@ -28,13 +28,11 @@ import EraTag from "@/components/EraTag";
 import { fx } from "@/components/scene/shared";
 import { storyDigest } from "./storyHistory";
 import ScenePoster from "./ScenePosters";
-import PlanBackdrop from "./PlanBackdrop";
-import Cutout from "./Cutout";
 import { Icon } from "./icons";
 import BounceText from "./BounceText";
-import { Backdrop } from "./Backdrop";
 import { BEAT_EVENT, emitSpeaking } from "@/lib/sound/events";
-import { CHOOSE_LINE, HERO_H1, HERO_LINE, PRETEND_LABEL, SHOWCASE_CAPTION, TRIAL_LINE } from "./scenes";
+import { CHOOSE_LINE, HERO_H1, TRIAL_LINE } from "./scenes";
+import { HERO_COPY } from "./trip/copy";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -75,6 +73,14 @@ function focusOnce(el: HTMLElement | null) { if (el && !el.dataset.focused) { el
 
 export default function ClassroomHero() {
   const [phase, setPhase] = useState<Phase>("checking");
+  /** "Meet your tutor" (the hero button, or Try free in the top bar) swaps the two opening actions for the tutor picker, in place. */
+  const [meet, setMeet] = useState(false);
+  const chooseCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = () => { setMeet(true); requestAnimationFrame(() => chooseCard.current?.focus({ preventScroll: true })); };
+    window.addEventListener("gleeful:meet", on);
+    return () => window.removeEventListener("gleeful:meet", on);
+  }, []);
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [used, setUsed] = useState(0);
   const [lines, setLines] = useState<Line[]>([]);
@@ -572,17 +578,13 @@ export default function ClassroomHero() {
 
   return (
     <>
-    {/* The one stage (docs/LANDING_DIRECTION.md "Step 2"): the classroom canvas and the beat-2 still. Sticky behind every beat when the
-     *  page is pinned (StageNav adds .lp-pin); otherwise it is beat 1's background only. Decorative: each beat carries its own words. */}
+    {/* The classroom canvas: the first and last frame of the field trip (trip/FieldTrip.tsx). Pinned with the rest of the stage when the page
+     *  is pinned (.lp-pin); the scroll position moves its camera to the chalkboard (fx.tripDolly). Decorative: the words are in the section below. */}
     <div className="lp-onestage" aria-hidden data-testid="stage-layer">
       <div className="lp-class-stage">
         {webgl ? <Stage flash={flash} /> : <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
         <div ref={flash} className="flash" aria-hidden />
       </div>
-      <div className="lp-stage-past" data-testid="stage-past"><ScenePoster id="egypt" className="lp-stage-past-pic" bare /><Cutout who="leo" className="lp-past-tutor lp-past-leo" /><Cutout who="mia" className="lp-past-tutor lp-past-mia" /><p className="lp-stage-tag">{SHOWCASE_CAPTION} {PRETEND_LABEL}</p></div>
-      <div className="lp-stage-plans" data-testid="stage-plans"><PlanBackdrop uid="pbs" /></div>
-      <Backdrop beat="hello" />
-      <div className="lp-stage-scrim" />
     </div>
     <section id="beat-hello" data-beat-n="1" className={eraOn || eraUsed ? "lp-class lp-sec lp-class-era" : "lp-class lp-sec"} aria-labelledby="class-h">
       {perfOn && (
@@ -598,23 +600,30 @@ export default function ClassroomHero() {
         <div className={!teacher && !over ? "lp-intro lp-intro-card" : "lp-intro"}>
           <div className="lp-class-head">
             <BounceText as="h1" id="class-h" className="lp-class-h" text={name ? `Ask ${name} a question.` : HERO_H1} />
-            {!name && <p className="lp-class-sub">{HERO_LINE}</p>}
+            {!name && <p className="lp-class-sub">{HERO_COPY.line}</p>}
           </div>
+          {!teacher && !over && !meet && (
+            <div className="lp-hero-acts" data-testid="hero-actions">
+              <button type="button" className="lp-btn lp-btn-main lp-hero-meet" onClick={() => setMeet(true)} data-testid="hero-meet">{HERO_COPY.meet}</button>
+              <a className="lp-hero-explore" href="#trip-egypt" data-trip-go="egypt" data-testid="hero-explore">{HERO_COPY.explore} <Icon name="arrowDown" size={18} /></a>
+            </div>
+          )}
           <noscript>
             <div className="lp-card lp-rest" data-testid="taste-nojs">
               <p className="lp-rest-h">Asking needs JavaScript</p>
               <p>Leo and Mia answer in your browser, so turn on JavaScript to ask a question. You can still scroll down to see what they do.</p>
             </div>
           </noscript>
-          {phase === "unavailable" && (
+          {meet && phase === "checking" && !teacher && !over && <p className="lp-wait" role="status" data-testid="hero-checking">Finding Leo and Mia…</p>}
+          {meet && phase === "unavailable" && (
             <div className="lp-card lp-rest" data-testid="taste-unavailable">
               <p className="lp-rest-h"><Icon name="moonStars" size={22} /> Leo and Mia are on a short break</p>
               <p>Come back soon to ask them your question. Meanwhile, the demo lesson is open: it follows a script, so it isn&apos;t the AI.</p>
               <a className="lp-btn lp-btn-soft" href="/learn">Open the demo lesson</a>
             </div>
           )}
-          {phase === "live" && !over && !teacher && (
-            <div className="lp-card" data-testid="choose-teacher">
+          {meet && phase === "live" && !over && !teacher && (
+            <div className="lp-card" data-testid="choose-teacher" ref={chooseCard} tabIndex={-1}>
               <p className="lp-tag lp-tag-live"><span aria-hidden className="lp-dot" /> Live AI tutor · {TASTE_MAX_TURNS} free tries, no card</p>
               <p>{CHOOSE_LINE}</p>
               <div className="lp-pick">

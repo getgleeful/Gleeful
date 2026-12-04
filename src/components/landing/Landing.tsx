@@ -1,38 +1,29 @@
 import ClassroomHero from "./ClassroomHero";
-import StageBeats, { QuietFaq } from "./Scenes";
-import StageNav from "./StageNav";
+import FieldTrip from "./trip/FieldTrip";
 import SiteHeader from "./SiteHeader";
 import SoundBridge, { SoundButton } from "./SoundBridge";
 import StarCursor from "./StarCursor";
-import ParallaxDriver from "./ParallaxDriver";
-import { NO_EXTRAS, type Catalog } from "./PlanPicker";
 
 /**
- * The landing page (founder, 4 Dec 2026): ONE stage. The classroom with Leo and Mia stays on screen while five beats scroll over it:
- * hello (the Ask box), the past (Egypt), Fair Share Market (math), is it safe, what it costs (docs/LANDING_DIRECTION.md "Step 2: one stage"). After the stage, a
- * calm FAQ and the footer. It answers a parent's questions in order (scenes.ts header) and nothing else.
- * Top bar: logo, Sound, Try free, Menu. One audience (grown-ups); no copy modes. Stage E added sound (src/lib/sound), the star cursor, bouncing
- * headline letters, the backdrop (Backdrop.tsx) and the math beat (MarketBeat.tsx); all of it is decoration or opt-out and the page works without it.
- * Pricing, About, FAQ and Sign in sit in the Menu (a <details>, no JavaScript needed) and the footer.
+ * The landing page (founder brief, 5 Dec 2026): ONE continuous field trip. One full-screen stage stays on screen for the whole scroll and
+ * the world changes inside it: the classroom, ancient Egypt, the market (trip/FieldTrip.tsx; the later scenes follow). No stacked
+ * sections, no section backgrounds. Pricing and the FAQ are their own pages (/pricing, /faq), reached from the top bar and the footer.
+ * Top bar: logo, Sound, Pricing, Try free, Menu.
  */
-export default function Landing({ catalog = NO_EXTRAS }: { catalog?: Catalog }) {
+export default function Landing() {
   return (
     <div className="lp lp-v2">
       <a className="lp-skip" href="#main">Skip to content</a>
       <SoundBridge />
       <StarCursor />
-      <ParallaxDriver />
-      <SiteHeader cta={{ label: "Try free", href: "#beat-hello" }} testid="nav-try" extra={<SoundButton />} />
+      <SiteHeader cta={{ label: "Try free", href: "#beat-hello", go: "ask" }} testid="nav-try" extra={<><SoundButton /><a className="lp-top-link" href="/pricing" data-testid="nav-pricing">Pricing</a></>} />
 
       <main id="main">
-        <div className="lp-stagewrap" data-stage data-beat="1" data-testid="stage">
+        <div className="lp-trip" data-trip-track data-scene="classroom" data-testid="stage">
           <ClassroomHero />
-          <StageBeats catalog={catalog} />
-          <StageNav />
+          <FieldTrip />
         </div>
-        <QuietFaq catalog={catalog} />
       </main>
-
       <footer className="lp-foot lp-foot2">
         <svg className="lp-foot-reeds" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           {Array.from({ length: 44 }, (_, i) => {

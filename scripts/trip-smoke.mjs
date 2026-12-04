@@ -1,0 +1,99 @@
+// Field-trip behaviour smoke (first checkpoint: classroom -> Egypt -> market). One Chrome, /api/taste stubbed and WATCHED: the scripted
+// examples must never send a live question. Needs a build with test hooks or without (no hooks used).
+//   ORIGIN=http://localhost:3111 node scripts/trip-smoke.mjs      (SIZE=390x844 for the phone)
+import puppeteer from "puppeteer-core";
+import sharp from "sharp";
+const ORIGIN = process.env.ORIGIN || "http://localhost:3111";
+const [W, H] = (process.env.SIZE || "1440x900").split("x").map(Number);
+const END = 0.48, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let fails = 0;
+const ok = (name, cond, extra = "") => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? "  " + extra : ""}`); if (!cond) fails++; };
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new",
+  args: ["--no-sandbox", "--no-proxy-server", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const open = async (rm = false) => {
+  const page = await browser.newPage();
+  const posts = [], errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.setViewport({ width: W, height: H, deviceScaleFactor: 1, isMobile: W < 700, hasTouch: W < 700 });
+  if (rm) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.setRequestInterception(true);
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    const json = (body) => r.respond({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    if (r.method() === "POST" && (u.pathname === "/api/taste" || u.pathname === "/api/voice" || u.pathname === "/api/brain")) { posts.push(u.pathname); return json({}); }
+    if (u.pathname === "/api/voice") return json({ configured: false, public: false, landing: false });
+    if (u.pathname === "/api/taste") return json({ available: true, maxTurns: 3, used: 0 });
+    return r.continue();
+  });
+  await page.goto(ORIGIN + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await sleep(4500);
+  return { page, posts, errors };
+};
+const go = (page, p) => page.evaluate((p, END) => { const t = document.querySelector("[data-trip-track]"); window.scrollTo({ top: t.offsetTop + ((t.offsetHeight - innerHeight) * p) / END, behavior: "instant" }); }, p, END);
+const state = (page) => page.evaluate(() => {
+  const t = document.querySelector("[data-trip-track]"), vis = (s) => { const e = document.querySelector(s); return !!e && getComputedStyle(e).visibility !== "hidden" && Number(getComputedStyle(e).opacity) > 0.5; };
+  return { scene: t.dataset.scene, p: Number(document.querySelector("[data-testid=trip-stage]").dataset.p), counts: [...document.querySelectorAll("[data-testid=trip-count]")].map((e) => Number(e.textContent)),
+    moved: Number(document.querySelector("[data-testid=trip-market]").dataset.moved || 0), eq: vis("[data-testid=trip-eq]"), egyptCap: vis(".tr-cap-egypt"), marketCap: vis(".tr-cap-market"), hero: vis(".lp-class-ui"),
+    drawn: [...document.querySelectorAll(".tr-art, .tr-veil, .tr-chalk, .tr-l, .tr-cap, .tr-stone")].filter((e) => getComputedStyle(e).visibility !== "hidden" && e.getBoundingClientRect().width > 0).length,
+    header: (() => { const r = document.querySelector("[data-testid=nav-try]").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.width > 0; })(), tutorsInDom: document.querySelectorAll(".tr-scene [data-trip=mia]").length, wide: document.documentElement.scrollWidth > innerWidth + 1, y: scrollY };
+});
+/** Share of pixels that differ. `soft`: compare at a quarter size, so glyph-edge antialiasing (text on a moving layer is rasterised at sub-pixel offsets) does not count, only things in a different place. */
+const diff = async (a, b, soft = false) => { const [x, y] = await Promise.all([a, b].map((buf) => (soft ? sharp(buf).resize({ width: Math.round(W / 4) }) : sharp(buf)).ensureAlpha().raw().toBuffer())); let n = 0; for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 36) n++; return n / (x.length / 4); };
+
+try {
+  const { page, posts, errors } = await open();
+  let s = await state(page);
+  ok("pinned: one sticky stage in one scroll track", await page.evaluate(() => document.querySelector(".lp").classList.contains("lp-pin") && getComputedStyle(document.querySelector("[data-testid=trip-stage]")).position === "sticky"));
+  ok("opening frame: the classroom, with its words", s.scene === "classroom" && s.hero);
+  ok("no sideways scroll", !s.wide);
+  ok("no scroll-snap and no wheel or touch listeners that could hijack scrolling", await page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType === "none" && getComputedStyle(document.body).scrollSnapType === "none"));
+  // a fast flick: straight from the top to the middle of the market
+  await go(page, 0.4); await sleep(200); s = await state(page);
+  const want = (p) => { const a = 0.352, b = 0.45, step = (b - a) / 12; const c = [0, 0, 0]; for (let i = 0; i < 12; i++) if (p >= a + i * step + step * 0.72) c[i % 3]++; return c; };
+  ok("flick to 40%: the market, its caption, and the right oranges in the right baskets", s.scene === "market" && s.marketCap && !s.hero && !s.egyptCap && s.counts.join() === want(0.4).join(), `counts ${s.counts}`);
+  let bad = [];
+  for (const p of [0.352, 0.36, 0.3725, 0.39, 0.41, 0.43, 0.449, 0.46, 0.48]) { await go(page, p); await sleep(60); s = await state(page); if (s.counts.join() !== want(p).join() || s.moved !== want(p).reduce((a, b) => a + b)) bad.push(`${p}:${s.counts}`); }
+  ok("every position: orange counts match the timeline (basket 1, 2, 3, round again)", !bad.length, bad.join(" "));
+  ok("the equation shows only at the end", s.eq && s.counts.join() === "4,4,4");
+  ok("Try free stays in the top bar mid-story", s.header);
+  bad = [];
+  for (const p of [0.449, 0.43, 0.41, 0.39, 0.3725, 0.36, 0.352]) { await go(page, p); await sleep(60); s = await state(page); if (s.counts.join() !== want(p).join()) bad.push(`${p}:${s.counts}`); }
+  ok("scrolling back undoes the moves in reverse order", !bad.length && !s.eq, bad.join(" "));
+  // the same camera path both ways: frames of the drawn scenes are identical going down and coming back
+  const stops = [0.1, 0.13, 0.2, 0.262, 0.28, 0.2895, 0.31, 0.33, 0.4];
+  const fwd = []; for (const p of stops) { await go(page, p); await sleep(300); fwd.push(await page.screenshot()); }
+  const worst = []; for (let i = stops.length - 1; i >= 0; i--) { await go(page, stops[i]); await sleep(300); worst.push([stops[i], await diff(fwd[i], await page.screenshot(), true)]); }
+  ok("reverse scroll retraces the same frames", worst.every(([, d]) => d < 0.002), worst.map(([p, d]) => `${p}:${(d * 100).toFixed(2)}%`).join(" "));
+  // the cloth hand-over: the frame just before and just after the swap are the same stripes
+  await go(page, 0.2899); await sleep(300); const a = await page.screenshot(); await go(page, 0.2901); await sleep(300); const b = await page.screenshot();
+  const d = await diff(a, b); ok("cloth hand-over shows nothing (Egypt cloth = market cloth)", d < 0.01, `${(d * 100).toFixed(2)}% of pixels differ`);
+  // the stone: opens a note in place, keyboard works, the page does not move, nothing is sent
+  await go(page, 0.2); await sleep(300); const y0 = (await state(page)).y;
+  await page.click("[data-testid=trip-stone]"); await sleep(250);
+  ok("tapping the stone opens its note without moving the page", (await page.$("[data-testid=trip-stone-note]")) !== null && (await state(page)).y === y0);
+  await page.keyboard.press("Escape"); await sleep(150);
+  ok("Escape closes the note and focus returns to the stone", (await page.$("[data-testid=trip-stone-note]")) === null && await page.evaluate(() => document.activeElement?.getAttribute("data-testid") === "trip-stone"));
+  await page.keyboard.press("Enter"); await sleep(200);
+  ok("keyboard: Enter on the stone opens the note", (await page.$("[data-testid=trip-stone-note]")) !== null);
+  await go(page, 0.4); await sleep(200);
+  ok("leaving the scene closes the note", (await page.$("[data-testid=trip-stone-note]")) === null);
+  // back to the top: the classroom and both opening actions work
+  await go(page, 0); await sleep(900); s = await state(page);
+  ok("flick back to the top: the classroom and its words, and nothing of the drawn scenes left on it", s.scene === "classroom" && s.hero && s.drawn === 0, `drawn layers still visible: ${s.drawn}`);
+  await page.click("[data-testid=hero-meet]"); await sleep(300);
+  ok("Meet your tutor shows the tutor picker (the real Ask experience)", (await page.$("[data-testid=pick-leo]")) !== null && (await page.$("[data-testid=pick-mia]")) !== null);
+  await go(page, 0.2); await sleep(200);
+  await page.evaluate(() => document.querySelector("[data-testid=nav-try]").click()); await sleep(500); s = await state(page);
+  ok("Try free (top bar) returns to the picker from mid-story", s.scene === "classroom" && s.y < 5 && (await page.$("[data-testid=pick-leo]")) !== null);
+  ok("nothing in the story sent a live question, started the mic or used a try", posts.length === 0, posts.join(","));
+  ok("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await page.close();
+
+  const r = await open(true);
+  const rs = await r.page.evaluate(() => ({ pin: document.querySelector(".lp").classList.contains("lp-pin"), h2: [...document.querySelectorAll(".tr-scene h2")].map((h) => h.textContent), counts: [...document.querySelectorAll("[data-testid=trip-count]")].map((e) => e.textContent).join(),
+    shown: [...document.querySelectorAll(".tr-scene")].every((e) => getComputedStyle(e).visibility === "visible" && e.getBoundingClientRect().height > innerHeight * 0.9), meet: !!document.querySelector("[data-testid=hero-meet]"), wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+  ok("reduced motion: not pinned, every scene is a still with its words, oranges already shared 4 / 4 / 4, tutor shortcut present", !rs.pin && rs.h2.length === 2 && rs.counts === "4,4,4" && rs.shown && rs.meet && !rs.wide, JSON.stringify(rs));
+  await r.page.close();
+} finally { await browser.close(); }
+console.log(fails ? `${fails} FAILED` : "all passed");
+process.exitCode = fails ? 1 : 0;

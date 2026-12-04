@@ -3,11 +3,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import fs from "node:fs";
 import Landing from "@/components/landing/Landing";
-import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
-import { BEATS, TRIAL_CAP, TRIAL_MONEY, TRIAL_MONEY_YEAR, TRIAL_LINE_YEAR, HERO_H1, HERO_LINE, PRETEND_LABEL, SAFETY, SHOWCASE_CAPTION, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
+import { TRIAL_CAP, TRIAL_MONEY, TRIAL_MONEY_YEAR, TRIAL_LINE_YEAR, HERO_H1, HERO_LINE, SAFETY, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
 import { FAQ, faqItems } from "@/components/landing/content";
 import { beatAt } from "@/components/landing/StageNav";
 import { ICON_NAMES } from "@/components/landing/icons";
+import PlanPicker from "@/components/landing/PlanPicker";
+import { EGYPT_COPY, HERO_COPY, MARKET_COPY } from "@/components/landing/trip/copy";
 import { PLANS, TOPUP_PACKS, TRIAL_DAYS, TRIAL_MINUTES } from "@/lib/billing/plans";
 
 /**
@@ -19,51 +20,45 @@ const grown = renderToStaticMarkup(createElement(Landing));
 const flat = (html: string) => html.replace(/<\/?span[^>]*>/g, "");
 const text = (html: string) => flat(html).replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
-describe("one stage, five beats, server-rendered (works with no JavaScript, what crawlers read)", () => {
-  it("one h1 (what is this?), then one h2 per beat in order (the past, math, safety, cost), then the FAQ after the stage", () => {
+describe("one continuous field trip, server-rendered (works with no JavaScript, what crawlers read)", () => {
+  it("one h1 (what is this?), then one h2 per scene in story order", () => {
     expect(grown.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(grown).toContain(`<h1 id="class-h" class="lp-bt lp-class-h" aria-label="${HERO_H1}"`); // BounceText: the heading carries the plain text, the letters are aria-hidden
-    expect(grown).toContain(HERO_LINE);
+    expect(grown).toContain(HERO_COPY.line);
     const h2 = [...grown.matchAll(/<h2 id="([a-z-]+)"/g)].map((m) => m[1]);
-    expect(h2).toEqual(["b-past", "b-math", "b-safe", "b-cost", "q-faq"]);
+    expect(h2).toEqual(["trip-egypt-h", "trip-market-h"]);
   });
-  it("the beats are real sections in page order, each labelled by its heading, inside ONE stage wrapper (one stage, not stacked blocks)", () => {
-    const stage = grown.match(/<div class="lp-stagewrap" data-stage="[^"]*" data-beat="1" data-testid="stage">[\s\S]*<\/main>/)?.[0] ?? "";
-    const ids = [...stage.matchAll(/<section id="(beat-[a-z]+)" data-beat-n="(\d)"/g)].map((m) => `${m[2]}:${m[1]}`);
-    expect(ids).toEqual(BEATS.map((b) => `${b.n}:${b.id}`));
-    expect(stage).toContain('aria-labelledby="class-h"');
-    for (const h of ["b-past", "b-math", "b-safe", "b-cost"]) expect(stage).toContain(`aria-labelledby="${h}"`);
-    // the FAQ comes after the stage, not as a fifth beat
-    expect(grown.indexOf('id="faq"')).toBeGreaterThan(grown.indexOf('id="beat-cost"'));
-    expect(grown).not.toMatch(/data-testid="q-(show|safe|cost)"|class="lp-q /);
+  it("the scenes are real sections inside ONE scroll track and ONE stage (not stacked blocks with their own backgrounds)", () => {
+    expect(grown.match(/data-trip-track/g)).toHaveLength(1);
+    expect(grown.match(/data-testid="trip-stage"/g)).toHaveLength(1);
+    const track = grown.match(/<div class="lp-trip" data-trip-track[\s\S]*<\/main>/)?.[0] ?? "";
+    expect([...track.matchAll(/<section class="tr-scene [a-z-]+" id="(trip-[a-z]+)"/g)].map((m) => m[1])).toEqual(["trip-egypt", "trip-market"]);
+    expect(track).toContain('aria-labelledby="class-h"');
+    expect(grown).not.toMatch(/lp-stagewrap|data-beat-n="[2-9]"|lp-stepper|lp-stage-past|lp-stage-plans|lp-stage-scrim/); // the old stacked beats, their backgrounds and the step dots are gone
   });
-  it("the step dots: five in-page links to the beats, the first marked current, no counter text and no bottom bar", () => {
-    const nav = grown.match(/<nav class="lp-stepper" aria-label="Steps on this page">[\s\S]*?<\/nav>/)?.[0] ?? "";
-    expect([...nav.matchAll(/href="#(beat-[a-z]+)"/g)].map((m) => m[1])).toEqual(BEATS.map((b) => b.id));
-    expect(nav.match(/aria-current="step"/g)).toHaveLength(1);
-    expect(nav).toMatch(/href="#beat-hello"[^>]*aria-current="step"/);
-    expect([...nav.matchAll(/<span class="lp-step-t">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(BEATS.map((b) => b.pill)); // the label is real text (the accessible name), shown only on hover and focus
-    expect(grown).not.toMatch(/stage-counter|lp-count2|01 \/ 04/); // founder 4 Dec 20:12: no counter, no bar
-    expect(BEATS).toHaveLength(5);
+  it("pricing and the FAQ are their own pages: neither block is on the landing (founder, 5 Dec 2026)", () => {
+    expect(grown).not.toMatch(/id="faq"|id="beat-cost"|id="beat-safe"|data-testid="trial-box"|lp-faq2|US\$\s?\d/);
+    const top = grown.match(/<header class="lp-top">[\s\S]*?<\/header>/)?.[0] ?? "";
+    expect(top).toMatch(/<a class="lp-top-link" href="\/pricing" data-testid="nav-pricing">Pricing<\/a>/);
     expect(grown).not.toMatch(/Sound (on|off)/i); // the speaker button is the word Sound plus an icon and aria-pressed: the state is never a changing label
   });
-  it("the past: one example that works today (Egypt), its picture says it is pretend and has alt text; nothing says coming soon", () => {
-    expect(SHOWCASE.id).toBe("egypt");
-    expect(grown).toContain(`aria-label="${SHOWCASE.alt}"`);
-    expect(text(grown)).toContain(`“${SHOWCASE.ask}”`);
-    // the label shows twice: under the section's picture and on the stage's full-screen copy of it (aria-hidden)
-    expect(grown.match(new RegExp(PRETEND_LABEL.replace(/\./g, "\\."), "g"))).toHaveLength(2);
-    expect(text(grown)).not.toMatch(/coming soon|preview only/i);
+  it("Egypt: the question, one step of the answer, a note on the stone; none of the removed captions; nothing says coming soon", () => {
+    expect(text(grown)).toContain(EGYPT_COPY.question);
+    expect(text(grown)).toContain(EGYPT_COPY.line);
+    expect(grown).toMatch(/<button type="button" class="tr-stone" aria-expanded="false" aria-controls="trip-stone-note"/);
+    expect(text(grown)).not.toMatch(/An illustration of the idea|Pretend picture|Pretend market|practice scene|follows a script|not the live AI|coming soon|preview only/i);
   });
-  it("safety: three points, and none claims more than today (no 'never wrong', no outcome claims, no live voice)", () => {
+  it("no em dashes or en dashes anywhere in the landing's words, and no dash rules (founder, 5 Dec 2026)", () => {
+    expect(text(grown)).not.toMatch(/[\u2014\u2013]/);
+    for (const c of [HERO_COPY, EGYPT_COPY, MARKET_COPY]) expect(Object.values(c).join(" ")).not.toMatch(/[\u2014\u2013]|--/);
+  });
+  it("safety copy (now for /faq and the parent pages): three points, and none claims more than today", () => {
     expect(SAFETY).toHaveLength(3);
     const all = SAFETY.map((s) => s.title + " " + s.body).join(" ");
     expect(all).toMatch(/can be wrong/);
-    // HIGH-1 (reviewer, 4 Dec): the mic path is named, because the browser's own speech service does hear the child.
     expect(SAFETY[0].body).toMatch(/browser's own speech service \(Google, Microsoft or Apple\)/);
     expect(SAFETY[0].body).toMatch(/Typing works instead\./);
     expect(all).not.toMatch(/guarantee|100%|always safe|never wrong|live voice|lip.?sync|COPPA.?(compliant|certified)/i);
-    for (const s of SAFETY) expect(text(grown)).toContain(s.body.replace(/'/g, "'"));
     expect(grown).toContain('href="/privacy"');
   });
   it("the copy keeps to the rules (no 'anything', no 'real <place>', no outcome or speed claims)", () => {
@@ -78,15 +73,21 @@ describe("one stage, five beats, server-rendered (works with no JavaScript, what
     expect(grown).toMatch(/class="lp-class-still"><svg class="lp-class-poster" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"/);
     expect(grown).toMatch(/<noscript>[\s\S]*Asking needs JavaScript[\s\S]*<\/noscript>/);
   });
-  it("the stage never hijacks scrolling: no wheel/touch listeners, no preventDefault on scroll, passive scroll listener only", () => {
-    const nav = fs.readFileSync("src/components/landing/StageNav.tsx", "utf8");
-    expect(nav).not.toMatch(/addEventListener\("(wheel|touchmove|touchstart|keydown)"/);
-    expect(nav).toMatch(/addEventListener\("scroll", onScroll, \{ passive: true \}\)/);
-    expect(nav).not.toMatch(/scroll-snap|scrollTo\(/);
-    const css = fs.readFileSync("src/components/landing/landing.css", "utf8");
-    expect(css).not.toMatch(/scroll-snap-type/);
-    // reduced motion: StageNav only pins when reduced motion is off
-    expect(nav).toMatch(/const on = !rm\?\.matches;/);
+  it("the stage never hijacks scrolling: no wheel/touch/key listeners, no preventDefault on scroll, a passive scroll listener only", () => {
+    const trip = fs.readFileSync("src/components/landing/trip/FieldTrip.tsx", "utf8");
+    expect(trip).not.toMatch(/addEventListener\("(wheel|touchmove|touchstart|keydown)"/);
+    expect(trip).toMatch(/addEventListener\("scroll", onScroll, \{ passive: true \}\)/);
+    // the page is moved for the visitor only inside the click handler (Scroll to explore, Try free)
+    expect(trip.match(/window\.scrollTo\(/g)).toHaveLength(2);
+    expect(trip.slice(trip.indexOf("const onClick"), trip.indexOf("setPin();")).match(/window\.scrollTo\(/g)).toHaveLength(2);
+    for (const f of ["landing.css", "trip/trip.css"]) expect(fs.readFileSync(`src/components/landing/${f}`, "utf8")).not.toMatch(/scroll-snap-type/);
+    // reduced motion: the stage only pins when reduced motion is off
+    expect(trip).toMatch(/pinned = !rm\?\.matches;/);
+  });
+  it("the scripted examples never call the tutor: the field trip has no fetch, no taste client and no mic", () => {
+    for (const f of ["FieldTrip.tsx", "art.tsx", "timeline.ts", "layout.ts", "copy.ts"]) {
+      expect(fs.readFileSync(`src/components/landing/trip/${f}`, "utf8"), f).not.toMatch(/fetch\(|askTaste|TASTE_ENDPOINT|listenOnce|speakTaste|\/api\//);
+    }
   });
 });
 
@@ -105,7 +106,8 @@ describe("top bar (founder, 4 Dec 2026): logo, Try free, Menu; nothing else", ()
   });
 });
 
-describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside the trial button", () => {
+describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside the trial button (the plan picker, on /pricing since 5 Dec)", () => {
+  const grown = renderToStaticMarkup(createElement(PlanPicker, { catalog: { soloAnnual: false, familyAnnual: false, topup5: false, topup10: false } }));
   const pricing = JSON.parse(fs.readFileSync("config/pricing.json", "utf8")) as { plans: { name: string; price: number }[] };
   it("price and trial length come from the billing rules, which equal config/pricing.json", () => {
     expect(PLANS.solo.priceUsd).toBe(pricing.plans.find((p) => p.name === "Solo")?.price);
@@ -121,10 +123,9 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     expect(text(box)).toContain(TRIAL_MONEY); // ... the note states the money
     expect(text(box)).not.toContain(TRIAL_MONEY_YEAR);
     expect(text(box)).not.toMatch(/not switched on|nothing is charged/i);
-    expect(text(grown)).toContain(`Try it first: ask Leo or Mia ${TASTE_MAX_TURNS} questions free, right here. No card.`);
   });
   it("cost, annual and packs configured: Monthly by default, both prices in the HTML, annual trial line, packs with the estimate note", () => {
-    const all = renderToStaticMarkup(createElement(Landing, { catalog: { soloAnnual: true, familyAnnual: true, topup5: true, topup10: true } }));
+    const all = renderToStaticMarkup(createElement(PlanPicker, { catalog: { soloAnnual: true, familyAnnual: true, topup5: true, topup10: true } }));
     for (const p of ["solo", "family"] as const) {
       expect(text(all)).toContain(`US$${PLANS[p].priceUsd} a month`);
       expect(text(all)).toContain(`US$${PLANS[p].annualUsd} a year`);
@@ -233,8 +234,8 @@ describe("the trial cap is disclosed everywhere the trial is (reviewer B1, 4 Dec
     expect(Number.isInteger(hours)).toBe(true); // if this ever fails, TRIAL_CAP falls back to minutes: update the llms.txt line too
     expect(TRIAL_CAP).toBe(`up to ${hours} hours of tutoring`);
   });
-  it("the landing trial box (heading and both lines), the paywall and the FAQ answer all say it", () => {
-    const box = grown.match(/<div class="lp-trial2" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
+  it("the trial box (heading and both lines), the paywall and the FAQ answer all say it", () => {
+    const box = renderToStaticMarkup(createElement(PlanPicker, { catalog: { soloAnnual: false, familyAnnual: false, topup5: false, topup10: false } })).match(/<div class="lp-trial2" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
     expect(text(box)).toContain(`Start with ${TRIAL_DAYS} days free, ${TRIAL_CAP}.`);
     expect(TRIAL_LINE).toContain(TRIAL_CAP);
     expect(TRIAL_LINE_YEAR).toContain(TRIAL_CAP);
@@ -252,15 +253,6 @@ describe("the trial cap is disclosed everywhere the trial is (reviewer B1, 4 Dec
         if (/days free/.test(line) && !/^\s*(\/\*|\*|\/\/)/.test(line)) expect(line, `${f}: ${line.trim()}`).toMatch(/TRIAL_CAP|\$\{TRIAL_DAYS\} days free, with/);
       }
     }
-  });
-});
-
-describe("showcase picture claims (reviewer S1, 4 Dec 2026): only what the product renders", () => {
-  it("copy says simple cards for the place, date or flag; the Egypt scene is captioned as an illustration of the idea", () => {
-    expect(HERO_LINE).toContain("simple cards for the place, date or flag");
-    expect(SHOWCASE_LINE).toContain("a simple card for the place, date or flag");
-    expect(text(grown)).toContain(`${SHOWCASE_CAPTION} ${PRETEND_LABEL}`);
-    expect(text(grown)).not.toMatch(/pretend pictures\b|with a picture of the place|pictures of the place/i);
   });
 });
 

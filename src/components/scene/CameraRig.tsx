@@ -12,7 +12,7 @@ import { CAMS, isCamId } from "@/lib/story/eras";
  * Shots: classroom (close, warm), space (wider, the planet behind the teacher),
  * mars (a little higher and wider so the landscape reads).
  */
-const pos = new THREE.Vector3(), look = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3();
+const pos = new THREE.Vector3(), look = new THREE.Vector3(), end = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3();
 
 /** Per-orientation value: [portrait, landscape]. */
 type PL = readonly [number, number];
@@ -37,6 +37,9 @@ const SHOT = {
 /** Landing stage (step 2): with the headline on the left, the landscape start screen puts the tutors right of centre (camera x, metres). */
 const LANDING = { textLeftX: -0.85 } as const;
 
+/** The classroom board's face in world space and the chalk pyramid drawn on it (Classroom.tsx `Board`): its height and the height of its middle above the board's middle, in metres. */
+export const TRIP_BOARD = { x: 0.25, y: 2.12, z: -2.928, pyramidH: 0.3, pyramidW: 0.5, pyramidY: -0.21 } as const;
+
 /** Time-travel scenes: Leo is framed in the part of the canvas the page's card leaves free (fx.eraInset), with the era's wide / medium / close preset. */
 const ERA_FOV: PL = [54, 38];
 
@@ -45,6 +48,7 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
   const inset = useRef(0);
   const lookAt = useRef(new THREE.Vector3(0, 1.2, -1));
   const lastShot = useRef(fx.shot);
+  const dollied = useRef(false);
   useFrame((_, dt) => {
     const cam = camera as THREE.PerspectiveCamera;
     const portrait = size.width / size.height < 0.9;
@@ -104,8 +108,22 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
       pos.set(tx * pick(o.followX, portrait), pick(o.camY, portrait), pick(o.camZ, portrait) + (tz + o.depthOrigin) * o.depthFollow);
       look.set(tx * pick(o.lookFollowX, portrait), pick(o.lookY, portrait), tz);
     }
+    // Landing field trip: the scroll position moves the camera to the chalkboard, square on, until the chalk pyramid sits exactly where the
+    // page's drawn pyramid starts (fx.tripAlign). Straight from the scroll value (no easing in time), so scrolling back retraces the path.
+    const dolly = fx.tripDolly;
+    if (dolly > 0) {
+      const visible = TRIP_BOARD.pyramidH / fx.tripAlign.hFrac; // metres of board the screen shows, top to bottom
+      const dist = visible / (2 * Math.tan((fov * Math.PI) / 360));
+      const cy = TRIP_BOARD.y + TRIP_BOARD.pyramidY + (fx.tripAlign.cyFrac - 0.5) * visible;
+      // Aim first, then push in: the camera lines up with the drawing early (so the tutors and the room slide off to the sides) and covers most of the distance late.
+      const aim = 1 - Math.pow(1 - dolly, 2.2), push = Math.pow(dolly, 1.5);
+      pos.set(pos.x + (TRIP_BOARD.x - pos.x) * aim, pos.y + (cy - pos.y) * aim, pos.z + (TRIP_BOARD.z + dist - pos.z) * push);
+      look.set(look.x + (TRIP_BOARD.x - look.x) * aim, look.y + (cy - look.y) * aim, look.z + (TRIP_BOARD.z - look.z) * push);
+    }
+    const tripSnap = dolly > 0 || dollied.current;
+    dollied.current = dolly > 0;
     // Snap on a world swap (hidden by the flash) so the camera never sweeps across a new world.
-    const snap = (fx.shot !== lastShot.current && lastShot.current === "space") || fx.eraSnap;
+    const snap = (fx.shot !== lastShot.current && lastShot.current === "space") || fx.eraSnap || tripSnap;
     lastShot.current = fx.shot;
     if (fx.eraSnap) { fx.eraSnap = false; if (reducedMotion || !fx.warp) { /* a jump is fine: the flash hides it, or the still frame is meant to cut */ } }
     const k = snap ? 1 : 1 - Math.exp(-(reducedMotion ? 4 : 2.2) * dt);

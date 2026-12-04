@@ -174,6 +174,10 @@ export const fx = {
   startFrame: "learn" as "learn" | "landing",
   /** Landing stage, landscape start screen: the headline sits on the LEFT, so the camera puts the tutors right of centre (step 2). */
   landingTextLeft: false,
+  /** Landing field trip: how far the camera has moved from its start-screen place to the chalkboard (0..1), straight from the scroll position. */
+  tripDolly: 0,
+  /** Landing field trip: where the board's chalk pyramid must sit on screen when the move ends (its height and its middle, as shares of the screen height). */
+  tripAlign: { hFrac: 0.42, cyFrac: 0.57 },
   /** Set for one frame when the camera must jump (hidden by the flash) instead of easing. */
   eraSnap: false,
 };
