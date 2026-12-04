@@ -101,11 +101,11 @@ describe("taste cookie: through the handler", () => {
     expect(r.headers.get("set-cookie")).toContain(`Max-Age=${TASTE_COOKIE_DAYS * 86400}`);
   });
   it("sliding window is not extended: a genuine cookie keeps its ORIGINAL expiry", async () => {
-    const exp = NOW + 5 * DAY;
+    const exp = NOW + 5 * 3_600_000; // 5 hours left in today's window
     const ck = makeTasteCookie(1, SECRET, NOW, exp).split(";")[0];
     const r = await handleTaste(http(body(), { cookie: ck }), deps(model()));
     expect(usedIn(pair(r))).toBe(2);
-    expect(r.headers.get("set-cookie")).toContain(`Max-Age=${5 * 86400}`);
+    expect(r.headers.get("set-cookie")).toContain(`Max-Age=${5 * 3600}`);
   });
   it("KNOWN LIMIT (documented): replaying an older cookie, or dropping it, buys more tries, bounded by the per-address daily cap", async () => {
     const f = model(); const d = deps(f, { env: { apiKey: KEY, disabled: false, perIpDaily: 9, globalDaily: 600 } });
@@ -214,3 +214,11 @@ describe("taste: SCENE line injection in model output", () => {
     expect(JSON.stringify(j.scene ?? {})).not.toMatch(/evil|javascript/);
   });
 });
+
+describe("old long-window cookies", () => {
+  it("a cookie minted with a 30-day expiry is cut to the current window", () => {
+    const old = makeTasteCookie(2, SECRET, NOW, NOW + 30 * DAY).split(";")[0].split("=").slice(1).join("=");
+    expect(verifyTasteCookie(old, SECRET, NOW)).toEqual({ used: 2, exp: NOW + TASTE_COOKIE_DAYS * DAY });
+  });
+});
+

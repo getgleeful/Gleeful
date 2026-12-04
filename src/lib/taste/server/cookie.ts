@@ -42,7 +42,8 @@ export function verifyTasteCookie(raw: string | null, secret: string, now: numbe
   const used = Number(m[1]), exp = Number(m[2]);
   if (used > MAX_USED) return "bad";
   if (exp < now) return null; // expired: a fresh window
-  return { used, exp };
+  // A cookie from a longer, older window (30 days) is cut down to today's window so the shorter rule applies at once.
+  return { used, exp: Math.min(exp, now + TASTE_COOKIE_DAYS * 86_400_000) };
 }
 
 export function makeTasteCookie(used: number, secret: string, now: number, exp?: number): string {
