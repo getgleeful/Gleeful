@@ -64,3 +64,8 @@ Console 50/80% alerts, ElevenLabs key spend cap + training opt-out, Honor X9b re
 
 ## Cleanup (reviewer, 4 Dec 2026): dead code after the one-stage landing
 - [ ] Remove when nothing imports them (check with grep first, keep tests green): `src/components/landing/HeroScene.tsx`, `src/components/landing/worlds3d.ts`, `src/components/landing/Posters.tsx`, `src/components/landing/chapters.ts`. Left alone on purpose while another builder works on new files.
+
+- Consolidate docs/AGENT_LESSONS.md (238 lines, target ~120): merge near-duplicates, prune lessons whose tests make them hard to repeat. Tier 0, do in one pass.
+- JS-off: Plans beat says "ask Leo or Mia 3 questions free, right here" while the hero says asking needs JavaScript (`TRIES_LIVE` in scenes.ts). Make the no-JS line true.
+- Add stage-e-smoke check for the real speak/duck/un-duck chain and a Plans-beat check in taste-unavailable mode.
+- Delete dead code: HeroScene.tsx, worlds3d.ts, Posters.tsx, chapters.ts (see reviewer note).
