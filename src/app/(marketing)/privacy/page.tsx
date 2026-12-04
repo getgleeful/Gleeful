@@ -25,7 +25,7 @@ export default function Privacy() {
       <main id="main" className="lp-section">
         <div className="lp-wrap lp-wrap-narrow">
           <h1 className="lp-h2">Privacy notice</h1>
-          <p className="lp-lede">Early-access version, 24 November 2026. Gleeful is a test product, so this says what is true today and what we must finish before real families use it.</p>
+          <p className="lp-lede">Early-access version, 4 December 2026. Gleeful is a test product, so this says what is true today and what we must finish before real families use it.</p>
 
           <h2>Today</h2>
           <ul>
@@ -58,7 +58,9 @@ export default function Privacy() {
           <p>If you send feedback from the feedback page, we store your message, the e-mail address if you give one, and the page you sent it from. Only the Gleeful founder reads it. Please do not write a child&apos;s name or other personal details in it. To have a message deleted, write to the privacy contact below and say roughly when you sent it. We delete feedback we no longer need.</p>
 
           <h2>Payments</h2>
-          <p>Payments are not switched on. When they are, card details will be handled by a payment provider, never stored by Gleeful.</p>
+          <p>Payments are handled by Dodo Payments, which is the merchant of record (it sells you the subscription and handles sales tax) and the payment processor. You enter your card on Dodo Payments&apos; own checkout page. Gleeful never sees, receives or stores your card details.</p>
+          <p>To give your family access, Dodo Payments sends our server the e-mail you checked out with, the plan, its customer and subscription IDs, and whether a trial started, a payment went through or failed, or the plan was cancelled or refunded. We keep that with your plan and the estimated lesson time used. We never send Dodo Payments anything about your child. Dodo Payments handles your payment details under its own privacy policy.</p>
+          <p>Until payments are switched on for this site, nothing is charged.</p>
 
           <h2>Contact</h2>
           <p>Privacy contact email: <a href="mailto:privacy@getgleeful.com">privacy@getgleeful.com</a>.</p>

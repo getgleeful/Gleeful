@@ -43,8 +43,8 @@ Console 50/80% alerts, ElevenLabs key spend cap + training opt-out, Honor X9b re
 - Also: optional "how to say it" field for the name (voice pronunciation). No "remembers you" claims until measured.
 
 ## Payments vendor switch (28 Nov 2026)
-- [ ] Dodo Payments: Product Information submitted (Individual, SaaS/AI software) and under review (they say ~72h). Founder still to do: ID check (Persona), bank (UnionBank PHP, name must match ID), 2FA by 7 Dec 2026.
-- [ ] Freemius is PAUSED (sandbox only, no more work on it). When Dodo approves a live account: put the payment provider behind one small interface, build the Dodo adapter (checkout + webhook + signature check, narrow `billing_writer` path unchanged), test in Dodo test mode, THEN remove every line that refers to Freemius (src/lib/billing/*, src/app/api/freemius/webhook/route.ts, env vars FREEMIUS_*, checkout links, ASSET_LICENSES.md row, privacy page, SECURITY.md, docs, tests, Vercel env). Founder's instruction, 28 Nov.
+- [x] Dodo Payments live account approved 4 Dec 2026 (was: Product Information submitted (Individual, SaaS/AI software) and under review (they say ~72h). Founder still to do: ID check (Persona), bank (UnionBank PHP, name must match ID), 2FA by 7 Dec 2026).
+- [x] Dodo adapter built (4 Dec 2026): provider interface, checkout session, Standard Webhooks, customer portal, Freemius code removed. Founder next: docs/BILLING_GO_LIVE.md (env, webhook URL + events, test round, then one live purchase + refund). Confirm UNVERIFIED payload fields from one real test delivery before `live`.
 - [ ] Polar only if Dodo declines (its policy lists AI content generation as "may not be accepted"); Paddle application still unanswered.
 
 ## Marketing video tooling (idea, 14 Nov 2026)
