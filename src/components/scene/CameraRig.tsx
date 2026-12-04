@@ -113,7 +113,8 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
     }
     // Landing field trip: the scroll position moves the camera to the chalkboard, square on, until the chalk pyramid sits exactly where the
     // page's drawn pyramid starts (fx.tripAlign). Straight from the scroll value (no easing in time), so scrolling back retraces the path.
-    const dolly = fx.tripDolly;
+    const trip = fx.startFrame === "landing"; // the trip's camera paths exist on the landing only
+    const dolly = trip ? fx.tripDolly : 0;
     if (dolly > 0) {
       const visible = TRIP_BOARD.pyramidH / fx.tripAlign.hFrac; // metres of board the screen shows, top to bottom
       const dist = visible / (2 * Math.tan((fov * Math.PI) / 360));
@@ -125,7 +126,7 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
     }
     // The way back: the camera starts above the storybook on the desk (the open book exactly `wf` of the screen wide, as the page's drawn book is at
     // the hand-over) and flies to the shot computed above. Straight from the scroll value.
-    const back = fx.tripBook.on;
+    const back = trip && fx.tripBook.on;
     if (back) {
       const B = TRIP_STORYBOOK, t = fx.tripBook.t;
       const dist = B.w / (fx.tripBook.wf * 2 * Math.tan((fov * Math.PI) / 360) * (size.width / size.height));

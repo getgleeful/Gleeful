@@ -53,7 +53,7 @@ describe("one continuous field trip, server-rendered (works with no JavaScript, 
     expect(text(grown)).not.toMatch(/[\u2014\u2013]/);
     for (const c of [HERO_COPY, EGYPT_COPY, MARKET_COPY, SPACE_COPY, STORY_COPY]) expect(Object.values(c).join(" ")).not.toMatch(/[\u2014\u2013]|--/);
   });
-  it("safety copy (now for /faq and the parent pages): three points, and none claims more than today", () => {
+  it("the safety points (kept in scenes.ts, not shown on the landing since 5 Dec): none claims more than today", () => {
     expect(SAFETY).toHaveLength(3);
     const all = SAFETY.map((s) => s.title + " " + s.body).join(" ");
     expect(all).toMatch(/can be wrong/);
@@ -89,6 +89,13 @@ describe("one continuous field trip, server-rendered (works with no JavaScript, 
     expect(grown.match(/data-trip-go="ask" data-ask-q="[^"]+" data-ask-who="(leo|mia)"/g)).toHaveLength(4);
     expect(text(grown).match(new RegExp(ASK_NOTE.replace(/\./g, "\\."), "g"))).toHaveLength(4);
     expect(grown).toMatch(/data-testid="trip-ask-egypt">Ask Leo<\/a>/); expect(grown).toMatch(/data-testid="trip-ask-market">Ask Mia<\/a>/);
+    // shown only while a question can really be asked (reviewer, 5 Dec): the hero marks the page, the CSS hides the buttons otherwise
+    expect(fs.readFileSync("src/components/landing/trip/trip.css", "utf8")).toContain('.lp:not([data-taste="live"]) .tr-ask { display: none; }');
+    expect(fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8")).toMatch(/setAttribute\("data-taste", phase === "live" && \(over \|\| used >= TASTE_MAX_TURNS\) \? "used" : phase\)/);
+    expect(fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8")).toMatch(/if \(pendingAsk\.current \|\| busyRef\.current\) return;/); // one question, one try
+    // the trip leaves nothing in the shared scene state, and the lesson camera ignores it anyway
+    expect(fs.readFileSync("src/components/landing/trip/FieldTrip.tsx", "utf8")).toMatch(/fx\.tripDolly = 0; fx\.landingTextLeft = false; later\.reset\(\);/);
+    expect(fs.readFileSync("src/components/scene/CameraRig.tsx", "utf8")).toMatch(/const trip = fx\.startFrame === "landing";[\s\S]*const back = trip && fx\.tripBook\.on;/);
     expect(ASK_NOTE).toBe(`Live AI tutor. Uses 1 of your ${TASTE_MAX_TURNS} free tries.`);
     expect(text(grown)).not.toMatch(/\bdemo\b|scripted|follows a script|preview/i);
     expect(fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8")).not.toMatch(/demo lesson|follows a script/);

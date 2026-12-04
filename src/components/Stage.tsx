@@ -162,7 +162,7 @@ function BeatPause() {
   useEffect(() => {
     // The field trip says when the classroom is on screen ("gleeful:stage3d"): then the canvas draws whatever the beat is (the way back
     // to the classroom starts before the classroom's own beat). Without that event the beat alone decides, as before.
-    let beat = 1, shown: boolean | null = null;
+    let beat = 1, shown: boolean | null = fx.canvasShown;
     const set = () => {
       want.current = shown === null ? beat > 1 : !shown;
       if (!want.current) { frames.current = 0; setFrameloop("always"); }
@@ -171,6 +171,7 @@ function BeatPause() {
     const on3d = (e: Event) => { shown = !!(e as CustomEvent<{ on: boolean }>).detail?.on; set(); };
     window.addEventListener("gleeful:beat", on);
     window.addEventListener("gleeful:stage3d", on3d);
+    set();
     return () => { window.removeEventListener("gleeful:beat", on); window.removeEventListener("gleeful:stage3d", on3d); setFrameloop("always"); };
   }, [setFrameloop]);
   return null;

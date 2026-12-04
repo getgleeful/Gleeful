@@ -91,7 +91,7 @@ export default function ClassroomHero() {
     const on = (e: Event) => {
       const d = (e as CustomEvent<{ q?: string; who?: string }>).detail;
       setMeet(true);
-      if (d?.q) { pendingAsk.current = { q: d.q, who: d.who === "mia" ? "mia" : "leo" }; setAskTick((n) => n + 1); }
+      if (d?.q) { if (pendingAsk.current || busyRef.current) return; pendingAsk.current = { q: d.q, who: d.who === "mia" ? "mia" : "leo" }; setAskTick((n) => n + 1); } // a second tap while one is waiting or being answered is ignored: one question, one try
       else requestAnimationFrame(() => chooseCard.current?.focus({ preventScroll: true }));
     };
     window.addEventListener("gleeful:meet", on);
@@ -178,7 +178,8 @@ export default function ClassroomHero() {
   const [perfOn, setPerfOn] = useState(false);
   const [, setPerfTick] = useState(0);
   // Scene 6 (server-rendered) says "3 free tries when the live tutor is on"; when it is off, CSS swaps in the resting line.
-  useEffect(() => { document.querySelector(".lp")?.setAttribute("data-taste", phase); }, [phase]);
+  // "live" only while a question can really be asked (the tutor answers and a free try is left): the scenes' Ask buttons show only then.
+  useEffect(() => { document.querySelector(".lp")?.setAttribute("data-taste", phase === "live" && (over || used >= TASTE_MAX_TURNS) ? "used" : phase); }, [phase, over, used]);
   useEffect(() => { fx.startFrame = "landing"; return () => { fx.startFrame = "learn"; }; }, []);
   // The sound engine ducks the music while the tutor speaks (event only; the speech players themselves are untouched).
   useEffect(() => { emitSpeaking(speaking); }, [speaking]);

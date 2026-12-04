@@ -207,7 +207,7 @@ export default function FieldTrip() {
     /** "Scroll to explore" and the header's Try free: move the page for the visitor (only because they clicked). */
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("[data-trip-go]") as HTMLElement | null;
-      if (!a) return;
+      if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new-tab click is the browser's
       const to = a.dataset.tripGo;
       if (to === "ask") {
         e.preventDefault();
@@ -220,6 +220,9 @@ export default function FieldTrip() {
       }
     };
 
+    // Not pinned (reduced motion): the classroom is a normal first screen, so its canvas rests whenever it is scrolled out of view.
+    const io = heroSec && typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((es) => { if (!pinned) later.canvas(es.some((e) => e.isIntersecting)); }) : null;
+    if (io && heroSec) io.observe(heroSec);
     setPin();
     emitBeat(1);
     rm?.addEventListener?.("change", setPin);
@@ -233,7 +236,8 @@ export default function FieldTrip() {
       document.removeEventListener("click", onClick);
       if (raf) cancelAnimationFrame(raf);
       root.classList.remove("lp-pin");
-      fx.tripDolly = 0; fx.landingTextLeft = false;
+      io?.disconnect();
+      fx.tripDolly = 0; fx.landingTextLeft = false; later.reset(); // nothing of the trip is left in the shared scene state (the lesson app uses the same camera)
     };
   }, []);
 

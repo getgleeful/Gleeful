@@ -27,6 +27,10 @@ export function makeLater(st: HTMLElement, getV: () => View) {
   const pageMoon = q<SVGGElement>("[data-trip=page-moon]")!, light = q<SVGCircleElement>("[data-trip=b-light]")!, spot = q<SVGEllipseElement>("[data-trip=b-spot]")!, reader = q<SVGGElement>("[data-trip=reader]")!, bStars = q<SVGGElement>("[data-trip=b-stars]")!;
   let shown3d: boolean | null = null, finale: boolean | null = null;
 
+  /** Tell the classroom canvas whether it is on screen (it rests when it is not). */
+  const canvas = (on: boolean) => { if (on !== shown3d) { shown3d = on; fx.canvasShown = on; window.dispatchEvent(new CustomEvent("gleeful:stage3d", { detail: { on } })); } };
+  const reset = () => { fx.tripBook.on = false; fx.tripBook.t = 0; fx.canvasShown = null; };
+
   /** Things that depend on the screen's shape only. */
   const layout = () => {
     const v = getV(), sp = spaceSpots(v.portrait), [ex, ey] = sp.earth, out = sp.mr + 22;
@@ -137,7 +141,7 @@ export function makeLater(st: HTMLElement, getV: () => View) {
     fx.tripBook.wf = bookWidth(v, tw.dissolve);
     fx.tripBook.t = tw.flight;
     const s3 = classroomShown(p);
-    if (s3 !== shown3d) { shown3d = s3; window.dispatchEvent(new CustomEvent("gleeful:stage3d", { detail: { on: s3 } })); }
+    canvas(s3);
     const fin = p >= T.heroIn[0];
     if (fin !== finale) { finale = fin; window.dispatchEvent(new CustomEvent("gleeful:finale", { detail: { on: fin } })); }
   };
@@ -153,8 +157,7 @@ export function makeLater(st: HTMLElement, getV: () => View) {
     ground.setAttribute("transform", `translate(0 ${b.drop})`); pageMoon.style.opacity = ""; spot.setAttribute("opacity", "0"); bStars.removeAttribute("transform");
     setFox(1); setPhase(0);
     fx.tripBook.on = false;
-    if (shown3d !== true) { shown3d = true; window.dispatchEvent(new CustomEvent("gleeful:stage3d", { detail: { on: true } })); }
     if (finale) { finale = false; window.dispatchEvent(new CustomEvent("gleeful:finale", { detail: { on: false } })); }
   };
-  return { layout, apply, still };
+  return { layout, apply, still, canvas, reset };
 }

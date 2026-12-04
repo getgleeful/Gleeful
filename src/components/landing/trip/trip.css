@@ -175,3 +175,5 @@
   .tr-read, .tr-clue { font-size: .98rem; max-width: none; }
   .tr-cap-book .tr-ask { margin-top: 8px; }
 }
+/* A scene's Ask button shows only while the live tutor can take a question (ClassroomHero sets data-taste; before it answers, with no JavaScript, on a break or with the tries used: no button, no promise). */
+.lp:not([data-taste="live"]) .tr-ask { display: none; }

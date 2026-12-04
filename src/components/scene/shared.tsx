@@ -180,6 +180,8 @@ export const fx = {
   tripAlign: { hFrac: 0.42, cyFrac: 0.57 },
   /** Landing field trip, the way back: the camera sits above the storybook on the desk, with the open book `wf` of the screen wide, and flies to the opening shot as `t` goes 0 to 1. */
   tripBook: { on: false, wf: 0.6, t: 0 },
+  /** Landing: whether the classroom canvas is on screen (null = nobody said; the beat decides). Stored as well as sent as an event, so a canvas that mounts late still knows. */
+  canvasShown: null as boolean | null,
   /** Landing: where the visitor's cursor or last touch is (x, y in -1..1 of the window, y up) and when (ms); the tutors' heads follow it for a few seconds. */
   pointer: { x: 0, y: 0, at: -1e9 },
   /** Landing: bumped on a tap or click; the tutors give one small quick reaction. */
