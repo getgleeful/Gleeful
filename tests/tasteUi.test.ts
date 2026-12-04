@@ -25,6 +25,6 @@ describe("landing classroom: honest first paint", () => {
     const prices = page.match(/US\$\s?\d+/g) ?? [];
     expect(prices.length).toBeGreaterThan(0);
     expect((cost.match(/US\$\s?\d+/g) ?? []).length).toBe(prices.length);
-    expect(cost).toMatch(/then from US\$29 a month\. Card required, cancel anytime\./);
+    expect(cost).toMatch(/Then from US\$29 a month\. Card required, cancel anytime\./);
   });
 });

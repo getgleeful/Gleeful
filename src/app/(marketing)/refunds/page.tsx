@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PLANS } from "@/lib/billing/plans";
+import { PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { TRIAL_CAP } from "@/components/landing/scenes";
 import SiteHeader from "@/components/landing/SiteHeader";
 import { pageSeo } from "@/lib/seo/site";
 
@@ -20,9 +21,9 @@ export default function Refunds() {
 
           <h2>The free trial</h2>
           <ul>
-            <li>Every plan starts with a 7-day free trial. A card is needed to start it.</li>
+            <li>Every plan starts with a {TRIAL_DAYS}-day free trial that includes {TRIAL_CAP}. A card is needed to start it.</li>
             <li>If you cancel before the trial ends, you pay nothing.</li>
-            <li>If you do not cancel, the first payment is taken on day 8: one month on a monthly plan, or one year on an annual plan (Solo US${PLANS.solo.annualUsd}, Family US${PLANS.family.annualUsd}).</li>
+            <li>If you do not cancel, the first payment is taken on day {TRIAL_DAYS + 1}: one month on a monthly plan, or one year on an annual plan (Solo US${PLANS.solo.annualUsd}, Family US${PLANS.family.annualUsd}).</li>
           </ul>
 
           <h2>Cancelling</h2>
@@ -47,7 +48,7 @@ export default function Refunds() {
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot-row">
           <p className="lp-mark lp-mark-foot">gleeful</p>
-          <nav aria-label="Footer"><a href="/">Home</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy notice</a></nav>
+          <nav aria-label="Footer"><a href="/">Home</a><a href="/faq">FAQ</a><a href="/about">About</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy notice</a></nav>
           <p className="lp-fine">© 2026 Gleeful.</p>
         </div>
       </footer>

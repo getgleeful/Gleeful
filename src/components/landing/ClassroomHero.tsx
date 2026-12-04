@@ -31,7 +31,7 @@ import ScenePoster from "./ScenePosters";
 import PlanBackdrop from "./PlanBackdrop";
 import Cutout from "./Cutout";
 import { Icon } from "./icons";
-import { CHOOSE_LINE, HERO_H1, HERO_LINE, PRETEND_LABEL, TRIAL_LINE } from "./scenes";
+import { CHOOSE_LINE, HERO_H1, HERO_LINE, PRETEND_LABEL, SHOWCASE_CAPTION, TRIAL_LINE } from "./scenes";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -565,7 +565,7 @@ export default function ClassroomHero() {
         {webgl ? <Stage flash={flash} /> : <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
         <div ref={flash} className="flash" aria-hidden />
       </div>
-      <div className="lp-stage-past" data-testid="stage-past"><ScenePoster id="egypt" className="lp-stage-past-pic" bare /><Cutout who="leo" className="lp-past-tutor lp-past-leo" /><Cutout who="mia" className="lp-past-tutor lp-past-mia" /><p className="lp-stage-tag">{PRETEND_LABEL}</p></div>
+      <div className="lp-stage-past" data-testid="stage-past"><ScenePoster id="egypt" className="lp-stage-past-pic" bare /><Cutout who="leo" className="lp-past-tutor lp-past-leo" /><Cutout who="mia" className="lp-past-tutor lp-past-mia" /><p className="lp-stage-tag">{SHOWCASE_CAPTION} {PRETEND_LABEL}</p></div>
       <div className="lp-stage-plans" data-testid="stage-plans"><PlanBackdrop uid="pbs" /></div>
       <div className="lp-stage-scrim" />
     </div>

@@ -5,7 +5,7 @@ import { faqItems } from "./content";
 import PlanPicker, { NO_EXTRAS, type Catalog } from "./PlanPicker";
 import PlanBackdrop from "./PlanBackdrop";
 import {
-  COST_H2, PRETEND_LABEL, SAFETY, SAFETY_H2, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIES_LIVE, TRIES_OFF,
+  COST_H2, PRETEND_LABEL, SAFETY, SAFETY_H2, SHOWCASE, SHOWCASE_H2, SHOWCASE_CAPTION, SHOWCASE_LINE, TRIES_LIVE, TRIES_OFF,
 } from "./scenes";
 
 const SAFETY_ICONS: readonly IconName[] = ["lock", "check", "gradCap"];
@@ -33,7 +33,7 @@ export default function StageBeats({ catalog = NO_EXTRAS }: { catalog?: Catalog 
             <Cutout who="leo" className="lp-b2-tut lp-b2-tut-leo" />
             <Cutout who="mia" className="lp-b2-tut lp-b2-tut-mia" />
           </div>
-          <figcaption className="lp-pretend" data-testid="pretend-label"><Icon name="sparkle" size={16} /> {PRETEND_LABEL}</figcaption>
+          <figcaption className="lp-pretend" data-testid="pretend-label"><Icon name="sparkle" size={16} /> {SHOWCASE_CAPTION} {PRETEND_LABEL}</figcaption>
         </figure>
         <div className="lp-sec-in lp-b2-in">
           <p className="lp-kicker"><Icon name="globe" size={18} /> {SHOWCASE.place}</p>

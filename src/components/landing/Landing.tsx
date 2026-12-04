@@ -37,6 +37,8 @@ export default function Landing({ catalog = NO_EXTRAS }: { catalog?: Catalog }) 
           <p className="lp-mark-foot2"><img src="/brand/gleeful-wordmark-light.svg" alt="Gleeful" width={118} height={40} loading="lazy" /></p>
           <nav aria-label="Footer">
             <a href="/pricing">Pricing</a>
+            <a href="/faq">FAQ</a>
+            <a href="/about">About</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
             <a href="/refunds">Refunds</a>

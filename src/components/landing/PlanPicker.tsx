@@ -2,7 +2,7 @@ import { HOURS_ESTIMATE_NOTE, PLANS, TRIAL_DAYS, annualSavingPercent, topupPackL
 import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
 import { Icon } from "./icons";
 import Cutout from "./Cutout";
-import { TRIAL_LINE, TRIAL_LINE_YEAR } from "./scenes";
+import { TRIAL_CAP, TRIAL_MONEY, TRIAL_MONEY_YEAR } from "./scenes";
 
 /**
  * The plans block, ONE implementation and ONE look for the landing's plans beat and /pricing (founder, 4 Dec 2026, target mockup):
@@ -75,9 +75,9 @@ export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial =
 
       </div>
       <div className="lp-trial2" data-testid="trial-box">
-        <p className="lp-trial-h">{`Start with ${TRIAL_DAYS} days free.`}</p>
-        <p className={annualOn ? "lp-trial-note lp-when-m" : "lp-trial-note"} data-testid="trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</p>
-        {annualOn && <p className="lp-trial-note lp-when-y" data-testid="trial-note-year"><Icon name="lock" size={16} /> {TRIAL_LINE_YEAR}</p>}
+        <p className="lp-trial-h">{`Start with ${TRIAL_DAYS} days free, ${TRIAL_CAP}.`}</p>
+        <p className={annualOn ? "lp-trial-note lp-when-m" : "lp-trial-note"} data-testid="trial-note"><Icon name="lock" size={16} /> {TRIAL_MONEY}</p>
+        {annualOn && <p className="lp-trial-note lp-when-y" data-testid="trial-note-year"><Icon name="lock" size={16} /> {TRIAL_MONEY_YEAR}</p>}
         <a className="lp-btn lp-btn-sun lp-cta" href="/sign-in" data-testid="scene-trial">Start 7-day free trial <Icon name="arrowRight" size={18} /></a>
         {variant === "stage" && <p className="lp-trial-fine"><a href="#beat-hello">{`Or ask Leo or Mia ${TASTE_MAX_TURNS} questions free first`}</a></p>}
       </div>

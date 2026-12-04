@@ -4,11 +4,11 @@ import { Icon } from "./icons";
  * The top bar of every public page: the wordmark, one action, Menu (a <details>, works without JavaScript). One component, so the
  * landing and the info pages (/faq, /about, /privacy, /terms, /refunds) share one look (designer pass, 4 Dec 2026).
  */
-export default function SiteHeader({ cta = { label: "Try free", href: "/" }, testid }: { cta?: { label: string; href: string }; testid?: string }) {
+export default function SiteHeader({ cta = { label: "Try free", href: "/" }, testid, tone = "day" }: { cta?: { label: string; href: string }; testid?: string; tone?: "day" | "night" }) {
   return (
-    <header className="lp-top">
+    <header className={tone === "night" ? "lp-top lp-top-night" : "lp-top"}>
       <a className="lp-logo" href="/">
-        <img src="/brand/gleeful-wordmark-dark.svg" alt="Gleeful home" width={142} height={48} />
+        <img src={`/brand/gleeful-wordmark-${tone === "night" ? "light" : "dark"}.svg`} alt="Gleeful home" width={142} height={48} />
       </a>
       <div className="lp-top-r">
         <a className="lp-pill-cta lp-cta" href={cta.href} {...(testid ? { "data-testid": testid } : {})}>{cta.label} <Icon name="arrowRight" size={16} /></a>
