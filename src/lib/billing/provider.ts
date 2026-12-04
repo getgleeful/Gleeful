@@ -16,7 +16,9 @@ export type ChangeKind =
   | "on_hold" // Dodo stopped renewals after failed payments (its grace period is over)
   | "canceled"
   | "expired"
-  | "refunded";
+  | "refunded"
+  | "topup" // a paid one-time top-up (adds minutes to the current period; never changes the plan or status)
+  | "topup_refunded"; // a refund of one top-up payment (removes its minutes, never below what was used)
 
 export const KIND_STATUS: Readonly<Record<ChangeKind, SubStatus>> = Object.freeze({
   trial_started: "trialing",
@@ -28,6 +30,8 @@ export const KIND_STATUS: Readonly<Record<ChangeKind, SubStatus>> = Object.freez
   canceled: "canceled",
   expired: "canceled",
   refunded: "refunded",
+  topup: "active", // placeholder: top-ups never change the subscription status; recorded with status NULL
+  topup_refunded: "active", // placeholder, as above
 });
 
 export interface BillingChange {
@@ -50,14 +54,21 @@ export interface BillingChange {
   subscriptionId: string | null;
   /** subscription.active without a created_at: on a row with the SAME subscription id it is a reactivation, not a trial. */
   maybeReactivation?: boolean;
+  /** Provider payment id (top-ups and their refunds are keyed by it). */
+  paymentId?: string | null;
 }
+
+/** What a checkout sells: a subscription plan, or the one-time top-up. */
+export type CheckoutItem = PlanId | "topup";
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: "upstream" | "bad_response" };
 
 export interface PaymentProvider {
   readonly name: string;
   /** Creates a hosted checkout for one plan, prefilled with the buyer's verified e-mail. Returns the URL to redirect to. */
-  createCheckout(input: { plan: PlanId; email: string; returnUrl: string }): Promise<CheckoutResult>;
+  createCheckout(input: { plan: CheckoutItem; email: string; returnUrl: string }): Promise<CheckoutResult>;
+  /** True when the one-time top-up product is configured. */
+  readonly topupConfigured: boolean;
   /** A short-lived customer-portal link (manage card, cancel), or null. */
   createPortal(customerId: string, returnUrl: string): Promise<string | null>;
   /** Signature, timestamp and id check over the RAW body. Never throws. */

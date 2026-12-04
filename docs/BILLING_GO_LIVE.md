@@ -12,6 +12,7 @@ How it works: parent clicks "Start 7-day free trial" → our server creates a Do
 | `DODO_WEBHOOK_SECRET` | `whsec_...` of the TEST webhook endpoint | `whsec_...` of the LIVE webhook endpoint |
 | `DODO_PRODUCT_SOLO` | `pdt_0NtKxiqZ40CeCJV26kR0U` | `pdt_0NtKy2jcy7hupo1oWvRxy` |
 | `DODO_PRODUCT_FAMILY` | `pdt_0NtKxqd7zMzp0qmFYxl0A` | `pdt_0NtKy8s81kMAu5ywzMmL4` |
+| `DODO_PRODUCT_TOPUP` (optional; unset = no top-up button) | `pdt_0NtLBO40u4jmMSFuaZx6e` | `pdt_0NtLBFZepUzJOdtXT4ZbA` |
 | `BILLING_DATABASE_URL` | already set (billing_writer pooler string) | same |
 | `NEXT_PUBLIC_SITE_URL` | `https://getgleeful.com` (checkout returns to `/parent`) | same |
 
@@ -20,12 +21,14 @@ Rules the code enforces: `sandbox` only works with `test_mode`, `live` only with
 Delete the old `FREEMIUS_*` variables from Vercel. Redeploy after changing env.
 Note: `sandbox` on the production site also gates real parents (they need a trial to use the live teacher). Prefer a Preview deployment for the test round, or accept that.
 
-## 1b. Database: one new migration to apply (not applied yet)
-Apply `supabase/migrations/20261204072551_billing_events_email_idx.sql` to the live database before `PAYMENTS_MODE` is on (an index only; changes no access). I can do it with the Supabase connector when you say go.
+## 1b. Database: two new migrations to apply, in order (not applied yet)
+1. `supabase/migrations/20261204072551_billing_events_email_idx.sql` (an index only; changes no access).
+2. `supabase/migrations/20261204075230_billing_topups.sql` (the top-up table; browser roles get nothing, `billing_writer` adds and marks refunds only).
+Apply both before `PAYMENTS_MODE` is on. The site keeps working if (2) is missing (no top-up hours are counted), but top-up purchases would then fail to be credited. I can apply them with the Supabase connector when you say go.
 
 ## 2. Dodo dashboard
 1. Developer → Webhooks → Add endpoint, in BOTH test and live mode: URL `https://getgleeful.com/api/dodo/webhook` (for a Preview test, the preview URL + `/api/dodo/webhook`).
-2. Tick these events: `subscription.active`, `subscription.renewed`, `subscription.plan_changed`, `subscription.on_hold`, `subscription.failed`, `subscription.cancelled`, `subscription.expired`, `payment.succeeded`, `refund.succeeded`. (Not `payment.failed`: Dodo retries a failed card inside its grace period and the parent keeps access; `subscription.on_hold` is what pauses it.)
+2. Tick these events: `subscription.active`, `subscription.renewed`, `subscription.plan_changed`, `subscription.on_hold`, `subscription.failed`, `subscription.cancelled`, `subscription.expired`, `payment.succeeded`, `refund.succeeded`. Top-ups need no extra events: they arrive as `payment.succeeded` and `refund.succeeded`. (Not `payment.failed`: Dodo retries a failed card inside its grace period and the parent keeps access; `subscription.on_hold` is what pauses it.)
 3. Copy that endpoint's signing secret into `DODO_WEBHOOK_SECRET`.
 4. Settings → Subscriptions: turn ON "Prevent Trial Misuse" (one free trial per e-mail, matching our own rule). Leave "Allow Subscription Pause" off.
 5. Products: keep "Start the trial without a card" OFF (card on file at trial start) and trial = 7 days. Our checkout never overrides this.
@@ -49,6 +52,12 @@ select email_norm, plan, status, freemius_user_id from public.subscriptions wher
 delete from public.subscriptions where freemius_user_id is null or freemius_user_id !~ '^cus_';
 ```
 (The column keeps its old name; it holds the Dodo customer id.) Test-mode Dodo rows also start with `cus_`: delete those by e-mail if you used test e-mails. Run this as the database owner, not `billing_writer` (it cannot delete).
+
+## Top-up (US$25 one-time = 5 extra hours, this period only)
+- Shown only to parents on a PAID active plan (not during the trial), at most 4 per billing period. Hours are added to the current month and end at the next renewal; the parent page says so next to the button.
+- Test: on a test-mode PAID plan (not a trial), click "Add 5 hours · US$25", pay with the test card, refresh: the minutes go up by 300. Send me the delivered `payment.succeeded` for the top-up so I can confirm where Dodo puts the product id (UNVERIFIED: `product_id` or `product_cart[].product_id`) and `payment_id`.
+- If the Vercel log shows `[billing] event not acted on payment.succeeded` after a top-up, the hours were NOT added (no active paid plan, limit reached, or a field name differs): refund that payment in Dodo.
+- Refunding a top-up removes its unused hours (never the hours already used). Refund the whole top-up, never part of it.
 
 ## Runbook: a paying parent is stuck (plan shows "Trial ended" / "Plan ended" after their card was charged)
 Cause: the webhook for that payment did not arrive or failed (Vercel was down, a setting was wrong, the database was unreachable).

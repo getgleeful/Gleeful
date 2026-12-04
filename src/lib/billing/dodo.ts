@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { PaymentsMode } from "./config";
 import type { PlanId } from "./plans";
-import { KIND_STATUS, type BillingChange, type ChangeKind, type CheckoutResult, type PaymentProvider } from "./provider";
+import { KIND_STATUS, type BillingChange, type ChangeKind, type CheckoutItem, type CheckoutResult, type PaymentProvider } from "./provider";
 
 /**
  * Dodo Payments adapter (merchant of record). Server-only: the API key and webhook secret never leave this file's callers.
@@ -45,8 +45,10 @@ export interface DodoConfig {
   baseUrl: string;
   apiKey: string;
   webhookKey: Buffer;
-  products: Readonly<Record<PlanId, string>>;
+  products: Products;
 }
+/** Subscription products per plan, plus the optional one-time top-up product (null = top-ups off). */
+export type Products = Readonly<Record<PlanId, string> & { topup?: string | null }>;
 
 /** Decodes "whsec_<base64>" (or bare base64). Null if it is not a usable key (under 16 bytes). */
 export function webhookKey(secret: string | undefined): Buffer | null {
@@ -74,7 +76,10 @@ export function dodoConfig(mode: PaymentsMode, env: Record<string, string | unde
   const solo = (env.DODO_PRODUCT_SOLO ?? "").trim();
   const family = (env.DODO_PRODUCT_FAMILY ?? "").trim();
   if (!PRODUCT.test(solo) || !PRODUCT.test(family) || solo === family) return null;
-  return { env: de, baseUrl: BASE[de], apiKey, webhookKey: key, products: Object.freeze({ solo, family }) };
+  // Top-up is optional: missing = no top-up button, subscriptions unaffected. Present but malformed = whole config off (a typo must be noticed).
+  const topupRaw = (env.DODO_PRODUCT_TOPUP ?? "").trim();
+  if (topupRaw && (!PRODUCT.test(topupRaw) || topupRaw === solo || topupRaw === family)) return null;
+  return { env: de, baseUrl: BASE[de], apiKey, webhookKey: key, products: Object.freeze({ solo, family, topup: topupRaw || null }) };
 }
 
 /** Standard Webhooks check. Constant-time compare; never throws. */
@@ -114,7 +119,7 @@ const ID = /^[A-Za-z0-9_-]{1,40}$/; // fits subscriptions.*_id columns (<= 40 ch
 const idOf = (v: unknown) => { const s = str(v, 40); return s && ID.test(s) ? s : null; };
 const EMAIL = /^[\x21-\x7e]+@[\x21-\x7e]+\.[\x21-\x7e]+$/; // ASCII only: the database lower-cases with its own rules
 
-const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "renewed", "payment_ok", "plan_changed"]);
+const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "renewed", "payment_ok", "plan_changed", "topup"]);
 
 /**
  * Dodo event -> our change. Null for anything we do not act on or cannot read completely (fail closed: unknown never
@@ -125,11 +130,26 @@ const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "
  *  subscription.plan_changed -> plan_changed (product_id -> plan, the row keeps its status)
  *  subscription.on_hold / subscription.failed -> on_hold
  *  subscription.cancelled -> canceled         subscription.expired -> expired
- *  refund.succeeded       -> refunded, only with a subscription_id (scoped to that subscription)
+ *  refund.succeeded       -> refunded, only with a subscription_id (scoped to that subscription);
+ *                            with no subscription_id but a payment_id -> topup_refunded (store matches the top-up)
+ *  payment.succeeded for the top-up product (product_id or product_cart[].product_id) with an amount > 0 and a
+ *                            payment_id -> topup (adds 300 minutes to the CURRENT paid period)
  * Not mapped on purpose: payment.failed and subscription.past_due (Dodo retries inside its grace period and access
  * continues; subscription.on_hold says when it is over), updated, paused.
  */
-export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<Record<PlanId, string>>): BillingChange | null {
+/**
+ * The product(s) a payment is for. UNVERIFIED: Dodo's payment payload may carry `product_id` directly or only a
+ * `product_cart: [{product_id, quantity}]` (one-time checkouts); both are read.
+ */
+function paymentProducts(data: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const direct = str(data.product_id, 80);
+  if (direct) out.push(direct);
+  if (Array.isArray(data.product_cart)) for (const it of data.product_cart.slice(0, 20)) { const p = str(rec(it)?.product_id, 80); if (p) out.push(p); }
+  return out;
+}
+
+export function mapDodoEvent(json: unknown, eventId: string, products: Products): BillingChange | null {
   const e = rec(json);
   if (!e) return null;
   const type = str(e.type, 80);
@@ -139,6 +159,7 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
   const productId = str(data.product_id, 80);
   const plan: PlanId | null = productId === products.solo ? "solo" : productId === products.family ? "family" : null;
   const subscriptionId = idOf(data.subscription_id);
+  const paymentId = idOf(data.payment_id); // UNVERIFIED field location for payments and refunds
 
   let kind: ChangeKind;
   let maybeReactivation = false;
@@ -155,6 +176,13 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
     case "subscription.renewed": kind = "renewed"; break;
     case "payment.succeeded": {
       const amount = data.total_amount;
+      // A one-time top-up: its own product, a real amount, a payment id to key it by. Never a subscription payment.
+      const bought = paymentProducts(data);
+      if (products.topup && bought.includes(products.topup)) {
+        if (!paymentId || typeof amount !== "number" || !(amount > 0) || bought.some((p) => p !== products.topup)) return null;
+        kind = "topup";
+        break;
+      }
       // A 0 payment (e.g. a card check at trial start) must never turn a trial into a paid month.
       if (!subscriptionId || typeof amount !== "number" || !(amount > 0)) return null;
       kind = "payment_ok";
@@ -166,7 +194,13 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
     case "subscription.cancelled": kind = "canceled"; break;
     case "subscription.expired": kind = "expired"; break;
     // A partial (goodwill) refund must not switch the teacher off. UNVERIFIED field `is_partial`; absent = full refund rule.
-    case "refund.succeeded": if (!subscriptionId || data.is_partial === true) return null; kind = "refunded"; break;
+    // A refund with no subscription but a payment id may be a top-up refund: the store matches it by payment id
+    // (unknown payment id = "not acted on"). UNVERIFIED: that a top-up refund carries payment_id and no subscription_id.
+    case "refund.succeeded":
+      if (data.is_partial === true) return null;
+      if (subscriptionId) { kind = "refunded"; break; }
+      if (paymentId) { kind = "topup_refunded"; break; }
+      return null;
     default: return null;
   }
 
@@ -176,14 +210,15 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Readonly<
   const customerId = idOf(customer?.customer_id);
   const grant = GRANTS.has(kind);
   if (grant && !email) return null; // a grant must name the buyer
-  if (!grant && !email && !subscriptionId) return null; // a stop must name someone (the store resolves a subscription id)
+  if (!grant && !email && !subscriptionId && !(kind === "topup_refunded" && paymentId)) return null; // a stop must name someone
   // A new trial or purchase needs a known product. Renewals and payments may still repair a row the store knows.
   if ((kind === "trial_started" || kind === "purchased") && !plan) return null;
   if ((kind === "renewed" || kind === "plan_changed") && !plan) return null;
   return {
     eventId, type, kind, email, plan, status: KIND_STATUS[kind],
-    periodEnd: grant && kind !== "payment_ok" && kind !== "plan_changed" ? iso(data.next_billing_date) : null, // a plan change keeps the current period
+    periodEnd: grant && kind !== "payment_ok" && kind !== "plan_changed" && kind !== "topup" ? iso(data.next_billing_date) : null, // a plan change keeps the current period
     eventAt, customerId, subscriptionId,
+    ...(kind === "topup" || kind === "topup_refunded" ? { paymentId } : {}),
     ...(maybeReactivation ? { maybeReactivation } : {}),
   };
 }
@@ -202,9 +237,11 @@ export function safeDodoUrl(v: unknown): string | null {
 }
 
 /** The exact body we send for a checkout. Exported so tests pin it. */
-export function checkoutBody(cfg: Pick<DodoConfig, "products">, plan: PlanId, email: string, returnUrl: string) {
+export function checkoutBody(cfg: Pick<DodoConfig, "products">, plan: CheckoutItem, email: string, returnUrl: string) {
+  const productId = plan === "topup" ? cfg.products.topup : cfg.products[plan];
+  if (!productId) throw new Error("product_unconfigured");
   return {
-    product_cart: [{ product_id: cfg.products[plan], quantity: 1 }],
+    product_cart: [{ product_id: productId, quantity: 1 }],
     customer: { email },
     return_url: returnUrl,
     // Lock the e-mail we match the plan to (UNVERIFIED that false makes it read-only on the hosted page).
@@ -219,7 +256,9 @@ export function dodoProvider(cfg: DodoConfig, fetchImpl: Fetch = fetch): Payment
   const headers = { authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json", accept: "application/json" };
   return {
     name: "dodo",
+    topupConfigured: Boolean(cfg.products.topup),
     async createCheckout({ plan, email, returnUrl }): Promise<CheckoutResult> {
+      if (plan === "topup" && !cfg.products.topup) return { ok: false, reason: "upstream" };
       let res: Response;
       try {
         res = await fetchImpl(`${cfg.baseUrl}/checkouts`, { method: "POST", headers, body: JSON.stringify(checkoutBody(cfg, plan, email, returnUrl)), signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });

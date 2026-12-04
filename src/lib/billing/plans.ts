@@ -16,6 +16,8 @@ export const PLANS: Readonly<Record<PlanId, { priceUsd: number; monthlyMinutes: 
   family: Object.freeze({ priceUsd: 79, monthlyMinutes: 2400, maxChildren: 4 }),
 });
 export const TRIAL_DAYS = 7;
+/** Top-up (founder, 4 Dec 2026): US$25 one-time = 5 extra hours in the CURRENT paid period, at most 4 per period. */
+export const TOPUP = Object.freeze({ priceUsd: 25, minutes: 300, maxPerPeriod: 4 });
 export const TRIAL_MINUTES = 120;
 /** ESTIMATE (see header). */
 export const TURNS_PER_MINUTE = 2.7;
@@ -35,11 +37,31 @@ export interface Subscription {
   periodEnd: string | null;
   /** True when a canceled row was still a trial when it was cancelled: it keeps the TRIAL allowance until the trial end. */
   wasTrial?: boolean;
+  /** Paid top-up minutes for the CURRENT period (after any refund). Gone when the period end changes (renewal). */
+  bonusMinutes?: number;
+  /** Top-ups bought in the current period and not refunded (for the 4-per-period limit). */
+  topups?: number;
 }
 
 /** The allowance (minutes) that applies to this row: the trial cap for a trial, also after it was cancelled. */
 export function capMinutes(sub: Subscription): number {
-  return sub.status === "trialing" || (sub.status === "canceled" && sub.wasTrial) ? TRIAL_MINUTES : PLANS[sub.plan].monthlyMinutes;
+  const base = sub.status === "trialing" || (sub.status === "canceled" && sub.wasTrial) ? TRIAL_MINUTES : PLANS[sub.plan].monthlyMinutes;
+  const bonus = Number.isFinite(sub.bonusMinutes) && sub.bonusMinutes! > 0 ? Math.floor(sub.bonusMinutes!) : 0;
+  return base + bonus;
+}
+
+/**
+ * May this parent buy a top-up now? Only a PAID active plan with time left in its period, under the per-period limit.
+ * "prominent" when this month's allowance is used up. Pure (used by the parent page and the checkout route).
+ */
+export type TopupOffer = "none" | "available" | "prominent" | "limit";
+export function topupOffer(sub: Subscription | null, usedTurns: number, now: Date): TopupOffer {
+  if (!sub || sub.status !== "active" || !isPlanId(sub.plan)) return "none";
+  const end = sub.periodEnd ? Date.parse(sub.periodEnd) : NaN;
+  if (!Number.isFinite(end) || end <= now.getTime()) return "none";
+  if ((sub.topups ?? 0) >= TOPUP.maxPerPeriod) return "limit";
+  const d = decide(sub, usedTurns, now);
+  return !d.allowed && d.reason === "cap_reached" ? "prominent" : "available";
 }
 
 export type Decision =

@@ -16,6 +16,7 @@ const BILLING = "20261123120000_billing.sql";
 const BSTATS = "20261123150000_billing_stats_feedback.sql";
 const APPEV = "20261123210909_app_events.sql";
 const BIDX = "20261204072551_billing_events_email_idx.sql";
+const TOPUPS = "20261204075230_billing_topups.sql";
 const CAP = "cap"; // not a migration: src/lib/events/cap.ts
 const OUT = path.join(ROOT, "scripts/out/mutants");
 const FILES = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith(".sql")).sort();
@@ -123,6 +124,12 @@ const MUTANTS = [
   ["billing: negative usage allowed", "check (turns >= 0)", "check (true)", null, BILLING],
   ["billing: event id unbounded", "check (length(event_id) between 1 and 80)", "check (true)", null, BILLING],
   ["billing index: lookup index missing", "create index if not exists billing_events_email_applied_idx", "create index if not exists billing_events_email_other_idx", null, BIDX],
+  ["topups: RLS off", "alter table public.billing_topups enable row level security;", "", null, TOPUPS],
+  ["topups: browser roles keep default access", "revoke all on table public.billing_topups from public, anon, authenticated;", "revoke all on table public.billing_topups from public;", null, TOPUPS],
+  ["topups: writer may move a top-up to another period or person", "grant update (minutes, refunded) on table public.billing_topups to billing_writer;", "grant update on table public.billing_topups to billing_writer;", null, TOPUPS],
+  ["topups: writer may delete", "grant select, insert on table public.billing_topups to billing_writer;", "grant select, insert, delete on table public.billing_topups to billing_writer;\ncreate policy \"oops\" on public.billing_topups for delete to billing_writer using (true);", null, TOPUPS],
+  ["topups: any minutes", "check (minutes between 0 and 300)", "check (true)", null, TOPUPS],
+  ["topups: payment can be counted twice", "payment_id  text primary key check", "payment_id  text check", null, TOPUPS],
   ["billing index: a grant slips into the index migration", null, null, (b) => b + "\ngrant select on public.billing_events to anon;\n", BIDX],
 ];
 const TESTS = process.env.RLS_TESTS || "tests/db";

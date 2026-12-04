@@ -1,6 +1,6 @@
 import "server-only";
 import postgres from "postgres";
-import { TRIAL_DAYS, isPlanId, type Subscription, type SubStatus } from "./plans";
+import { TOPUP, TRIAL_DAYS, capMinutes, isPlanId, turnsForMinutes, type PlanId, type Subscription, type SubStatus } from "./plans";
 import type { BillingChange, ChangeKind } from "./provider";
 
 /**
@@ -107,6 +107,26 @@ export function grantPeriodEnd(change: BillingChange, plan: string, cur: { statu
   return keep ? cur!.periodEnd!.toISOString() : periodEndFor({ ...change, periodEnd: null }, now);
 }
 
+/** May this top-up payment add minutes? Only to a PAID active plan whose period is still running, under the limit. Pure. */
+export function topupRule(cur: { status: SubStatus; periodEnd: Date | null } | null, topupsThisPeriod: number, now: Date): "grant" | "ignore" {
+  if (!cur || cur.status !== "active" || !cur.periodEnd || cur.periodEnd.getTime() <= now.getTime()) return "ignore";
+  return topupsThisPeriod >= TOPUP.maxPerPeriod ? "ignore" : "grant";
+}
+
+/**
+ * Minutes a refunded top-up keeps: its minutes are removed, but never so far that the period's allowance drops below
+ * what was already used (time already taught is not taken back). A top-up for a period that is over keeps 0. Pure.
+ */
+export function minutesAfterTopupRefund(topup: { minutes: number; periodEnd: Date }, sub: Subscription | null, bonusThisPeriod: number, usedTurns: number): number {
+  if (!sub || !isPlanId(sub.plan) || !sub.periodEnd || Date.parse(sub.periodEnd) !== topup.periodEnd.getTime()) return 0;
+  const total = capMinutes({ ...sub, bonusMinutes: bonusThisPeriod });
+  const used = Number.isFinite(usedTurns) && usedTurns > 0 ? Math.floor(usedTurns) : 0;
+  for (let remove = Math.max(0, topup.minutes); remove > 0; remove--) {
+    if (turnsForMinutes(total - remove) >= used) return topup.minutes - remove;
+  }
+  return topup.minutes;
+}
+
 export const pgStore: BillingStore = {
   async lookup(email) {
     const sql = db();
@@ -121,12 +141,28 @@ export const pgStore: BillingStore = {
     if (!r || !isPlanId(r.plan)) return { sub: null, usedTurns: 0 };
     // A cancelled trial keeps the trial allowance: the last access-granting event we applied was a trial.
     const sub: Subscription = { plan: r.plan, status: r.status as SubStatus, periodEnd: r.period_end ? r.period_end.toISOString() : null, ...(r.status === "canceled" && r.last_grant === "trialing" ? { wasTrial: true } : {}) };
+    if (r.period_end) {
+      // Top-ups for THIS period only. A missing table (migration not applied yet) must not lock every family out: no bonus.
+      try {
+        const t = (await sql<{ bonus: number; n: number }[]>`select coalesce(sum(minutes), 0)::int as bonus, (count(*) filter (where not refunded))::int as n
+          from public.billing_topups where email_norm = ${email.toLowerCase()} and period_end = ${r.period_end}`)[0];
+        if (t && (t.bonus > 0 || t.n > 0)) { sub.bonusMinutes = t.bonus; sub.topups = t.n; }
+      } catch (e) {
+        if ((e as { code?: unknown })?.code !== "42P01") throw e;
+      }
+    }
     return { sub, usedTurns: r.turns ?? 0 };
   },
 
   async apply(change, now) {
     const sql = db();
     let email = change.email;
+    if (!email && change.kind === "topup_refunded") {
+      if (!change.paymentId) return "ignored";
+      const m = await sql<{ email_norm: string }[]>`select email_norm from public.billing_topups where payment_id = ${change.paymentId}`;
+      if (m.length !== 1) return "ignored";
+      email = m[0].email_norm;
+    }
     if (!email) {
       // A stop that names only the provider's subscription id (e.g. a refund): find the one buyer it belongs to.
       if (!change.subscriptionId) return "ignored";
@@ -140,6 +176,31 @@ export const pgStore: BillingStore = {
       await tx`select pg_advisory_xact_lock(hashtext(${change.email}))`;
       const cur = (await tx<{ status: string; plan: string; period_end: Date | null; last_event_at: Date | null; sub_id: string | null }[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id from public.subscriptions where email_norm = ${change.email} for update`)[0] ?? null;
       const prev = cur ? (cur.status as SubStatus) : null;
+      if (change.kind === "topup" || change.kind === "topup_refunded") {
+        // Top-ups never change the plan or status: recorded with status NULL (the /admin plan counts ignore them).
+        let verdict: "grant" | "ignore" = "ignore";
+        let refundRow: { minutes: number; period_end: Date; refunded: boolean } | null = null;
+        if (change.kind === "topup") {
+          const n = cur?.period_end ? (await tx<{ n: number }[]>`select count(*)::int as n from public.billing_topups where email_norm = ${change.email} and period_end = ${cur.period_end} and not refunded`)[0].n : 0;
+          verdict = change.paymentId ? topupRule(cur ? { status: prev!, periodEnd: cur.period_end } : null, n, now) : "ignore";
+        } else {
+          refundRow = (await tx<{ minutes: number; period_end: Date; refunded: boolean }[]>`select minutes, period_end, refunded from public.billing_topups where payment_id = ${change.paymentId ?? ""} and email_norm = ${change.email} for update`)[0] ?? null;
+          verdict = refundRow && !refundRow.refunded ? "grant" : "ignore";
+        }
+        const ins = await tx`insert into public.billing_events (event_id, type, email_norm, status, prev_status, applied) values (${change.eventId}, ${change.type}, ${change.email}, ${null}, ${prev}, ${verdict !== "ignore"}) on conflict (event_id) do nothing returning event_id`;
+        if (ins.length === 0) return "duplicate" as const;
+        if (verdict === "ignore") return "ignored" as const;
+        if (change.kind === "topup") {
+          const added = await tx`insert into public.billing_topups (payment_id, email_norm, period_end, minutes) values (${change.paymentId!}, ${change.email}, ${cur!.period_end}, ${TOPUP.minutes}) on conflict (payment_id) do nothing returning payment_id`;
+          return added.length ? "applied" as const : "duplicate" as const;
+        }
+        const sub: Subscription | null = cur && isPlanId(cur.plan) ? { plan: cur.plan as PlanId, status: prev!, periodEnd: cur.period_end ? cur.period_end.toISOString() : null } : null;
+        const per = (await tx<{ bonus: number; turns: number }[]>`select (select coalesce(sum(minutes), 0)::int from public.billing_topups where email_norm = ${change.email} and period_end = ${refundRow!.period_end}) as bonus,
+          coalesce((select turns from public.billing_usage where email_norm = ${change.email} and period_end = ${refundRow!.period_end}), 0)::int as turns`)[0];
+        const keep = minutesAfterTopupRefund({ minutes: refundRow!.minutes, periodEnd: refundRow!.period_end }, sub, per.bonus, per.turns);
+        await tx`update public.billing_topups set minutes = ${keep}, refunded = true where payment_id = ${change.paymentId!}`;
+        return "applied" as const;
+      }
       const verdict = ruleFor(change, cur ? { status: prev!, lastEventAt: cur.last_event_at, subscriptionId: cur.sub_id } : null, now);
       if (verdict !== "ignore") change = { ...change, status: statusFor(change, cur ? { status: prev! } : null) };
       // The event row is both the idempotency key and the history /admin counts from (what happened, what it was before, did it change anything).

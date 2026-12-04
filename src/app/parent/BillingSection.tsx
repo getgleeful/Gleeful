@@ -4,25 +4,30 @@ import { pgStore } from "@/lib/billing/store";
 import { PLANS } from "@/lib/billing/plans";
 import { offerFor, summarize, type Offer } from "@/lib/billing/summary";
 import { activeProvider } from "@/lib/billing/active";
-import { checkoutHref, portalHref } from "@/lib/billing/links";
+import { checkoutHref, portalHref, topupHref } from "@/lib/billing/links";
+import { TOPUP, topupOffer, type TopupOffer } from "@/lib/billing/plans";
 
 /** Parent-area plan and usage. Renders nothing while PAYMENTS_MODE is off. Server component: no billing data reaches the browser except these words. */
-export default async function BillingSection({ email, justReturned = false }: { email: string | null; justReturned?: boolean }) {
+export default async function BillingSection({ email, justReturned = false, topupReturned = false }: { email: string | null; justReturned?: boolean; topupReturned?: boolean }) {
   const mode = paymentsMode();
   if (mode === "off") return null;
   let body: ReturnType<typeof summarize> | null = null;
   let hasSub = false;
   let offer: Offer = "none";
+  let topup: TopupOffer = "none";
   if (email) {
     try {
       const { sub, usedTurns } = await pgStore.lookup(email);
       body = summarize(sub, usedTurns, new Date());
       hasSub = sub !== null;
       offer = offerFor(sub, body, justReturned);
+      topup = topupOffer(sub, usedTurns, new Date());
     } catch { body = null; }
   }
   // The buttons go through /api/checkout (same site), which creates the Dodo checkout for this e-mail and redirects to it.
-  const connected = activeProvider() !== null;
+  const provider = activeProvider();
+  const connected = provider !== null;
+  const topupOn = Boolean(provider?.topupConfigured);
   const solo = connected ? checkoutHref("solo") : null;
   const family = connected ? checkoutHref("family") : null;
   const portal = connected && hasSub ? portalHref : null;
@@ -53,6 +58,17 @@ export default async function BillingSection({ email, justReturned = false }: { 
               ) : <p className="fine">Checkout isn&apos;t connected yet.</p>}
             </>
           )}
+          {topupOn && topupReturned && (
+            <p role="status" data-testid="topup-confirming">Adding your extra hours. Refresh this page in a minute.</p>
+          )}
+          {topupOn && (topup === "available" || topup === "prominent") && (
+            <div data-testid="topup" data-prominent={topup === "prominent" ? "true" : "false"}>
+              {topup === "prominent" && <p className="warn">This month&apos;s time is used up. Add more hours to keep going today.</p>}
+              <p><a className="ghost" href={topupHref} rel="noopener">Add {TOPUP.minutes / 60} hours · US${TOPUP.priceUsd}</a></p>
+              <p className="fine">Adds {TOPUP.minutes / 60} hours to this month. Unused top-up hours end when your plan renews. One-time payment on Dodo Payments&apos; secure page.</p>
+            </div>
+          )}
+          {topupOn && topup === "limit" && <p className="fine" data-testid="topup-limit">You have added the most extra hours allowed this month ({TOPUP.maxPerPeriod} top-ups). Your time resets when your plan renews.</p>}
           {portal && <p><a href={portal} rel="noopener" data-testid="billing-portal">Manage billing or cancel (Dodo Payments)</a></p>}
         </>
       )}
