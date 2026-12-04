@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import fs from "node:fs";
 import Landing from "@/components/landing/Landing";
-import { PLAN_ROWS, TOPUP_LINE } from "@/components/landing/PlanPicker";
-import { HERO_H1, HERO_LINE, PRETEND_LABEL, SAFETY, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
+import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
+import { TRIAL_LINE_YEAR, HERO_H1, HERO_LINE, PRETEND_LABEL, SAFETY, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
 import { ICON_NAMES } from "@/components/landing/icons";
 import { PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
 
@@ -33,6 +33,9 @@ describe("the parent's six questions, server-rendered (works with no JavaScript,
     expect(SAFETY).toHaveLength(3);
     const all = SAFETY.map((s) => s.title + " " + s.body).join(" ");
     expect(all).toMatch(/can be wrong/);
+    // HIGH-1 (reviewer, 4 Dec): the mic path is named, because the browser's own speech service does hear the child.
+    expect(SAFETY[0].body).toMatch(/browser's own speech service \(Google, Microsoft or Apple\)/);
+    expect(SAFETY[0].body).toMatch(/Typing works instead\./);
     expect(all).not.toMatch(/guarantee|100%|always safe|never wrong|live voice|lip.?sync|COPPA.?(compliant|certified)/i);
     expect(grown).toContain('href="/privacy"');
   });
@@ -68,21 +71,27 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     expect(PLANS.family.priceUsd).toBe(pricing.plans.find((p) => p.name === "Family")?.price);
     expect(TRIAL_LINE).toBe(`${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`);
   });
-  it("cost: Solo and Family side by side from the billing rules; trial button, card-required line and payments-off line in one box", () => {
-    expect(PLAN_ROWS.map((p) => [p.name, p.month, p.year, p.off, p.hours])).toEqual([["Solo", 29, 300, 14, 10], ["Family", 79, 850, 10, 40]]);
-    for (const p of PLAN_ROWS) {
-      expect(text(grown)).toContain(`US$${p.month} a month`);
-      expect(text(grown)).toContain(`US$${p.year} a year`); // both prices are in the HTML (no JavaScript needed)
-    }
-    expect(grown).toMatch(/<input class="lp-bill-r" type="radio" id="bill-m"[^>]*checked=""[^>]*value="monthly"/); // Monthly by default
-    expect(grown).not.toMatch(/<input[^>]*value="annual"[^>]*checked/);
-    expect(TOPUP_LINE).toBe("Need more? Add 5 hours for US$25 or 10 hours for US$40.");
-    expect(text(grown)).toContain(TOPUP_LINE);
+  it("cost, nothing extra configured: monthly prices only, no switch, no packs; trial box says Card required and payments are off", () => {
+    for (const p of ["solo", "family"] as const) expect(text(grown)).toContain(`US$${PLANS[p].priceUsd} a month`);
+    expect(grown).not.toMatch(/US\$300|US\$850|data-testid="pricing-toggle"|data-testid="pricing-packs"/);
     const box = grown.match(/<div class="lp-trial2" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
     expect(box).toContain('href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>');
     expect(text(box)).toContain(TRIAL_LINE);
+    expect(text(box)).not.toContain(TRIAL_LINE_YEAR);
     expect(text(box)).toMatch(/Payments are not switched on yet, so nothing is charged today\./);
-    expect(text(grown)).toMatch(/3 free questions on this page while the live tutor is on, no card needed\./);
+    expect(text(grown)).toContain(`Try it first: ${TASTE_MAX_TURNS} free questions on this page while the live tutor is on, no card needed.`);
+  });
+  it("cost, annual and packs configured: Monthly by default, both prices in the HTML, annual trial line, packs with the estimate note", () => {
+    const all = renderToStaticMarkup(createElement(Landing, { catalog: { soloAnnual: true, familyAnnual: true, topup5: true, topup10: true } }));
+    for (const p of ["solo", "family"] as const) {
+      expect(text(all)).toContain(`US$${PLANS[p].priceUsd} a month`);
+      expect(text(all)).toContain(`US$${PLANS[p].annualUsd} a year`);
+    }
+    expect(all).toMatch(/<input class="lp-bill-r" type="radio" id="bill-m"[^>]*checked=""[^>]*value="monthly"/);
+    expect(all).not.toMatch(/<input[^>]*value="annual"[^>]*checked/);
+    expect(text(all)).toContain(TRIAL_LINE_YEAR);
+    expect(TRIAL_LINE_YEAR).toBe(`${TRIAL_DAYS} days free, then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`);
+    expect(text(all)).toContain("Paid plans can add About 5 hours · US$25 or About 10 hours · US$40 (best value). Unused extra hours end when that month's hours reset. Hours are estimated from lesson activity.");
   });
   it("the in-hero paywall carries the same card-required line", () => {
     const src = fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8");

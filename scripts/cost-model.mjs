@@ -51,6 +51,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const m = (net - p.capHours * hr) / p.price, mu = (net - p.capHours * hrU) / p.price;
     console.log(`${p.name.padEnd(14)} ${("$" + p.price).padStart(5)}  ${String(p.capHours).padStart(5)}  ${$(p.capHours * hr, 2).padStart(8)}  ${(m * 100).toFixed(0).padStart(9)}%  (${(mu * 100).toFixed(0)}%)`);
   }
+  if (Array.isArray(P.topups) && P.topups.length) {
+    console.log("\nTop-up          price  hours  cost@all-used  margin  (unoptimized margin)");
+    for (const t of P.topups) {
+      const net = t.price * (1 - A.paymentFeeShare);
+      const m = (net - t.hours * hr) / t.price, mu = (net - t.hours * hrU) / t.price;
+      console.log(`${t.name.padEnd(14)} ${("$" + t.price).padStart(5)}  ${String(t.hours).padStart(5)}  ${$(t.hours * hr, 2).padStart(13)}  ${(m * 100).toFixed(0).padStart(5)}%  (${(mu * 100).toFixed(0)}%)`);
+    }
+  }
   const i = process.argv.indexOf("--usage");
   if (i > 0) {
     const r = usageCost(JSON.parse(readFileSync(process.argv[i + 1], "utf8")));

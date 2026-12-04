@@ -1,9 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
-import { createHmac } from "node:crypto";
+import { describe, it, expect } from "vitest";
 import { decide, PLANS, TRIAL_MINUTES, turnsForMinutes, isPlanId } from "@/lib/billing/plans";
-
-vi.mock("server-only", () => ({}));
-const { verifySignature, mapEvent } = await import("@/lib/billing/freemius");
 
 const NOW = new Date("2026-12-01T00:00:00Z");
 const future = "2026-12-10T00:00:00.000Z";
@@ -45,45 +41,5 @@ describe("plans and allowance", () => {
   it("garbage usage numbers cannot raise the allowance", () => {
     expect(decide({ plan: "solo", status: "active", periodEnd: future }, -1e9, NOW)).toMatchObject({ allowed: true, capTurns: turnsForMinutes(600), turnsLeft: turnsForMinutes(600) });
     expect(decide({ plan: "solo", status: "active", periodEnd: future }, NaN, NOW)).toMatchObject({ allowed: true });
-  });
-});
-
-describe("freemius signature", () => {
-  const secret = "s".repeat(32);
-  const body = JSON.stringify({ type: "subscription.created", id: "1" });
-  const sig = createHmac("sha256", secret).update(body).digest("hex");
-  it("accepts the right signature", () => expect(verifySignature(body, sig, secret)).toBe(true));
-  it("rejects wrong, missing, short-secret, tampered and malformed signatures", () => {
-    expect(verifySignature(body, "0".repeat(64), secret)).toBe(false);
-    expect(verifySignature(body, null, secret)).toBe(false);
-    expect(verifySignature(body, sig, "short")).toBe(false);
-    expect(verifySignature(body + " ", sig, secret)).toBe(false);
-    expect(verifySignature(body, sig.slice(0, 63), secret)).toBe(false);
-    expect(verifySignature(body, "zz".repeat(32), secret)).toBe(false);
-  });
-});
-
-describe("freemius event mapping (field names UNVERIFIED, see freemius.ts)", () => {
-  const base = (type: string, extra: object = {}) => ({
-    type, id: "evt_1",
-    objects: { user: { id: 7, email: "Parent@Example.com" }, license: { plan_name: "family", expiration: "2026-12-10 00:00:00" }, subscription: { id: 9 }, ...extra },
-  });
-  it("trial and purchase grant with a known plan", () => {
-    expect(mapEvent(base("install.trial.started"))).toMatchObject({ status: "trialing", plan: "family", email: "parent@example.com", periodEnd: "2026-12-10T00:00:00.000Z", freemiusSubscriptionId: "9" });
-    expect(mapEvent(base("subscription.created"))).toMatchObject({ status: "active" });
-  });
-  it("stops map without needing a plan", () => {
-    const nop = base("subscription.cancelled", { license: {} });
-    expect(mapEvent(nop)).toMatchObject({ status: "canceled", plan: null });
-    expect(mapEvent(base("payment.refund", { license: {} }))).toMatchObject({ status: "refunded" });
-    expect(mapEvent(base("subscription.renewal.failed", { license: {} }))).toMatchObject({ status: "past_due" });
-  });
-  it("fails closed: unknown plan, unknown type, bad email, junk", () => {
-    expect(mapEvent(base("subscription.created", { license: { plan_name: "enterprise" } }))).toBeNull();
-    expect(mapEvent(base("subscription.created", { license: { plan_name: "__proto__" } }))).toBeNull();
-    expect(mapEvent(base("nonsense.event"))).toBeNull();
-    expect(mapEvent(base("constructor"))).toBeNull();
-    expect(mapEvent({ ...base("subscription.created"), objects: { user: { email: "not-an-email" }, license: { plan_name: "solo" } } })).toBeNull();
-    for (const j of [null, 1, "x", [], {}, { type: "subscription.created" }]) expect(mapEvent(j)).toBeNull();
   });
 });

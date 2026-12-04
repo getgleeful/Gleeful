@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PLANS } from "@/lib/billing/plans";
 
 export const metadata: Metadata = {
   title: { absolute: "Refund policy | Gleeful" },
@@ -23,7 +24,7 @@ export default function Refunds() {
           <ul>
             <li>Every plan starts with a 7-day free trial. A card is needed to start it.</li>
             <li>If you cancel before the trial ends, you pay nothing.</li>
-            <li>If you do not cancel, the first payment is taken on day 8.</li>
+            <li>If you do not cancel, the first payment is taken on day 8: one month on a monthly plan, or one year on an annual plan (Solo US${PLANS.solo.annualUsd}, Family US${PLANS.family.annualUsd}).</li>
           </ul>
 
           <h2>Cancelling</h2>
@@ -33,6 +34,7 @@ export default function Refunds() {
           <ul>
             <li><strong>First payment:</strong> if you were charged and did not mean to continue, tell us within 7 days of the payment and we will refund it in full.</li>
             <li><strong>Later payments:</strong> these are not refunded just because the month has passed. Cancel any time to stop the next one. If something was wrong, write to us within 7 days and we will look at it fairly.</li>
+            <li><strong>Annual plans:</strong> the first yearly payment follows the same rule: tell us within 7 days and we refund it in full. After that, unused months of a yearly payment are not refunded. Cancel any time to stop the next yearly payment; the plan stays active until the year you paid for ends.</li>
             <li><strong>Something went wrong on our side</strong> (for example, Gleeful was unavailable for a long time, or you were charged twice): we will refund the affected payment.</li>
             <li>Where the law where you live gives you a longer or stronger right to a refund, that right applies.</li>
           </ul>

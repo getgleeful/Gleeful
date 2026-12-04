@@ -65,7 +65,8 @@ export function Kpis({ d }: { d: Dashboard }) {
         <div className="ad-kpi-label">Estimated monthly revenue <span className="ad-tag">ESTIMATE</span></div>
         <div className="ad-kpi-num">US${d.stats.estMonthlyUsd}</div>
         <div className="ad-delta ad-flat">{activeNow} {activeNow === 1 ? "person" : "people"} on a paid plan right now</div>
-        <p className="ad-small" style={{ margin: "8px 0 0" }}>Paying people times list price. Includes sandbox and test purchases. Before fees, tax and refunds. Not a payout figure.</p>
+        <p className="ad-small" style={{ margin: "8px 0 0" }}>Paying people times list price; annual plans count at their yearly price divided by 12. Includes sandbox and test purchases. Before fees, tax and refunds. Not a payout figure.</p>
+        {d.stats.topups30d && <p className="ad-small" data-testid="stats-topups" style={{ margin: "6px 0 0" }}>Plus one-time top-ups, last 30 days (not in the monthly figure): <strong>{d.stats.topups30d.count}</strong> for <strong>US${d.stats.topups30d.usd}</strong>, refunds excluded.</p>}
       </section>
     </div>
   );
@@ -89,7 +90,7 @@ export function CustomersCard({ d }: { d: Dashboard }) {
   return (
     <section className="ad-card" aria-labelledby="a-cust" data-testid="panel-customers">
       <h2 id="a-cust">Customers right now</h2>
-      <p className="ad-small" style={{ margin: 0 }}>By plan and status. Counts come from Freemius webhooks; sandbox events are included while testing. Buyers who pay with a different e-mail than their Gleeful account still count here.</p>
+      <p className="ad-small" style={{ margin: 0 }}>By plan and status. Counts come from Dodo Payments webhooks; sandbox events are included while testing. Buyers who pay with a different e-mail than their Gleeful account still count here.</p>
       {total === 0 ? <p className="ad-empty">No customers yet. They appear here after the first trial starts.</p> : (
         <div className="ad-donut-row" style={{ marginTop: 12 }}>
           <svg className="ad-donut" viewBox="0 0 150 150" role="img" aria-label={`${total} ${total === 1 ? "person" : "people"} in total. ${rows.map((r) => `${r.count} ${cap(r.plan)} ${STATUS_WORDS[r.status] ?? r.status}`).join(", ")}.`}>
@@ -143,15 +144,15 @@ export function UsageCard({ d }: { d: Dashboard }) {
   const u = d.usage;
   return (
     <section className="ad-card" aria-labelledby="a-usage" data-testid="panel-usage">
-      <h2 id="a-usage">Usage this period</h2>
-      {u.subscribersWithUsage === 0 ? <p className="ad-empty">No one has used their allowance in the current billing period yet.</p> : (
+      <h2 id="a-usage">Usage this month</h2>
+      {u.subscribersWithUsage === 0 ? <p className="ad-empty">No one has used their allowance in their current month yet.</p> : (
         <table className="ad-table"><tbody>
           <tr><td>Turns used (all people)</td><td className="r"><strong>{u.turnsThisPeriod.toLocaleString("en-US")}</strong></td></tr>
           <tr><td>People who have used any</td><td className="r"><strong>{u.subscribersWithUsage}</strong></td></tr>
           <tr><td>People at 80% or more of their limit</td><td className="r"><strong>{u.atOrAbove80Percent}</strong></td></tr>
         </tbody></table>
       )}
-      <p className="ad-small" style={{ margin: "8px 0 0" }}>A turn is one reply from the teacher. Hours are an estimate (about 2.7 turns a minute), so the limit is a brake that protects margin, not a stopwatch.</p>
+      <p className="ad-small" style={{ margin: "8px 0 0" }}>Each person&apos;s current monthly allowance (annual plans reset monthly too). A turn is one reply from the teacher. Hours are an estimate (about 2.7 turns a minute), so the limit is a brake that protects margin, not a stopwatch.</p>
     </section>
   );
 }
@@ -170,6 +171,21 @@ export function RecentCard({ d }: { d: Dashboard }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** Top-ups that were paid but not credited (no active paid plan, or the monthly limit was reached): refund them in Dodo. */
+export function TopupsNotCreditedCard({ d }: { d: Dashboard }) {
+  if (d.topupsNotCredited.length === 0) return null;
+  const open = d.topupsNotCredited.filter((r) => !r.refunded).length;
+  return (
+    <section className="ad-card" aria-labelledby="a-topnc" data-testid="panel-topups-not-credited" style={{ marginBottom: 16 }}>
+      <h2 id="a-topnc">Top-up paid, not credited {open > 0 && <span className="ad-tag">ACTION</span>}</h2>
+      <p className="ad-small" style={{ margin: "0 0 8px" }}>These parents paid for extra hours that were not added (no active paid plan, or 4 top-ups already this month). Refund each one in Dodo Payments.</p>
+      <ul className="ad-list">
+        {d.topupsNotCredited.map((r, i) => <li key={`${r.at}-${i}`} className={r.refunded ? "ad-dim" : undefined}><span><strong>Top-up paid, not credited</strong> · {r.who}{r.refunded ? " · Refunded" : " · Needs a refund"}</span><span className="ad-small">{manilaDateTime(r.at)}</span></li>)}
+      </ul>
     </section>
   );
 }
@@ -199,6 +215,7 @@ export function DashboardView({ d }: { d: Dashboard }) {
   return (<>
     <Kpis d={d} />
     <div className="ad-grid ad-two"><ActivityCard d={d} /><CustomersCard d={d} /></div>
+    <TopupsNotCreditedCard d={d} />
     <div className="ad-grid ad-three"><FunnelCard d={d} /><UsageCard d={d} /><RecentCard d={d} /></div>
     <EventsPanels d={d} />
     <WindowsDetails d={d} />

@@ -36,6 +36,8 @@ describe("isAdminClaims (fails closed)", () => {
     expect(isAdminClaims(claims({ email_verified: false }), list)).toBe(false);
     expect(isAdminClaims(claims({ email_verified: false }), parseAllowlist(ID))).toBe(true);
     expect(isAdminClaims(claims({ email_verified: true }), list)).toBe(true);
+    expect(isAdminClaims(claims({ user_metadata: { email_verified: false } }), list)).toBe(false); // where Supabase puts it
+    expect(isAdminClaims(claims({ user_metadata: { email_verified: false } }), parseAllowlist(ID))).toBe(true);
   });
   it("matches by user id", () => expect(isAdminClaims(claims({ email: "x@y.com" }), parseAllowlist(ID))).toBe(true));
   it("an empty list admits nobody, even a perfect-looking user", () => {

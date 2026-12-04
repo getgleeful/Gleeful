@@ -12,6 +12,7 @@
  */
 import { eraById } from "@/lib/story/eras";
 import { PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
 
 export type SceneId = "classroom" | "egypt" | "rome" | "pacific" | "space" | "evening";
 
@@ -21,7 +22,7 @@ const label = (id: string, fallback: string) => eraById(id)?.label ?? fallback;
 export const HERO_H1 = "An AI tutor for curious kids.";
 export const HERO_LINE = "Your child asks Leo or Mia a question. A history question can turn into a short story with pretend pictures.";
 /** 2. Can I try it now? The choose card's one paragraph: what it is (it replaces HERO_LINE while the card is up) and the tutor's scope. */
-export const CHOOSE_LINE = "Your child asks Leo or Mia about science, maths, reading, history or the world. A history question can turn into a short story with pretend pictures.";
+export const CHOOSE_LINE = "Ask Leo or Mia about science, maths, reading, history or the world. A history question can turn into a short story with pretend pictures.";
 
 /** 3. What does it do? Egypt works today; the others are marked "Coming soon" (no 3D files yet). */
 export type Showcase = { id: SceneId; place: string; ask: string; soon: boolean; alt: string };
@@ -37,18 +38,20 @@ export const PRETEND_LABEL = "A pretend picture to help us imagine, not the real
 /** 4. Is it safe? Each point is backed by the privacy notice, the tutor's rules or the parent area as they are today. */
 export const SAFETY_H2 = "Is it safe for my child?";
 export const SAFETY: readonly { title: string; body: string }[] = [
-  { title: "No recordings", body: "We don't record or keep audio of your child. A question is sent as text to Anthropic (Claude) to write the reply, and Gleeful doesn't save it." },
+  { title: "No recordings", body: "We don't record or keep audio of your child. A question is sent as text to Anthropic (Claude) to write the reply, and Gleeful doesn't save it. If the mic is on, your browser's own speech service (Google, Microsoft or Apple) turns speech into text. Typing works instead." },
   { title: "Learning topics only", body: "The tutor is set up for science, maths, reading, history and the world. It is told never to ask for a name, school or address and to say no to mature or unsafe requests, and links are stripped out. It is an AI, so it can be wrong." },
-  { title: "Parents own the profiles", body: "There are no child accounts. In the parent area you add each child with a nickname and grade, never a surname, school or birthday, and you can withdraw permission any time." },
+  { title: "Parents own the profiles", body: "There are no child accounts. In the parent area you add each child; we ask only for a nickname and grade, not a surname, school or birthday. You can withdraw permission any time." },
 ];
 
 /** 5. What does it cost? Numbers come from the billing rules (tests/landingShell.test.ts keeps them equal to config/pricing.json). */
 export const COST_H2 = "What does it cost?";
-/* The plan cards (monthly / annual, hours, top-ups) are in PlanPicker.tsx, from the same billing rules. */
+/* The plan cards, switch, top-ups and trial box are in PlanPicker.tsx, from the same billing rules. */
 /** The trial line next to the trial button. "from": the Family plan costs more. */
 export const TRIAL_LINE = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`;
+/** The same line when Annual is selected. */
+export const TRIAL_LINE_YEAR = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`;
 /** HONEST STATUS until billing is live. Remove at billing go-live (docs/BILLING_GO_LIVE.md lists it). */
 export const PAYMENTS_OFF_LINE = "Payments are not switched on yet, so nothing is charged today.";
 /** The free tries line follows the live tutor's state (data-taste on .lp, set by the hero). Without JS the qualified line shows. */
-export const TRIES_LIVE = "Try it first: 3 free questions on this page while the live tutor is on, no card needed.";
+export const TRIES_LIVE = `Try it first: ${TASTE_MAX_TURNS} free questions on this page while the live tutor is on, no card needed.`;
 export const TRIES_OFF = "The live tutor is resting right now. The scripted demo lesson still works.";

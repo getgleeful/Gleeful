@@ -171,14 +171,19 @@ const PRICES_OK = () => {
   check("top bar, section and footer links are at least 44x44", small.length === 0, small.join(" | "));
   check("no raw markup shows as text (a <noscript> forced visible with scripting on did this)", !/<\/?(div|p) class=/.test(await page.evaluate(() => document.body.innerText)));
   check("first screen: every US$ price sits in the cost section, beside 'Card required'", await page.evaluate(PRICES_OK));
-  { // Monthly / Annual (founder, 4 Dec 2026): Monthly by default, both prices always readable, the switch swaps the big one
+  { // Monthly / Annual (founder, 4 Dec 2026): offered only when the annual products are configured (productCatalog)
     const big = () => page.$eval('[data-testid="plan-solo"]', (e) => [...e.querySelectorAll(".lp-plan2-price")].filter((p) => p.checkVisibility()).map((p) => p.innerText).join("|"));
     const solo = () => page.$eval('[data-testid="plan-solo"]', (e) => e.innerText);
-    const m = await big(), mt = await solo();
-    await page.click('label[for="bill-y"]');
-    const y = await big(), yt = await solo();
-    check("plan switch: Monthly first, Annual swaps the big price, both prices readable either way", /US\$29\s+a month/.test(m) && /US\$300\s+a year/.test(y) && /US\$300/.test(mt) && /US\$29/.test(yt), `${m} -> ${y}`);
-    await page.click('label[for="bill-m"]');
+    const trial = () => page.$$eval('[data-testid="trial-box"] .lp-trial-note', (ns) => ns.filter((n) => n.checkVisibility()).map((n) => n.innerText).join("|"));
+    if (await page.$('[data-testid="pricing-toggle"]')) {
+      const m = await big(), mt = await solo(), tm = await trial();
+      await page.click('label[for="bill-y"]');
+      const y = await big(), yt = await solo(), ty = await trial();
+      check("plan switch: Monthly first, Annual swaps the big price and the trial line, both prices readable either way", /US\$29\s+a month/.test(m) && /US\$300\s+a year/.test(y) && /US\$300/.test(mt) && /US\$29/.test(yt) && /a month\. Card required/.test(tm) && /a year\. Card required/.test(ty), `${m} -> ${y}; ${tm} -> ${ty}`);
+      await page.click('label[for="bill-m"]');
+    } else {
+      check("no annual products configured: no switch and no annual price on the page", !/US\$300|US\$850/.test(await page.evaluate(() => document.body.innerText)));
+    }
   }
   check("no console errors with reduced motion", real(errors).length === 0, real(errors).slice(0, 3).join(" | "));
   await page.close();

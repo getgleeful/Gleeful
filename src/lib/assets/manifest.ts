@@ -59,10 +59,14 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_planets", name: "Sun and planets", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/planets.glb", kb: 971, tags: ["space", "solar system", "astronomy", "planets"] },
   // Egypt time-travel scene props (docs/TIME_TRAVEL.md step 2): 12k triangles, 512px, Y-up, origin bottom centre, 1 unit = 1 m. Leo is about 1.9 units tall.
   { id: "tp_eg_pyramid", name: "Egyptian pyramid (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/pyramid.glb", kb: 249, tags: ["egypt", "pyramid", "ancient", "history", "desert"] },
-  { id: "tp_eg_pharaoh", name: "Pharaoh-style king (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/pharaoh.glb", kb: 308, tags: ["egypt", "king", "ancient", "history"] },
+  { id: "tp_eg_pharaoh", name: "Pharaoh-style king (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/pharaoh.glb", kb: 302, tags: ["egypt", "king", "ancient", "history"] },
   { id: "tp_eg_basket", name: "Woven basket (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/basket.glb", kb: 319, tags: ["egypt", "market", "basket", "grain"] },
   { id: "tp_eg_treasure_chest", name: "Treasure chest (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/treasure-chest.glb", kb: 300, tags: ["egypt", "treasure", "chest", "history"] },
   { id: "tp_eg_map_scroll", name: "Papyrus map scroll (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/map-scroll.glb", kb: 325, tags: ["egypt", "scroll", "map", "papyrus", "history"] },
+  { id: "tp_eg_sphinx", name: "Sphinx statue (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/sphinx.glb", kb: 262, tags: ["egypt", "sphinx", "ancient", "history", "statue"] },
+  { id: "tp_eg_palm_tree", name: "Palm tree (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/palm-tree.glb", kb: 275, tags: ["egypt", "palm", "oasis", "nature"] },
+  { id: "tp_eg_obelisk", name: "Obelisk (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/obelisk.glb", kb: 257, tags: ["egypt", "obelisk", "ancient", "history"] },
+  { id: "tp_eg_reed_boat", name: "Reed boat (scene)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "scenes/egypt/reed-boat.glb", kb: 280, tags: ["egypt", "boat", "nile", "reed", "history"] },
 ];
 
 /**

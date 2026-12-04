@@ -1,9 +1,9 @@
 import ScenePoster from "./ScenePosters";
 import { Icon, type IconName } from "./icons";
 import { FAQ } from "./content";
-import PlanPicker from "./PlanPicker";
+import PlanPicker, { NO_EXTRAS, type Catalog } from "./PlanPicker";
 import {
-  COST_H2, PAYMENTS_OFF_LINE, PRETEND_LABEL, SAFETY, SAFETY_H2, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE, TRIES_LIVE, TRIES_OFF,
+  COST_H2, PRETEND_LABEL, SAFETY, SAFETY_H2, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIES_LIVE, TRIES_OFF,
 } from "./scenes";
 
 const SAFETY_ICONS: readonly IconName[] = ["lock", "check", "gradCap"];
@@ -12,7 +12,7 @@ const SAFETY_ICONS: readonly IconName[] = ["lock", "check", "gradCap"];
  * Questions 3 to 6 of the landing (scenes.ts header) as plain server-rendered HTML: works with no JavaScript, and it is what
  * crawlers read. One h2 per question. Every poster says it is a pretend picture; scenes with no 3D files say "Coming soon".
  */
-export default function Sections() {
+export default function Sections({ catalog = NO_EXTRAS }: { catalog?: Catalog }) {
   return (
     <div className="lp-qs" data-testid="sections">
       <section className="lp-q lp-q-show" aria-labelledby="q-show" data-testid="q-show">
@@ -55,12 +55,7 @@ export default function Sections() {
         <div className="lp-q-wrap">
           <h2 id="q-cost" className="lp-q-h">{COST_H2}</h2>
           <p className="lp-q-line"><span className="lp-when-live">{TRIES_LIVE}</span><span className="lp-when-off">{TRIES_OFF}</span></p>
-          <PlanPicker />
-          <div className="lp-trial2" data-testid="trial-box">
-            <a className="lp-btn lp-btn-ink" href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>
-            <p className="lp-trial-note" data-testid="trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</p>
-            <p className="lp-trial-fine">{PAYMENTS_OFF_LINE} <a href="/pricing">Full pricing</a></p>
-          </div>
+          <PlanPicker catalog={catalog} pricingLink />
         </div>
       </section>
 

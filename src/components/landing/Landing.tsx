@@ -1,13 +1,14 @@
 import ClassroomHero from "./ClassroomHero";
 import Sections from "./Scenes";
 import { Icon } from "./icons";
+import { NO_EXTRAS, type Catalog } from "./PlanPicker";
 
 /**
  * The landing page (founder, 4 Dec 2026): it answers a parent's six questions in order (scenes.ts header) and nothing else.
  * Top bar: logo, Try free, Menu. One audience (grown-ups); no copy modes, no sound control until sound exists.
  * Pricing, About, FAQ and Sign in sit in the Menu (a <details>, no JavaScript needed) and the footer.
  */
-export default function Landing() {
+export default function Landing({ catalog = NO_EXTRAS }: { catalog?: Catalog }) {
   return (
     <div className="lp lp-v2">
       <a className="lp-skip" href="#main">Skip to content</a>
@@ -31,7 +32,7 @@ export default function Landing() {
 
       <main id="main">
         <ClassroomHero />
-        <Sections />
+        <Sections catalog={catalog} />
       </main>
 
       <footer className="lp-foot lp-foot2">

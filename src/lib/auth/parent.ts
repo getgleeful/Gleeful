@@ -21,11 +21,23 @@ export function claimsToParentId(claims: unknown): string | null {
   return c.sub.toLowerCase();
 }
 
-/** The verified e-mail claim (lower case), or null. Billing is keyed on it, so it is only read from verified claims. */
+/**
+ * The e-mail claim (lower case) of a VERIFIED session, or null. Billing is keyed on it.
+ *
+ * What actually guarantees the address is confirmed (checked against Supabase's JWT claims reference, 4 Dec 2026):
+ * Supabase access tokens carry `email` but NO top-level `email_verified` claim (the documented claims are iss, aud, exp,
+ * iat, sub, role, aal, session_id, email, phone, is_anonymous, and optional app_metadata, user_metadata, amr). The
+ * guarantee is the project setting "Confirm email" = ON (verified in the dashboard, 22 Nov 2026): no session exists
+ * until the address is confirmed, and an e-mail change only reaches the token after the new address is confirmed.
+ * Google sign-in uses Google's address. As a second line, we refuse when the identity says the address is NOT verified:
+ * `user_metadata.email_verified === false` (set by Supabase Auth from the sign-in provider; UNVERIFIED that every
+ * provider fills it) or a top-level `email_verified === false` (not issued by Supabase today; harmless if it ever is).
+ */
 export function claimsToEmail(claims: unknown): string | null {
   if (!claims || typeof claims !== "object") return null;
-  const c = claims as { email?: unknown; email_verified?: unknown };
-  if (c.email_verified === false) return null; // an unconfirmed address never matches a plan
+  const c = claims as { email?: unknown; email_verified?: unknown; user_metadata?: unknown };
+  const meta = c.user_metadata && typeof c.user_metadata === "object" ? (c.user_metadata as { email_verified?: unknown }) : null;
+  if (c.email_verified === false || meta?.email_verified === false) return null; // an unconfirmed address never matches a plan
   const e = c.email;
   if (typeof e !== "string" || e.length < 3 || e.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return null;
   return e.toLowerCase();
@@ -96,7 +108,9 @@ export async function entitlementFor(email: string | null, store: BillingStore, 
     const { sub, usedTurns } = await store.lookup(email);
     const d = decide(sub, usedTurns, now);
     if (!d.allowed) return { entitled: false, denied: d.reason };
-    return { entitled: true, usage: sub?.periodEnd ? { email, periodEnd: sub.periodEnd } : undefined };
+    // Turns are counted against the current allowance WINDOW (monthly slice of an annual plan; the period for monthly plans).
+    const key = sub?.windowEnd ?? sub?.periodEnd;
+    return { entitled: true, usage: key ? { email, periodEnd: key } : undefined };
   } catch {
     return { entitled: false, denied: "billing_unavailable" };
   }
