@@ -1,5 +1,7 @@
 # Payment vendors: Freemius vs Dodo Payments (checked 23 Nov 2026; Paddle appeal pending)
 
+**Decision (4 Dec 2026): Dodo Payments approved and integrated; Freemius code removed. This page is the historical comparison. Current setup: docs/BILLING_GO_LIVE.md.**
+
 Source of the Dodo column: Dodo's official docs and pricing page, read by a research agent. UNVERIFIED = docs silent or conflicting. Freemius column from our earlier research.
 
 | Item | Dodo Payments | Freemius |

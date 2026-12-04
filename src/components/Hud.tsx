@@ -11,6 +11,9 @@ import { actors } from "./scene/TeacherActor";
 import WidgetPanel from "./WidgetPanel";
 import StoryPanel from "./StoryPanel";
 import LearnStoryCard from "./LearnStoryCard";
+import UsageMeter from "./UsageMeter";
+import { fetchChildUsage } from "@/lib/billing/usageClient";
+import type { ChildUsage } from "@/lib/billing/usage";
 
 const TEACHERS: TeacherId[] = ["leo", "mia"];
 /** One-line personality for the picker. Flavour only: it makes no claim about what the teacher can do. */
@@ -193,6 +196,14 @@ export default function Hud() {
   const [typing, setTyping] = useState(false);
   const [showWords, setShowWords] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  // Lesson time left, for the grown-up: read when the lesson menu opens. No price, date or button reaches the child.
+  const [usage, setUsage] = useState<ChildUsage | null>(null);
+  useEffect(() => {
+    if (!infoOpen) return;
+    let alive = true;
+    void fetchChildUsage().then((u) => { if (alive) setUsage(u); });
+    return () => { alive = false; };
+  }, [infoOpen]);
   const [text, setText] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const micRef = useVoiceGlow(listening);
@@ -269,6 +280,8 @@ export default function Hud() {
             ? `${name} is an AI teacher (Claude). Test build: AI can make mistakes, and if it can't be reached a built-in script answers instead.`
             : `This part is a scripted lesson, not AI yet. ${name} only understands certain words.`}</p>
           {notice && <p>{notice}</p>}
+          {usage && <UsageMeter compact fraction={usage.fraction} level={usage.level} label={usage.label} testId="hud-usage" />}
+          {usage?.note && <p className="fine" data-testid="hud-usage-note">{usage.note}</p>}
           <button className="ghost small" onClick={() => setInfoOpen(false)}>Close</button>
         </div>
       )}

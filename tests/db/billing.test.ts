@@ -35,7 +35,7 @@ beforeAll(async () => {
   await db.query(`insert into auth.users (id, email) values ($1, 'a@c.test')`, [A]);
 }, 60_000);
 
-const TABLES = ["subscriptions", "billing_events", "billing_usage", "feedback"];
+const TABLES = ["subscriptions", "billing_events", "billing_usage", "feedback", "billing_topups"];
 
 describe("billing: the browser roles get nothing", () => {
   for (const role of ["anon", "authenticated"] as const) {
@@ -50,7 +50,7 @@ describe("billing: the browser roles get nothing", () => {
   }
   it("RLS is on for every billing table", async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relname = any($1::text[]) and relkind = 'r'`, [TABLES]);
-    expect(r.rows.length).toBe(4);
+    expect(r.rows.length).toBe(TABLES.length);
     for (const row of r.rows) expect(row.relrowsecurity, row.relname).toBe(true);
   });
   it("no SECURITY DEFINER function exists in public", async () => {
@@ -84,6 +84,37 @@ describe("billing: billing_writer can do exactly its job", () => {
     await refused(as("billing_writer", `update public.billing_usage set turns = -5`), /check constraint/);
     await refused(as("billing_writer", `update public.billing_usage set period_end = now()`), /permission denied/);
     await refused(as("billing_writer", `delete from public.billing_usage`), /permission denied/);
+  });
+  it("runs the Dodo store statements: upsert with provider ids, lookup by subscription id, subscription id for ordering", async () => {
+    // The columns keep their original names; they hold the Dodo customer and subscription ids (src/lib/billing/store.ts).
+    const up = `insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)
+      values ($1, 'solo', 'trialing', now() + interval '7 days', $2, $3, now())
+      on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
+        freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
+        freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id), updated_at = now()`;
+    await as("billing_writer", up, ["dodo@c.test", "cus_0NtKxiqZ40CeCJV26kR0U", "sub_0NtKxiqZ40CeCJV26kR0U"]);
+    await as("billing_writer", up, ["dodo@c.test", null, null]);
+    expect(await as("billing_writer", `select email_norm from public.subscriptions where freemius_subscription_id = $1 limit 2`, ["sub_0NtKxiqZ40CeCJV26kR0U"])).toEqual([{ email_norm: "dodo@c.test" }]);
+    expect(await as("billing_writer", `select freemius_user_id as id from public.subscriptions where email_norm = $1`, ["dodo@c.test"])).toEqual([{ id: "cus_0NtKxiqZ40CeCJV26kR0U" }]);
+    expect(await as("billing_writer", `select status, freemius_subscription_id as sub_id from public.subscriptions where email_norm = $1 for update`, ["dodo@c.test"])).toEqual([{ status: "trialing", sub_id: "sub_0NtKxiqZ40CeCJV26kR0U" }]);
+  });
+  it("lookup: a cancelled trial is recognised from the last applied grant (keeps the trial cap)", async () => {
+    await as("billing_writer", SUB, ["ct@c.test", "solo", "canceled"]);
+    await as("billing_writer", `insert into public.billing_events (event_id, type, email_norm, status, prev_status, applied, received_at) values ('ct1', 'subscription.active', 'ct@c.test', 'trialing', null, true, now() - interval '2 days'), ('ct2', 'subscription.cancelled', 'ct@c.test', 'canceled', 'trialing', true, now() - interval '1 day'), ('ct3', 'payment.succeeded', 'ct@c.test', 'active', 'canceled', false, now())`);
+    const q = `select s.plan, s.status, s.period_end, u.turns,
+        (select e.status from public.billing_events e where e.email_norm = s.email_norm and e.applied and e.status in ('trialing', 'active')
+          order by e.received_at desc limit 1) as last_grant
+      from public.subscriptions s
+      left join public.billing_usage u on u.email_norm = s.email_norm and u.period_end = s.period_end
+      where s.email_norm = $1`;
+    expect((await as<{ last_grant: string }>("billing_writer", q, ["ct@c.test"]))[0].last_grant).toBe("trialing");
+  });
+  it("N6: the lookup has its partial index on billing_events (email_norm, received_at desc) where applied", async () => {
+    const ix = (await db.query<{ indexdef: string }>(`select indexdef from pg_indexes where schemaname = 'public' and indexname = 'billing_events_email_applied_idx'`)).rows;
+    expect(ix).toHaveLength(1);
+    expect(ix[0].indexdef).toMatch(/\(email_norm, received_at DESC\) WHERE applied/);
+    // the index changes no access: browser roles still read nothing
+    await refused(as("anon", `select * from public.billing_events`), /permission denied/);
   });
   it("sees nothing else in the database", async () => {
     for (const t of ["public.learners", "public.parental_consents", "public.lesson_sessions", "public.attempts", "public.brain_usage", "auth.users"]) {
@@ -150,5 +181,77 @@ describe("feedback inbox", () => {
     await refused(add("hi", null, "https://evil.example"), /check constraint/);
     await refused(add("hi", null, "/UPPER"), /check constraint/);
     await add("x".repeat(2000));
+  });
+});
+
+describe("billing_topups (top-ups: 5 extra hours in the current period)", () => {
+  const ADD = `insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes) values ($1, $2, $3, 300, 300) on conflict (payment_id) do nothing returning payment_id`;
+  const P1 = "2026-12-31T00:00:00Z";
+  const BONUS = `select coalesce(sum(minutes), 0)::int as bonus, (count(*) filter (where not refunded))::int as n from public.billing_topups where email_norm = $1 and period_end = $2`;
+  it("RLS on, and the browser roles cannot read, add or change a top-up", async () => {
+    expect((await db.query<{ r: boolean }>(`select relrowsecurity as r from pg_class where oid = 'public.billing_topups'::regclass`)).rows[0].r).toBe(true);
+    for (const role of ["anon", "authenticated"] as const) {
+      await refused(as(role, `select * from public.billing_topups`), /permission denied/);
+      await refused(as(role, ADD, ["pay_x", "a@c.test", P1]), /permission denied/);
+    }
+  });
+  it("billing_writer adds once per payment id; the lookup sums this period only (rollover drops the bonus)", async () => {
+    expect(await as("billing_writer", ADD, ["pay_1", "tu@c.test", P1])).toHaveLength(1);
+    expect(await as("billing_writer", ADD, ["pay_1", "tu@c.test", P1])).toHaveLength(0); // replay
+    await as("billing_writer", ADD, ["pay_2", "tu@c.test", P1]);
+    expect((await as<{ bonus: number; n: number }>("billing_writer", BONUS, ["tu@c.test", P1]))[0]).toEqual({ bonus: 600, n: 2 });
+    expect((await as<{ bonus: number; n: number }>("billing_writer", BONUS, ["tu@c.test", "2027-01-31T00:00:00Z"]))[0]).toEqual({ bonus: 0, n: 0 });
+  });
+  it("a refund lowers minutes and marks it refunded; it cannot move, re-key or delete a top-up", async () => {
+    await as("billing_writer", `update public.billing_topups set minutes = 120, refunded = true where payment_id = 'pay_2'`);
+    expect((await as<{ bonus: number; n: number }>("billing_writer", BONUS, ["tu@c.test", P1]))[0]).toEqual({ bonus: 420, n: 1 });
+    await refused(as("billing_writer", `update public.billing_topups set period_end = now() where payment_id = 'pay_1'`), /permission denied/);
+    await refused(as("billing_writer", `update public.billing_topups set email_norm = 'x@c.test' where payment_id = 'pay_1'`), /permission denied/);
+    await refused(as("billing_writer", `delete from public.billing_topups`), /permission denied/);
+  });
+  it("bad data never lands: more than the pack or negative minutes, a pack that is not 5 or 10 hours, odd payment ids, upper-case e-mail", async () => {
+    await refused(as("billing_writer", `update public.billing_topups set minutes = 301 where payment_id = 'pay_1'`), /check constraint/);
+    await refused(as("billing_writer", `insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes) values ('pay_9', 'tu@c.test', now(), 450, 450)`), /check constraint/);
+    await as("billing_writer", `insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes) values ('pay_10', 'tu10@c.test', now(), 600, 600)`);
+    await refused(as("billing_writer", `update public.billing_topups set bought_minutes = 600 where payment_id = 'pay_1'`), /permission denied/);
+    await refused(as("billing_writer", `update public.billing_topups set minutes = -1 where payment_id = 'pay_1'`), /check constraint/);
+    await refused(as("billing_writer", ADD, ["pay x;--", "tu@c.test", P1]), /check constraint/);
+    await refused(as("billing_writer", ADD, ["pay_3", "TU@c.test", P1]), /check constraint/);
+  });
+  it("paid but not credited: credited = false keeps 0 minutes, counts for nothing, and a refund marks it done", async () => {
+    await as("billing_writer", `insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes, credited) values ('pay_nc', 'nc@c.test', now(), 0, 300, false) on conflict (payment_id) do nothing`);
+    await refused(as("billing_writer", `insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes, credited) values ('pay_nc2', 'nc@c.test', now(), 300, 300, false)`), /check constraint/);
+    await refused(as("billing_writer", `update public.billing_topups set credited = true where payment_id = 'pay_nc'`), /permission denied/);
+    await as("billing_writer", `update public.billing_topups set minutes = 0, refunded = true where payment_id = 'pay_nc'`);
+    expect(await as("billing_writer", `select created_at is not null as at, email_norm, refunded from public.billing_topups where not credited order by created_at desc limit 20`)).toEqual([{ at: true, email_norm: "nc@c.test", refunded: true }]);
+    expect((await as<{ n: number }>("billing_writer", `select (count(*) filter (where credited and not refunded))::int as n from public.billing_topups where email_norm = 'nc@c.test'`))[0].n).toBe(0);
+  });
+  it("the refund statements the store runs work as billing_writer", async () => {
+    const r = await as("billing_writer", `select minutes, period_end, refunded from public.billing_topups where payment_id = $1 and email_norm = $2 for update`, ["pay_1", "tu@c.test"]);
+    expect(r).toHaveLength(1);
+    await as("billing_writer", `select (select coalesce(sum(minutes), 0)::int from public.billing_topups where email_norm = $1 and period_end = $2) as bonus, coalesce((select turns from public.billing_usage where email_norm = $1 and period_end = $2), 0)::int as turns`, ["tu@c.test", P1]);
+    await as("billing_writer", `select email_norm from public.billing_topups where payment_id = $1`, ["pay_1"]);
+  });
+});
+
+describe("annual plans: billing_interval and period_start on subscriptions", () => {
+  it("existing rows are monthly by default; billing_writer can set the interval and start; nothing else may", async () => {
+    await as("billing_writer", SUB, ["yr@c.test", "family", "active"]);
+    expect((await as<{ billing_interval: string; period_start: string | null }>("billing_writer", `select billing_interval, period_start from public.subscriptions where email_norm = 'yr@c.test'`))[0]).toEqual({ billing_interval: "month", period_start: null });
+    await as("billing_writer", `update public.subscriptions set billing_interval = 'year', period_start = now() where email_norm = 'yr@c.test'`);
+    await refused(as("billing_writer", `update public.subscriptions set billing_interval = 'week' where email_norm = 'yr@c.test'`), /check constraint/);
+    for (const role of ["anon", "authenticated"] as const) await refused(as(role, `select billing_interval from public.subscriptions`), /permission denied/);
+  });
+  it("the store's statements run as billing_writer: lookup row, usage per window, upsert with interval and start", async () => {
+    await as("billing_writer", `select s.plan, s.status, s.period_end, s.billing_interval, s.period_start, (select e.status from public.billing_events e where e.email_norm = s.email_norm and e.applied and e.status in ('trialing', 'active') order by e.received_at desc limit 1) as last_grant from public.subscriptions s where s.email_norm = $1`, ["yr@c.test"]);
+    await as("billing_writer", `select turns from public.billing_usage where email_norm = $1 and period_end = $2`, ["yr@c.test", "2027-01-15T00:00:00Z"]);
+    await as("billing_writer", `select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id, billing_interval, period_start from public.subscriptions where email_norm = $1 for update`, ["yr@c.test"]);
+    await as("billing_writer", `insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at, billing_interval, period_start)
+      values ($1, 'solo', 'active', now() + interval '1 year', null, null, now(), 'year', now())
+      on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
+        billing_interval = excluded.billing_interval, period_start = excluded.period_start,
+        freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
+        freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id), updated_at = now()`, ["yr@c.test"]);
+    expect((await as<{ billing_interval: string }>("billing_writer", `select billing_interval from public.subscriptions where email_norm = 'yr@c.test'`))[0].billing_interval).toBe("year");
   });
 });

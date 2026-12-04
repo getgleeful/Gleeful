@@ -8,6 +8,7 @@ import { gradeLabel } from "@/lib/learner/grades";
 import { interestLabel } from "@/lib/learner/interests";
 import LocalHistory from "./LocalHistory";
 import BillingSection from "./BillingSection";
+import { isCheckoutReturn } from "@/lib/billing/links";
 import { AddLearnerForm, ConsentForm, LearnerCard, WithdrawForm } from "./ParentForms";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
  * Parent area. Accounts off (no Supabase settings): the same device-only history as before, with an honest
  * note. Accounts on: sign-in is required, then permission (consent), then the children's profiles.
  */
-export default async function ParentPage() {
+export default async function ParentPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   if (!accountsAvailable()) return <LocalHistory standalone />;
 
   const supabase = await createServerSupabase();
@@ -61,7 +62,7 @@ export default async function ParentPage() {
         </>
       )}
 
-      <BillingSection email={who.email} />
+      <BillingSection email={who.email} justReturned={isCheckoutReturn((await searchParams)?.billing)} topupReturned={(await searchParams)?.billing === "topup"} interval={(await searchParams)?.interval === "year" ? "year" : "month"} />
 
       <p><a href="/feedback">Send us feedback</a></p>
 
