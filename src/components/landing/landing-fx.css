@@ -44,7 +44,8 @@
 .lp-bd-hello { z-index: 2; opacity: 1; transition: opacity 420ms var(--m-ease-out, ease-out); }
 .lp-stagewrap:not([data-beat="1"]) .lp-bd-hello { opacity: 0; }
 .lp-bd-sky, .lp-bd-mid { z-index: -1; }
-.lp-bd-sky { position: absolute; left: 0; top: 0; width: 100%; height: min(62%, 560px); display: block; -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+/* the sky stays in the top band, above the kicker and headline: a star behind small text would cost contrast (landing-contrast.mjs found one at 4.2:1) */
+.lp-bd-sky { position: absolute; left: 0; top: 0; width: 100%; height: clamp(150px, 22svh, 220px); display: block; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
 .lp-bd-mid { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: clamp(120px, 24svh, 230px); display: block; }
 .lp-bd-far { transform: translateY(calc(var(--par, 0) * -0.02px)); }
 .lp-bd-near { transform: translateY(calc(var(--par, 0) * 0.03px)); }

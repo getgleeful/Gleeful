@@ -38,8 +38,10 @@ for (const [w, h] of SIZES) {
       const els = await page.evaluate((h) => {
         const out = [];
         document.querySelectorAll(".lp *").forEach((el) => {
-          if (el.closest("svg, script, style, [aria-hidden='true'], .lp-sr, [data-testid='taste-live']")) return;
-          const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+          // Stage E: headline letters live in an aria-hidden wrapper (BounceText); each WORD span (.lp-bw) stands for its letters.
+          const word = el.classList.contains("lp-bw");
+          if (el.closest("svg, script, style, .lp-sr, [data-testid='taste-live']") || (!word && el.closest("[aria-hidden='true']")) || el.classList.contains("lp-bl")) return;
+          const own = word || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
           if (!own) return;
           const cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none" || +cs.opacity === 0) return;
           const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > h || r.right < 0) return;

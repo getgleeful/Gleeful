@@ -214,3 +214,12 @@ Rules for entries:
 - A cut-out that must read as "leaning on the card" needs hand on the card EDGE (not inside it), feet on a ground band and a contact shadow; moving the backdrop's ground up (PlanBackdrop translate) was cheaper than re-posing the rig. A tutor needs ~0.9 x its width of free space on the hand side, so the two-column plans layout starts at 1000px, not 830.
 - Hard black offset shadows + outlines read as the "neo-brutalist vibe-coded" look; one soft lip of the SAME hue (`0 4px 0 <darker hue>`) matches the clay 3D tutors. Check cards, badges, bubble, buttons together.
 - Info pages (/faq, /about, /privacy, /terms, /refunds) had their own cool-white page and text-only logo while the landing was warm paper: one `SiteHeader` and one `.lp` background now serve all.
+
+## Landing sound, backdrop and fun layer (4 Dec, builder, stage-e)
+- Headless Chrome reports `pointer: none`, so a "mouse only" feature (star cursor) never shows in a smoke. Launch with `--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4` (desktop) or the touch values (phone) and assert the gate both ways -> `scripts/stage-e-smoke.mjs`.
+- A state snapshot read right after `ctx.resume()` is stale: the audio context settles later. The engine emits after the promise settles, and the smoke waits for `ctxState`, never reads it on the click -> `tests/soundEngine.test.ts`.
+- Per-letter spans inside an `aria-hidden` wrapper hide the real text from a contrast script (it found no boxes). The tool now reads the word spans; the heading keeps an `aria-label` -> `scripts/landing-contrast.mjs`, `tests/landingShell.test.ts`.
+- A sky layer behind small text costs contrast (a star under the "For parents" kicker gave 4.2:1). Keep stars and planets to the top band and away from kickers, then re-run `landing-contrast.mjs`.
+- Backdrop z-order: sky and midground at negative z-index (under each beat's scrim), animals above the scrim, `.lp-bd` itself has no z-index. A parent with a z-index traps the children and the camel faded under the scrim.
+- Adding a beat in the middle renumbers every `.beat-N` selector and the step dots, so do it in one pass and let `tests/landingShell.test.ts` (h2 order, dots, anchors) catch a miss.
+- No audio is fetched before the first gesture; the smoke asserts zero audio requests before it. Sound stays on by default, off with Save-Data, and the choice is remembered.

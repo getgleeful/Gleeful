@@ -17,7 +17,7 @@ const planet = (cx: number, cy: number, r: number) => ({ cx, cy, r });
 /** `planets`: which of the three planets to draw (ring, bands, moon) and where, in the 1440 x 500 box of the layer. */
 export function SkyLayer({ uid, count = 70, planets = true }: { uid: string; count?: number; planets?: boolean }) {
   const u = (n: string) => `${uid}-${n}`;
-  const ring = planet(1010, 118, 34), bands = planet(390, 92, 24), moon = planet(700, 62, 15);
+  const ring = planet(1010, 120, 30), bands = planet(390, 92, 22), moon = planet(700, 62, 15);
   return (
     <svg className="lp-bd-sky" viewBox="0 0 1440 500" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
       <defs>
@@ -100,7 +100,7 @@ export function Backdrop({ beat }: { beat: Beat | "safe" }) {
   return (
     <div className={`lp-bd lp-bd-${beat}`} aria-hidden="true" data-par data-testid={`backdrop-${beat}`}>
       {beat === "past" && <MidLayer tone="warm" />}
-      {beat === "safe" && <SkyLayer uid="bd-s" count={60} />}
+      {beat === "safe" && <SkyLayer uid="bd-s" count={90} />}
       {animals.map((a) => <AnimalPic key={a.id} id={a.id} />)}
     </div>
   );

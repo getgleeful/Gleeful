@@ -99,7 +99,7 @@ export class SoundEngine {
     } else if (this.started) {
       this.rampMaster();
       const t = ++this.suspendToken;
-      this.d.schedule(() => { if (t === this.suspendToken && !this.enabled) void this.ctx?.suspend().catch(() => {}); }, 400);
+      this.d.schedule(() => { if (t === this.suspendToken && !this.enabled) this.suspendCtx(); }, 400);
     }
     this.emit();
   }
@@ -129,7 +129,7 @@ export class SoundEngine {
     if (h === this.hidden) return;
     this.hidden = h;
     if (this.started) {
-      if (h) { this.suspendToken++; void this.ctx?.suspend().catch(() => {}); }
+      if (h) { this.suspendToken++; this.suspendCtx(); }
       else if (this.enabled) void this.resumeCtx();
     }
     this.emit();
@@ -172,7 +172,8 @@ export class SoundEngine {
     this.d.schedule(() => { for (const id of SFX_IDS) { if (this.started) void this.load(this.url(id)).catch(() => {}); } }, 300);
     this.emit();
   }
-  private async resumeCtx() { try { if (this.ctx && this.ctx.state !== "running") await this.ctx.resume(); } catch { /* blocked: the next gesture retries */ } }
+  private async resumeCtx() { try { if (this.ctx && this.ctx.state !== "running") await this.ctx.resume(); } catch { /* blocked: the next gesture retries */ } this.emit(); }
+  private suspendCtx() { void this.ctx?.suspend().then(() => this.emit(), () => {}); }
   private rampMaster(secs = 0.25) {
     if (!this.ctx || !this.master) return;
     this.ramp(this.master.gain, this.masterTarget(), secs);
