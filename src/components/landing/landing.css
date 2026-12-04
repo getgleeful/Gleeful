@@ -10,14 +10,14 @@
  *   lagoon #0E8A8C  numerals, ocean
  *   leaf   #74C365  "true today" marks
  *   cloud  #F5F8FF  light sections
- * Type: Fraunces (display, soft serif, SOFT 100 / WONK 0), Atkinson Hyperlegible (body; built for low-vision readers). Unbounded stays loaded only for the canvas story cards.
+ * Type: Fraunces (display, soft serif, SOFT 100), Atkinson Hyperlegible (body; built for low-vision readers). Unbounded stays loaded only for the canvas story cards.
  * Scale: 1.25 from 18px.
  */
 .lp {
   --night: #14213D; --sun: #FFB627; --pink: #FF5E8A; --lagoon: #0E8A8C; --leaf: #74C365; --cloud: #F5F8FF; --cobalt: #2B59C3;
-  /* Display: Fraunces (variable, OFL; the "soft" build has wght + SOFT). Used at SOFT 100 and WONK 0 so it reads round and calm, like the clay. */
+  /* Display: Fraunces (variable, OFL; the "soft" build has wght + SOFT). Used at SOFT 100 so it reads round and calm, like the clay (the soft build has no WONK axis, so none is set). */
   --display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
-  --display-axes: "SOFT" 100, "WONK" 0;
+  --display-axes: "SOFT" 100;
   /* Step-1 palette (4 Dec 2026), eyedropped from the 1440x900 classroom render: Leo's jumper, Mia's jacket, the board frame.
    * Rule: UI colour is the current scene's sky or ink; pink only on the one main button. Contrast is noted where text sits on it. */
   --paper: #FBF4E6;        /* warm page and cards; ink on paper 13.0:1 */
@@ -672,4 +672,48 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 /* With JavaScript off, the <noscript> note sits where the live card would (bottom), not on top of the headline. */
 /* Only when scripting is really off: with scripting on, a <noscript> holds raw text and must stay display:none (UA default),
  * or its markup shows as text over the page (seen in the 4 Dec paywall screenshot). */
-@media (scripting: none) { .lp-class-ui > noscript { display: contents; } }
+@media (scripting: none) { .lp-class-ui noscript { display: contents; } }
+
+/* ---- Designer pass on step 1 (4 Dec): scene 1 intro = headline + the one action, as one block.
+ * Desktop: one soft paper panel in the right-hand column (no thick border, no slab), so Leo, Mia and the rug stay clear and the
+ * headline no longer sits on the busy window. Phone: the wrapper is display:contents (headline top, card bottom), card shorter.
+ * Laws: cognitive load and proximity (headline and its action together), Von Restorff (pink only on Leo / Mia), Fitts (52px+). */
+.lp-intro { display: contents; }
+.lp-v2 .lp-intro-card .lp-pick .lp-btn { min-height: 56px; font-family: var(--display); font-weight: 600; font-size: 1.3rem; border-width: 2px; box-shadow: 0 3px 0 var(--night); }
+.lp-v2 .lp-intro-card .lp-pick .lp-btn:hover:not(:disabled) { box-shadow: 0 4px 0 var(--night); }
+.lp-v2 .lp-intro-card .lp-tag-live { border-width: 1.5px; padding: 3px 12px; font-size: .85rem; }
+@media (min-width: 900px) {
+  .lp-v2 .lp-intro-card { position: absolute; z-index: 6; top: 96px; right: clamp(16px, 4vw, 56px); width: min(440px, 34vw); display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px;
+    padding: clamp(24px, 2.4vw, 34px); border-radius: 32px; background: rgba(251, 244, 230, .9);
+    box-shadow: 0 1px 0 rgba(31, 42, 68, .06), 0 24px 60px rgba(31, 42, 68, .2); }
+  @supports (backdrop-filter: blur(8px)) { .lp-v2 .lp-intro-card { background: rgba(251, 244, 230, .8); backdrop-filter: blur(16px) saturate(1.15); } }
+  .lp-v2 .lp-intro-card .lp-class-head { position: static; max-width: none; top: auto; right: auto; left: auto; }
+  .lp-v2 .lp-intro-card .lp-class-h { font-size: clamp(2.6rem, 4.2vw, 4rem); text-shadow: none; }
+  .lp-v2 .lp-intro-card .lp-class-sub { text-shadow: none; max-width: 30ch; font-weight: 600; color: #3D4763; }
+  .lp-v2 .lp-intro-card .lp-card { margin: 0; width: auto; padding: 22px 0 0; border: 0; border-top: 1px solid rgba(31, 42, 68, .16); border-radius: 0; background: none; box-shadow: none; gap: 14px; }
+  .lp-v2 .lp-intro-card .lp-rest .lp-btn-soft { justify-self: start; }
+}
+@media (min-width: 900px) and (max-height: 720px) { .lp-v2 .lp-intro-card { top: 80px; gap: 16px; } .lp-v2 .lp-intro-card .lp-class-h { font-size: clamp(2.3rem, 3.6vw, 3.4rem); } }
+@media (max-width: 899px) {
+  .lp-v2 .lp-class-ui { padding-top: 80px; } /* clear air between the nav pill and the headline */
+  .lp-v2 .lp-intro-card .lp-card { border: 2px solid rgba(31, 42, 68, .22); box-shadow: 0 12px 32px rgba(31, 42, 68, .22); }
+  .lp-v2 [data-testid="choose-teacher"] { gap: 10px; padding: 14px 16px 16px; }
+  .lp-v2 [data-testid="choose-teacher"] > p:not(.lp-tag) { font-size: .95rem; line-height: 1.4; }
+  .lp-v2 .lp-intro-card .lp-pick { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .lp-v2 .lp-intro-card .lp-pick .lp-btn { min-height: 52px; }
+}
+@media (max-width: 340px) { .lp-v2 .lp-intro-card .lp-pick { grid-template-columns: minmax(0, 1fr); } } /* 200% zoom: stack */
+/* Scene 6 line follows the live tutor's state (data-taste is set by the hero; without JS the qualified "when it is on" line shows). */
+.lp-when-off { display: none; }
+.lp[data-taste="unavailable"] .lp-when-live { display: none; }
+.lp[data-taste="unavailable"] .lp-when-off { display: inline; }
+/* Phone logo: a 44px-wide target; only the G mark shows (the wordmark is clipped, not squeezed). */
+@media (max-width: 560px) {
+  .lp-logo { width: 44px; overflow: visible; border-radius: 12px; }
+  .lp-logo img { clip-path: inset(0 calc(100% - 34px) 0 0 round 10px); }
+}
+/* 360px phones: logo, pill and Menu must all fit (the Menu button was clipped at the right edge). */
+@media (max-width: 380px) {
+  .lp-top { gap: 6px; padding-inline: 10px; }
+  .lp-seg a, .lp-pill-btn { padding: 0 9px; }
+}

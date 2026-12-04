@@ -19,12 +19,12 @@ Always on screen: the label "A pretend picture to help us imagine, not the real 
 
 | # | Scene | What scrolls / camera / Leo | Copy line (draft) |
 |---|-------|------------------------------|-------------------|
-| 1 | Classroom, hello | Slow dolly in on Leo and Mia; they blink and breathe; Mia steps back. Leo waves once. Headline top-left, nothing else. | "Hello. Ask me anything." Sub: "Gleeful is an AI tutor for kids. Scroll to follow Leo." |
+| 1 | Classroom, hello | Slow dolly in on Leo and Mia; they blink and breathe; Mia steps back. Leo waves once. Headline top-left, nothing else. | "Meet your tutor." Sub: "An AI tutor for kids, in a friendly 3D classroom." (never "ask me anything": the tutor's scope is science, maths, reading, history and the world) |
 | 2 | Ancient Egypt | Warp (sand-gold flash). Wide arrival, then medium; pyramid backdrop, palm, basket. Leo waves, then open hands. | "Ask how pyramids were built. Leo takes you there." |
 | 3 | Rome | Warp (terracotta). Colosseum far, Leo walks 2 steps right, camera pans with him. | "Ask who sat in the Colosseum. Leo goes to look." |
 | 4 | A global era: Silk Road (yurt, camel, once generated) or Pacific voyaging | Warp (dusk orange). Slow lateral drift parallax; Leo points at the horizon. Choose one; the other waits. | "Ask how goods crossed a continent. Follow the road." |
 | 5 | Space / science | `space_flight` transit; Leo with helmet (existing Mars helmet rule), camera low, stars drift. Label says "simulation". | "Ask why Mars is red. See it from here." |
-| 6 | The ask box and the 3 free tries | Warp home to the classroom at "evening" light (sky eases dusk). Ask box fixed at the centre, Leo large left, Mia right. Under it: "3 free tries. No card needed for these." (only if true at launch). Paywall tease, below the fold: names what was explored, the 7-day trial and price from `config/pricing.json`, never urgency. | "Your turn. Ask Leo something." |
+| 6 | The ask box and the 3 free tries | Warp home to the classroom at "evening" light (sky eases dusk). Ask box fixed at the centre, Leo large left, Mia right. Under it: "3 free tries. No card needed for these." (only if true at launch). Paywall tease, below the fold: names what was explored, the 7-day trial and price from `src/lib/billing/plans.ts` (never import `config/pricing.json` in `src/`; tests/landingShell.test.ts keeps them equal), never urgency. | "Your turn. Ask Leo something." |
 Copy rules: lower-case warm verbs, no "revolutionary", no learning-outcome or speed claims, no "real Egypt" (say "pretend"). Era dates come from `ERAS.label`. Preview scenes without files say "Preview" (as chapters do now). Scripted vs live labels stay (CLAUDE.md honesty rule).
 Time-of-day thread (the borrowed mechanic): sky and light ease from morning (scene 1) to dusk (scene 5) to lamp-lit classroom (scene 6), done with lerped light colour and fog in `Director`, not post effects.
 

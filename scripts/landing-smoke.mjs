@@ -119,7 +119,7 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   check("no tap answers after the last try", !(await page.$('[data-testid="taste-choices"]')));
   await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
   const wall = await page.$eval('[data-testid="paywall"]', (e) => e.textContent).catch(() => "");
-  check("hard paywall after the 3rd try, honest about money", /7-day free trial/.test(wall) && /Nothing is charged today/.test(wall) && /not switched on/.test(wall));
+  check("hard paywall after the 3rd try, honest about money", /7-day free trial/.test(wall) && /nothing is charged today/i.test(wall) && /not switched on/.test(wall));
   check("paywall talks to the grown-up and names what was explored", /For grown-ups/.test(wall) && /red Mars dust/.test(wall), wall.slice(0, 120));
   check("no ElevenLabs call when the server offers none", posts.voice === 0);
   // WCAG 2.2.1: the card is ADDED below the last answer; nothing the visitor was reading is removed or taken over by a timer.
@@ -140,6 +140,23 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   const { page } = await open("/", { stub: "used" });
   await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
   check("returning visitor with 3 used sees the paywall, not new tries", !!(await page.$('[data-testid="paywall"]')) && !(await page.$("#class-q")));
+  { // founder, 4 Dec 2026: every price on the page (scene 6 and the paywall) sits in a sentence that says "Card required"
+    const txt = await page.evaluate(() => document.body.innerText);
+    const prices = txt.match(/US\$\d+/g) ?? [];
+    const beside = txt.match(/US\$\d+ a month\. Card required, cancel anytime\./g) ?? [];
+    check("paywall state: every US$ price is beside 'Card required'", prices.length >= 1 && prices.length === beside.length, `prices=${prices.length} beside=${beside.length}`);
+  }
+  await page.close();
+}
+
+// 2b. Kids' words: the paywall never shows the child a price, a card, a trial or a pricing link; it sends them to a grown-up.
+{
+  const { page } = await open("/?for=kids", { stub: "used" });
+  await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
+  const wall = await page.$eval('[data-testid="paywall"]', (e) => e.innerText).catch(() => "");
+  const links = await page.$$eval('[data-testid="paywall"] a', (as) => as.map((a) => a.getAttribute("href")));
+  check("kids paywall: no US$, card, trial or pricing; asks for a grown-up and links to the grown-ups' page", !!wall && !/US\$|\bcard\b|trial|charged|pric/i.test(wall) && /grown-up/i.test(wall) && links.length === 1 && links[0] === "/", `${wall.slice(0, 80)} ${links.join(",")}`);
+  await page.screenshot({ path: `${OUT}${TAG}-kids-paywall.png` });
   await page.close();
 }
 
@@ -158,11 +175,13 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   check("no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   const tiny = await page.$$eval(".lp-class-ui button, .lp-class-ui a.lp-btn", (els) => els.filter((e) => e.getBoundingClientRect().height < 43).map((e) => e.outerHTML.slice(0, 60)));
   check("controls are at least 44px tall", tiny.length === 0, tiny.join(" | "));
+  const small = await page.$$eval(".lp-top a, .lp-top summary, .lp-top button, .lp-sc a", (els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5); }).map((e) => `${e.outerHTML.slice(0, 50)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
+  check("nav and scene links are at least 44x44", small.length === 0, small.join(" | "));
   check("no raw markup shows as text (a <noscript> forced visible with scripting on did this)", !/<\/?(div|p) class=/.test(await page.evaluate(() => document.body.innerText)));
   { // founder, 4 Dec 2026: the only price on the home page is the trial line, and it says "Card required" in the same sentence
     const txt = await page.evaluate(() => document.body.innerText);
     const prices = txt.match(/US\$\d+/g) ?? [];
-    check("the only price on the home page is the trial line, beside 'Card required'", prices.length === 1 && /US\$\d+ a month\. Card required, cancel anytime\./.test(txt), prices.join(","));
+    check("first screen: the only price is the trial line, beside 'Card required'", prices.length === 1 && /US\$\d+ a month\. Card required, cancel anytime\./.test(txt), prices.join(","));
   }
   check("no console errors with reduced motion", real(errors).length === 0, real(errors).slice(0, 3).join(" | "));
   await page.close();

@@ -81,9 +81,9 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     expect(box).toContain('href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>');
     expect(text(box)).toContain(TRIAL_LINE);
     expect(text(box)).toMatch(/Payments are not switched on yet, so nothing is charged today\./);
-    expect(text(grown)).toMatch(/3 free tries, no card needed\./);
+    expect(text(grown)).toMatch(/3 free tries when the live tutor is on, no card needed\./);
   });
-  it("kids: no price, no card, no trial button (nothing about paying is aimed at the child)", () => {
+  it("kids, server-rendered first paint only: no price, card, trial or charge words (the menu link to /pricing stays; the hero paywall for kids is checked by smoke:landing)", () => {
     expect(text(kids)).not.toMatch(/US\$|\bcard\b|trial|charged|price/i);
   });
   it("the in-hero paywall carries the same card-required line", () => {
@@ -91,8 +91,8 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     expect(src).toMatch(/data-testid="paywall-trial-note"><Icon name="lock" size=\{16\} \/> \{TRIAL_LINE\}/);
     // the noscript note is shown only when scripting is off (with scripting on its contents are raw text)
     const css = fs.readFileSync("src/components/landing/landing.css", "utf8");
-    expect(css).not.toMatch(/^\s*\.lp-class-ui > noscript \{ display: contents; \}/m);
-    expect(css).toMatch(/@media \(scripting: none\) \{ \.lp-class-ui > noscript \{ display: contents; \} \}/);
+    expect(css).not.toMatch(/^\s*\.lp-class-ui noscript \{ display: contents; \}/m);
+    expect(css).toMatch(/@media \(scripting: none\) \{ \.lp-class-ui noscript \{ display: contents; \} \}/);
   });
 });
 
@@ -104,7 +104,8 @@ describe("type and icons: licensed, pinned, self-hosted", () => {
     expect(layout).toContain('import "@fontsource-variable/fraunces/soft.css";');
     const css = fs.readFileSync("src/components/landing/landing.css", "utf8");
     expect(css).toMatch(/--display: "Fraunces Variable"/);
-    expect(css).toMatch(/--display-axes: "SOFT" 100, "WONK" 0;/);
+    expect(css).toMatch(/--display-axes: "SOFT" 100;/);
+    expect(css).not.toMatch(/"WONK"/); // the soft build has no WONK axis
     expect(css).toMatch(/--body: "Atkinson Hyperlegible"/);
   });
   it("licence rows exist for Fraunces, Phosphor and the scene posters; the MIT notice is kept in icons.tsx", () => {

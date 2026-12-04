@@ -199,10 +199,12 @@ export class GlbTeacherAnimator implements ActorAnimator {
     this.ch = { upper: new Channel(this.mixer, "upper"), lower: new Channel(this.mixer, "lower") };
     const b = rig.bones;
     this.modBones = [b.hips, b.spine, b.spine1, b.spine2, b.neck, b.head, b.left.arm, b.left.fore, b.left.hand, b.right.arm, b.right.fore, b.right.hand];
-    this.base = this.modBones.map((o) => o.quaternion.clone());
     this.hipRestY = b.hips.position.y;
     this.applyLayers({ lower: "idle", upper: "idle", upperFrom: 0, lowerFrom: 0, loop: true, fade: 0, timeScale: 1 });
     this.mixer.update(0);
+    // Snapshot AFTER the first mixer write. three only writes a bone when the blended value changes, so under reduced motion
+    // (idle held at timeScale 0) the mixer never writes again; a rest-pose snapshot here would be restored every frame (T-pose).
+    this.base = this.modBones.map((o) => o.quaternion.clone());
     rig.root.updateMatrixWorld(true);
     this.jointBase = this.lowestJoint();
   }

@@ -5,6 +5,7 @@ import { TASTE_SYSTEM, tasteSystem, buildTasteUser, TASTE_ACTIONS } from "@/lib/
 import { RateLimiter } from "@/lib/brain/server/limits";
 import { choicesOk, topicOk } from "@/lib/taste/boardText";
 import { paywallCopy, tapChips } from "@/components/landing/tasteCopy";
+import { PAYMENTS_OFF_LINE } from "@/components/landing/scenes";
 import { parseFrame } from "@/lib/scene/frame";
 import { assetById, checkAssets, isProcedural, PROCEDURAL_PROPS } from "@/lib/assets/manifest";
 import { SAFETY_CASES, judge } from "@/lib/safety/cases";
@@ -189,7 +190,8 @@ describe("taste UI helpers: chips and paywall", () => {
     expect(paywallCopy("Leo", "<script>").heading).not.toContain("<script>");
     const src = fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8");
     expect(src).toMatch(/For grown-ups/);
-    expect(src).toMatch(/Payments are not switched on yet/);
+    expect(src).toMatch(/<\/b> \{PAYMENTS_OFF_LINE\}<\/p>/); // the shared honest-status line (scenes.ts), same words as scene 6
+    expect(PAYMENTS_OFF_LINE).toMatch(/^Payments are not switched on yet/);
     expect(src).toMatch(/href="\/sign-in" data-testid="start-trial"/);
   });
 });

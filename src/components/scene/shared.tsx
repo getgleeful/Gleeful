@@ -169,6 +169,9 @@ export const fx = {
   eraInset: 0,
   /** Same for the top: the share covered by the era label under the nav. */
   eraTop: 0,
+  /** Portrait start-screen framing. "learn": faces high, above /learn's tall picker card. "landing": closer and lower, because the
+   *  landing's choose card is short (set by ClassroomHero while it is mounted). Landscape is the same for both. */
+  startFrame: "learn" as "learn" | "landing",
   /** Set for one frame when the camera must jump (hidden by the flash) instead of easing. */
   eraSnap: false,
 };

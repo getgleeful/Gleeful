@@ -29,7 +29,7 @@ import { fx } from "@/components/scene/shared";
 import { storyDigest } from "./storyHistory";
 import ScenePoster from "./ScenePosters";
 import { Icon } from "./icons";
-import { HERO_SUB, TRIAL_LINE, type Audience } from "./scenes";
+import { HERO_SUB, PAYMENTS_OFF_LINE, TRIAL_LINE, type Audience } from "./scenes";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -142,6 +142,9 @@ export default function ClassroomHero({ aud = "grownups" }: { aud?: Audience }) 
   const lineEndAt = useRef(0);
   const [perfOn, setPerfOn] = useState(false);
   const [, setPerfTick] = useState(0);
+  // Scene 6 (server-rendered) says "3 free tries when the live tutor is on"; when it is off, CSS swaps in the resting line.
+  useEffect(() => { document.querySelector(".lp")?.setAttribute("data-taste", phase); }, [phase]);
+  useEffect(() => { fx.startFrame = "landing"; return () => { fx.startFrame = "learn"; }; }, []);
   useEffect(() => { const on = perfEnabled(window.location.search); enableVoicePerf(on); setPerfOn(on); return onPerfMark(() => setPerfTick((n) => n + 1)); }, []);
   const chooseRef = useRef<(quick: boolean) => void>(() => {});
   const sv = useSession((s) => s.storyVisual);
@@ -564,38 +567,41 @@ export default function ClassroomHero({ aud = "grownups" }: { aud?: Audience }) 
         <div ref={flash} className="flash" aria-hidden />
       </div>
       <div className="lp-class-ui">
-        <div className="lp-class-head">
-          <h1 id="class-h" className="lp-class-h">{name ? `Ask ${name} a question.` : "Meet your tutor."}</h1>
-          {!name && <p className="lp-class-sub">{HERO_SUB[aud]}</p>}
+        {/* Scene 1 intro: the headline and the one thing to do (pick a tutor, or the resting note) read as one block.
+         *  Desktop: one soft panel in the right-hand column, clear of Leo, Mia and the rug. Phone: display:contents, so the
+         *  headline stays at the top and the card at the bottom, as before. The chat and paywall states keep their own layout. */}
+        <div className={!teacher && !over ? "lp-intro lp-intro-card" : "lp-intro"}>
+          <div className="lp-class-head">
+            <h1 id="class-h" className="lp-class-h">{name ? `Ask ${name} a question.` : "Meet your tutor."}</h1>
+            {!name && <p className="lp-class-sub">{HERO_SUB[aud]}</p>}
+          </div>
+          <noscript>
+            <div className="lp-card lp-rest" data-testid="taste-nojs">
+              <p className="lp-rest-h">Asking needs JavaScript</p>
+              <p>Leo and Mia answer in your browser, so turn on JavaScript to ask a question. You can still scroll down to see what they do.</p>
+            </div>
+          </noscript>
+          {phase === "unavailable" && (
+            <div className="lp-card lp-rest" data-testid="taste-unavailable">
+              <p className="lp-rest-h"><Icon name="moonStars" size={22} /> Leo and Mia are resting</p>
+              <p>The live AI tutor is switched off for now. The demo lesson still works: it is scripted, not AI.</p>
+              <a className="lp-btn lp-btn-soft" href="/learn">Open the demo lesson</a>
+            </div>
+          )}
+          {phase === "live" && !over && !teacher && (
+            <div className="lp-card" data-testid="choose-teacher">
+              <p className="lp-tag lp-tag-live"><span aria-hidden className="lp-dot" /> Live AI tutor · {TASTE_MAX_TURNS} free tries</p>
+              <p>Choose who teaches you today, then ask about science, maths, reading, history or the world.</p>
+              <div className="lp-pick">
+                <button type="button" className="lp-btn lp-btn-main" onClick={() => pick("leo")} data-testid="pick-leo">Leo</button>
+                <button type="button" className="lp-btn lp-btn-main" onClick={() => pick("mia")} data-testid="pick-mia">Mia</button>
+              </div>
+            </div>
+          )}
         </div>
 
         {sv && (!webgl || narrow) && !eraOn && phase === "live" && teacher && <StoryFlat shown={sv} flat={!webgl} />}
         {eraOn && <EraTag className="lp-era-tag" />}
-
-        <noscript>
-          <div className="lp-card lp-rest" data-testid="taste-nojs">
-            <p className="lp-rest-h">Asking needs JavaScript</p>
-            <p>Leo and Mia answer in your browser, so turn on JavaScript to ask a question. You can still scroll down to see what they do.</p>
-          </div>
-        </noscript>
-        {phase === "unavailable" && (
-          <div className="lp-card lp-rest" data-testid="taste-unavailable">
-            <p className="lp-rest-h"><Icon name="moonStars" size={22} /> Leo and Mia are resting</p>
-            <p>The live AI tutor is switched off for now. The demo lesson still works: it is scripted, not AI.</p>
-            <a className="lp-btn lp-btn-soft" href="/learn">Open the demo lesson</a>
-          </div>
-        )}
-
-        {phase === "live" && !over && !teacher && (
-          <div className="lp-card" data-testid="choose-teacher">
-            <p className="lp-tag lp-tag-live"><span aria-hidden className="lp-dot" /> Live AI tutor · {TASTE_MAX_TURNS} free tries</p>
-            <p>Choose who teaches you today, then ask about science, maths, reading, history or the world.</p>
-            <div className="lp-pick">
-              <button type="button" className="lp-btn lp-btn-main" onClick={() => pick("leo")} data-testid="pick-leo">Leo</button>
-              <button type="button" className="lp-btn lp-btn-main" onClick={() => pick("mia")} data-testid="pick-mia">Mia</button>
-            </div>
-          </div>
-        )}
 
         {phase === "live" && teacher && (!over || lines.length > 0) && (
           <div className="lp-card" data-testid="taste-live" ref={cardRef} tabIndex={-1} role="group" aria-label={`Talking with ${name}`}>
@@ -716,13 +722,22 @@ export default function ClassroomHero({ aud = "grownups" }: { aud?: Audience }) 
         <p className="lp-sr" role="status">{over && lines.length > 0 ? "Your free tries are used. A note for grown-ups follows." : ""}</p>
         {over && (() => {
           const p = paywallCopy(name, topic);
+          // Kids' words (?for=kids): nothing about paying is aimed at the child. No price, card, trial or pricing link; the
+          // child is sent to a grown-up, and the link opens the grown-ups' words of the same page.
+          if (aud === "kids") return (
+            <div className="lp-card lp-paywall" data-testid="paywall" role="region" aria-label="Keep learning" tabIndex={-1} ref={lines.length === 0 ? focusOnce : undefined}>
+              <h2 className="lp-paywall-h" data-testid="paywall-h">{name ? `${name} would love to keep going.` : "Leo and Mia would love to keep going."}</h2>
+              <p>Ask a grown-up to keep going.</p>
+              <a className="lp-btn lp-btn-soft" href="/" data-testid="paywall-grownups">Show this to a grown-up</a>
+            </div>
+          );
           return (
             <div className="lp-card lp-paywall" data-testid="paywall" role="region" aria-label="For grown-ups: keep learning" tabIndex={-1} ref={lines.length === 0 ? focusOnce : undefined}>
               <p className="lp-tag">For grown-ups</p>
               <h2 className="lp-paywall-h" data-testid="paywall-h">{p.heading}</h2>
               <p>{p.body}</p>
               <a className="lp-btn lp-btn-main" href="/sign-in" data-testid="start-trial">Start 7-day free trial</a>
-              <p className="lp-fine-print lp-paywall-money"><b className="lp-trial-note" data-testid="paywall-trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</b> Nothing is charged today. Payments are not switched on yet.</p>
+              <p className="lp-fine-print lp-paywall-money"><b className="lp-trial-note" data-testid="paywall-trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</b> {PAYMENTS_OFF_LINE}</p>
               <a className="lp-link" href="/pricing">See pricing</a>
             </div>
           );

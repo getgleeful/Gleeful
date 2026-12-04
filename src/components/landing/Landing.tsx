@@ -19,7 +19,7 @@ export default function Landing({ aud = "grownups" }: { aud?: Audience }) {
           <img src="/brand/gleeful-wordmark-dark.svg" alt="Gleeful home" width={142} height={48} />
         </a>
         <nav className="lp-pill" aria-label="Main">
-          <span className="lp-seg" role="group" aria-label="Words for">
+          <span className="lp-seg" role="group" aria-label="Show words for">
             <a href="/?for=kids" aria-current={kids ? "true" : undefined} data-testid="nav-kids">Kids</a>
             <a href="/" aria-current={kids ? undefined : "true"} data-testid="nav-grownups">Grown-ups</a>
           </span>

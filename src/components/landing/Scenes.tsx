@@ -1,6 +1,6 @@
 import ScenePoster from "./ScenePosters";
 import { Icon } from "./icons";
-import { SCENES, TRIAL_LINE, type Audience } from "./scenes";
+import { PAYMENTS_OFF_LINE, SCENES, TRIAL_LINE, type Audience } from "./scenes";
 
 /**
  * Scenes 2-6 of the landing story as plain server-rendered HTML (docs/LANDING_DIRECTION.md section 6, fallback 1). Works
@@ -18,7 +18,7 @@ export default function Scenes({ aud }: { aud: Audience }) {
               <div className="lp-sc-text">
                 <p className="lp-sc-n"><span aria-hidden>{String(i + 2).padStart(2, "0")}</span><span className="lp-sr">Scene {i + 2}:</span> {s.place}</p>
                 <h2 id={`sc-${s.id}`} className="lp-sc-h">{s.h2[aud]}</h2>
-                <p className="lp-sc-line">{s.line[aud]}</p>
+                <p className="lp-sc-line">{s.offLine ? <><span className="lp-when-live">{s.line[aud]}</span><span className="lp-when-off">{s.offLine[aud]}</span></> : s.line[aud]}</p>
                 {last && (
                   <div className="lp-sc-ask">
                     <a className="lp-btn lp-btn-main" href="#main" data-testid="scene-ask">Ask a question <Icon name="arrowDown" size={18} className="lp-up" /></a>
@@ -27,7 +27,7 @@ export default function Scenes({ aud }: { aud: Audience }) {
                         <p className="lp-label">For grown-ups</p>
                         <a className="lp-btn lp-btn-quiet" href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>
                         <p className="lp-trial-note" data-testid="trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</p>
-                        <p className="lp-trial-fine">Payments are not switched on yet, so nothing is charged today. <a href="/pricing">See pricing</a></p>
+                        <p className="lp-trial-fine">{PAYMENTS_OFF_LINE} <a href="/pricing">See pricing</a></p>
                       </div>
                     ) : (
                       <p className="lp-trial-fine">Grown-ups: plans are on the <a href="/">Grown-ups</a> page.</p>

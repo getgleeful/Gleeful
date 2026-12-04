@@ -22,6 +22,8 @@ const pick = (v: PL, portrait: boolean) => (portrait ? v[0] : v[1]);
 const SHOT = {
   /** Start screen: teachers in front of the board; landscape-wide pushes them left of the picker card. */
   onboarding: { wideX: 0.75, x: -0.1, camY: [1.3, 1.35] as PL, camZ: [4.4, 3.4] as PL, lookY: [0.4, 1.0] as PL, lookZ: -0.85 },
+  /** Landing phone start screen: the choose card is short, so the teachers come closer and stand lower (bigger, feet above the card). */
+  onboardingLanding: { camZ: 3.45, lookY: 0.95 },
   /** Flight: off to the right so the planet (upper left) and the teacher are both in view. */
   space: { camX: 1.1, camY: 1.55, camZ: [5.0, 4.1] as PL, lookX: -0.9, lookY: 1.6, lookZ: -4 },
   /** Outdoor walk: camera leads from the side and a little ahead so her face shows while she talks. */
@@ -69,8 +71,9 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
       // Landscape: teachers left of centre, picker card on the right.
       const wide = size.width >= 760 && !portrait;
       const o = SHOT.onboarding, x = wide ? o.wideX : o.x;
-      pos.set(x, pick(o.camY, portrait), pick(o.camZ, portrait));
-      look.set(x, pick(o.lookY, portrait), o.lookZ);
+      const near = portrait && fx.startFrame === "landing";
+      pos.set(x, pick(o.camY, portrait), near ? SHOT.onboardingLanding.camZ : pick(o.camZ, portrait));
+      look.set(x, near ? SHOT.onboardingLanding.lookY : pick(o.lookY, portrait), o.lookZ);
     } else if (fx.shot === "space") {
       const o = SHOT.space;
       pos.set(o.camX, o.camY, pick(o.camZ, portrait));

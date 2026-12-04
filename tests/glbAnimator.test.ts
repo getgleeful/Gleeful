@@ -522,6 +522,12 @@ describe("GLB idle stance: arms hang in, slow sway, static under reduced motion"
       r.step({ state: "idle", turnId: 1, reducedMotion: true }, 200);
       snapshot(gr).forEach((q, i) => expect(q.angleTo(r0[i])).toBeLessThan(1e-3));
     });
+    it(`${id}: under reduced motion from the first frame the arms hang down (no T-pose: the held idle frame must reach the bones)`, () => {
+      const r = harness("glb", id); const g = r.rig as GlbRig;
+      r.step({ state: "idle", turnId: 1, reducedMotion: true }, 90);
+      const y = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3()).y;
+      for (const side of [g.bones.left, g.bones.right]) expect(y(side.arm) - y(side.hand)).toBeGreaterThan(0.3);
+    });
     it(`${id}: the idle stance fades out for a gesture and back, and long runs stay bounded`, () => {
       const { rig, anim, step, push } = harness("glb", id); const g = rig as GlbRig;
       step({ state: "idle", turnId: 1 }, 60);
