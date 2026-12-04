@@ -1,0 +1,265 @@
+import {
+  AUDIO_BASE, BEAT_MIX, CROSSFADE_S, DUCK_LEVEL, DUCK_S, FADE_IN_S, LOOP_IDS, MUSIC_VOLUME, RM_SILENT, SFX_GAP_MS, SFX_IDS, SFX_VOLUME,
+  SOUNDS, STORAGE_KEY, type SoundId,
+} from "./config";
+
+/**
+ * The landing's sound engine (Web Audio API, no library). A small state machine, written so the tests can drive it with a fake AudioContext:
+ *   - ON by default (the visitor's saved choice wins; Save-Data starts off). Browsers only allow audio after a click, tap or key press
+ *     (scrolling does not count), so the engine ARMS itself and starts at the first click / tap / key anywhere. Nothing is fetched before that.
+ *   - Per beat: a bed (music, ambience) crossfades in, beds are fetched lazily the first time their beat comes; the last beat dies down to
+ *     a very quiet river-at-night only. Effects are fetched after the engine has started and are rate limited.
+ *   - The tutor's voice ducks the master to DUCK_LEVEL and it comes back after. A hidden tab or a page hide suspends the context.
+ *   - The choice is remembered (localStorage, in try/catch; in memory when storage is blocked).
+ * Honesty: this is music and effects, not the tutor's live voice.
+ */
+export interface ParamLike { value: number; cancelScheduledValues(t: number): unknown; setValueAtTime(v: number, t: number): unknown; linearRampToValueAtTime(v: number, t: number): unknown }
+export interface GainLike { gain: ParamLike; connect(n: unknown): unknown; disconnect(): unknown }
+export interface SourceLike { buffer: unknown; loop: boolean; connect(n: unknown): unknown; start(when?: number): unknown; stop(when?: number): unknown; disconnect(): unknown; onended: (() => void) | null }
+export interface ContextLike {
+  readonly currentTime: number; readonly state: string; readonly destination: unknown;
+  createGain(): GainLike; createBufferSource(): SourceLike;
+  decodeAudioData(data: ArrayBuffer, ok?: (b: unknown) => void, bad?: (e: unknown) => void): Promise<unknown> | void;
+  resume(): Promise<void>; suspend(): Promise<void>;
+}
+export interface Deps {
+  createContext: () => ContextLike | null;
+  fetchBuffer: (url: string) => Promise<ArrayBuffer>;
+  storage: { get(key: string): string | null; set(key: string, value: string): void };
+  canPlayOgg: () => boolean;
+  reducedMotion: () => boolean;
+  saveData: () => boolean;
+  schedule: (fn: () => void, ms: number) => unknown;
+  now: () => number;
+}
+
+export interface Snapshot {
+  enabled: boolean; started: boolean; hidden: boolean; ducked: boolean; unsupported: boolean;
+  beat: number | null; master: number; ctxState: string;
+  /** Target gain of every sound id right now (beds: music volume x the beat's share; effects: 0 until played). */
+  targets: Record<SoundId, number>;
+  /** Every URL this engine asked for, in order (the browser smoke compares it with the network log). */
+  requested: string[];
+}
+
+type Layer = { gain: GainLike | null; src: SourceLike | null; target: number; token: number };
+const blank = (): Record<SoundId, number> => Object.fromEntries([...LOOP_IDS, ...SFX_IDS].map((i) => [i, 0])) as Record<SoundId, number>;
+
+export class SoundEngine {
+  private enabled: boolean;
+  private started = false;
+  private unsupported = false;
+  private hidden = false;
+  private ducked = false;
+  private beat: number | null = null;
+  private ctx: ContextLike | null = null;
+  private master: GainLike | null = null;
+  private layers = new Map<SoundId, Layer>();
+  private buffers = new Map<string, unknown>();
+  private pending = new Map<string, Promise<unknown>>();
+  private failed = new Set<string>();
+  private lastPlay = new Map<SoundId, number>();
+  private requested: string[] = [];
+  private listeners = new Set<() => void>();
+  private snap: Snapshot;
+  private suspendToken = 0;
+
+  constructor(private d: Deps) {
+    let saved: string | null = null;
+    try { saved = d.storage.get(STORAGE_KEY); } catch { /* storage blocked: stay in memory */ }
+    this.enabled = saved === "on" ? true : saved === "off" ? false : !d.saveData();
+    this.snap = this.build();
+  }
+
+  /* ---------- reading state ---------- */
+  getSnapshot = (): Snapshot => this.snap;
+  subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
+  private build(): Snapshot {
+    const targets = blank();
+    for (const [id, l] of this.layers) targets[id] = l.target;
+    return { enabled: this.enabled, started: this.started, hidden: this.hidden, ducked: this.ducked, unsupported: this.unsupported, beat: this.beat,
+      master: this.masterTarget(), ctxState: this.ctx?.state ?? "none", targets, requested: [...this.requested] };
+  }
+  private emit() { this.snap = this.build(); this.listeners.forEach((f) => f()); }
+  private masterTarget() { return this.enabled ? (this.ducked ? DUCK_LEVEL : 1) : 0; }
+
+  /* ---------- the visitor's choices ---------- */
+  /** A click, tap or key press happened anywhere (the browser now allows audio). `onToggle`: it was the sound button itself, which decides on its own. */
+  gesture(onToggle = false) {
+    if (this.started || this.unsupported || onToggle || !this.enabled) return;
+    this.start();
+  }
+  setEnabled(on: boolean) {
+    if (on === this.enabled) return;
+    this.enabled = on;
+    try { this.d.storage.set(STORAGE_KEY, on ? "on" : "off"); } catch { /* remembered in memory only */ }
+    if (on) {
+      if (!this.started) this.start(); // the toggle click is itself a gesture
+      else { this.suspendToken++; void this.resumeCtx(); this.rampMaster(); this.applyMix(); }
+    } else if (this.started) {
+      this.rampMaster();
+      const t = ++this.suspendToken;
+      this.d.schedule(() => { if (t === this.suspendToken && !this.enabled) void this.ctx?.suspend().catch(() => {}); }, 400);
+    }
+    this.emit();
+  }
+  toggle() { this.setEnabled(!this.enabled); }
+
+  /* ---------- what the page tells us ---------- */
+  setBeat(n: number) {
+    if (n === this.beat) return;
+    const first = this.beat === null;
+    this.beat = n;
+    if (!first) {
+      this.play("sfx-whoosh"); // the scene changed: a whoosh, then a soft chime a moment after
+      this.d.schedule(() => this.play("sfx-chime"), 220);
+    }
+    this.applyMix();
+    this.emit();
+  }
+  /** The tutor starts or stops speaking: the master ducks to DUCK_LEVEL, then comes back. */
+  setDucked(on: boolean) {
+    if (on === this.ducked) return;
+    this.ducked = on;
+    this.rampMaster(DUCK_S);
+    this.emit();
+  }
+  /** The tab was hidden or shown (or the page was hidden). Audio pauses while hidden. */
+  setHidden(h: boolean) {
+    if (h === this.hidden) return;
+    this.hidden = h;
+    if (this.started) {
+      if (h) { this.suspendToken++; void this.ctx?.suspend().catch(() => {}); }
+      else if (this.enabled) void this.resumeCtx();
+    }
+    this.emit();
+  }
+
+  /** An effect (pop, sparkle, tap, whoosh, chime). No-op until the engine runs; rate limited per id; some stay silent for reduced motion. */
+  play(id: SoundId) {
+    if (!this.started || !this.enabled || this.hidden || !this.ctx || !this.master || !SFX_IDS.includes(id)) return;
+    if (this.d.reducedMotion() && RM_SILENT.includes(id)) return;
+    const now = this.d.now();
+    const last = this.lastPlay.get(id);
+    if (last !== undefined && now - last < SFX_GAP_MS[id]) return;
+    this.lastPlay.set(id, now);
+    const url = this.url(id), buf = this.buffers.get(url);
+    if (!buf) { void this.load(url).catch(() => {}); return; } // not decoded yet: the next one will play
+    const ctx = this.ctx, src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; g.gain.value = SFX_VOLUME;
+    src.connect(g); g.connect(this.master);
+    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch { /* gone */ } };
+    src.start();
+  }
+
+  /* ---------- inside ---------- */
+  private url(id: SoundId) {
+    return `${AUDIO_BASE}${SOUNDS[id]}.${this.d.canPlayOgg() ? "ogg" : "mp3"}`;
+  }
+  private start() {
+    if (this.started || this.unsupported) return;
+    let ctx: ContextLike | null = null;
+    try { ctx = this.d.createContext(); } catch { ctx = null; }
+    if (!ctx) { this.unsupported = true; this.emit(); return; }
+    this.ctx = ctx; this.started = true;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(ctx.destination);
+    void this.resumeCtx();
+    this.rampMaster(FADE_IN_S); // fades in quietly
+    this.applyMix();
+    // The few small effects come after the bed has begun (about 45 KB in all).
+    this.d.schedule(() => { for (const id of SFX_IDS) { if (this.started) void this.load(this.url(id)).catch(() => {}); } }, 300);
+    this.emit();
+  }
+  private async resumeCtx() { try { if (this.ctx && this.ctx.state !== "running") await this.ctx.resume(); } catch { /* blocked: the next gesture retries */ } }
+  private rampMaster(secs = 0.25) {
+    if (!this.ctx || !this.master) return;
+    this.ramp(this.master.gain, this.masterTarget(), secs);
+  }
+  private ramp(p: ParamLike, to: number, secs: number) {
+    const t = this.ctx!.currentTime;
+    p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(to, t + secs);
+  }
+  /** Sets the target of every bed for the current beat, fetching and starting the ones that are newly wanted. */
+  private applyMix() {
+    if (!this.started || !this.ctx || this.beat === null) return;
+    const mix = BEAT_MIX[this.beat] ?? {};
+    for (const id of LOOP_IDS) {
+      const target = Math.round(MUSIC_VOLUME * (mix[id] ?? 0) * 1000) / 1000;
+      let l = this.layers.get(id);
+      if (!l) { if (target === 0) continue; l = { gain: null, src: null, target: 0, token: 0 }; this.layers.set(id, l); }
+      l.target = target;
+      if (target > 0) void this.ensureLoop(id, l);
+      else this.fadeOut(l);
+    }
+  }
+  private async ensureLoop(id: SoundId, l: Layer) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (!l.gain) { l.gain = ctx.createGain(); l.gain.gain.value = 0; l.gain.connect(this.master); }
+    l.token++;
+    if (l.src) { this.ramp(l.gain.gain, l.target, CROSSFADE_S); return; } // already playing: just change level
+    let buf: unknown;
+    try { buf = await this.load(this.url(id)); } catch { return; }
+    if (!this.started || this.ctx !== ctx || l.src || l.target === 0 || !l.gain) return; // moved on while the file was coming (or another call already started it)
+    const s = ctx.createBufferSource();
+    s.buffer = buf; s.loop = true; // gapless: an AudioBufferSourceNode loop, not an <audio> element
+    s.connect(l.gain);
+    s.start();
+    l.src = s;
+    this.ramp(l.gain.gain, l.target, CROSSFADE_S);
+  }
+  private fadeOut(l: Layer) {
+    if (!l.gain || !this.ctx) return;
+    l.token++;
+    const mine = l.token, src = l.src;
+    this.ramp(l.gain.gain, 0, CROSSFADE_S);
+    if (src) this.d.schedule(() => { if (l.token === mine && l.target === 0 && l.src === src) { try { src.stop(); src.disconnect(); } catch { /* ended */ } l.src = null; } }, CROSSFADE_S * 1000 + 100);
+  }
+  private load(url: string): Promise<unknown> {
+    const have = this.buffers.get(url);
+    if (have) return Promise.resolve(have);
+    if (this.failed.has(url)) return Promise.reject(new Error("failed"));
+    const p0 = this.pending.get(url);
+    if (p0) return p0;
+    const ctx = this.ctx;
+    if (!ctx) return Promise.reject(new Error("no context"));
+    this.requested.push(url);
+    const p = (async () => {
+      const data = await this.d.fetchBuffer(url);
+      const buf = await new Promise<unknown>((ok, bad) => { const r = ctx.decodeAudioData(data, ok, bad); if (r && typeof (r as Promise<unknown>).then === "function") (r as Promise<unknown>).then(ok, bad); });
+      this.buffers.set(url, buf);
+      return buf;
+    })().catch((e) => { this.failed.add(url); throw e; }).finally(() => { this.pending.delete(url); });
+    this.pending.set(url, p);
+    this.emit();
+    return p;
+  }
+
+  /* ---------- browser wiring (attach to the window) ---------- */
+  attach(win: Pick<Window, "addEventListener" | "removeEventListener"> & { document?: Pick<Document, "addEventListener" | "removeEventListener" | "visibilityState"> }): () => void {
+    const doc = win.document;
+    const onGesture = (e: Event) => {
+      if (e.type === "keydown" && /^(Shift|Control|Alt|Meta|CapsLock)$/.test((e as KeyboardEvent).key)) return;
+      const t = e.target as Element | null;
+      this.gesture(!!t?.closest?.("[data-sound-toggle]"));
+    };
+    const onVis = () => this.setHidden(doc?.visibilityState === "hidden");
+    const onHide = () => this.setHidden(true);
+    const onShow = () => this.setHidden(doc?.visibilityState === "hidden");
+    // Capture, passive: never blocks a click. pointerup / click / keydown are the events that count as a user gesture.
+    const opts = { capture: true, passive: true } as const;
+    for (const ev of ["pointerup", "click", "keydown", "touchend"]) win.addEventListener(ev, onGesture, opts);
+    doc?.addEventListener("visibilitychange", onVis);
+    win.addEventListener("pagehide", onHide);
+    win.addEventListener("pageshow", onShow);
+    if (doc?.visibilityState === "hidden") this.setHidden(true);
+    return () => {
+      for (const ev of ["pointerup", "click", "keydown", "touchend"]) win.removeEventListener(ev, onGesture, opts);
+      doc?.removeEventListener("visibilitychange", onVis);
+      win.removeEventListener("pagehide", onHide);
+      win.removeEventListener("pageshow", onShow);
+    };
+  }
+}
