@@ -1,6 +1,7 @@
 import { EGYPT, MARKET, marketSpots, orangePos } from "./layout";
 import { MATH } from "./timeline";
 import { SPRITES, type SpriteId } from "./sprites";
+import { ANIMAL_FILES } from "../animalFiles";
 
 /**
  * The drawn scenes of the field trip: original SVG made for this page (ASSET_LICENSES.md "Field-trip scenery") plus clay sprites rendered
@@ -106,6 +107,9 @@ export function EgyptArt() {
         <path d={dune(640, 26, 11)} fill="#E7AE66" />
         <g transform="translate(628 548)"><Sprite id="sphinx" x={0} y={0} w={176} /></g>
         <ellipse cx="716" cy="676" rx="104" ry="9" fill="#B97F3F" opacity=".35" />
+        {/* the camel from the old backdrop walks the far dunes */}
+        <ellipse cx="1218" cy="652" rx="62" ry="7" fill="#B97F3F" opacity=".35" />
+        <image href={`${ANIMAL_FILES.camel.base}-400.webp`} x="1160" y={652 - 112 * ANIMAL_FILES.camel.ratio} width="112" height={112 * ANIMAL_FILES.camel.ratio} />
       </Layer>
 
       <Layer id="e-mid" depth={D.mid}>

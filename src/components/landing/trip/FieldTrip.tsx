@@ -5,7 +5,9 @@ import { emitBeat } from "@/lib/sound/events";
 import { ChalkPyramid, EgyptArt, MarketArt } from "./art";
 import { align, awningSim, css, egyptLayer, EGYPT, marketLayer, marketSpots, orangePos, view, ART, type Sim, type View } from "./layout";
 import { beatOf, MATH, orangesAt, sceneAt, STORY_END, T, tweens, type SceneId } from "./timeline";
-import { EGYPT_COPY, MARKET_COPY } from "./copy";
+import { ASK_NOTE, EGYPT_COPY, MARKET_COPY } from "./copy";
+import BounceText from "../BounceText";
+import { playSfx } from "@/lib/sound";
 
 /**
  * The field trip (founder brief, 5 Dec 2026): ONE full-screen sticky stage inside ONE native scroll track. The classroom canvas, the
@@ -39,6 +41,8 @@ export default function FieldTrip() {
     const egypt = q(".tr-egypt")!, market = q(".tr-market")!;
     const heroSec = track.querySelector<HTMLElement>(".lp-class"), heroUi = track.querySelector<HTMLElement>(".lp-class-ui");
     const eLayers = layersOf(egypt), mLayers = layersOf(market);
+    const cat = track.querySelector<HTMLElement>(".lp-onestage .lp-bd-hello");
+    let lastMoved = -1;
     const eArt = egypt.querySelector<HTMLElement>(".tr-art")!, veil = q(".tr-veil")!, chalk = q<SVGElement>("[data-trip=chalk]")!;
     const eCap = egypt.querySelector<HTMLElement>(".tr-cap")!, mCap = market.querySelector<HTMLElement>(".tr-cap")!, eq = q(".tr-eq")!;
     const block = q<SVGGElement>("[data-trip=block]")!, grooves = qa<SVGLineElement>("[data-trip=groove]");
@@ -73,6 +77,8 @@ export default function FieldTrip() {
       const o = orangesAt(p), sp = marketSpots(v.portrait);
       oranges.forEach((el, i) => { const s = o.oranges[i], [x, y] = orangePos(v.portrait, i, s.t, s.basket, s.slot); el.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sp.scale})`); });
       counts.forEach((el, i) => { const n = String(o.counts[i]); if (el.textContent !== n) el.textContent = n; });
+      if (pinned && lastMoved >= 0 && Math.abs(o.moved - lastMoved) === 1) playSfx("sfx-pop"); // one orange landed (or was taken back): a pop. A flick moves several at once and stays quiet.
+      lastMoved = o.moved;
       market.dataset.moved = String(o.moved);
     };
 
@@ -84,6 +90,8 @@ export default function FieldTrip() {
       if (heroUi && heroSec) {
         heroUi.style.opacity = tw.heroOut > 0 ? (1 - tw.heroOut).toFixed(3) : "";
         heroUi.style.transform = tw.heroOut > 0 ? `translate3d(0,${(-56 * tw.heroOut).toFixed(1)}px,0) scale(${(1 + 0.06 * tw.heroOut).toFixed(4)})` : "";
+        // the cat on the floor is nearer still: it slides off the bottom corner faster than anything else
+        if (cat) { cat.style.opacity = tw.heroOut > 0 ? (1 - tw.heroOut).toFixed(3) : ""; cat.style.transform = tw.heroOut > 0 ? `translate3d(${(-90 * tw.heroOut).toFixed(1)}px,${(150 * tw.heroOut).toFixed(1)}px,0) scale(${(1 + 0.5 * tw.heroOut).toFixed(3)})` : ""; }
         const off = tw.heroOut >= 1;
         heroSec.style.visibility = off ? "hidden" : "";
         heroSec.inert = off;
@@ -154,6 +162,7 @@ export default function FieldTrip() {
       for (const el of [eCap, mCap, eq, stone]) { el.style.opacity = ""; el.style.transform = ""; }
       veil.style.visibility = "hidden"; chalk.style.visibility = "hidden"; cloth.style.visibility = "hidden";
       if (heroUi && heroSec) { heroUi.style.opacity = ""; heroUi.style.transform = ""; heroSec.style.visibility = ""; heroSec.inert = false; }
+      if (cat) { cat.style.opacity = ""; cat.style.transform = ""; }
       const B = EGYPT.block; block.setAttribute("transform", `translate(${B.x - B.travel} ${B.y})`);
       setOranges(1);
       // the stone's button sits on the stone in the still picture
@@ -192,7 +201,7 @@ export default function FieldTrip() {
       if (to === "ask") {
         e.preventDefault();
         window.scrollTo({ top: track.getBoundingClientRect().top + window.scrollY, behavior: "instant" as ScrollBehavior });
-        window.dispatchEvent(new CustomEvent("gleeful:meet"));
+        window.dispatchEvent(new CustomEvent("gleeful:meet", { detail: a.dataset.askQ ? { q: a.dataset.askQ, who: a.dataset.askWho } : {} })); // with a question: the hero picks the tutor and asks the live tutor
       } else if (to === "egypt" && pinned) {
         e.preventDefault();
         const span = track.getBoundingClientRect().height - v.H;
@@ -233,9 +242,10 @@ export default function FieldTrip() {
         </button>
         <div className="tr-cap tr-cap-egypt">
           <p className="tr-place" data-testid="trip-egypt-place">{EGYPT_COPY.place}</p>
-          <h2 id="trip-egypt-h" className="tr-q">{EGYPT_COPY.question}</h2>
+          <BounceText as="h2" id="trip-egypt-h" className="tr-q" text={EGYPT_COPY.question} />
           <p className="tr-line">{EGYPT_COPY.line}</p>
           <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note} aria-controls="trip-stone-note" onClick={() => setNote((n) => !n)}>{EGYPT_COPY.hint}</button></p>
+          <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={EGYPT_COPY.question} data-ask-who={EGYPT_COPY.who} data-testid="trip-ask-egypt">{EGYPT_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>
         {note && (
           <div id="trip-stone-note" ref={noteRef} className="tr-note" role="dialog" aria-label={EGYPT_COPY.noteTitle} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") shut(); }} data-testid="trip-stone-note">
@@ -250,8 +260,9 @@ export default function FieldTrip() {
         <MarketArt />
         <div className="tr-cap tr-cap-market">
           <p className="tr-place tr-place-market">{MARKET_COPY.place}</p>
-          <h2 id="trip-market-h" className="tr-q">{MARKET_COPY.question}</h2>
+          <BounceText as="h2" id="trip-market-h" className="tr-q" text={MARKET_COPY.question} />
           <p className="tr-line">{MARKET_COPY.line}</p>
+          <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={MARKET_COPY.question} data-ask-who={MARKET_COPY.who} data-testid="trip-ask-market">{MARKET_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>
         <p className="tr-eq" data-testid="trip-eq"><span aria-hidden="true">{MATH.total} ÷ {MATH.baskets} = {MATH.each}</span><span className="tr-sr">{MARKET_COPY.answer}</span></p>
       </section>

@@ -178,6 +178,10 @@ export const fx = {
   tripDolly: 0,
   /** Landing field trip: where the board's chalk pyramid must sit on screen when the move ends (its height and its middle, as shares of the screen height). */
   tripAlign: { hFrac: 0.42, cyFrac: 0.57 },
+  /** Landing: where the visitor's cursor or last touch is (x, y in -1..1 of the window, y up) and when (ms); the tutors' heads follow it for a few seconds. */
+  pointer: { x: 0, y: 0, at: -1e9 },
+  /** Landing: bumped on a tap or click; the tutors give one small quick reaction. */
+  nudge: 0,
   /** Set for one frame when the camera must jump (hidden by the flash) instead of easing. */
   eraSnap: false,
 };

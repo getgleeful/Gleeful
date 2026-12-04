@@ -1,4 +1,5 @@
 "use client";
+import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildTeacher, LOOKS, type TeacherId } from "@/lib/teacher/rig";
@@ -84,8 +85,17 @@ function Body({ id, reducedMotion, glb }: { id: TeacherId; reducedMotion: boolea
     }
   }), [id, animator]);
 
+  const gazeV = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, dt) => {
     const s = useSession.getState();
+    // Landing: stand still like a person, and follow the cursor or the last touch with the head for a few seconds (then back to the visitor).
+    const landing = fx.startFrame === "landing";
+    let gaze: THREE.Vector3 | null = null;
+    if (landing && !reducedMotion && fx.tripDolly < 0.02 && performance.now() - fx.pointer.at < 3500) {
+      const d = camera.position.distanceTo(rig.root.position) * 0.55; // a point between the visitor and the tutor, under the cursor
+      gaze = gazeV.set(fx.pointer.x, fx.pointer.y, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(d).add(camera.position);
+    }
+    const human = landing ? { poise: true, gaze, nudge: fx.nudge } : {};
     const inLesson = s.status !== "disconnected" && s.teacher !== null;
     const isMe = s.teacher === id;
     rig.root.visible = inLesson ? isMe : true;
@@ -98,7 +108,7 @@ function Body({ id, reducedMotion, glb }: { id: TeacherId; reducedMotion: boolea
         dt, state: previewing ? "speaking" : "idle", turnId: 0, interrupted: false,
         outputLevel: previewing ? previewLevel() : 0, inputLevel: 0, camera: camera.position,
         reducedMotion, resolveTarget, resolveSpot: () => null, helmet: false,
-        takeDirectives: () => [], onFirstAnimation: () => {},
+        takeDirectives: () => [], onFirstAnimation: () => {}, ...human,
       });
       return;
     }
@@ -123,6 +133,7 @@ function Body({ id, reducedMotion, glb }: { id: TeacherId; reducedMotion: boolea
         return d;
       },
       onFirstAnimation: (turnId) => session.markAnimation(turnId),
+      ...human,
     });
     pointedRef.current = animator.pointed;
     teacherPosRef.current = rig.root.position;

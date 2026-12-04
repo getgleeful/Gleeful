@@ -66,6 +66,12 @@ export interface FrameInput {
   groundY?(x: number, z: number): number;
   takeDirectives(): { turnId: number; command: SceneCommand }[];
   onFirstAnimation(turnId: number): void;
+  /** Stand still like a person waiting (landing, founder 5 Dec 2026): the idle clip barely drifts and the weight shift is tiny; life comes from breathing, blinks and the eyes following `gaze`. */
+  poise?: boolean;
+  /** A point in the world to look toward instead of the camera (the visitor's cursor or last touch). */
+  gaze?: THREE.Vector3 | null;
+  /** A counter: when it changes the tutor gives one quick, small reaction (a short lift of the head and chest). */
+  nudge?: number;
 }
 
 const DOWN = new THREE.Vector3(0, -1, 0);

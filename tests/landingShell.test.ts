@@ -8,7 +8,8 @@ import { FAQ, faqItems } from "@/components/landing/content";
 import { beatAt } from "@/components/landing/StageNav";
 import { ICON_NAMES } from "@/components/landing/icons";
 import PlanPicker from "@/components/landing/PlanPicker";
-import { EGYPT_COPY, HERO_COPY, MARKET_COPY } from "@/components/landing/trip/copy";
+import { ASK_NOTE, EGYPT_COPY, HERO_COPY, MARKET_COPY } from "@/components/landing/trip/copy";
+import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
 import { PLANS, TOPUP_PACKS, TRIAL_DAYS, TRIAL_MINUTES } from "@/lib/billing/plans";
 
 /**
@@ -83,6 +84,13 @@ describe("one continuous field trip, server-rendered (works with no JavaScript, 
     for (const f of ["landing.css", "trip/trip.css"]) expect(fs.readFileSync(`src/components/landing/${f}`, "utf8")).not.toMatch(/scroll-snap-type/);
     // reduced motion: the stage only pins when reduced motion is off
     expect(trip).toMatch(/pinned = !rm\?\.matches;/);
+  });
+  it("the free tries are the live AI (founder, 5 Dec 2026): each scene has one live button that says what it costs, and the landing never says demo or scripted", () => {
+    expect(grown.match(/data-trip-go="ask" data-ask-q="[^"]+" data-ask-who="(leo|mia)"/g)).toHaveLength(2);
+    expect(text(grown).match(new RegExp(ASK_NOTE.replace(/\./g, "\\."), "g"))).toHaveLength(2);
+    expect(ASK_NOTE).toBe(`Live AI tutor. Uses 1 of your ${TASTE_MAX_TURNS} free tries.`);
+    expect(text(grown)).not.toMatch(/\bdemo\b|scripted|follows a script|preview/i);
+    expect(fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8")).not.toMatch(/demo lesson|follows a script/);
   });
   it("the scripted examples never call the tutor: the field trip has no fetch, no taste client and no mic", () => {
     for (const f of ["FieldTrip.tsx", "art.tsx", "timeline.ts", "layout.ts", "copy.ts"]) {

@@ -104,3 +104,12 @@
 @media (max-width: 559px) { .lp-top-link { display: none; } }
 /* The top bar stays with the visitor for the whole trip (Try free is always in reach). */
 .lp-pin .lp-top { position: fixed; }
+/* The one way from a scene to the live tutor: a solid action with its cost under it. */
+.tr-ask { margin: 14px 0 0; display: grid; gap: 6px; justify-items: start; }
+.tr-askbtn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 8px; border: 2px solid var(--tr-navy); background: var(--tr-gold); color: var(--tr-navy); box-shadow: 0 3px 0 var(--tr-navy);
+  font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 700; font-size: 1.08rem; text-decoration: none; pointer-events: auto; }
+.tr-askbtn:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--tr-navy); }
+.tr-askbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--tr-navy); }
+.tr-askbtn:focus-visible { outline: 3px solid var(--tr-navy); outline-offset: 4px; }
+.tr-asknote { font-size: .92rem; font-weight: 700; color: #4A3A2A; }
+.lp-pin .lp-onestage .lp-bd-hello { transition: none; will-change: transform, opacity; transform-origin: 0 100%; }

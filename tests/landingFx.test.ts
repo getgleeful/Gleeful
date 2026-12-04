@@ -92,8 +92,8 @@ describe("bouncing letters", () => {
     expect(css).toMatch(/\.lp-bw \{[^}]*white-space: nowrap/); // line breaking can only happen at the spaces, as before
   });
   it("every landing h1 and h2 is a BounceText heading with its plain text as the name (and no duplicate text for a screen reader)", () => {
-    const heads = [...landing.matchAll(/<(h1) id="([a-z-]+)"[^>]*>/g)]; // the field trip's scene questions (h2) are plain type: they fade with the camera, they do not bounce
-    expect(heads.length).toBe(1);
+    const heads = [...landing.matchAll(/<(h[12]) id="([a-z-]+)"[^>]*>/g)];
+    expect(heads.length).toBe(3); // the classroom headline and the two scene questions
     for (const h of heads) { expect(h[0], h[2]).toMatch(/aria-label="[^"]+"/); expect(h[0]).toContain("data-bounce"); }
   });
   it("the bounce is off for reduced motion and does not call preventDefault", () => {

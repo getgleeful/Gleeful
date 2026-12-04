@@ -30,6 +30,7 @@ import { storyDigest } from "./storyHistory";
 import ScenePoster from "./ScenePosters";
 import { Icon } from "./icons";
 import BounceText from "./BounceText";
+import { Backdrop } from "./Backdrop";
 import { BEAT_EVENT, emitSpeaking } from "@/lib/sound/events";
 import { CHOOSE_LINE, HERO_H1, TRIAL_LINE } from "./scenes";
 import { HERO_COPY } from "./trip/copy";
@@ -76,10 +77,26 @@ export default function ClassroomHero() {
   /** "Meet your tutor" (the hero button, or Try free in the top bar) swaps the two opening actions for the tutor picker, in place. */
   const [meet, setMeet] = useState(false);
   const chooseCard = useRef<HTMLDivElement>(null);
+  /** A scene's "Ask Leo this, live" button: the question waits here until a tutor is picked, then it is sent to the live tutor (one free try). */
+  const pendingAsk = useRef<{ q: string; who: Teacher } | null>(null);
+  const [askTick, setAskTick] = useState(0);
   useEffect(() => {
-    const on = () => { setMeet(true); requestAnimationFrame(() => chooseCard.current?.focus({ preventScroll: true })); };
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ q?: string; who?: string }>).detail;
+      setMeet(true);
+      if (d?.q) { pendingAsk.current = { q: d.q, who: d.who === "mia" ? "mia" : "leo" }; setAskTick((n) => n + 1); }
+      else requestAnimationFrame(() => chooseCard.current?.focus({ preventScroll: true }));
+    };
     window.addEventListener("gleeful:meet", on);
     return () => window.removeEventListener("gleeful:meet", on);
+  }, []);
+  // The tutors' heads follow the cursor or the last touch, and a tap gets one small reaction (TeacherActor reads fx.pointer / fx.nudge).
+  useEffect(() => {
+    const move = (e: PointerEvent) => { fx.pointer.x = (e.clientX / window.innerWidth) * 2 - 1; fx.pointer.y = -((e.clientY / window.innerHeight) * 2 - 1); fx.pointer.at = performance.now(); };
+    const down = (e: PointerEvent) => { move(e); fx.nudge++; };
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerdown", down, { passive: true });
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerdown", down); };
   }, []);
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [used, setUsed] = useState(0);
@@ -563,6 +580,17 @@ export default function ClassroomHero() {
   const last = [...lines].reverse().find((l) => l.role === "teacher");
   const name = teacher === "mia" ? "Mia" : teacher === "leo" ? "Leo" : null;
   const storyOn = isActive(play);
+  // A question handed over by a scene button: pick the tutor if none is picked yet, then send it once the live tutor is ready.
+  useEffect(() => {
+    const a = pendingAsk.current;
+    if (!a || phase === "checking") return;
+    if (phase !== "live" || over || used >= TASTE_MAX_TURNS) { pendingAsk.current = null; return; } // the break note or the grown-ups card is already on screen
+    if (!teacher) { pick(a.who); return; }
+    if (busy) return;
+    pendingAsk.current = null;
+    void send(a.q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askTick, phase, teacher, over, busy, used]);
   const cur = storyRef.current;
   /** What the caption shows while a story is on: the short answer, then each beat, then the pause question. Plain answers use `last`. */
   const caption: { id: string; text: string } | null =
@@ -585,6 +613,7 @@ export default function ClassroomHero() {
         {webgl ? <Stage flash={flash} /> : <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
         <div ref={flash} className="flash" aria-hidden />
       </div>
+      <Backdrop beat="hello" />
     </div>
     <section id="beat-hello" data-beat-n="1" className={eraOn || eraUsed ? "lp-class lp-sec lp-class-era" : "lp-class lp-sec"} aria-labelledby="class-h">
       {perfOn && (
@@ -618,8 +647,7 @@ export default function ClassroomHero() {
           {meet && phase === "unavailable" && (
             <div className="lp-card lp-rest" data-testid="taste-unavailable">
               <p className="lp-rest-h"><Icon name="moonStars" size={22} /> Leo and Mia are on a short break</p>
-              <p>Come back soon to ask them your question. Meanwhile, the demo lesson is open: it follows a script, so it isn&apos;t the AI.</p>
-              <a className="lp-btn lp-btn-soft" href="/learn">Open the demo lesson</a>
+              <p>Come back soon to ask them your question.</p>
             </div>
           )}
           {meet && phase === "live" && !over && !teacher && (

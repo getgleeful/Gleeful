@@ -86,6 +86,14 @@ try {
   await page.evaluate(() => document.querySelector("[data-testid=nav-try]").click()); await sleep(500); s = await state(page);
   ok("Try free (top bar) returns to the picker from mid-story", s.scene === "classroom" && s.y < 5 && (await page.$("[data-testid=pick-leo]")) !== null);
   ok("nothing in the story sent a live question, started the mic or used a try", posts.length === 0, posts.join(","));
+  // the one live path: a scene's "Ask ... this, live" button goes to the classroom, picks the tutor and sends ONE question to the live tutor
+  await page.evaluate(() => location.reload()); await sleep(5000); posts.length = 0;
+  await go(page, 0.2); await sleep(400);
+  await page.evaluate(() => document.querySelector("[data-testid=trip-ask-egypt]").click()); await sleep(2500); s = await state(page);
+  ok("Ask Leo this, live: back in the classroom with Leo's chat open and exactly one question sent to the live tutor", s.scene === "classroom" && (await page.$("[data-testid=taste-live]")) !== null && posts.filter((x) => x === "/api/taste").length === 1, posts.join(","));
+  const snd = await page.evaluate(() => window.__sound?.state?.());
+  ok("sound engine carried over: armed, on by default, on the classroom beat", !snd || (snd.enabled === true && snd.beat === 1), JSON.stringify(snd));
+  ok("star cursor and bouncing letters carried over", await page.evaluate((mouse) => (!matchMedia("(pointer: fine) and (hover: hover)").matches || !!document.querySelector(".lp-star")) && document.querySelectorAll("h1[data-bounce], h2[data-bounce]").length === 3));
   ok("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
   await page.close();
 

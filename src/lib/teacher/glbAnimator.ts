@@ -162,6 +162,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
   private base: THREE.Quaternion[];
   private armW = { L: 0, R: 0 };
   private idleW = 0;
+  private lastNudge: number | undefined;
   private hand = { L: clonePose(HAND_POSES.relaxed), R: clonePose(HAND_POSES.relaxed) };
   private palmW = { L: 0, R: 0 };
   private palmDir = { L: new V(0, 0, 1), R: new V(0, 0, 1) };
@@ -384,6 +385,10 @@ export class GlbTeacherAnimator implements ActorAnimator {
       const clip = rig.clips.get("jump")!.full;
       layer.timeScale *= fitTimeScale(clip.duration, ACTION_SEC.jump * (red ? 0.5 : 1));
     }
+    // Poise: standing and waiting, the idle clip only drifts (an eighth of its speed), so there is no constant sway.
+    const poise = !!f.poise && !red;
+    if (poise && layer.lower === "idle" && layer.upper === "idle") layer.timeScale = 0.12;
+    if (f.nudge !== undefined && f.nudge !== this.lastNudge) { if (this.lastNudge !== undefined && !red) this.react = Math.max(this.react, 0.22); this.lastNudge = f.nudge; }
     this.applyLayers(layer);
 
     // --- run the mixer, then draw on top ------------------------------------------------------------------------
@@ -426,7 +431,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
       this.addRot(b.left.arm, ia.L.pitch * iw * (1 - this.armW.L), ia.L.yaw * iw * (1 - this.armW.L), ia.L.roll * iw * (1 - this.armW.L));
       this.addRot(b.right.arm, ia.R.pitch * iw * (1 - this.armW.R), ia.R.yaw * iw * (1 - this.armW.R), ia.R.roll * iw * (1 - this.armW.R));
       const sway = red ? 0 : 1;
-      const shift = Math.sin(t * 0.45) * sway; // slow weight shift
+      const shift = Math.sin(t * 0.45) * sway * (poise ? 0.25 : 1); // slow weight shift (a quarter of it when poised)
       const breath = Math.sin(t * 1.5) * sway;
       this.addRot(b.hips, 0, 0, (0.018 * shift + 0.01) * iw);
       this.addRot(b.spine, 0.006 * breath * iw, 0, (-0.014 * shift - 0.006) * iw);
@@ -447,7 +452,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
     if (act === "eat") hp += 0.05 * smooth(actU) + (0.1 + Math.abs(Math.sin(actU * 10)) * 0.12) * (actU > 0.5 && actU < actNom - 0.4 ? 1 : 0) * 0.5 * m;
 
     // Look at the child (or the thing being pointed at), clamped; split between neck and head.
-    const lookAt = (this.lookObject && f.resolveTarget(this.lookObject)) || f.camera;
+    const lookAt = (this.lookObject && f.resolveTarget(this.lookObject)) || f.gaze || f.camera;
     b.head.getWorldPosition(t1);
     t2.copy(lookAt).sub(t1);
     const lookYaw = clamp(wrap(Math.atan2(t2.x, t2.z) - this.yaw), -1.0, 1.0) * (this.lookObject ? 0.5 : 1);
