@@ -1227,3 +1227,12 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
   .lp-v2 .lp-class-h { font-size: clamp(1.25rem, 3.6vw, 1.6rem); line-height: 1.1; text-shadow: none; }
   .lp-v2 .lp-class-sub { display: none; }
 }
+
+/* Top bar on the night-sky pages (/pricing): light wordmark, cream Menu, no cream fade. cream #FFF6E3 on night 15:1 */
+.lp-top-night::before { background: linear-gradient(180deg, rgba(12, 20, 51, .55) 0, rgba(12, 20, 51, 0) 100%); }
+.lp-top-night .lp-menu summary { color: #FFF6E3; }
+.lp-top-night :focus-visible { outline-color: #FFF6E3; }
+.lp-top-night .lp-menu-list :focus-visible { outline-color: var(--ink); }
+.lp-skip:focus { z-index: 30; }
+.lp-trial-h { text-wrap: balance; }
+.lp-foot nav a { min-width: 44px; justify-content: center; }

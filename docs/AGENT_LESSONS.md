@@ -223,3 +223,10 @@ Rules for entries:
 - Backdrop z-order: sky and midground at negative z-index (under each beat's scrim), animals above the scrim, `.lp-bd` itself has no z-index. A parent with a z-index traps the children and the camel faded under the scrim.
 - Adding a beat in the middle renumbers every `.beat-N` selector and the step dots, so do it in one pass and let `tests/landingShell.test.ts` (h2 order, dots, anchors) catch a miss.
 - No audio is fetched before the first gesture; the smoke asserts zero audio requests before it. Sound stays on by default, off with Save-Data, and the choice is remembered.
+- **200% zoom on a laptop is a 640x400 scene (designer, 4 Dec).** Headline, tutors and answer card cannot all fit; decide who gives way (here the headline becomes one small line on a paper plate above the heads) and shoot `SIZE=640x400` before calling a hero done. `landing-a11y` z200 only proves no sideways scroll, not that faces are clear.
+
+## Reviewer lessons on the stage-d round (4 Dec 2026)
+- **Public money and trial lines come from the same constants the server enforces, and the go-live doc lists every public promise with the env that makes it true.** `TRIAL_CAP` is built from `TRIAL_MINUTES`; a test fails if a trial line leaves it out. docs/BILLING_GO_LIVE.md section 1c is the table: do not promote the site until each row is true.
+- **The staging-words test scans every string reachable in one click from a public button**, not only the page: the sign-in page and `src/lib/auth/signin.ts` (its fallback once said "not switched on in this version") are in the list. A click-time fallback is neutral ("taking a short break"), never about versions or switches.
+- **A showcase picture is made from what the product renders, or it is captioned as an illustration of the idea.** Story visuals today are cards (place, date, flag); the Egypt scene is drawn art and says so (`SHOWCASE_CAPTION`). Copy says "simple cards", not "pictures of the place".
+- **A page that sets its own `openGraph` loses the root share card** (file-convention images are not inherited). `pageSeo` names the image again; check with curl on a production build, not in dev.

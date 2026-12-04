@@ -4,11 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import fs from "node:fs";
 import Landing from "@/components/landing/Landing";
 import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
-import { BEATS, TRIAL_LINE_YEAR, HERO_H1, HERO_LINE, PRETEND_LABEL, SAFETY, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
+import { BEATS, TRIAL_CAP, TRIAL_MONEY, TRIAL_MONEY_YEAR, TRIAL_LINE_YEAR, HERO_H1, HERO_LINE, PRETEND_LABEL, SAFETY, SHOWCASE_CAPTION, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
 import { FAQ, faqItems } from "@/components/landing/content";
 import { beatAt } from "@/components/landing/StageNav";
 import { ICON_NAMES } from "@/components/landing/icons";
-import { PLANS, TOPUP_PACKS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { PLANS, TOPUP_PACKS, TRIAL_DAYS, TRIAL_MINUTES } from "@/lib/billing/plans";
 
 /**
  * The landing as ONE stage with five beats (stage E added Fair Share Market) (founder, 4 Dec 2026): the no-JavaScript shell, the top bar, the honest money lines.
@@ -110,15 +110,16 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
   it("price and trial length come from the billing rules, which equal config/pricing.json", () => {
     expect(PLANS.solo.priceUsd).toBe(pricing.plans.find((p) => p.name === "Solo")?.price);
     expect(PLANS.family.priceUsd).toBe(pricing.plans.find((p) => p.name === "Family")?.price);
-    expect(TRIAL_LINE).toBe(`${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`);
+    expect(TRIAL_LINE).toBe(`${TRIAL_DAYS} days free, with ${TRIAL_CAP}. Then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`);
   });
   it("cost, nothing extra configured: monthly prices only, no switch, no packs; trial box says Card required, with no staging note", () => {
     for (const p of ["solo", "family"] as const) expect(text(grown)).toContain(`US$${PLANS[p].priceUsd} a month`);
     expect(grown).not.toMatch(/US\$300|US\$850|data-testid="pricing-toggle"|data-testid="pricing-packs"/);
     const box = grown.match(/<div class="lp-trial2" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
     expect(box).toMatch(/href="\/sign-in" data-testid="scene-trial">Start 7-day free trial <svg/);
-    expect(text(box)).toContain(TRIAL_LINE);
-    expect(text(box)).not.toContain(TRIAL_LINE_YEAR);
+    expect(text(box)).toContain(`${TRIAL_DAYS} days free, ${TRIAL_CAP}.`); // the heading states days and cap ...
+    expect(text(box)).toContain(TRIAL_MONEY); // ... the note states the money
+    expect(text(box)).not.toContain(TRIAL_MONEY_YEAR);
     expect(text(box)).not.toMatch(/not switched on|nothing is charged/i);
     expect(text(grown)).toContain(`Try it first: ask Leo or Mia ${TASTE_MAX_TURNS} questions free, right here. No card.`);
   });
@@ -130,8 +131,8 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     }
     expect(all).toMatch(/<input class="lp-bill-r" type="radio" id="bill-m"[^>]*checked=""[^>]*value="monthly"/);
     expect(all).not.toMatch(/<input[^>]*value="annual"[^>]*checked/);
-    expect(text(all)).toContain(TRIAL_LINE_YEAR);
-    expect(TRIAL_LINE_YEAR).toBe(`${TRIAL_DAYS} days free, then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`);
+    expect(text(all)).toContain(TRIAL_MONEY_YEAR);
+    expect(TRIAL_LINE_YEAR).toBe(`${TRIAL_DAYS} days free, with ${TRIAL_CAP}. Then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`);
     expect(text(all)).toContain("Paid plans can add About 5 hours · US$25 or About 10 hours · US$40 (best value). Unused extra hours end when that month's hours reset. Hours are estimated from lesson activity.");
   });
   it("the in-hero paywall carries the same card-required line", () => {
@@ -200,7 +201,7 @@ describe("FAQ (founder, 4 Dec 2026): parent questions, confident answers, number
     const t = body(all);
     expect(t).toContain(`Solo is up to ${PLANS.solo.monthlyMinutes / 60} hours a month for one child`);
     expect(t).toContain(`up to ${PLANS.family.monthlyMinutes / 60} hours a month for up to ${PLANS.family.maxChildren} children`);
-    expect(t).toContain(`${TRIAL_DAYS} days free with a card. You're charged on day ${TRIAL_DAYS + 1}`);
+    expect(t).toContain(`${TRIAL_DAYS} days free with a card, and the trial includes ${TRIAL_CAP}. You're charged on day ${TRIAL_DAYS + 1}`);
     for (const p of Object.values(TOPUP_PACKS)) expect(t).toContain(`${p.minutes / 60} hours for US$${p.priceUsd}`);
   });
   it("hour packs are offered only when they can be bought (the catalog)", () => {
@@ -226,6 +227,43 @@ describe("FAQ (founder, 4 Dec 2026): parent questions, confident answers, number
   });
 });
 
+describe("the trial cap is disclosed everywhere the trial is (reviewer B1, 4 Dec 2026): hours come from TRIAL_MINUTES, never typed", () => {
+  const hours = TRIAL_MINUTES / 60;
+  it("TRIAL_CAP is built from the constant the server enforces", () => {
+    expect(Number.isInteger(hours)).toBe(true); // if this ever fails, TRIAL_CAP falls back to minutes: update the llms.txt line too
+    expect(TRIAL_CAP).toBe(`up to ${hours} hours of tutoring`);
+  });
+  it("the landing trial box (heading and both lines), the paywall and the FAQ answer all say it", () => {
+    const box = grown.match(/<div class="lp-trial2" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
+    expect(text(box)).toContain(`Start with ${TRIAL_DAYS} days free, ${TRIAL_CAP}.`);
+    expect(TRIAL_LINE).toContain(TRIAL_CAP);
+    expect(TRIAL_LINE_YEAR).toContain(TRIAL_CAP);
+    expect(faqItems().map((f) => f.a).join(" ").match(new RegExp(`${TRIAL_DAYS} days free with a card, and the trial includes ${TRIAL_CAP}`))).not.toBeNull();
+  });
+  it("/refunds, /terms and /pricing import TRIAL_CAP; llms.txt states the same number of hours", () => {
+    for (const d of ["refunds", "terms"]) expect(fs.readFileSync(`src/app/(marketing)/${d}/page.tsx`, "utf8")).toMatch(/\{TRIAL_CAP\}/);
+    expect(fs.readFileSync("public/llms.txt", "utf8")).toContain(`${TRIAL_DAYS}-day free trial with a card, which includes ${TRIAL_CAP}`);
+    expect(fs.readFileSync("src/app/(marketing)/pricing/page.tsx", "utf8")).toMatch(/PlanPicker/); // the pricing page renders the same trial box
+  });
+  it("no public page types the trial as days with no cap: every '7-day' or 'days free' source line sits next to the cap or is metadata", () => {
+    const srcs = ["src/components/landing/PlanPicker.tsx", "src/components/landing/scenes.ts", "src/components/landing/content.ts"];
+    for (const f of srcs) {
+      for (const line of fs.readFileSync(f, "utf8").split("\n")) {
+        if (/days free/.test(line) && !/^\s*(\/\*|\*|\/\/)/.test(line)) expect(line, `${f}: ${line.trim()}`).toMatch(/TRIAL_CAP|\$\{TRIAL_DAYS\} days free, with/);
+      }
+    }
+  });
+});
+
+describe("showcase picture claims (reviewer S1, 4 Dec 2026): only what the product renders", () => {
+  it("copy says simple cards for the place, date or flag; the Egypt scene is captioned as an illustration of the idea", () => {
+    expect(HERO_LINE).toContain("simple cards for the place, date or flag");
+    expect(SHOWCASE_LINE).toContain("a simple card for the place, date or flag");
+    expect(text(grown)).toContain(`${SHOWCASE_CAPTION} ${PRETEND_LABEL}`);
+    expect(text(grown)).not.toMatch(/pretend pictures\b|with a picture of the place|pictures of the place/i);
+  });
+});
+
 describe("SVG ids are unique on the page (a duplicate id inside a hidden copy blanked the plans backdrop with reduced motion)", () => {
   it("every id= in the landing HTML appears once", () => {
     const ids = [...grown.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
@@ -235,9 +273,16 @@ describe("SVG ids are unique on the page (a duplicate id inside a hidden copy bl
 });
 
 describe("launch copy on every public page source (founder, 4 Dec 2026): no staging words", () => {
-  const files = ["pricing", "privacy", "refunds", "terms", "faq", "about"].map((d) => `src/app/(marketing)/${d}/page.tsx`).concat(["public/llms.txt", "src/components/landing/aboutCopy.ts"]);
+  // Every string a visitor can reach in one click from a public button: the pages, the copy files, and the sign-in page and its messages (reviewer B2, 4 Dec 2026).
+  const files = ["pricing", "privacy", "refunds", "terms", "faq", "about"].map((d) => `src/app/(marketing)/${d}/page.tsx`)
+    .concat(["public/llms.txt", "src/components/landing/aboutCopy.ts", "src/components/landing/tasteCopy.ts", // scenes.ts and content.ts are checked as rendered text above (their comments name the banned words)
+     
+      "src/app/sign-in/page.tsx", "src/app/sign-in/SignInForm.tsx", "src/lib/auth/signin.ts"]);
   it.each(files)("%s has no 'switched on', 'nothing is charged', 'at launch' or 'coming soon'", (f) => {
     expect(fs.readFileSync(f, "utf8")).not.toMatch(/switched on|nothing is charged|at launch|coming soon/i);
+  });
+  it.each(["src/app/sign-in/page.tsx", "src/app/sign-in/SignInForm.tsx", "src/lib/auth/signin.ts"])("%s says nothing about versions or what is switched on (a click-time fallback is neutral)", (f) => {
+    expect(fs.readFileSync(f, "utf8")).not.toMatch(/in this version|not (yet )?(available|built|ready)|isn't (connected|available) yet/i);
   });
   it("the pricing page does not promise yearly plans (an annual product may not be configured)", () => {
     expect(fs.readFileSync("src/app/(marketing)/pricing/page.tsx", "utf8")).not.toMatch(/monthly or yearly/);

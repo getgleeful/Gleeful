@@ -7,9 +7,9 @@ import "@/components/landing/landing.css";
 import "@/components/landing/landing-fx.css"; // stage E: sound button, star cursor, bouncing letters, math beat, backdrop (after landing.css so it wins ties)
 import { PublicAnalytics } from "@/components/PublicAnalytics";
 
-// The landing page is the only part of the site that may be indexed, and only
-// when SITE_INDEXING=on (robots come from the root layout and src/lib/seo/site.ts).
-// The lesson app (/learn), the parent view and every API route stay noindex.
+// Every public page (the landing, /pricing, /faq, /about, /privacy, /terms, /refunds) and /learn may be indexed, and only
+// when SITE_INDEXING=on (robots come from the root layout and src/lib/seo/site.ts: PUBLIC_PATHS).
+// The parent area, sign-in, admin, tester, voice lab, feedback, auth and API routes stay noindex.
 export const metadata: Metadata = {
   title: { absolute: "Gleeful: a talking AI tutor for kids, in 3D worlds (early access)" },
   description: "Gleeful is an AI tutor for kids from kindergarten to grade 12. Your child asks and the tutor shows them in 3D worlds, from under the sea to out past the Moon. Early access: the demo lesson is scripted, the Ask box is the real AI, and full live lessons are in private testing.",

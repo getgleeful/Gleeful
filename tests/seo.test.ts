@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   PRIVATE_PREFIXES, PUBLIC_PATHS, WELCOMED_BOTS, indexingEnabled, isPrivatePath, jsonLd,
-  normaliseSiteUrl, robotsConfig, serialiseJsonLd, sitemapEntries,
+  normaliseSiteUrl, pageSeo, robotsConfig, serialiseJsonLd, sitemapEntries,
 } from "@/lib/seo/site";
 import nextConfig, { PRIVATE_ROUTE_SOURCES } from "../next.config.mjs";
 
@@ -64,6 +64,26 @@ describe("private paths", () => {
     }
     for (const p of PUBLIC_PATHS) expect(PRIVATE_ROUTE_SOURCES.some((src) => isPrivatePath(src.replace("/:path*", "")) && p === src.replace("/:path*", ""))).toBe(false);
   });
+  it("with SITE_INDEXING=on no X-Robots-Tag rule matches any public path; with it unset a site-wide /:path* rule does", async () => {
+    const matches = (source: string, path: string) => {
+      if (source === "/:path*") return true;
+      const base = source.replace("/:path*", "");
+      return path === base || path.startsWith(base + "/");
+    };
+    const saved = process.env.SITE_INDEXING;
+    try {
+      process.env.SITE_INDEXING = "on";
+      const on = (await nextConfig.headers!()) as HeaderRule[];
+      const tagged = on.filter((x) => x.headers.some((h) => h.key === "X-Robots-Tag"));
+      expect(tagged.length).toBeGreaterThan(0);
+      for (const p of PUBLIC_PATHS) expect(tagged.filter((r) => matches(r.source, p)).map((r) => r.source), `public path ${p}`).toEqual([]);
+      delete process.env.SITE_INDEXING;
+      const off = (await nextConfig.headers!()) as HeaderRule[];
+      expect(off.some((r) => r.source === "/:path*" && r.headers.some((h) => h.key === "X-Robots-Tag" && /noindex/.test(h.value)))).toBe(true);
+    } finally {
+      if (saved === undefined) delete process.env.SITE_INDEXING; else process.env.SITE_INDEXING = saved;
+    }
+  });
   it("each public page has its own title, description and canonical URL (and /learn is not noindex in its layout)", () => {
     const files: Record<string, string> = { "/pricing": "src/app/(marketing)/pricing/page.tsx", "/faq": "src/app/(marketing)/faq/page.tsx", "/about": "src/app/(marketing)/about/page.tsx",
       "/privacy": "src/app/(marketing)/privacy/page.tsx", "/terms": "src/app/(marketing)/terms/page.tsx", "/refunds": "src/app/(marketing)/refunds/page.tsx", "/learn": "src/app/learn/layout.tsx" };
@@ -75,6 +95,11 @@ describe("private paths", () => {
       const t = src.match(/pageSeo\("[^"]+", "([^"]+)"/)?.[1] ?? ""; expect(t.length).toBeGreaterThan(3);
       expect(titles.has(t), `duplicate title ${t}`).toBe(false); titles.add(t);
     }
+  });
+  it("pageSeo gives every public page the share card (a page-level openGraph replaces the root one, so it must name the image)", () => {
+    const s = pageSeo("/pricing", "Pricing", "d");
+    expect(s.openGraph.images[0].url).toBe("/opengraph-image");
+    expect(s.twitter.images).toEqual(["/opengraph-image"]);
   });
   it("next.config sends X-Robots-Tag noindex on every private prefix", async () => {
     const rules = (await nextConfig.headers!()) as HeaderRule[];

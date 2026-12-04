@@ -76,6 +76,8 @@ export function sitemapEntries(siteUrl: string = SITE_URL, now: Date = new Date(
   }));
 }
 
+/** The one share card (src/app/opengraph-image.tsx). A page that sets its own openGraph loses the root card unless it names it again. */
+const SHARE_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: "Gleeful: a talking tutor for kids in interactive 3D worlds (early test)" };
 /**
  * Per-page SEO for a PUBLIC page: its own description, canonical URL and social card (the root layout's defaults are the landing's, and
  * Next replaces `openGraph` wholesale, so the whole object is given here). The page keeps its own `title`.
@@ -84,8 +86,8 @@ export function pageSeo(path: string, title: string, description: string) {
   return {
     description,
     alternates: { canonical: path },
-    openGraph: { type: "website" as const, siteName: "Gleeful", title, description, url: path, locale: "en_US" },
-    twitter: { card: "summary_large_image" as const, title, description },
+    openGraph: { type: "website" as const, siteName: "Gleeful", title, description, url: path, locale: "en_US", images: [SHARE_IMAGE] },
+    twitter: { card: "summary_large_image" as const, title, description, images: [SHARE_IMAGE.url] },
   };
 }
 

@@ -61,3 +61,6 @@ Console 50/80% alerts, ElevenLabs key spend cap + training opt-out, Honor X9b re
 - Storytelling is the moat and runs through EVERY lesson and session, not only the landing taste: answer briefly, take the child there (visual + narrated beats), break mid-story with "want to know more?", then one check question. The landing story taste (30 Nov) is the template; /learn must match or beat it.
 - Next audit: run real kid-style questions through /learn, list every place it falls short of that bar (flat answers, board-only text, no visual, no pause, no check).
 - Other parts of the no-brainer: parent summary after each session, facts verified against sources, safe by default, fast and never broken, honest labels. Live voice, latency and memory stay unclaimed until measured.
+
+## Cleanup (reviewer, 4 Dec 2026): dead code after the one-stage landing
+- [ ] Remove when nothing imports them (check with grep first, keep tests green): `src/components/landing/HeroScene.tsx`, `src/components/landing/worlds3d.ts`, `src/components/landing/Posters.tsx`, `src/components/landing/chapters.ts`. Left alone on purpose while another builder works on new files.

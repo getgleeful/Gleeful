@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PLANS } from "@/lib/billing/plans";
+import { PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { TRIAL_CAP } from "@/components/landing/scenes";
 import SiteHeader from "@/components/landing/SiteHeader";
 import { pageSeo } from "@/lib/seo/site";
 
@@ -48,10 +49,10 @@ export default function Terms() {
           <h2>Subscriptions and payments</h2>
           <ul>
             <li>Prices are in US dollars, one price in every country, shown on the <a href="/pricing">pricing page</a>.</li>
-            <li>When they are, a plan starts with a 7-day free trial that needs a card. Unless you cancel before the trial ends, the first payment is taken on day 8 and then every month, or every year on an annual plan (Solo US${PLANS.solo.annualUsd}, Family US${PLANS.family.annualUsd} a year).</li>
+            <li>A plan starts with a {TRIAL_DAYS}-day free trial that needs a card and includes {TRIAL_CAP}. Unless you cancel before the trial ends, the first payment is taken on day {TRIAL_DAYS + 1} and then every month, or every year on an annual plan (Solo US${PLANS.solo.annualUsd}, Family US${PLANS.family.annualUsd} a year).</li>
             <li>You can cancel at any time, and the plan stays active until the end of the period you paid for. Our <a href="/refunds">refund policy</a> covers refunds.</li>
             <li>Plans include a monthly number of hours with the tutor; on an annual plan the hours still reset every month. If a plan has a limit, we will show it before you buy.</li>
-            <li>Payments will be handled by a payment provider. We do not store your card details. Taxes such as VAT may be added where the law requires, and will be shown at checkout.</li>
+            <li>Payments are handled by Dodo Payments, who act as the merchant of record. We do not store your card details. Taxes such as VAT may be added where the law requires, and will be shown at checkout.</li>
             <li>We will tell you before a price changes for an existing plan.</li>
           </ul>
 
@@ -75,7 +76,7 @@ export default function Terms() {
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot-row">
           <p className="lp-mark lp-mark-foot">gleeful</p>
-          <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy notice</a><a href="/refunds">Refund policy</a></nav>
+          <nav aria-label="Footer"><a href="/">Home</a><a href="/faq">FAQ</a><a href="/about">About</a><a href="/privacy">Privacy notice</a><a href="/refunds">Refund policy</a></nav>
           <p className="lp-fine">© 2026 Gleeful.</p>
         </div>
       </footer>

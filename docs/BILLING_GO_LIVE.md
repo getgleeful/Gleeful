@@ -38,6 +38,19 @@ Note: `sandbox` on the production site also gates real parents (they need a tria
 - Set `SITE_INDEXING=on` (and `NEXT_PUBLIC_SITE_URL=https://<the real domain>`) in the Vercel Production env BEFORE the production build or redeploy. It is read at BUILD time (meta robots, robots.txt and the noindex headers are baked in); setting it only at runtime gives a header/meta mismatch.
 - Public and indexable: `/`, `/pricing`, `/faq`, `/about`, `/privacy`, `/terms`, `/refunds`, `/learn`. Private and noindex: `/admin`, `/api`, `/auth`, `/feedback`, `/parent`, `/sign-in`, `/tester`, `/voice-lab`. After the deploy: open `/robots.txt` and `/sitemap.xml` and check them.
 
+### 1c. Public promises (what the site says, and what has to be true first)
+The public pages already say all of this. While any row is not true, a visitor can click a promise that does not work yet. **Do not promote the site (ads, posts, links, SITE_INDEXING=on) until every row is true.** The words on the page are generated from the same constants the server enforces (`src/lib/billing/plans.ts`: PLANS, TRIAL_DAYS, TRIAL_MINUTES, TOPUP_PACKS); change a number there, never in a page.
+| Public promise (where it appears) | What makes it true | Checked by |
+|---|---|---|
+| "7 days free, card required" (landing, /pricing, /faq, /refunds, /terms, paywall, llms.txt) | `PAYMENTS_MODE=live` with `DODO_ENV=live_mode`; live Dodo Solo and Family products with a 7-day trial and card required (table above); `DODO_API_KEY` and `DODO_WEBHOOK_SECRET` of the LIVE account; the webhook endpoint live | A real checkout in live mode with a test card or a 100% code, then the plan appears in /parent |
+| "Up to 2 hours of tutoring in the trial" (same pages) | `TRIAL_MINUTES` in plans.ts (enforced by the server when it counts time) and the payments gate on (`PAYMENTS_MODE` not off) | `tests/landingShell.test.ts` (copy equals the constant), billing server tests |
+| Prices in US dollars (Solo 29, Family 79; annual 300 and 850) | Dodo product prices equal `config/pricing.json` and plans.ts | `tests/landingShell.test.ts`, the Dodo products table |
+| Annual switch | `DODO_PRODUCT_SOLO_ANNUAL` and `DODO_PRODUCT_FAMILY_ANNUAL` set and migration 3 (billing_interval) applied; otherwise the switch is hidden | `scripts/plans-catalog-smoke.mjs` on a server with the vars |
+| Extra hour packs | `DODO_PRODUCT_TOPUP_5` / `_10` set and migration 2 (top-ups) applied; otherwise the packs are hidden | same smoke |
+| "Sign in" and "Start trial" lead to a working account page | Supabase URL and publishable key set (accounts available), the auth redirect URLs include the real domain, the parental-consent migration applied. Otherwise /sign-in says "Sign-in is taking a short break" | Open /sign-in on the live domain and sign in once |
+| "Cancel any time", "Manage billing" | Dodo customer portal reachable from /parent (needs the live webhook so the customer id is recorded); refund and support mailbox `support@getgleeful.com` receives mail | Cancel a test subscription |
+| Pages can be found in search | `SITE_INDEXING=on` and `NEXT_PUBLIC_SITE_URL` set BEFORE the production build (step 1a) | /robots.txt and /sitemap.xml |
+
 ## 1b. Database: three new migrations to apply, in order, BEFORE deploying this code and BEFORE setting the annual product env vars (not applied yet)
 1. `supabase/migrations/20261204072551_billing_events_email_idx.sql` (an index only; changes no access).
 2. `supabase/migrations/20261204075230_billing_topups.sql` (the top-up table, 5- or 10-hour packs; browser roles get nothing, `billing_writer` adds and marks refunds only).

@@ -12,8 +12,9 @@ export const metadata: Metadata = {
 export default function Faq() {
   return (
     <div className="lp">
+      <a className="lp-skip" href="#main">Skip to content</a>
       <SiteHeader />
-      <main className="lp-section lp-faq" style={{ paddingTop: 120 }}>
+      <main id="main" className="lp-section lp-faq" style={{ paddingTop: 120 }}>
         <div className="lp-wrap lp-wrap-narrow">
           <h1 className="lp-h2">Questions parents ask.</h1>
           {faqItems(productCatalog()).map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}{f.link && <> <a href={f.link.href}>{f.link.label}</a></>}</p></details>)}

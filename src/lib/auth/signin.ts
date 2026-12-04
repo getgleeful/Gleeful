@@ -52,7 +52,7 @@ export function makeSignInDeps(partial: Pick<SignInDeps, "port" | "siteUrl"> & P
 }
 
 export const MESSAGES = {
-  unavailable: "Parent accounts are not switched on in this version yet. The classroom demo works without one.",
+  unavailable: "Sign-in is taking a short break. Please try again in a little while. The classroom demo works without an account.",
   magic: "If that address can receive email, a sign-in link is on its way. It works once and expires soon. Open it in this same browser.",
   signup: "Check your email to finish creating your account. If you already have an account, sign in instead.",
   badLogin: "That email and password don't match, or the email hasn't been confirmed yet.",

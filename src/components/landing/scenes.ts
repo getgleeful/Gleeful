@@ -11,7 +11,7 @@
  * (say "pretend"), no learning-outcome or speed claims, no live-voice or lip-sync claims.
  */
 import { eraById } from "@/lib/story/eras";
-import { PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { PLANS, TRIAL_DAYS, TRIAL_MINUTES } from "@/lib/billing/plans";
 import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
 
 export type SceneId = "classroom" | "egypt" | "rome" | "pacific" | "space" | "evening";
@@ -20,9 +20,9 @@ const label = (id: string, fallback: string) => eraById(id)?.label ?? fallback;
 
 /** 1. What is this? The hero's one line under the headline. */
 export const HERO_H1 = "An AI tutor for curious kids.";
-export const HERO_LINE = "Your child asks Leo or Mia a question. A history question can turn into a short story with pretend pictures.";
+export const HERO_LINE = "Your child asks Leo or Mia a question. A history question can turn into a short story with simple cards for the place, date or flag.";
 /** 2. Can I try it now? The choose card's one paragraph: what it is (it replaces HERO_LINE while the card is up) and the tutor's scope. */
-export const CHOOSE_LINE = "Ask Leo or Mia about science, maths, reading, history or the world. A history question can turn into a short story with pretend pictures.";
+export const CHOOSE_LINE = "Ask Leo or Mia about science, maths, reading, history or the world. A history question can turn into a short story with simple cards for the place, date or flag.";
 
 /** 3. What does it do? One example that works today (Egypt). Launch copy: nothing on the page is marked "coming soon" (founder, 4 Dec 2026). */
 export type Showcase = { id: SceneId; place: string; ask: string; alt: string };
@@ -31,7 +31,9 @@ export const SHOWCASE: Showcase = {
   alt: "A drawing of Leo and Mia in a pretend desert with pyramids, a palm tree and the sun.",
 };
 export const SHOWCASE_H2 = "Ask about the past, then look around.";
-export const SHOWCASE_LINE = "Leo or Mia answers in a sentence or two. Ask about history and the answer often becomes a short story, told step by step, with a picture of the place.";
+export const SHOWCASE_LINE = "Leo or Mia answers in a sentence or two. Ask about history and the answer can become a short story, told in two or three steps, with a simple card for the place, date or flag.";
+/** The scene above is drawn art, not something the app generates: say so. */
+export const SHOWCASE_CAPTION = "An illustration of the idea.";
 export const PRETEND_LABEL = "Pretend picture, not the real place.";
 
 /**
@@ -63,10 +65,16 @@ export const SAFETY: readonly { title: string; body: string }[] = [
 /** 5. What does it cost? Numbers come from the billing rules (tests/landingShell.test.ts keeps them equal to config/pricing.json). */
 export const COST_H2 = "Find your Gleeful plan.";
 /* The plan cards, switch, top-ups and trial box are in PlanPicker.tsx, from the same billing rules. */
-/** The trial line next to the trial button. "from": the Family plan costs more. */
-export const TRIAL_LINE = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`;
+/** What the trial includes besides the days: the cap on tutoring time, from the same constant the server enforces (plans.ts TRIAL_MINUTES). */
+export const TRIAL_CAP = `up to ${TRIAL_MINUTES % 60 === 0 ? `${TRIAL_MINUTES / 60} hours` : `${TRIAL_MINUTES} minutes`} of tutoring`;
+/** The trial line (paywall, FAQ-style places): days, the cap, then the money. "from": the Family plan costs more. */
+export const TRIAL_LEAD = `${TRIAL_DAYS} days free, with ${TRIAL_CAP}.`;
+/** The money half, shown under the trial box heading (which already states the days and the cap). */
+export const TRIAL_MONEY = `Then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`;
+export const TRIAL_MONEY_YEAR = `Then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`;
+export const TRIAL_LINE = `${TRIAL_LEAD} ${TRIAL_MONEY}`;
 /** The same line when Annual is selected. */
-export const TRIAL_LINE_YEAR = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`;
+export const TRIAL_LINE_YEAR = `${TRIAL_LEAD} ${TRIAL_MONEY_YEAR}`;
 /** The free tries line follows the live tutor's state (data-taste on .lp, set by the hero). Without JS the qualified line shows. */
 export const TRIES_LIVE = `Try it first: ask Leo or Mia ${TASTE_MAX_TURNS} questions free, right here. No card.`;
 export const TRIES_OFF = "Leo and Mia are on a short break. Come back soon to try them free, no card.";
