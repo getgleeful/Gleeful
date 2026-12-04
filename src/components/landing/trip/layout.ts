@@ -134,7 +134,7 @@ export function marketLayer(v: View, tw: Tweens, depth: number): Sim {
 export const SPACE = { focus: 800, depth: { sky: 0.03, constellations: 0.1, stars: 0.22, planet: 0.34, system: 0.6 } } as const;
 /** Earth, the Moon's orbit and their sizes, in art units. Phones: a smaller orbit in the middle of the screen, under the question. */
 export function spaceSpots(portrait: boolean) {
-  return portrait ? { earth: [800, 560] as const, R: 118, er: 40, mr: 22 } : { earth: [985, 500] as const, R: 215, er: 70, mr: 34 };
+  return portrait ? { earth: [800, 535] as const, R: 118, er: 40, mr: 22 } : { earth: [985, 500] as const, R: 215, er: 70, mr: 34 };
 }
 /**
  * Where the space diagram's words and sunlight go (art units). The four phase names sit OUTSIDE the Moon's path, past its tap ring, so the
@@ -155,7 +155,7 @@ export function spaceLabels(portrait: boolean) {
     rays: [-1, 0, 1].map((i) => ({ x: ex - sp.er - 26, y: rayY(i), show: !(portrait && i === 0) })),
     rayLen: portrait ? 1700 : 250,
     sun: { x: portrait ? 590 : ex - sp.er - 26 - 250, y: rayY(1) + (portrait ? 38 : 42) },
-    scale: { x: ex, y: ey + sp.R + out + (portrait ? 54 : 64) },
+    scale: portrait ? { x: ex + sp.R + 22, y: ey + sp.R + out + 20 } : { x: ex, y: ey + sp.R + out + 64 }, // phones: beside the lowest label, so the bottom is free for Leo and the From Earth view
   };
 }
 /** The big Moon the orange turns into: the middle of the screen, a fifth of the short side in radius. */
@@ -205,7 +205,7 @@ export const bookWidth = (v: View, dissolve: number) => (v.portrait ? 0.8 : 0.6)
 export function storySpots(portrait: boolean) {
   return portrait
     ? { moon: [905, 150, 56] as const, drop: -290, scale: 0.92, dog: 800, fox: [600, 905] as const, mia: false }
-    : { moon: [1215, 210, 80] as const, drop: 90, scale: 1.75, dog: 940, fox: [300, 1175] as const, mia: true };
+    : { moon: [1215, 210, 80] as const, drop: 90, scale: 1.75, dog: 880, fox: [300, 1100] as const, mia: false };
 }
 /** The book layer: the page fills the screen, pulls back a little (edges, Mia), leans toward the dog, then pulls back until the whole open book lies small on the desk. */
 export function bookSim(v: View, tw: Tweens): Sim {

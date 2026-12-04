@@ -200,3 +200,49 @@
 }
 /* A scene's Ask button shows only while the live tutor can take a question (ClassroomHero sets data-taste; before it answers, with no JavaScript, on a break or with the tries used: no button, no promise). */
 .lp:not([data-taste="live"]) .tr-ask { display: none; }
+
+/* ---- the tutors talk in the scenes: a render of Leo or Mia and a speech bubble of real text ---- */
+.tr-host { position: absolute; z-index: 6; left: 1.5vw; bottom: 0; display: flex; align-items: flex-start; gap: 6px; pointer-events: none; will-change: transform, opacity; }
+.tr-host-story { left: auto; right: 1.5vw; flex-direction: row-reverse; }
+.tr-host-pic { display: block; flex: none; height: 50vh; height: 50svh; margin-bottom: -5vh; transform-origin: 50% 100%; transform: rotate(calc(var(--lx, 0) * 2.2deg)) translateX(calc(var(--lx, 0) * 5px)); transition: transform 220ms cubic-bezier(.2, .8, .2, 1); animation: tr-breathe 4.6s ease-in-out infinite; }
+.tr-host-pic img { display: block; height: 100%; width: auto; }
+.tr-host-space .tr-host-pic { height: 44vh; height: 44svh; margin-bottom: 3vh; animation: tr-float 6s ease-in-out infinite; }
+.tr-host-story .tr-host-pic { height: 54vh; height: 54svh; }
+@keyframes tr-breathe { 50% { scale: 1 1.012; } }
+@keyframes tr-float { 50% { translate: 0 -10px; rotate: -2deg; } }
+@media (prefers-reduced-motion: reduce) { .tr-host-pic { animation: none !important; transition: none; transform: none; } }
+.tr-bubble { position: relative; margin: 7vh 0 0; max-width: min(34ch, 30vw); padding: 14px 18px 14px; background: var(--tr-cream); color: var(--tr-navy); border: 2px solid var(--tr-navy); border-radius: 16px 16px 16px 4px; box-shadow: 0 5px 0 rgba(20, 33, 61, .9); pointer-events: auto; transform-origin: 0 100%; }
+.tr-host-story .tr-bubble { border-radius: 16px 16px 4px 16px; transform-origin: 100% 100%; }
+.tr-bubble p { margin: 0; font-size: var(--tr-fs-line, 1.1rem); line-height: 1.45; color: var(--tr-navy); max-width: none; }
+.tr-bubble .tr-who { font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 800; font-size: .95rem; letter-spacing: .02em; color: #B4441F; margin-bottom: 2px; }
+.tr-bubble .tr-note-h { font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 760; font-size: 1.25rem; letter-spacing: -.02em; margin-bottom: 4px; }
+.tr-bubble .tr-read { font-weight: 700; margin: 0; } .tr-bubble .tr-clue { margin-top: 6px; color: #33291F; }
+.tr-bubble-note { max-width: min(40ch, 34vw); animation: tr-note-in 180ms cubic-bezier(.2, .8, .2, 1); }
+.tr-bubble-note:focus { outline: none; }
+.tr-bubble-market { position: absolute; left: 0; top: 0; z-index: 5; margin: 0; max-width: min(28ch, 26vw); border-radius: 16px 16px 4px 16px; will-change: transform, opacity; }
+@media (max-width: 899px) {
+  .tr-host { left: 4px; right: 10px; gap: 2px; bottom: max(8px, env(safe-area-inset-bottom)); align-items: flex-end; }
+  .tr-host-pic, .tr-host-story .tr-host-pic { height: 22vh; height: 22svh; margin-bottom: -2vh; }
+
+  .tr-bubble { margin: 0 0 3vh; max-width: none; flex: 1 1 auto; padding: 10px 14px; }
+  .tr-bubble p { font-size: .98rem; line-height: 1.4; }
+  .tr-bubble-market { max-width: 46vw; padding: 8px 12px; }
+  /* phones, the story: Mia and her words sit at the top, under the bar; the story itself is at the bottom */
+  .lp-pin .tr-host-story { bottom: auto; top: 70px; left: 10px; right: 150px; flex-direction: row; align-items: flex-start; }
+  .lp-pin .tr-host-story .tr-host-pic { height: 16vh; height: 16svh; margin: 0; }
+  .lp-pin .tr-host-story .tr-bubble { margin: 6px 0 0; border-radius: 4px 16px 16px 16px; }
+  /* phones, space: Leo floats bottom left with his words; the From Earth view moves up beside the orbit's foot */
+  .lp-pin .tr-host-space { bottom: 104px; }
+  .tr-host-space .tr-host-pic { height: 13vh; height: 13svh; }
+}
+/* Not pinned (reduced motion, no JavaScript): the tutor and the words sit in the flow under the scene's caption. */
+.lp:not(.lp-pin) .tr-host { position: relative; left: auto; right: auto; bottom: auto; top: auto; padding: 0 20px 28px; align-items: flex-end; flex-direction: row; }
+.lp:not(.lp-pin) .tr-host-pic { height: 180px; margin: 0; }
+.lp:not(.lp-pin) .tr-bubble { margin: 0 0 20px; max-width: 46ch; }
+.lp:not(.lp-pin) .tr-bubble-market { position: relative; margin: 0 20px 24px; max-width: 46ch; }
+@media (min-width: 900px) {
+  .tr-bubble p { font-size: clamp(1.05rem, 1.2vw, 1.4rem); }
+  .tr-host-egypt .tr-bubble { max-width: min(27ch, 24vw); }
+  .tr-host-space .tr-bubble { max-width: 19ch; margin-top: 4vh; } /* narrow: it stays left of the sunlight arrows */
+  .tr-host-story .tr-bubble { margin-top: -3vh; max-width: min(30ch, 26vw); } /* above her pointing arm, clear of the kennel roof */
+}

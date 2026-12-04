@@ -35,12 +35,13 @@ async function main() {
   anim.place(0, 0);
   // Mirrored roles: Leo stands LEFT of his card (leans with his +X arm, "L", on screen right; waves "R"); Mia stands RIGHT of hers.
   const leanSide = who === "leo" ? "L" : "R", waveSide = who === "leo" ? "R" : "L";
-  anim.handOverride = { L: leanSide === "L" ? HAND_POSES.relaxed : HAND_POSES.open, R: leanSide === "R" ? HAND_POSES.relaxed : HAND_POSES.open } as typeof anim.handOverride;
+  const leanHand = (HAND_POSES as Record<string, unknown>)[q.get("lh") || "relaxed"] ?? HAND_POSES.relaxed; // lh=open|point: the hand of the reaching arm (field-trip host poses)
+  anim.handOverride = { L: leanSide === "L" ? leanHand : HAND_POSES.open, R: leanSide === "R" ? leanHand : HAND_POSES.open } as typeof anim.handOverride;
   const cam = new THREE.PerspectiveCamera(Number(q.get("fov") || 18), W / H, 0.1, 100);
   const camPos = new THREE.Vector3(Number(q.get("cx") || 0), Number(q.get("cy") || 1.0), Number(q.get("cz") || 7.4));
   cam.position.copy(camPos); cam.lookAt(camPos.x, Number(q.get("ly") || 0.98), 0);
   const frame = { dt: 1 / 30, state: "idle" as const, turnId: 0, interrupted: false, outputLevel: 0, inputLevel: 0, camera: cam.position, reducedMotion: true,
-    resolveTarget: () => null, resolveSpot: () => null, helmet: false, takeDirectives: () => [], onFirstAnimation: () => {} };
+    resolveTarget: () => null, resolveSpot: () => null, helmet: q.get("helmet") === "1", takeDirectives: () => [], onFirstAnimation: () => {} };
   for (let i = 0; i < 40; i++) anim.update(frame as never);
   // Lean: the whole body tips a little toward the card.
   const tilt = Number(q.get("tilt") || 0.06) * (leanSide === "L" ? -1 : 1);
@@ -53,6 +54,8 @@ async function main() {
     const s = leanSide, a = sh(s);
     const out = Number(q.get("lo") || 0.42), down = Number(q.get("ld") || 0.42), fwd = Number(q.get("lf") || 0.12);
     solveArm(sideOf(s), new THREE.Vector3(a.x + sx(s) * out, a.y - down, a.z + fwd), new THREE.Vector3(sx(s) * 0.6, -1, -0.2), 1);
+    const lr = Number(q.get("lr") || 0), lp = Number(q.get("lp") || 0); // host poses: turn the reaching hand about the forearm (lr) and lift it at the wrist (lp), so the palm shows and the wrist does not droop
+    if (lr) sideOf(s).hand.rotateY(lr); if (lp) sideOf(s).hand.rotateZ(lp);
   }
   if (wave) {
     const s = waveSide, a = sh(s);

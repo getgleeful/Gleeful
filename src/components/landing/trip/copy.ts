@@ -22,6 +22,7 @@ export const EGYPT_COPY = {
   hint: "Tap the stone to look closer",
   stoneLabel: "Look closer at the stone",
   noteTitle: "Why pour water on the sand?",
+  say2: "See the water jar at the front? Tap the stone and I will tell you the trick.",
   ask: "Ask Leo",
   who: "leo",
   note: "Damp sand is firmer than dry sand, so the sledge slid over it far more easily. A painting in an ancient Egyptian tomb shows a worker pouring water in front of a sledge.",
@@ -32,9 +33,12 @@ export const MARKET_COPY = {
   question: "If we share 12 oranges equally, how many go in each basket?",
   line: "Keep scrolling to share them out, one at a time.",
   answer: "12 divided by 3 equals 4. Each basket gets 4 oranges.",
+  sayEnd: "Every basket has 4. So 12 shared by 3 is 4.",
   ask: "Ask Mia",
   who: "mia",
 } as const;
+/** What Mia says while the oranges are being shared (n = how many are in baskets so far). */
+export const marketSay = (n: number, total: number) => (n <= 0 ? MARKET_COPY.line : n >= total ? MARKET_COPY.sayEnd : `${n} shared out so far. Keep going.`);
 
 /** Under every live button: what it costs the visitor. */
 export const ASK_NOTE = `Live AI tutor. Uses 1 of your ${TASTE_MAX_TURNS} free tries.`;
@@ -54,7 +58,20 @@ export const SPACE_COPY = {
   who: "leo",
 } as const;
 
+/** What Leo says at each phase, in his own words (the same facts as the note: half the Moon is always lit; we see more or less of that half). */
+export const PHASE_SAY: Record<string, string> = {
+  "Full Moon": "Full Moon. We see the whole bright half.",
+  "Waning Gibbous": "A little less of the bright half now.",
+  "Last Quarter": "Last Quarter. We see half of the bright half.",
+  "Waning Crescent": "Only a thin slice of the bright half.",
+  "New Moon": "New Moon. The bright half faces away from us.",
+  "Waxing Crescent": "A thin slice comes back.",
+  "First Quarter": "First Quarter. Half of the bright half again.",
+  "Waxing Gibbous": "Almost the whole bright half.",
+};
+
 export const STORY_COPY = {
+  say: "Tap the yellow word to see what it means.",
   place: "Story time",
   title: "The Quiet Fox",
   before: "When the moon rose, the fox ",

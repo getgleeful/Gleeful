@@ -7,7 +7,8 @@ import { BookArt, Carrier, FromEarth, SpaceArt } from "./art2";
 import { makeLater } from "./later";
 import { align, awningSim, blockSpots, css, egyptLayer, EGYPT, MARKET, marketLayer, marketSpots, orangePos, view, ART, type Sim, type View } from "./layout";
 import { beatOf, MATH, orangesAt, sceneAt, STORY_END, T, tweens, type SceneId } from "./timeline";
-import { ASK_NOTE, EGYPT_COPY, FINALE_COPY, MARKET_COPY, SPACE_COPY, STORY_COPY } from "./copy";
+import { ASK_NOTE, EGYPT_COPY, FINALE_COPY, MARKET_COPY, marketSay, SPACE_COPY, STORY_COPY } from "./copy";
+import { SPRITES, type SpriteId } from "./sprites";
 import BounceText from "../BounceText";
 import { playSfx } from "@/lib/sound";
 
@@ -26,6 +27,21 @@ import { playSfx } from "@/lib/sound";
 type LayerRef = { el: HTMLElement; depth: number; id: string };
 const layersOf = (root: Element): LayerRef[] => Array.from(root.querySelectorAll<HTMLElement>("[data-l]")).map((el) => ({ el, depth: Number(el.dataset.depth), id: el.dataset.l ?? "" }));
 const put = (el: HTMLElement | SVGElement | null, m: Sim) => { if (el) { el.style.transform = css(m); el.style.opacity = m.o < 0.999 ? m.o.toFixed(3) : ""; } };
+
+/**
+ * Leo or Mia standing in a scene and talking (founder, 5 Dec 2026: show that the characters talk, not just a text box). A render of our own
+ * model (decorative, alt "") plus a speech bubble of real text. The picture leans toward the cursor or last touch and hops on a tap
+ * (FieldTrip's pointer effect); the words change with the scroll. Not live AI: these are the tutor's fixed lines for the scene.
+ */
+function HostPic({ id }: { id: SpriteId }) {
+  const s = SPRITES[id];
+  return (
+    <picture className="tr-host-pic" data-trip="hostpic">
+      <source type="image/avif" srcSet={s.widths.map((w) => `${s.base}-${w}.avif ${w}w`).join(", ")} sizes="(max-width: 899px) 150px, 320px" />
+      <img src={`${s.base}-${s.widths[1]}.webp`} alt="" width={s.widths[0]} height={Math.round(s.widths[0] * s.ratio)} loading="lazy" decoding="async" />
+    </picture>
+  );
+}
 
 export default function FieldTrip() {
   const stage = useRef<HTMLDivElement>(null);
@@ -46,6 +62,15 @@ export default function FieldTrip() {
     const heroSec = track.querySelector<HTMLElement>(".lp-class"), heroUi = track.querySelector<HTMLElement>(".lp-class-ui");
     const eLayers = layersOf(egypt), mLayers = layersOf(market);
     const cat = track.querySelector<HTMLElement>(".lp-onestage .lp-bd-hello");
+    const eHost = egypt.querySelector<HTMLElement>("[data-trip=host]")!, mBubble = q("[data-trip=bubble-market]")!;
+    /** The tutor says a new line: swap the words and give the bubble (and the tutor) a small beat, so it reads as speech. */
+    const say = (el: HTMLElement | null, text: string) => {
+      if (!el || el.textContent === text) return;
+      el.textContent = text;
+      if (rm?.matches || !pinned) return;
+      el.closest(".tr-bubble")?.animate([{ translate: "0 5px" }, { translate: "0 0" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" });
+      el.closest(".tr-host")?.querySelector(".tr-host-pic")?.animate([{ translate: "0 0" }, { translate: "0 -6px" }, { translate: "0 0" }], { duration: 240, easing: "ease-out" });
+    };
     let lastMoved = -1;
     const eArt = egypt.querySelector<HTMLElement>(".tr-art")!, veil = q(".tr-veil")!, chalk = q<SVGElement>("[data-trip=chalk]")!;
     const eCap = egypt.querySelector<HTMLElement>(".tr-cap")!, mCap = market.querySelector<HTMLElement>(".tr-cap")!, eq = q(".tr-eq")!;
@@ -90,6 +115,7 @@ export default function FieldTrip() {
       if (pinned && lastMoved >= 0 && Math.abs(o.moved - lastMoved) === 1) playSfx("sfx-pop"); // one orange landed (or was taken back): a pop. A flick moves several at once and stays quiet.
       lastMoved = o.moved;
       market.dataset.moved = String(o.moved);
+      say(mBubble.querySelector<HTMLElement>("[data-trip=say-market]"), marketSay(o.moved, MATH.total));
     };
 
     const apply = (p: number) => {
@@ -137,6 +163,9 @@ export default function FieldTrip() {
         block.setAttribute("transform", `translate(${bx.toFixed(1)} ${B.y})`);
         grooves.forEach((g) => g.setAttribute("x2", (bx + 90).toFixed(1)));
         eCap.style.opacity = tw.egyptCap.toFixed(3);
+        eHost.style.opacity = tw.egyptCap.toFixed(3);
+        eHost.style.transform = `translate3d(${(-60 * (1 - tw.egyptCap)).toFixed(1)}px,${(40 * (1 - tw.egyptCap)).toFixed(1)}px,0)`; // nearest layer: he steps in from the corner
+        const es = eHost.querySelector<HTMLElement>("[data-trip=say-egypt]"); if (es) say(es, tw.block > 0.55 ? es.dataset.b! : es.dataset.a!);
         eCap.style.transform = `translate3d(${(-28 * (1 - tw.egyptCap)).toFixed(1)}px,0,0)`;
         if (mid) { const [sx, sy] = at(mid, bx + R.dx, B.y + R.dy), d = Math.max(48, bs.ring * v.k * mid.s); stone.style.transform = `translate3d(${(sx - d / 2).toFixed(1)}px,${(sy - d / 2).toFixed(1)}px,0)`; stone.style.width = stone.style.height = `${d.toFixed(0)}px`; stone.style.opacity = tw.egyptCap.toFixed(3); }
       }
@@ -154,6 +183,11 @@ export default function FieldTrip() {
         for (const l of mLayers) { const m = l.id === "m-awning" ? awningSim(v, tw) : marketLayer(v, tw, l.depth); put(l.el, m); if (l.id === "m-counter") counter = m; }
         setOranges(p);
         mCap.style.opacity = tw.marketCap.toFixed(3);
+        { // Mia's bubble sits beside her head (she is in the drawn scene, behind the counter)
+          const sp = marketSpots(v.portrait), tut = marketLayer(v, tw, MARKET.depth.tutor), [bx, by] = at(tut, sp.mia.x - 118 * sp.mia.s, sp.mia.top + sp.drop + (v.portrait ? 190 : 70) * sp.mia.s); // phones: beside her shoulder, under the question
+          mBubble.style.opacity = tw.marketCap.toFixed(3);
+          mBubble.style.transform = `translate3d(${bx.toFixed(1)}px,${by.toFixed(1)}px,0) translate(-100%,-100%)`;
+        }
         mCap.style.transform = `translate3d(0,${(18 * (1 - tw.marketCap)).toFixed(1)}px,0)`;
         if (counter) { const sp = marketSpots(v.portrait), [ex, ey] = at(counter, sp.eq[0], sp.eq[1]); eq.style.transform = `translate3d(${ex.toFixed(1)}px,${ey.toFixed(1)}px,0) translate(-50%,-50%) scale(${(0.9 + 0.1 * tw.equation).toFixed(3)})`; eq.style.opacity = tw.equation.toFixed(3); }
       }
@@ -172,7 +206,7 @@ export default function FieldTrip() {
       for (const l of [...eLayers, ...mLayers]) { l.el.style.transform = ""; l.el.style.opacity = ""; }
       for (const el of [egypt, market, eArt]) { el.style.visibility = ""; }
       egypt.inert = false; market.inert = false;
-      for (const el of [eCap, mCap, eq, stone]) { el.style.opacity = ""; el.style.transform = ""; }
+      for (const el of [eCap, mCap, eq, stone, eHost, mBubble]) { el.style.opacity = ""; el.style.transform = ""; }
       veil.style.visibility = "hidden"; chalk.style.visibility = "hidden"; cloth.style.visibility = "hidden";
       if (heroUi && heroSec) { heroUi.style.opacity = ""; heroUi.style.transform = ""; heroSec.style.visibility = ""; heroSec.inert = false; }
       if (cat) { cat.style.opacity = ""; cat.style.transform = ""; }
@@ -228,6 +262,12 @@ export default function FieldTrip() {
     // Not pinned (reduced motion): the classroom is a normal first screen, so its canvas rests whenever it is scrolled out of view.
     const io = heroSec && typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((es) => { if (!pinned) later.canvas(es.some((e) => e.isIntersecting)); }) : null;
     if (io && heroSec) io.observe(heroSec);
+    // The tutors in the scenes lean toward the cursor or the last touch and give a small hop on a tap (as in the classroom, where their heads follow it).
+    let lraf = 0, lx = 0;
+    const lean = (e: PointerEvent) => { lx = (e.clientX / window.innerWidth) * 2 - 1; if (!lraf) lraf = requestAnimationFrame(() => { lraf = 0; st.style.setProperty("--lx", lx.toFixed(3)); }); };
+    const hop = (e: PointerEvent) => { lean(e); if (rm?.matches) return; st.querySelectorAll<HTMLElement>("[data-trip=hostpic]").forEach((el) => { if (el.getClientRects().length) el.animate([{ translate: "0 0" }, { translate: "0 -12px" }, { translate: "0 0" }], { duration: 280, easing: "ease-out" }); }); };
+    window.addEventListener("pointermove", lean, { passive: true });
+    window.addEventListener("pointerdown", hop, { passive: true });
     setPin();
     emitBeat(1);
     rm?.addEventListener?.("change", setPin);
@@ -238,6 +278,7 @@ export default function FieldTrip() {
       rm?.removeEventListener?.("change", setPin);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointermove", lean); window.removeEventListener("pointerdown", hop); if (lraf) cancelAnimationFrame(lraf);
       document.removeEventListener("click", onClick);
       if (raf) cancelAnimationFrame(raf);
       root.classList.remove("lp-pin", "lp-still");
@@ -263,17 +304,22 @@ export default function FieldTrip() {
         <div className="tr-cap tr-cap-egypt">
           <p className="tr-place" data-testid="trip-egypt-place">{EGYPT_COPY.place}</p>
           <BounceText as="h2" id="trip-egypt-h" className="tr-q" text={EGYPT_COPY.question} />
-          <p className="tr-line">{EGYPT_COPY.line}</p>
           <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note === "stone"} aria-controls="trip-stone-note" onClick={() => toggle("stone")}>{EGYPT_COPY.hint}</button></p>
           <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={EGYPT_COPY.question} data-ask-who={EGYPT_COPY.who} data-testid="trip-ask-egypt">{EGYPT_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>
-        {note === "stone" && (
-          <div id="trip-stone-note" ref={noteRef} className="tr-note" role="dialog" aria-label={EGYPT_COPY.noteTitle} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") shut(); }} data-testid="trip-stone-note">
-            <p className="tr-note-h">{EGYPT_COPY.noteTitle}</p>
-            <p>{EGYPT_COPY.note}</p>
-            <button type="button" className="tr-textbtn" onClick={shut}>Close</button>
-          </div>
-        )}
+        <div className="tr-host tr-host-egypt" data-trip="host" data-testid="trip-host-egypt">
+          <HostPic id="leoPoint" />
+          {note === "stone" ? (
+            <div id="trip-stone-note" ref={noteRef} className="tr-bubble tr-bubble-note" role="dialog" aria-label={EGYPT_COPY.noteTitle} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") shut(); }} data-testid="trip-stone-note">
+              <p className="tr-who">Leo</p>
+              <p className="tr-note-h">{EGYPT_COPY.noteTitle}</p>
+              <p>{EGYPT_COPY.note}</p>
+              <button type="button" className="tr-textbtn" onClick={shut}>Close</button>
+            </div>
+          ) : (
+            <div className="tr-bubble"><p className="tr-who">Leo</p><p data-trip="say-egypt" data-a={EGYPT_COPY.line} data-b={EGYPT_COPY.say2}>{EGYPT_COPY.line}</p></div>
+          )}
+        </div>
       </section>
 
       <section className="tr-scene tr-market" id="trip-market" aria-labelledby="trip-market-h" data-testid="trip-market">
@@ -281,9 +327,9 @@ export default function FieldTrip() {
         <div className="tr-cap tr-cap-market">
           <p className="tr-place tr-place-market">{MARKET_COPY.place}</p>
           <BounceText as="h2" id="trip-market-h" className="tr-q" text={MARKET_COPY.question} />
-          <p className="tr-line">{MARKET_COPY.line}</p>
           <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={MARKET_COPY.question} data-ask-who={MARKET_COPY.who} data-testid="trip-ask-market">{MARKET_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>
+        <div className="tr-bubble tr-bubble-market" data-trip="bubble-market" data-testid="trip-host-market"><p className="tr-who">Mia</p><p data-trip="say-market">{MARKET_COPY.line}</p></div>
         <p className="tr-eq" data-testid="trip-eq"><span aria-hidden="true">{MATH.total} ÷ {MATH.baskets} = {MATH.each}</span><span className="tr-sr">{MARKET_COPY.answer}</span></p>
       </section>
 
@@ -296,18 +342,23 @@ export default function FieldTrip() {
         <div className="tr-cap tr-cap-dark tr-cap-space">
           <p className="tr-place tr-place-space">{SPACE_COPY.place}</p>
           <BounceText as="h2" id="trip-space-h" className="tr-q" text={SPACE_COPY.question} />
-          <p className="tr-line">{SPACE_COPY.line}</p>
           <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note === "moon"} aria-controls="trip-moon-note" onClick={() => toggle("moon")}>{SPACE_COPY.hint}</button></p>
           <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={SPACE_COPY.question} data-ask-who={SPACE_COPY.who} data-testid="trip-ask-space">{SPACE_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>
         <FromEarth label={SPACE_COPY.fromEarth} name="Full Moon" />
-        {note === "moon" && (
-          <div id="trip-moon-note" ref={noteRef} className="tr-note" role="dialog" aria-label={SPACE_COPY.noteTitle} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") shut(); }} data-testid="trip-moon-note">
-            <p className="tr-note-h">{SPACE_COPY.noteTitle}</p>
-            <p>{SPACE_COPY.note}</p>
-            <button type="button" className="tr-textbtn" onClick={shut}>Close</button>
-          </div>
-        )}
+        <div className="tr-host tr-host-space" data-trip="host" data-testid="trip-host-space">
+          <HostPic id="leoSpace" />
+          {note === "moon" ? (
+            <div id="trip-moon-note" ref={noteRef} className="tr-bubble tr-bubble-note" role="dialog" aria-label={SPACE_COPY.noteTitle} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") shut(); }} data-testid="trip-moon-note">
+              <p className="tr-who">Leo</p>
+              <p className="tr-note-h">{SPACE_COPY.noteTitle}</p>
+              <p>{SPACE_COPY.note}</p>
+              <button type="button" className="tr-textbtn" onClick={shut}>Close</button>
+            </div>
+          ) : (
+            <div className="tr-bubble"><p className="tr-who">Leo</p><p data-trip="say-space" data-a={SPACE_COPY.line}>{SPACE_COPY.line}</p></div>
+          )}
+        </div>
       </section>
 
       <section className="tr-scene tr-book" id="trip-story" aria-labelledby="trip-story-h" data-testid="trip-story">
@@ -317,9 +368,16 @@ export default function FieldTrip() {
           <BounceText as="h2" id="trip-story-h" className="tr-q" text={STORY_COPY.title} />
           <p className="tr-story" data-testid="trip-sentence">&ldquo;{STORY_COPY.before}<button type="button" ref={wordBtn} className="tr-word" aria-expanded={note === "crept"} aria-controls="trip-crept" aria-label={STORY_COPY.wordLabel} onClick={() => toggle("crept")} onKeyDown={(e) => { if (e.key === "Escape" && note === "crept") shut(); }} data-testid="trip-word">{STORY_COPY.word}</button>{STORY_COPY.after}&rdquo;</p>
           <p id="trip-crept" className="tr-meaning" role="status" data-testid="trip-meaning">{note === "crept" && <><b>{STORY_COPY.word}:</b> &ldquo;{STORY_COPY.meaning}&rdquo;</>}</p>
-          <p className="tr-read" data-testid="trip-read">&ldquo;{STORY_COPY.question}&rdquo;</p>
-          <p className="tr-clue" data-testid="trip-clue">&ldquo;{STORY_COPY.clue}&rdquo;</p>
           <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={STORY_COPY.question} data-ask-who={STORY_COPY.who} data-testid="trip-ask-story">{STORY_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
+        </div>
+        <div className="tr-host tr-host-story" data-trip="host" data-testid="trip-host-story">
+          <HostPic id="miaPoint" />
+          <div className="tr-bubble">
+            <p className="tr-who">Mia</p>
+            <p className="tr-say0" data-trip="say-story">{STORY_COPY.say}</p>
+            <p className="tr-read" data-testid="trip-read">{STORY_COPY.question}</p>
+            <p className="tr-clue" data-testid="trip-clue">{STORY_COPY.clue}</p>
+          </div>
         </div>
       </section>
 

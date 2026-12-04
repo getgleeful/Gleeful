@@ -1,5 +1,6 @@
 import { fx } from "@/components/scene/shared";
 import { ART, bigMoon, BOOK, bookSim, bookWidth, css, marketSpots, orangePos, orbitPoint, phasePath, readerSim, spaceLabels, spaceLayer, spaceSpots, spaceSystem, storySpots, type Sim, type View } from "./layout";
+import { PHASE_SAY } from "./copy";
 import { classroomShown, foxAt, lerp, MATH, moonAt, seg, smooth, T, type SceneId, type Tweens } from "./timeline";
 
 /**
@@ -23,6 +24,8 @@ export function makeLater(st: HTMLElement, getV: () => View) {
   const sCap = space.querySelector<HTMLElement>(".tr-cap")!, fe = q(".tr-fe")!, phase = q<SVGPathElement>("[data-trip=phase]")!, phaseName = q("[data-trip=phase-name]")!, moonBtn = q<HTMLButtonElement>(".tr-moonbtn")!;
   const keys = qa<SVGTextElement>("[data-trip=key]"), rays = qa<SVGGElement>("[data-ray]"), sunLabel = q<SVGTextElement>("[data-trip=sunlabel]")!, ring = q<SVGCircleElement>("[data-trip=ring]")!, earth = q<SVGGElement>("[data-trip=earth]")!, scale = q<SVGTextElement>("[data-trip=scale]")!, stillMoon = space.querySelector<SVGGElement>(".tr-still")!;
   const bCap = book.querySelector<HTMLElement>(".tr-cap")!, read = q(".tr-read")!, clue = q(".tr-clue")!;
+  const sHost = space.querySelector<HTMLElement>("[data-trip=host]")!, bHost = book.querySelector<HTMLElement>("[data-trip=host]")!, say0 = q(".tr-say0")!;
+  const speak = (el: HTMLElement | null, text: string) => { if (el && el.textContent !== text) { el.textContent = text; el.closest(".tr-bubble")?.animate([{ translate: "0 5px" }, { translate: "0 0" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" }); el.closest(".tr-host")?.querySelector(".tr-host-pic")?.animate([{ translate: "0 0" }, { translate: "0 -6px" }, { translate: "0 0" }], { duration: 240, easing: "ease-out" }); } };
   const fox = q<SVGGElement>("[data-trip=fox]")!, foxA = q<SVGGElement>("[data-trip=fox-a]")!, foxB = q<SVGGElement>("[data-trip=fox-b]")!, dog = q<SVGGElement>("[data-trip=dog]")!, ground = q<SVGGElement>("[data-trip=b-ground]")!;
   const pageMoon = q<SVGGElement>("[data-trip=page-moon]")!, light = q<SVGCircleElement>("[data-trip=b-light]")!, spot = q<SVGEllipseElement>("[data-trip=b-spot]")!, reader = q<SVGGElement>("[data-trip=reader]")!, bStars = q<SVGGElement>("[data-trip=b-stars]")!;
   let shown3d: boolean | null = null, finale: boolean | null = null;
@@ -111,7 +114,10 @@ export function makeLater(st: HTMLElement, getV: () => View) {
     space.inert = sc !== "space" || tw.spaceCap < 0.5;
     if (sOn) {
       for (const l of sLayers) put(l.el, l.id === "s-system" ? spaceSystem(v, tw) : spaceLayer(v, tw, l.depth));
-      setPhase(p);
+      const ph = setPhase(p);
+      sHost.style.opacity = tw.spaceCap.toFixed(3);
+      sHost.style.transform = `translate3d(${(-50 * (1 - tw.spaceCap)).toFixed(1)}px,${(50 * (1 - tw.spaceCap)).toFixed(1)}px,0)`;
+      { const el = sHost.querySelector<HTMLElement>("[data-trip=say-space]"); if (el) speak(el, p < T.orbit[0] + 0.002 ? el.dataset.a! : PHASE_SAY[ph.name]); } // before the trip starts he sets it up; then he names what we see
       show(sCap, tw.spaceCap, `translate3d(0,${(18 * (1 - tw.spaceCap)).toFixed(1)}px,0)`);
       show(fe, tw.spaceCap);
       const orbiting = cOn && p >= T.spaceIn[1] && p < T.spaceOut[0], bd = Math.max(56, cr * 3.4);
@@ -136,7 +142,12 @@ export function makeLater(st: HTMLElement, getV: () => View) {
       spot.setAttribute("opacity", (0.17 * tw.look * (1 - tw.storyOut)).toFixed(3));
       bStars.setAttribute("transform", `translate(${(-34 * tw.bookDrift).toFixed(1)} 0)`);
       show(bCap, tw.storyCap, `translate3d(0,${(18 * (1 - tw.storyCap)).toFixed(1)}px,0)`);
-      read.style.opacity = tw.ask.toFixed(3); clue.style.opacity = tw.clue.toFixed(3); // opacity only: a child set to visibility:visible would show through its hidden scene
+      // Mia speaks: first the hint, then the reading question, then (after a moment to look) the clue. One line group at a time.
+      const asked = tw.ask > 0.5;
+      say0.style.display = asked ? "none" : ""; read.style.display = asked ? "" : "none"; clue.style.display = tw.clue > 0.02 ? "" : "none";
+      read.style.opacity = asked ? Math.min(1, (tw.ask - 0.5) * 2).toFixed(3) : "0"; clue.style.opacity = tw.clue.toFixed(3);
+      bHost.style.opacity = tw.storyCap.toFixed(3);
+      bHost.style.transform = `translate3d(${(60 * (1 - tw.storyCap)).toFixed(1)}px,${(40 * (1 - tw.storyCap)).toFixed(1)}px,0)`; // opacity only: a child set to visibility:visible would show through its hidden scene
     } else bCap.style.visibility = "hidden";
 
     // ---- the 3D classroom: wake its canvas before it shows, and put its camera on the book
@@ -152,7 +163,7 @@ export function makeLater(st: HTMLElement, getV: () => View) {
   /** Not pinned: every scene is a finished still. */
   const still = () => {
     for (const l of [...sLayers, ...bLayers]) { l.el.style.transform = ""; l.el.style.opacity = ""; }
-    for (const el of [space, book, sCap, bCap, fe, read, clue, moonBtn]) { el.style.visibility = ""; el.style.opacity = ""; el.style.transform = ""; }
+    for (const el of [space, book, sCap, bCap, fe, read, clue, moonBtn, sHost, bHost, say0]) { el.style.visibility = ""; el.style.opacity = ""; el.style.transform = ""; el.style.display = ""; }
     space.inert = false; book.inert = false;
     carrier.style.visibility = "hidden";
     oranges[MATH.total - 1].style.opacity = ""; counts.forEach((c) => { c.style.opacity = ""; });

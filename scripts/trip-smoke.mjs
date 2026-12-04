@@ -86,9 +86,9 @@ try {
   // the same camera path both ways: frames of the drawn scenes are identical going down and coming back
   const stops = [0.1, 0.13, 0.2, 0.262, 0.28, 0.2895, 0.31, 0.33, 0.4, 0.5, 0.515, 0.55, 0.61, 0.68, 0.695, 0.715, 0.78, 0.89];
   // (the twinkling stars and the dog's Zzz are clocks, not scroll: stop them for this comparison, and park the mouse so no letter is mid-bounce)
-  await page.evaluate(() => document.querySelectorAll(".tr-tw, .tr-zzz").forEach((e) => { e.style.animation = "none"; })); await page.mouse.move(W - 3, H - 3); await sleep(600);
-  const fwd = []; for (const p of stops) { await go(page, p); await sleep(300); fwd.push(await page.screenshot()); }
-  const worst = []; for (let i = stops.length - 1; i >= 0; i--) { await go(page, stops[i]); await sleep(300); worst.push([stops[i], await diff(fwd[i], await page.screenshot(), true)]); }
+  await page.evaluate(() => document.querySelectorAll(".tr-tw, .tr-zzz, .tr-host-pic").forEach((e) => { e.style.animation = "none"; })); await page.mouse.move(W - 3, H - 3); await sleep(600);
+  const fwd = []; for (const p of stops) { await go(page, p); await sleep(550); fwd.push(await page.screenshot()); }
+  const worst = []; for (let i = stops.length - 1; i >= 0; i--) { await go(page, stops[i]); await sleep(550); worst.push([stops[i], await diff(fwd[i], await page.screenshot(), true)]); }
   ok("reverse scroll retraces the same frames", worst.every(([, d]) => d < 0.002), worst.map(([p, d]) => `${p}:${(d * 100).toFixed(2)}%`).join(" "));
   // the cloth hand-over: the frame just before and just after the swap are the same stripes
   await go(page, 0.2899); await sleep(300); const a = await page.screenshot(); await go(page, 0.2901); await sleep(300); const b = await page.screenshot();

@@ -11,8 +11,8 @@ export const SPRITES = {
   "sphinx": {
     "base": "/assets/landing/trip/sphinx",
     "widths": [
-      240,
-      480
+      220,
+      440
     ],
     "ratio": 0.7266
   },
@@ -31,6 +31,38 @@ export const SPRITES = {
       520
     ],
     "ratio": 2.3405
+  },
+  "leoPoint": {
+    "base": "/assets/landing/trip/leoPoint",
+    "widths": [
+      300,
+      600
+    ],
+    "ratio": 1.5451
+  },
+  "leoSpace": {
+    "base": "/assets/landing/trip/leoSpace",
+    "widths": [
+      220,
+      440
+    ],
+    "ratio": 1.8421
+  },
+  "miaPoint": {
+    "base": "/assets/landing/trip/miaPoint",
+    "widths": [
+      300,
+      600
+    ],
+    "ratio": 1.5418
+  },
+  "miaTalk": {
+    "base": "/assets/landing/trip/miaTalk",
+    "widths": [
+      320,
+      640
+    ],
+    "ratio": 1.4751
   }
 } as const;
 export type SpriteId = keyof typeof SPRITES;
