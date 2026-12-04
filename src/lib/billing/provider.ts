@@ -1,4 +1,4 @@
-import type { PlanId, SubStatus } from "./plans";
+import type { BillingInterval, PlanId, SubStatus } from "./plans";
 
 /**
  * The one small seam between Gleeful and a payment provider (merchant of record).
@@ -56,10 +56,16 @@ export interface BillingChange {
   maybeReactivation?: boolean;
   /** Provider payment id (top-ups and their refunds are keyed by it). */
   paymentId?: string | null;
+  /** Billing interval of the product named by the event (null = the event named no subscription product). */
+  interval?: BillingInterval | null;
+  /** Start of the billing period, when the event says (anchors annual allowance windows). UNVERIFIED source field. */
+  periodStart?: string | null;
+  /** Minutes a paid top-up adds (300 or 600). */
+  topupMinutes?: number;
 }
 
-/** What a checkout sells: a subscription plan, or the one-time top-up. */
-export type CheckoutItem = PlanId | "topup";
+/** What a checkout sells: a monthly or annual plan, or a one-time top-up pack. */
+export type CheckoutItem = "solo" | "family" | "solo_annual" | "family_annual" | "topup5" | "topup10";
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: "upstream" | "bad_response" };
 
@@ -67,8 +73,8 @@ export interface PaymentProvider {
   readonly name: string;
   /** Creates a hosted checkout for one plan, prefilled with the buyer's verified e-mail. Returns the URL to redirect to. */
   createCheckout(input: { plan: CheckoutItem; email: string; returnUrl: string }): Promise<CheckoutResult>;
-  /** True when the one-time top-up product is configured. */
-  readonly topupConfigured: boolean;
+  /** True when this item's product is configured (annual plans and top-up packs are optional). */
+  offers(item: CheckoutItem): boolean;
   /** A short-lived customer-portal link (manage card, cancel), or null. */
   createPortal(customerId: string, returnUrl: string): Promise<string | null>;
   /** Signature, timestamp and id check over the RAW body. Never throws. */

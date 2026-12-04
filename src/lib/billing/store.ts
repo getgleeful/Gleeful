@@ -1,6 +1,6 @@
 import "server-only";
 import postgres from "postgres";
-import { TOPUP, TRIAL_DAYS, capMinutes, isPlanId, turnsForMinutes, type PlanId, type Subscription, type SubStatus } from "./plans";
+import { TOPUP_MAX_PER_WINDOW, TRIAL_DAYS, allowanceWindow, capMinutes, isInterval, isPlanId, turnsForMinutes, type BillingInterval, type PlanId, type Subscription, type SubStatus } from "./plans";
 import type { BillingChange, ChangeKind } from "./provider";
 
 /**
@@ -26,7 +26,7 @@ const UNKNOWN_PAID_PERIOD_DAYS = 32;
 export function periodEndFor(change: BillingChange, now: Date): string | null {
   if (change.periodEnd) return change.periodEnd;
   if (change.status === "trialing") return new Date(now.getTime() + TRIAL_DAYS * DAY).toISOString();
-  if (change.status === "active") return new Date(now.getTime() + UNKNOWN_PAID_PERIOD_DAYS * DAY).toISOString();
+  if (change.status === "active") return new Date(now.getTime() + (change.interval === "year" ? 366 : UNKNOWN_PAID_PERIOD_DAYS) * DAY).toISOString();
   return null;
 }
 
@@ -93,13 +93,15 @@ export function statusFor(change: BillingChange, cur: { status: SubStatus } | nu
 
 /**
  * The period end to store for a granted change (pure, tested):
- *  - a plan change keeps the current period (and its usage count); the next renewal sets the new one;
+ *  - a plan change keeps the current period (and its usage count), unless it switches monthly <-> annual: then the
+ *    event's own next billing date (the billing period really changed);
  *  - else the event's own date;
  *  - else keep the current future period of the same plan and subscription (not a trial's end after the first payment);
  *  - else a documented estimate.
  */
-export function grantPeriodEnd(change: BillingChange, plan: string, cur: { status: SubStatus; plan: string; periodEnd: Date | null; subscriptionId: string | null } | null, now: Date): string | null {
-  if (change.kind === "plan_changed" && cur?.periodEnd) return cur.periodEnd.toISOString();
+export function grantPeriodEnd(change: BillingChange, plan: string, cur: { status: SubStatus; plan: string; periodEnd: Date | null; subscriptionId: string | null; interval?: BillingInterval } | null, now: Date): string | null {
+  const intervalChanged = Boolean(change.interval && cur && change.interval !== (cur.interval ?? "month"));
+  if (change.kind === "plan_changed" && cur?.periodEnd && !(intervalChanged && change.periodEnd)) return cur.periodEnd.toISOString();
   if (change.periodEnd) return change.periodEnd;
   const keep = cur?.periodEnd && cur.periodEnd.getTime() > now.getTime() && cur.plan === plan
     && !(cur.status === "trialing" && change.status === "active")
@@ -110,7 +112,7 @@ export function grantPeriodEnd(change: BillingChange, plan: string, cur: { statu
 /** May this top-up payment add minutes? Only to a PAID active plan whose period is still running, under the limit. Pure. */
 export function topupRule(cur: { status: SubStatus; periodEnd: Date | null } | null, topupsThisPeriod: number, now: Date): "grant" | "ignore" {
   if (!cur || cur.status !== "active" || !cur.periodEnd || cur.periodEnd.getTime() <= now.getTime()) return "ignore";
-  return topupsThisPeriod >= TOPUP.maxPerPeriod ? "ignore" : "grant";
+  return topupsThisPeriod >= TOPUP_MAX_PER_WINDOW ? "ignore" : "grant";
 }
 
 /**
@@ -118,7 +120,8 @@ export function topupRule(cur: { status: SubStatus; periodEnd: Date | null } | n
  * what was already used (time already taught is not taken back). A top-up for a period that is over keeps 0. Pure.
  */
 export function minutesAfterTopupRefund(topup: { minutes: number; periodEnd: Date }, sub: Subscription | null, bonusThisPeriod: number, usedTurns: number): number {
-  if (!sub || !isPlanId(sub.plan) || !sub.periodEnd || Date.parse(sub.periodEnd) !== topup.periodEnd.getTime()) return 0;
+  const windowEnd = sub?.windowEnd ?? sub?.periodEnd;
+  if (!sub || !isPlanId(sub.plan) || !windowEnd || Date.parse(windowEnd) !== topup.periodEnd.getTime()) return 0;
   const total = capMinutes({ ...sub, bonusMinutes: bonusThisPeriod });
   const used = Number.isFinite(usedTurns) && usedTurns > 0 ? Math.floor(usedTurns) : 0;
   for (let remove = Math.max(0, topup.minutes); remove > 0; remove--) {
@@ -130,28 +133,39 @@ export function minutesAfterTopupRefund(topup: { minutes: number; periodEnd: Dat
 export const pgStore: BillingStore = {
   async lookup(email) {
     const sql = db();
-    const rows = await sql<{ plan: string; status: string; period_end: Date | null; turns: number | null; last_grant: string | null }[]>`
-      select s.plan, s.status, s.period_end, u.turns,
-        (select e.status from public.billing_events e where e.email_norm = s.email_norm and e.applied and e.status in ('trialing', 'active')
-          order by e.received_at desc limit 1) as last_grant
-      from public.subscriptions s
-      left join public.billing_usage u on u.email_norm = s.email_norm and u.period_end = s.period_end
-      where s.email_norm = ${email.toLowerCase()}`;
-    const r = rows[0];
-    if (!r || !isPlanId(r.plan)) return { sub: null, usedTurns: 0 };
-    // A cancelled trial keeps the trial allowance: the last access-granting event we applied was a trial.
-    const sub: Subscription = { plan: r.plan, status: r.status as SubStatus, periodEnd: r.period_end ? r.period_end.toISOString() : null, ...(r.status === "canceled" && r.last_grant === "trialing" ? { wasTrial: true } : {}) };
-    if (r.period_end) {
-      // Top-ups for THIS period only. A missing table (migration not applied yet) must not lock every family out: no bonus.
-      try {
-        const t = (await sql<{ bonus: number; n: number }[]>`select coalesce(sum(minutes), 0)::int as bonus, (count(*) filter (where not refunded))::int as n
-          from public.billing_topups where email_norm = ${email.toLowerCase()} and period_end = ${r.period_end}`)[0];
-        if (t && (t.bonus > 0 || t.n > 0)) { sub.bonusMinutes = t.bonus; sub.topups = t.n; }
-      } catch (e) {
-        if ((e as { code?: unknown })?.code !== "42P01") throw e;
-      }
+    const key = email.toLowerCase();
+    type Row = { plan: string; status: string; period_end: Date | null; last_grant: string | null; billing_interval?: string | null; period_start?: Date | null };
+    const lastGrant = () => sql`(select e.status from public.billing_events e where e.email_norm = s.email_norm and e.applied and e.status in ('trialing', 'active') order by e.received_at desc limit 1)`;
+    let r: Row | undefined;
+    try {
+      r = (await sql<Row[]>`select s.plan, s.status, s.period_end, s.billing_interval, s.period_start, ${lastGrant()} as last_grant from public.subscriptions s where s.email_norm = ${key}`)[0];
+    } catch (e) {
+      // 42703 = column missing (billing_interval migration not applied yet): monthly behaviour, never a locked gate.
+      if ((e as { code?: unknown })?.code !== "42703") throw e;
+      r = (await sql<Row[]>`select s.plan, s.status, s.period_end, ${lastGrant()} as last_grant from public.subscriptions s where s.email_norm = ${key}`)[0];
     }
-    return { sub, usedTurns: r.turns ?? 0 };
+    if (!r || !isPlanId(r.plan)) return { sub: null, usedTurns: 0 };
+    const sub: Subscription = {
+      plan: r.plan, status: r.status as SubStatus, periodEnd: r.period_end ? r.period_end.toISOString() : null,
+      // A cancelled trial keeps the trial allowance: the last access-granting event we applied was a trial.
+      ...(r.status === "canceled" && r.last_grant === "trialing" ? { wasTrial: true } : {}),
+      ...(isInterval(r.billing_interval) ? { interval: r.billing_interval } : {}),
+      ...(r.period_start ? { periodStart: r.period_start.toISOString() } : {}),
+    };
+    const w = allowanceWindow(sub, new Date());
+    if (!w) return { sub, usedTurns: 0 };
+    sub.windowEnd = w.end;
+    // Usage and top-ups are keyed by the WINDOW end (= the period end for monthly plans, as before).
+    const u = await sql<{ turns: number }[]>`select turns from public.billing_usage where email_norm = ${key} and period_end = ${w.end}`;
+    try {
+      const t = (await sql<{ bonus: number; n: number }[]>`select coalesce(sum(minutes), 0)::int as bonus, (count(*) filter (where not refunded))::int as n
+        from public.billing_topups where email_norm = ${key} and period_end = ${w.end}`)[0];
+      if (t && (t.bonus > 0 || t.n > 0)) { sub.bonusMinutes = t.bonus; sub.topups = t.n; }
+    } catch (e) {
+      // A missing table (migration not applied yet) must not lock every family out: no bonus.
+      if ((e as { code?: unknown })?.code !== "42P01") throw e;
+    }
+    return { sub, usedTurns: u[0]?.turns ?? 0 };
   },
 
   async apply(change, now) {
@@ -174,15 +188,19 @@ export const pgStore: BillingStore = {
     return sql.begin(async (tx) => {
       // Serialise this buyer (FOR UPDATE alone locks nothing when the row does not exist yet, e.g. two first events at once).
       await tx`select pg_advisory_xact_lock(hashtext(${change.email}))`;
-      const cur = (await tx<{ status: string; plan: string; period_end: Date | null; last_event_at: Date | null; sub_id: string | null }[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id from public.subscriptions where email_norm = ${change.email} for update`)[0] ?? null;
+      const cur = (await tx<{ status: string; plan: string; period_end: Date | null; last_event_at: Date | null; sub_id: string | null; billing_interval: string; period_start: Date | null }[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id, billing_interval, period_start from public.subscriptions where email_norm = ${change.email} for update`)[0] ?? null;
       const prev = cur ? (cur.status as SubStatus) : null;
+      const curInterval: BillingInterval = cur && isInterval(cur.billing_interval) ? cur.billing_interval : "month";
+      // The current allowance window (top-ups attach to it).
+      const curWindow = cur ? allowanceWindow({ status: prev!, periodEnd: cur.period_end ? cur.period_end.toISOString() : null, periodStart: cur.period_start ? cur.period_start.toISOString() : null, interval: curInterval }, now) : null;
+      const windowEnd = curWindow ? new Date(curWindow.end) : null;
       if (change.kind === "topup" || change.kind === "topup_refunded") {
         // Top-ups never change the plan or status: recorded with status NULL (the /admin plan counts ignore them).
         let verdict: "grant" | "ignore" = "ignore";
         let refundRow: { minutes: number; period_end: Date; refunded: boolean } | null = null;
         if (change.kind === "topup") {
-          const n = cur?.period_end ? (await tx<{ n: number }[]>`select count(*)::int as n from public.billing_topups where email_norm = ${change.email} and period_end = ${cur.period_end} and not refunded`)[0].n : 0;
-          verdict = change.paymentId ? topupRule(cur ? { status: prev!, periodEnd: cur.period_end } : null, n, now) : "ignore";
+          const n = windowEnd ? (await tx<{ n: number }[]>`select count(*)::int as n from public.billing_topups where email_norm = ${change.email} and period_end = ${windowEnd} and not refunded`)[0].n : 0;
+          verdict = change.paymentId && (change.topupMinutes === 300 || change.topupMinutes === 600) ? topupRule(cur ? { status: prev!, periodEnd: windowEnd } : null, n, now) : "ignore";
         } else {
           refundRow = (await tx<{ minutes: number; period_end: Date; refunded: boolean }[]>`select minutes, period_end, refunded from public.billing_topups where payment_id = ${change.paymentId ?? ""} and email_norm = ${change.email} for update`)[0] ?? null;
           verdict = refundRow && !refundRow.refunded ? "grant" : "ignore";
@@ -191,10 +209,10 @@ export const pgStore: BillingStore = {
         if (ins.length === 0) return "duplicate" as const;
         if (verdict === "ignore") return "ignored" as const;
         if (change.kind === "topup") {
-          const added = await tx`insert into public.billing_topups (payment_id, email_norm, period_end, minutes) values (${change.paymentId!}, ${change.email}, ${cur!.period_end}, ${TOPUP.minutes}) on conflict (payment_id) do nothing returning payment_id`;
+          const added = await tx`insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes) values (${change.paymentId!}, ${change.email}, ${windowEnd!}, ${change.topupMinutes!}, ${change.topupMinutes!}) on conflict (payment_id) do nothing returning payment_id`;
           return added.length ? "applied" as const : "duplicate" as const;
         }
-        const sub: Subscription | null = cur && isPlanId(cur.plan) ? { plan: cur.plan as PlanId, status: prev!, periodEnd: cur.period_end ? cur.period_end.toISOString() : null } : null;
+        const sub: Subscription | null = cur && isPlanId(cur.plan) ? { plan: cur.plan as PlanId, status: prev!, periodEnd: cur.period_end ? cur.period_end.toISOString() : null, interval: curInterval, ...(curWindow ? { windowEnd: curWindow.end } : {}) } : null;
         const per = (await tx<{ bonus: number; turns: number }[]>`select (select coalesce(sum(minutes), 0)::int from public.billing_topups where email_norm = ${change.email} and period_end = ${refundRow!.period_end}) as bonus,
           coalesce((select turns from public.billing_usage where email_norm = ${change.email} and period_end = ${refundRow!.period_end}), 0)::int as turns`)[0];
         const keep = minutesAfterTopupRefund({ minutes: refundRow!.minutes, periodEnd: refundRow!.period_end }, sub, per.bonus, per.turns);
@@ -216,12 +234,17 @@ export const pgStore: BillingStore = {
       // A payment carries no product: it keeps the plan we hold (ruleFor only grants it on an existing row).
       const plan = change.plan ?? (cur && isPlanId(cur.plan) ? cur.plan : null);
       if (!plan) return "ignored" as const;
-      const end = grantPeriodEnd(change, plan, cur ? { status: prev!, plan: cur.plan, periodEnd: cur.period_end, subscriptionId: cur.sub_id } : null, now);
+      const end = grantPeriodEnd(change, plan, cur ? { status: prev!, plan: cur.plan, periodEnd: cur.period_end, subscriptionId: cur.sub_id, interval: curInterval } : null, now);
+      const interval: BillingInterval = change.interval ?? curInterval;
+      // Period start: the event's own (UNVERIFIED field) or, when the period did not move, the one we hold; else unknown.
+      const sameEnd = Boolean(cur?.period_end && end && cur.period_end.toISOString() === end);
+      const periodStart = change.periodStart ?? (sameEnd && cur?.period_start ? cur.period_start.toISOString() : null);
       // LEGACY COLUMN NAMES: freemius_user_id / freemius_subscription_id now hold the Dodo customer id and subscription id.
       // The columns are kept (tables unchanged, migration already applied live); rename in a later migration if wanted.
-      await tx`insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)
-        values (${change.email}, ${plan}, ${change.status}, ${end}, ${change.customerId}, ${change.subscriptionId}, ${at})
+      await tx`insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at, billing_interval, period_start)
+        values (${change.email}, ${plan}, ${change.status}, ${end}, ${change.customerId}, ${change.subscriptionId}, ${at}, ${interval}, ${periodStart})
         on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
+          billing_interval = excluded.billing_interval, period_start = excluded.period_start,
           freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
           freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id),
           updated_at = now()`;

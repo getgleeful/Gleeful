@@ -80,7 +80,7 @@ describe("dodo event mapping (field names UNVERIFIED, see dodo.ts)", () => {
   });
   const m = (j: unknown) => mapDodoEvent(j, "msg_1", PRODUCTS);
   it("subscription.active inside the trial = trial_started (trialing until the trial end)", () => {
-    expect(m(ev("subscription.active"))).toEqual({ eventId: "msg_1", type: "subscription.active", kind: "trial_started", status: "trialing", email: "mum@example.com", plan: "solo", periodEnd: "2026-12-08T00:00:00.000Z", eventAt: "2026-12-01T00:00:00.000Z", customerId: "cus_1", subscriptionId: "sub_1" });
+    expect(m(ev("subscription.active"))).toEqual({ eventId: "msg_1", type: "subscription.active", kind: "trial_started", status: "trialing", email: "mum@example.com", plan: "solo", periodEnd: "2026-12-08T00:00:00.000Z", eventAt: "2026-12-01T00:00:00.000Z", customerId: "cus_1", subscriptionId: "sub_1", interval: "month" });
   });
   it("subscription.active with no trial, or after the trial window = purchased (active)", () => {
     expect(m(ev("subscription.active", { trial_period_days: 0 }))).toMatchObject({ kind: "purchased", status: "active" });

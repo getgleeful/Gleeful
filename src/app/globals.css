@@ -432,3 +432,5 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
 .usage.compact .usage-track { height:8px; }
 .usage.compact .usage-label { font-size:var(--t-xs); }
 @media (prefers-reduced-motion: no-preference) { .usage-fill { transition:width .3s ease; } }
+.parent .topup-pick { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
+.parent .interval-toggle a[aria-current="true"] { text-decoration:underline; text-underline-offset:4px; }

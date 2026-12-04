@@ -56,6 +56,18 @@
       "name": "Family",
       "price": 79,
       "capHours": 40
+    },
+    {
+      "name": "Solo Annual/mo",
+      "price": 25,
+      "capHours": 10,
+      "note": "US$300/yr shown per month (300/12); hours reset monthly"
+    },
+    {
+      "name": "Family Ann./mo",
+      "price": 70.83,
+      "capHours": 40,
+      "note": "US$850/yr shown per month (850/12); hours reset monthly"
     }
   ],
   "topups": [
@@ -64,7 +76,14 @@
       "price": 25,
       "hours": 5,
       "maxPerPeriod": 4,
-      "note": "One-time, founder decision 2026-12-04. Hours expire at the next renewal. Margin assumes every hour is used."
+      "note": "One-time, founder decision 2026-12-04. Hours expire when the month's hours reset. Margin assumes every hour is used."
+    },
+    {
+      "name": "Top-up 10 h",
+      "price": 40,
+      "hours": 10,
+      "maxPerPeriod": 4,
+      "note": "One-time, founder decision 2026-12-04 ('best value'). Same rules as the 5 h pack."
     }
   ],
   "pricingPolicy": "One price worldwide (founder decision 2026-11-12). No regional discounts."

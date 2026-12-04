@@ -3,6 +3,16 @@
 Status: code done and tested with fakes (no real Dodo call made yet). `PAYMENTS_MODE` is off, nothing is charged.
 How it works: parent clicks "Start 7-day free trial" → our server creates a Dodo checkout for their verified e-mail → they enter a card on Dodo's page (the product's trial needs one) → Dodo sends signed webhooks → we record the plan → the live teacher works while the trial/plan is valid and time is left. Dodo is merchant of record; we never see card details.
 
+### Dodo products (4 Dec 2026; EdTech tax category, USD, tax exclusive; subscriptions: 7-day trial, card required)
+| Product | Price | test_mode | live_mode |
+|---|---|---|---|
+| Solo (monthly) | $29/mo | pdt_0NtKxiqZ40CeCJV26kR0U | pdt_0NtKy2jcy7hupo1oWvRxy |
+| Family (monthly) | $79/mo | pdt_0NtKxqd7zMzp0qmFYxl0A | pdt_0NtKy8s81kMAu5ywzMmL4 |
+| Solo Annual | $300/yr | pdt_0NtLCidvN5asW5r3lXVR6 | pdt_0NtLD83JR14YwLLOXsLrj |
+| Family Annual | $850/yr | pdt_0NtLCrJygqQfTzovnC0TR | pdt_0NtLDMJsptnZr7gH0LMyD |
+| Extra 5 hours | $25 one-time | pdt_0NtLBO40u4jmMSFuaZx6e | pdt_0NtLBFZepUzJOdtXT4ZbA |
+| Extra 10 hours | $40 one-time | pdt_0NtLCYecatXv0BPhJhUWU | pdt_0NtLCzlMS8umc4LAfaHV7 |
+
 ## 1. Vercel env vars (names only; Production, server-side, never `NEXT_PUBLIC_`)
 | Name | Test round (Preview or Production) | Live |
 |---|---|---|
@@ -12,19 +22,23 @@ How it works: parent clicks "Start 7-day free trial" → our server creates a Do
 | `DODO_WEBHOOK_SECRET` | `whsec_...` of the TEST webhook endpoint | `whsec_...` of the LIVE webhook endpoint |
 | `DODO_PRODUCT_SOLO` | `pdt_0NtKxiqZ40CeCJV26kR0U` | `pdt_0NtKy2jcy7hupo1oWvRxy` |
 | `DODO_PRODUCT_FAMILY` | `pdt_0NtKxqd7zMzp0qmFYxl0A` | `pdt_0NtKy8s81kMAu5ywzMmL4` |
-| `DODO_PRODUCT_TOPUP` (optional; unset = no top-up button) | `pdt_0NtLBO40u4jmMSFuaZx6e` | `pdt_0NtLBFZepUzJOdtXT4ZbA` |
+| `DODO_PRODUCT_SOLO_ANNUAL` (optional; unset = no Annual option) | `pdt_0NtLCidvN5asW5r3lXVR6` | `pdt_0NtLD83JR14YwLLOXsLrj` |
+| `DODO_PRODUCT_FAMILY_ANNUAL` (optional) | `pdt_0NtLCrJygqQfTzovnC0TR` | `pdt_0NtLDMJsptnZr7gH0LMyD` |
+| `DODO_PRODUCT_TOPUP_5` (optional; unset = no 5-hour pack. The old name `DODO_PRODUCT_TOPUP` still works if this is unset) | `pdt_0NtLBO40u4jmMSFuaZx6e` | `pdt_0NtLBFZepUzJOdtXT4ZbA` |
+| `DODO_PRODUCT_TOPUP_10` (optional; unset = no 10-hour pack) | `pdt_0NtLCYecatXv0BPhJhUWU` | `pdt_0NtLCzlMS8umc4LAfaHV7` |
 | `BILLING_DATABASE_URL` | already set (billing_writer pooler string) | same |
 | `NEXT_PUBLIC_SITE_URL` | `https://getgleeful.com` (checkout returns to `/parent`) | same |
 
-Rules the code enforces: `sandbox` only works with `test_mode`, `live` only with `live_mode`; any missing or wrong value = checkout and webhook switched off (503), never a half-working state.
+Rules the code enforces: `sandbox` only works with `test_mode`, `live` only with `live_mode`; any missing or wrong required value, any malformed optional product id, or the same id used for two products = checkout and webhook switched off (503), never a half-working state.
 **Symptom of a wrong or missing Dodo variable while `PAYMENTS_MODE` is on:** the parent page says "Checkout isn't connected yet", the buy link answers "Checkout isn't available right now", and Dodo's webhook log shows 503s. Meanwhile the gate is ON, so parents without a plan cannot use the live teacher. Fix the variable (compare names and test/live pairs with the table) or set `PAYMENTS_MODE=off`, then redeploy. Dodo retries 503s for about a day, and you can replay them from its webhook log.
 Delete the old `FREEMIUS_*` variables from Vercel. Redeploy after changing env.
 Note: `sandbox` on the production site also gates real parents (they need a trial to use the live teacher). Prefer a Preview deployment for the test round, or accept that.
 
-## 1b. Database: two new migrations to apply, in order (not applied yet)
+## 1b. Database: three new migrations to apply, in order, BEFORE deploying this code (not applied yet)
 1. `supabase/migrations/20261204072551_billing_events_email_idx.sql` (an index only; changes no access).
-2. `supabase/migrations/20261204075230_billing_topups.sql` (the top-up table; browser roles get nothing, `billing_writer` adds and marks refunds only).
-Apply both before `PAYMENTS_MODE` is on. The site keeps working if (2) is missing (no top-up hours are counted), but top-up purchases would then fail to be credited. I can apply them with the Supabase connector when you say go.
+2. `supabase/migrations/20261204075230_billing_topups.sql` (the top-up table, 5- or 10-hour packs; browser roles get nothing, `billing_writer` adds and marks refunds only).
+3. `supabase/migrations/20261204080952_billing_interval.sql` (annual plans: `billing_interval` month/year, default month, and `period_start` on subscriptions).
+If they are missing, parents can still use their plans (reading falls back to monthly, no top-up hours), but webhooks that write plans or top-ups fail with 500 until applied (Dodo retries; you can replay from its log). I can apply them with the Supabase connector when you say go.
 
 ## 2. Dodo dashboard
 1. Developer → Webhooks → Add endpoint, in BOTH test and live mode: URL `https://getgleeful.com/api/dodo/webhook` (for a Preview test, the preview URL + `/api/dodo/webhook`).
@@ -53,9 +67,14 @@ delete from public.subscriptions where freemius_user_id is null or freemius_user
 ```
 (The column keeps its old name; it holds the Dodo customer id.) Test-mode Dodo rows also start with `cus_`: delete those by e-mail if you used test e-mails. Run this as the database owner, not `billing_writer` (it cannot delete).
 
-## Top-up (US$25 one-time = 5 extra hours, this period only)
-- Shown only to parents on a PAID active plan (not during the trial), at most 4 per billing period. Hours are added to the current month and end at the next renewal; the parent page says so next to the button.
-- Test: on a test-mode PAID plan (not a trial), click "Add 5 hours · US$25", pay with the test card, refresh: the minutes go up by 300. Send me the delivered `payment.succeeded` for the top-up so I can confirm where Dodo puts the product id (UNVERIFIED: `product_id` or `product_cart[].product_id`) and `payment_id`.
+## Annual plans (Solo US$300/yr ≈ 14% off, Family US$850/yr ≈ 10% off vs 12 monthly payments)
+- Same 7-day card-required trial (set on the products). Billed once a year, but the hours reset EVERY MONTH: 10 h (Solo) or 40 h (Family) per monthly window, anchored to the day the yearly period started (Jan 31 start → Feb 28/29, Mar 31, …; the last window ends with the year).
+- Parent page and /pricing have a Monthly / Annual switch. Switching interval later is done in the customer portal (Dodo sends `subscription.plan_changed`; we read the new product as plan + interval).
+- Test: start an Annual trial with the test card, check the parent page says "Free trial" and the checkout showed the yearly price. Send me one annual `subscription.active` / `renewed` payload so I can confirm `previous_billing_date` (UNVERIFIED; used as the start of the year).
+
+## Top-ups (one-time: 5 hours US$25, 10 hours US$40 "best value"; this month only)
+- Shown only to parents on a PAID active plan (not during the trial), at most 4 packs per monthly window (both sizes count). Hours are added to the current month and end when the month's hours reset; the parent page says so next to the buttons.
+- Test: on a test-mode PAID plan (not a trial), click "5 hours · US$25" (then "10 hours · US$40"), pay with the test card, refresh: the minutes go up by 300 (then 600). Send me the delivered `payment.succeeded` for the top-up so I can confirm where Dodo puts the product id (UNVERIFIED: `product_id` or `product_cart[].product_id`) and `payment_id`.
 - If the Vercel log shows `[billing] event not acted on payment.succeeded` after a top-up, the hours were NOT added (no active paid plan, limit reached, or a field name differs): refund that payment in Dodo.
 - Refunding a top-up removes its unused hours (never the hours already used). Refund the whole top-up, never part of it.
 

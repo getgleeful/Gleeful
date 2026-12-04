@@ -36,10 +36,13 @@ export const allowlistSize = (a: AdminAllowlist) => a.emails.size + a.ids.size;
 export function isAdminClaims(claims: unknown, list: AdminAllowlist): boolean {
   if (allowlistSize(list) === 0) return false; // fail closed
   if (!claims || typeof claims !== "object") return false;
-  const c = claims as { sub?: unknown; email?: unknown; role?: unknown; is_anonymous?: unknown; email_verified?: unknown };
+  const c = claims as { sub?: unknown; email?: unknown; role?: unknown; is_anonymous?: unknown; email_verified?: unknown; user_metadata?: unknown };
   if (c.role !== "authenticated" || c.is_anonymous === true) return false;
   if (typeof c.sub === "string" && list.ids.has(c.sub.trim().toLowerCase())) return true;
-  if (c.email_verified === false) return false; // an unverified email never matches (the id still can)
+  // Supabase issues no top-level email_verified; "Confirm email" ON is the real guarantee, user_metadata the second line
+  // (see claimsToEmail in src/lib/auth/parent.ts). An unverified email never matches (the id still can).
+  const meta = c.user_metadata && typeof c.user_metadata === "object" ? (c.user_metadata as { email_verified?: unknown }) : null;
+  if (c.email_verified === false || meta?.email_verified === false) return false;
   if (typeof c.email === "string" && c.email.length <= MAX_ENTRY_LEN && list.emails.has(c.email.trim().toLowerCase())) return true;
   return false;
 }

@@ -62,7 +62,7 @@ export default async function ParentPage({ searchParams }: { searchParams?: Prom
         </>
       )}
 
-      <BillingSection email={who.email} justReturned={isCheckoutReturn((await searchParams)?.billing)} topupReturned={(await searchParams)?.billing === "topup"} />
+      <BillingSection email={who.email} justReturned={isCheckoutReturn((await searchParams)?.billing)} topupReturned={(await searchParams)?.billing === "topup"} interval={(await searchParams)?.interval === "year" ? "year" : "month"} />
 
       <p><a href="/feedback">Send us feedback</a></p>
 

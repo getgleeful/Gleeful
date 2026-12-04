@@ -65,11 +65,14 @@ export function usageBar(sub: Subscription | null, usedTurns: number, now: Date)
   const leftMinutes = Math.max(0, Math.floor((capTurns - used) / TURNS_PER_MINUTE + 1e-9)); // 1e-9: 81/2.7 is 29.999... in floating point
   const level: UsageLevel = fraction >= 1 ? "red" : fraction >= 0.8 ? "amber" : "calm";
   const trial = sub.status === "trialing" || (sub.status === "canceled" && sub.wasTrial === true);
-  const date = fmtDate(sub.periodEnd);
+  // Monthly plans: the window is the period. Annual plans: the monthly window inside the year.
+  const windowEnd = sub.windowEnd ?? sub.periodEnd;
+  const date = fmtDate(trial ? sub.periodEnd : windowEnd);
+  const finalWindow = Date.parse(windowEnd) >= end;
   const left = `About ${formatDuration(leftMinutes)} left`;
   const label = trial
     ? `${left} of your ${cap / 60 === Math.floor(cap / 60) ? `${cap / 60}-hour` : formatDuration(cap)} trial · ends ${date}`
-    : `${left} of ${formatDuration(cap)} · ${sub.status === "canceled" ? "ends" : "resets"} ${date}`;
+    : `${left} of ${formatDuration(cap)} · ${sub.status === "canceled" && finalWindow ? "ends" : "resets"} ${date}`;
   const status = level === "red" ? (trial ? "Trial time used up" : "This month's time is used up") : level === "amber" ? "Running low" : "Plenty left";
   return { fraction, level, trial, capMinutes: cap, leftMinutes, label, status };
 }

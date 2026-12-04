@@ -532,3 +532,8 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 
 .lp-nav .lp-btn-nav { white-space: nowrap; }
 @media (max-width: 380px) { .lp-nav { gap: 8px; } .lp-nav .lp-btn-nav { padding-inline: 12px; } }
+
+/* Pricing: Monthly / Annual toggle (plain links) and small notes. */
+.lp-toggle { margin: 0 0 18px; font-weight: 800; }
+.lp-toggle a[aria-current="true"] { text-decoration: underline; text-underline-offset: 4px; }
+.lp-fine-note { margin: 14px 0 0; max-width: 60ch; line-height: 1.5; }

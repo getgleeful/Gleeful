@@ -17,6 +17,7 @@ const BSTATS = "20261123150000_billing_stats_feedback.sql";
 const APPEV = "20261123210909_app_events.sql";
 const BIDX = "20261204072551_billing_events_email_idx.sql";
 const TOPUPS = "20261204075230_billing_topups.sql";
+const INTERVAL = "20261204080952_billing_interval.sql";
 const CAP = "cap"; // not a migration: src/lib/events/cap.ts
 const OUT = path.join(ROOT, "scripts/out/mutants");
 const FILES = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith(".sql")).sort();
@@ -128,7 +129,11 @@ const MUTANTS = [
   ["topups: browser roles keep default access", "revoke all on table public.billing_topups from public, anon, authenticated;", "revoke all on table public.billing_topups from public;", null, TOPUPS],
   ["topups: writer may move a top-up to another period or person", "grant update (minutes, refunded) on table public.billing_topups to billing_writer;", "grant update on table public.billing_topups to billing_writer;", null, TOPUPS],
   ["topups: writer may delete", "grant select, insert on table public.billing_topups to billing_writer;", "grant select, insert, delete on table public.billing_topups to billing_writer;\ncreate policy \"oops\" on public.billing_topups for delete to billing_writer using (true);", null, TOPUPS],
-  ["topups: any minutes", "check (minutes between 0 and 300)", "check (true)", null, TOPUPS],
+  ["topups: any minutes", "check (minutes >= 0 and minutes <= bought_minutes)", "check (true)", null, TOPUPS],
+  ["topups: any pack size", "check (bought_minutes in (300, 600))", "check (bought_minutes > 0)", null, TOPUPS],
+  ["interval: any interval", "check (billing_interval in ('month', 'year'))", "check (true)", null, INTERVAL],
+  ["interval: writer may update every column", "grant update (billing_interval, period_start) on table public.subscriptions to billing_writer;", "grant update on table public.subscriptions to billing_writer;", null, INTERVAL],
+  ["interval: browsers may read plans", "grant update (billing_interval, period_start) on table public.subscriptions to billing_writer;", "grant update (billing_interval, period_start) on table public.subscriptions to billing_writer;\ngrant select on public.subscriptions to authenticated;\ncreate policy \"oops\" on public.subscriptions for select to authenticated using (true);", null, INTERVAL],
   ["topups: payment can be counted twice", "payment_id  text primary key check", "payment_id  text check", null, TOPUPS],
   ["billing index: a grant slips into the index migration", null, null, (b) => b + "\ngrant select on public.billing_events to anon;\n", BIDX],
 ];

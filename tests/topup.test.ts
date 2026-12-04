@@ -10,39 +10,48 @@ vi.mock("postgres", () => ({ default: () => { throw new Error("no real database 
 const { dodoConfig, dodoProvider, mapDodoEvent, checkoutBody } = await import("@/lib/billing/dodo");
 const { topupRule, minutesAfterTopupRefund } = await import("@/lib/billing/store");
 const { handleWebhook } = await import("@/lib/billing/webhook");
-const { TOPUP, capMinutes, decide, topupOffer, turnsForMinutes } = await import("@/lib/billing/plans");
+const { TOPUP_PACKS, TOPUP_MAX_PER_WINDOW, capMinutes, decide, topupOffer, turnsForMinutes, topupPackLabel } = await import("@/lib/billing/plans");
 const { summarize } = await import("@/lib/billing/summary");
 
 const KEY = Buffer.alloc(32, 3);
 const NOW = new Date("2026-12-10T00:00:00Z");
 const TS = String(NOW.getTime() / 1000);
-const PRODUCTS = { solo: "pdt_SoloTest0001", family: "pdt_FamilyTest001", topup: "pdt_TopupTest0001" };
-const ENV = { PAYMENTS_MODE: "sandbox", DODO_ENV: "test_mode", DODO_API_KEY: "test-api-key-not-real-000", DODO_WEBHOOK_SECRET: "whsec_" + KEY.toString("base64"), DODO_PRODUCT_SOLO: PRODUCTS.solo, DODO_PRODUCT_FAMILY: PRODUCTS.family, DODO_PRODUCT_TOPUP: PRODUCTS.topup };
+const PRODUCTS = { solo: "pdt_SoloTest0001", family: "pdt_FamilyTest001", topup5: "pdt_TopupTest0001", topup10: "pdt_TopupTenTest01" };
+const ENV = { PAYMENTS_MODE: "sandbox", DODO_ENV: "test_mode", DODO_API_KEY: "test-api-key-not-real-000", DODO_WEBHOOK_SECRET: "whsec_" + KEY.toString("base64"), DODO_PRODUCT_SOLO: PRODUCTS.solo, DODO_PRODUCT_FAMILY: PRODUCTS.family, DODO_PRODUCT_TOPUP_5: PRODUCTS.topup5, DODO_PRODUCT_TOPUP_10: PRODUCTS.topup10 };
 const END = "2026-12-31T00:00:00.000Z";
 const ACTIVE: Subscription = { plan: "solo", status: "active", periodEnd: END };
 
 describe("top-up product config", () => {
-  it("optional: absent = top-ups off, subscriptions unaffected", () => {
-    const { DODO_PRODUCT_TOPUP: _omit, ...rest } = ENV; void _omit;
+  it("optional: absent = that pack is not offered, subscriptions unaffected", () => {
+    const { DODO_PRODUCT_TOPUP_5: _a, DODO_PRODUCT_TOPUP_10: _b, ...rest } = ENV; void _a; void _b;
     const c = dodoConfig("sandbox", rest)!;
-    expect(c.products.topup).toBeNull();
-    expect(dodoProvider(c).topupConfigured).toBe(false);
-    expect(dodoProvider(dodoConfig("sandbox", ENV)!).topupConfigured).toBe(true);
+    expect([c.products.topup5, c.products.topup10]).toEqual([null, null]);
+    expect(dodoProvider(c).offers("topup5")).toBe(false);
+    expect(dodoProvider(c).offers("solo")).toBe(true);
+    const p = dodoProvider(dodoConfig("sandbox", ENV)!);
+    expect([p.offers("topup5"), p.offers("topup10")]).toEqual([true, true]);
   });
-  it("present but malformed or equal to a plan product: whole config off (a typo must be noticed)", () => {
-    expect(dodoConfig("sandbox", { ...ENV, DODO_PRODUCT_TOPUP: "topup" })).toBeNull();
-    expect(dodoConfig("sandbox", { ...ENV, DODO_PRODUCT_TOPUP: PRODUCTS.solo })).toBeNull();
+  it("the old name DODO_PRODUCT_TOPUP still works for the 5-hour pack; the new name wins", () => {
+    const { DODO_PRODUCT_TOPUP_5: _a, ...rest } = ENV; void _a;
+    expect(dodoConfig("sandbox", { ...rest, DODO_PRODUCT_TOPUP: PRODUCTS.topup5 })!.products.topup5).toBe(PRODUCTS.topup5);
+    expect(dodoConfig("sandbox", { ...ENV, DODO_PRODUCT_TOPUP: "pdt_OldNameOnly01" })!.products.topup5).toBe(PRODUCTS.topup5);
+  });
+  it("present but malformed or reusing another product's id: whole config off (a typo must be noticed)", () => {
+    expect(dodoConfig("sandbox", { ...ENV, DODO_PRODUCT_TOPUP_5: "topup" })).toBeNull();
+    expect(dodoConfig("sandbox", { ...ENV, DODO_PRODUCT_TOPUP_10: PRODUCTS.solo })).toBeNull();
+    expect(dodoConfig("sandbox", { ...ENV, DODO_PRODUCT_TOPUP_10: PRODUCTS.topup5 })).toBeNull();
   });
   it("checkout body sells exactly the top-up product, once, with the locked e-mail", () => {
-    expect(checkoutBody(dodoConfig("sandbox", ENV)!, "topup", "mum@example.com", "https://getgleeful.com/parent?billing=topup")).toEqual({
-      product_cart: [{ product_id: PRODUCTS.topup, quantity: 1 }], customer: { email: "mum@example.com" },
-      return_url: "https://getgleeful.com/parent?billing=topup", feature_flags: { allow_customer_editing_email: false }, metadata: { plan: "topup" },
+    expect(checkoutBody(dodoConfig("sandbox", ENV)!, "topup10", "mum@example.com", "https://getgleeful.com/parent?billing=topup")).toEqual({
+      product_cart: [{ product_id: PRODUCTS.topup10, quantity: 1 }], customer: { email: "mum@example.com" },
+      return_url: "https://getgleeful.com/parent?billing=topup", feature_flags: { allow_customer_editing_email: false }, metadata: { plan: "topup10" },
     });
+    expect(checkoutBody(dodoConfig("sandbox", ENV)!, "topup5", "a@b.co", "https://x.test").product_cart).toEqual([{ product_id: PRODUCTS.topup5, quantity: 1 }]);
   });
   it("a top-up checkout without a configured product never calls Dodo", async () => {
-    const { DODO_PRODUCT_TOPUP: _omit, ...rest } = ENV; void _omit;
+    const { DODO_PRODUCT_TOPUP_10: _omit, ...rest } = ENV; void _omit;
     const f = vi.fn();
-    expect(await dodoProvider(dodoConfig("sandbox", rest)!, f as unknown as typeof fetch).createCheckout({ plan: "topup", email: "a@b.co", returnUrl: "https://x.test" })).toMatchObject({ ok: false });
+    expect(await dodoProvider(dodoConfig("sandbox", rest)!, f as unknown as typeof fetch).createCheckout({ plan: "topup10", email: "a@b.co", returnUrl: "https://x.test" })).toMatchObject({ ok: false });
     expect(f).not.toHaveBeenCalled();
   });
 });
@@ -51,18 +60,23 @@ describe("top-up webhook mapping (payload fields UNVERIFIED)", () => {
   const pay = (data: Record<string, unknown>) => ({ type: "payment.succeeded", timestamp: "2026-12-10T00:00:00Z", data: { payload_type: "Payment", payment_id: "pay_1", total_amount: 2500, customer: { customer_id: "cus_1", email: "Mum@Example.com" }, ...data } });
   const m = (j: unknown) => mapDodoEvent(j, "msg_1", PRODUCTS);
   it("product_id or product_cart[].product_id = the top-up product -> topup keyed by payment id", () => {
-    expect(m(pay({ product_id: PRODUCTS.topup }))).toMatchObject({ kind: "topup", email: "mum@example.com", paymentId: "pay_1", periodEnd: null, plan: null });
-    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup, quantity: 1 }] }))).toMatchObject({ kind: "topup", paymentId: "pay_1" });
+    expect(m(pay({ product_id: PRODUCTS.topup5 }))).toMatchObject({ kind: "topup", email: "mum@example.com", paymentId: "pay_1", periodEnd: null, plan: null, topupMinutes: 300 });
+    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup5, quantity: 1 }] }))).toMatchObject({ kind: "topup", paymentId: "pay_1", topupMinutes: 300 });
+  });
+  it("the 10-hour pack adds 600 minutes", () => {
+    expect(m(pay({ product_id: PRODUCTS.topup10, total_amount: 4000 }))).toMatchObject({ kind: "topup", topupMinutes: 600 });
+    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup10 }] }))).toMatchObject({ topupMinutes: 600 });
   });
   it("no amount, a 0 amount, no payment id, or a cart mixing other products: not acted on", () => {
-    expect(m(pay({ product_id: PRODUCTS.topup, total_amount: 0 }))).toBeNull();
-    expect(m(pay({ product_id: PRODUCTS.topup, total_amount: undefined }))).toBeNull();
-    expect(m(pay({ product_id: PRODUCTS.topup, payment_id: undefined }))).toBeNull();
-    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup }, { product_id: PRODUCTS.family }] }))).toBeNull();
-    expect(m(pay({ product_id: PRODUCTS.topup, customer: { customer_id: "cus_1" } }))).toBeNull(); // must name the buyer
+    expect(m(pay({ product_id: PRODUCTS.topup5, total_amount: 0 }))).toBeNull();
+    expect(m(pay({ product_id: PRODUCTS.topup5, total_amount: undefined }))).toBeNull();
+    expect(m(pay({ product_id: PRODUCTS.topup5, payment_id: undefined }))).toBeNull();
+    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup5 }, { product_id: PRODUCTS.family }] }))).toBeNull();
+    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup5 }, { product_id: PRODUCTS.topup10 }] }))).toBeNull();
+    expect(m(pay({ product_id: PRODUCTS.topup5, customer: { customer_id: "cus_1" } }))).toBeNull(); // must name the buyer
   });
   it("with top-ups off, a top-up product's payment is not a subscription payment either", () => {
-    expect(mapDodoEvent(pay({ product_id: PRODUCTS.topup }), "msg_1", { solo: PRODUCTS.solo, family: PRODUCTS.family })).toBeNull(); // no subscription_id
+    expect(mapDodoEvent(pay({ product_id: PRODUCTS.topup5 }), "msg_1", { solo: PRODUCTS.solo, family: PRODUCTS.family })).toBeNull(); // no subscription_id
   });
   it("a refund with a payment id and no subscription = topup_refunded; partial refunds ignored", () => {
     const r = (d: Record<string, unknown>) => m({ type: "refund.succeeded", timestamp: "2026-12-11T00:00:00Z", data: { payment_id: "pay_1", ...d } });
@@ -113,7 +127,9 @@ describe("top-up rules", () => {
     expect(topupOffer(ACTIVE, 0, NOW)).toBe("available");
     expect(topupOffer(ACTIVE, turnsForMinutes(600), NOW)).toBe("prominent");
     expect(topupOffer({ ...ACTIVE, topups: 4 }, 0, NOW)).toBe("limit");
-    expect(TOPUP).toEqual({ priceUsd: 25, minutes: 300, maxPerPeriod: 4 });
+    expect(TOPUP_PACKS).toEqual({ topup5: { minutes: 300, priceUsd: 25 }, topup10: { minutes: 600, priceUsd: 40 } });
+    expect(TOPUP_MAX_PER_WINDOW).toBe(4);
+    expect([topupPackLabel("topup5"), topupPackLabel("topup10")]).toEqual(["5 hours · US$25", "10 hours · US$40 (best value)"]);
   });
 });
 
@@ -133,7 +149,7 @@ describe("top-up webhook end to end (fake store mirrors the real store's rules)"
         const n = [...this.topups.values()].filter((t) => !t.refunded && end && t.periodEnd.getTime() === end.getTime()).length;
         if (topupRule(this.sub ? { status: this.sub.status, periodEnd: end } : null, n, now) === "ignore") return "ignored" as const;
         if (this.topups.has(c.paymentId!)) return "duplicate" as const;
-        this.topups.set(c.paymentId!, { minutes: TOPUP.minutes, periodEnd: end!, refunded: false });
+        this.topups.set(c.paymentId!, { minutes: c.topupMinutes!, periodEnd: end!, refunded: false });
         return "applied" as const;
       }
       if (c.kind === "topup_refunded") {
@@ -148,7 +164,7 @@ describe("top-up webhook end to end (fake store mirrors the real store's rules)"
   }
   const provider = dodoProvider(dodoConfig("sandbox", ENV)!);
   const send = (st: TopupStore, id: string, type: string, data: Record<string, unknown>) => {
-    const body = JSON.stringify({ type, timestamp: "2026-12-10T00:00:00Z", data: { payment_id: "pay_1", total_amount: 2500, product_id: PRODUCTS.topup, customer: { customer_id: "cus_1", email: "mum@example.com" }, ...data } });
+    const body = JSON.stringify({ type, timestamp: "2026-12-10T00:00:00Z", data: { payment_id: "pay_1", total_amount: 2500, product_id: PRODUCTS.topup5, customer: { customer_id: "cus_1", email: "mum@example.com" }, ...data } });
     const sig = "v1," + createHmac("sha256", KEY).update(`${id}.${TS}.${body}`).digest("base64");
     return handleWebhook(new Request("https://gleeful.test/api/dodo/webhook", { method: "POST", headers: { "webhook-id": id, "webhook-timestamp": TS, "webhook-signature": sig }, body }), { mode: "sandbox", provider, store: st, now: () => NOW });
   };
@@ -204,7 +220,7 @@ describe("checkout route: top-up", () => {
     const { GET, bodies } = await load(future);
     const r = await GET(req());
     expect(r.status).toBe(303);
-    expect(bodies[0]).toMatchObject({ product_cart: [{ product_id: PRODUCTS.topup, quantity: 1 }], return_url: expect.stringMatching(/\/parent\?billing=topup$/) });
+    expect(bodies[0]).toMatchObject({ product_cart: [{ product_id: PRODUCTS.topup5, quantity: 1 }], return_url: expect.stringMatching(/\/parent\?billing=topup$/) });
   });
   it("the same active parent is still refused a second SUBSCRIPTION", async () => {
     const { GET, f } = await load(future);
@@ -224,8 +240,14 @@ describe("checkout route: top-up", () => {
     expect(f).not.toHaveBeenCalled();
   });
   it("top-up product not configured: 404", async () => {
-    const { DODO_PRODUCT_TOPUP: _omit, ...rest } = ENV; void _omit;
+    const { DODO_PRODUCT_TOPUP_5: _omit, ...rest } = ENV; void _omit;
     expect((await (await load(future, 0, rest)).GET(req())).status).toBe(404);
+  });
+  it("the 10-hour pack sells its own product; a pack with an interval is not sold", async () => {
+    const { GET, bodies } = await load(future);
+    expect((await GET(req("topup10"))).status).toBe(303);
+    expect(bodies[0]).toMatchObject({ product_cart: [{ product_id: PRODUCTS.topup10, quantity: 1 }] });
+    expect((await GET(new (await import("next/server")).NextRequest("https://gleeful.example/api/checkout?plan=topup10&interval=year", { headers: { "sec-fetch-site": "same-origin" } }))).status).toBe(404);
   });
 });
 
@@ -233,8 +255,7 @@ describe("parent page wording", () => {
   it("says plainly what a top-up is and when unused hours end", async () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/app/parent/BillingSection.tsx", "utf8");
-    expect(src).toContain("Unused top-up hours end when your plan renews.");
-    expect(src).toMatch(/Adds \{TOPUP\.minutes \/ 60\} hours to this month\./);
-    expect(src).toMatch(/Add \{TOPUP\.minutes \/ 60\} hours · US\$\{TOPUP\.priceUsd\}/);
+    expect(src).toContain("Adds the hours to this month. Unused top-up hours end when this month's hours reset.");
+    expect(src).toContain("topupPackLabel(p)");
   });
 });

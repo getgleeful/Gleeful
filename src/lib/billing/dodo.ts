@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { PaymentsMode } from "./config";
-import type { PlanId } from "./plans";
+import { TOPUP_PACKS, type BillingInterval, type PlanId, type TopupPack } from "./plans";
 import { KIND_STATUS, type BillingChange, type ChangeKind, type CheckoutItem, type CheckoutResult, type PaymentProvider } from "./provider";
 
 /**
@@ -47,8 +47,32 @@ export interface DodoConfig {
   webhookKey: Buffer;
   products: Products;
 }
-/** Subscription products per plan, plus the optional one-time top-up product (null = top-ups off). */
-export type Products = Readonly<Record<PlanId, string> & { topup?: string | null }>;
+/** Product ids: monthly plans (required), annual plans and top-up packs (optional; null = not offered). */
+export type Products = Readonly<Record<PlanId, string> & { soloAnnual?: string | null; familyAnnual?: string | null; topup5?: string | null; topup10?: string | null }>;
+
+/** The product id that sells a checkout item, or null when it is not configured. */
+export function productFor(products: Products, item: CheckoutItem): string | null {
+  switch (item) {
+    case "solo": return products.solo;
+    case "family": return products.family;
+    case "solo_annual": return products.soloAnnual ?? null;
+    case "family_annual": return products.familyAnnual ?? null;
+    case "topup5": return products.topup5 ?? null;
+    case "topup10": return products.topup10 ?? null;
+  }
+}
+
+/** What a product id means: a plan with its interval, a top-up pack, or nothing we sell. */
+export function productMeaning(products: Products, id: string | null): { plan: PlanId; interval: BillingInterval } | { pack: TopupPack } | null {
+  if (!id) return null;
+  if (id === products.solo) return { plan: "solo", interval: "month" };
+  if (id === products.family) return { plan: "family", interval: "month" };
+  if (products.soloAnnual && id === products.soloAnnual) return { plan: "solo", interval: "year" };
+  if (products.familyAnnual && id === products.familyAnnual) return { plan: "family", interval: "year" };
+  if (products.topup5 && id === products.topup5) return { pack: "topup5" };
+  if (products.topup10 && id === products.topup10) return { pack: "topup10" };
+  return null;
+}
 
 /** Decodes "whsec_<base64>" (or bare base64). Null if it is not a usable key (under 16 bytes). */
 export function webhookKey(secret: string | undefined): Buffer | null {
@@ -76,10 +100,15 @@ export function dodoConfig(mode: PaymentsMode, env: Record<string, string | unde
   const solo = (env.DODO_PRODUCT_SOLO ?? "").trim();
   const family = (env.DODO_PRODUCT_FAMILY ?? "").trim();
   if (!PRODUCT.test(solo) || !PRODUCT.test(family) || solo === family) return null;
-  // Top-up is optional: missing = no top-up button, subscriptions unaffected. Present but malformed = whole config off (a typo must be noticed).
-  const topupRaw = (env.DODO_PRODUCT_TOPUP ?? "").trim();
-  if (topupRaw && (!PRODUCT.test(topupRaw) || topupRaw === solo || topupRaw === family)) return null;
-  return { env: de, baseUrl: BASE[de], apiKey, webhookKey: key, products: Object.freeze({ solo, family, topup: topupRaw || null }) };
+  // Optional products: missing = not offered, everything else unaffected. Present but malformed or a duplicate id =
+  // whole config off (a typo must be noticed, and one id must never mean two things).
+  // DODO_PRODUCT_TOPUP (the first name of the 5-hour pack) is still read when DODO_PRODUCT_TOPUP_5 is not set.
+  const opt = (v: string | undefined) => (v ?? "").trim();
+  const soloAnnual = opt(env.DODO_PRODUCT_SOLO_ANNUAL), familyAnnual = opt(env.DODO_PRODUCT_FAMILY_ANNUAL);
+  const topup5 = opt(env.DODO_PRODUCT_TOPUP_5) || opt(env.DODO_PRODUCT_TOPUP), topup10 = opt(env.DODO_PRODUCT_TOPUP_10);
+  const all = [solo, family, soloAnnual, familyAnnual, topup5, topup10].filter(Boolean);
+  if (all.some((p) => !PRODUCT.test(p)) || new Set(all).size !== all.length) return null;
+  return { env: de, baseUrl: BASE[de], apiKey, webhookKey: key, products: Object.freeze({ solo, family, soloAnnual: soloAnnual || null, familyAnnual: familyAnnual || null, topup5: topup5 || null, topup10: topup10 || null }) };
 }
 
 /** Standard Webhooks check. Constant-time compare; never throws. */
@@ -133,7 +162,9 @@ const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "
  *  refund.succeeded       -> refunded, only with a subscription_id (scoped to that subscription);
  *                            with no subscription_id but a payment_id -> topup_refunded (store matches the top-up)
  *  payment.succeeded for the top-up product (product_id or product_cart[].product_id) with an amount > 0 and a
- *                            payment_id -> topup (adds 300 minutes to the CURRENT paid period)
+ *                            payment_id -> topup (adds the pack's 300 or 600 minutes to the CURRENT allowance window)
+ *  Subscription products map to (plan, interval): monthly or annual Solo/Family. plan_changed between them carries
+ *  the new interval.
  * Not mapped on purpose: payment.failed and subscription.past_due (Dodo retries inside its grace period and access
  * continues; subscription.on_hold says when it is over), updated, paused.
  */
@@ -157,7 +188,10 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
   if (!type || !data || !eventId) return null;
   const eventAt = iso(e.timestamp);
   const productId = str(data.product_id, 80);
-  const plan: PlanId | null = productId === products.solo ? "solo" : productId === products.family ? "family" : null;
+  const meaning = productMeaning(products, productId);
+  const plan: PlanId | null = meaning && "plan" in meaning ? meaning.plan : null;
+  const interval: BillingInterval | null = meaning && "plan" in meaning ? meaning.interval : null;
+  let topupMinutes = 0;
   const subscriptionId = idOf(data.subscription_id);
   const paymentId = idOf(data.payment_id); // UNVERIFIED field location for payments and refunds
 
@@ -177,9 +211,11 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
     case "payment.succeeded": {
       const amount = data.total_amount;
       // A one-time top-up: its own product, a real amount, a payment id to key it by. Never a subscription payment.
-      const bought = paymentProducts(data);
-      if (products.topup && bought.includes(products.topup)) {
-        if (!paymentId || typeof amount !== "number" || !(amount > 0) || bought.some((p) => p !== products.topup)) return null;
+      const packs = paymentProducts(data).map((p) => productMeaning(products, p));
+      if (packs.some((x) => x && "pack" in x)) {
+        // Exactly one top-up product in the payment; anything mixed is not acted on.
+        if (!paymentId || typeof amount !== "number" || !(amount > 0) || packs.length !== 1 || !packs[0] || !("pack" in packs[0])) return null;
+        topupMinutes = TOPUP_PACKS[packs[0].pack].minutes;
         kind = "topup";
         break;
       }
@@ -219,6 +255,10 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
     periodEnd: grant && kind !== "payment_ok" && kind !== "plan_changed" && kind !== "topup" ? iso(data.next_billing_date) : null, // a plan change keeps the current period
     eventAt, customerId, subscriptionId,
     ...(kind === "topup" || kind === "topup_refunded" ? { paymentId } : {}),
+    ...(kind === "topup" ? { topupMinutes } : {}),
+    ...(interval ? { interval } : {}),
+    // UNVERIFIED field: previous_billing_date = start of the current billing period (anchors annual monthly windows).
+    ...(grant && kind !== "topup" && iso(data.previous_billing_date) ? { periodStart: iso(data.previous_billing_date) } : {}),
     ...(maybeReactivation ? { maybeReactivation } : {}),
   };
 }
@@ -238,7 +278,7 @@ export function safeDodoUrl(v: unknown): string | null {
 
 /** The exact body we send for a checkout. Exported so tests pin it. */
 export function checkoutBody(cfg: Pick<DodoConfig, "products">, plan: CheckoutItem, email: string, returnUrl: string) {
-  const productId = plan === "topup" ? cfg.products.topup : cfg.products[plan];
+  const productId = productFor(cfg.products, plan);
   if (!productId) throw new Error("product_unconfigured");
   return {
     product_cart: [{ product_id: productId, quantity: 1 }],
@@ -256,9 +296,9 @@ export function dodoProvider(cfg: DodoConfig, fetchImpl: Fetch = fetch): Payment
   const headers = { authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json", accept: "application/json" };
   return {
     name: "dodo",
-    topupConfigured: Boolean(cfg.products.topup),
+    offers: (item) => Boolean(productFor(cfg.products, item)),
     async createCheckout({ plan, email, returnUrl }): Promise<CheckoutResult> {
-      if (plan === "topup" && !cfg.products.topup) return { ok: false, reason: "upstream" };
+      if (!productFor(cfg.products, plan)) return { ok: false, reason: "upstream" };
       let res: Response;
       try {
         res = await fetchImpl(`${cfg.baseUrl}/checkouts`, { method: "POST", headers, body: JSON.stringify(checkoutBody(cfg, plan, email, returnUrl)), signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });

@@ -485,6 +485,11 @@ describe("claimsToEmail: unconfirmed addresses never match", () => {
   it("email_verified false is refused", () => {
     expect(claimsToEmail({ email: "a@b.co", email_verified: false })).toBeNull();
     expect(claimsToEmail({ email: "a@b.co", email_verified: true })).toBe("a@b.co");
+    // What Supabase really issues: no top-level email_verified; the identity's flag sits in user_metadata.
+    expect(claimsToEmail({ email: "a@b.co", user_metadata: { email_verified: false } })).toBeNull();
+    expect(claimsToEmail({ email: "a@b.co", user_metadata: { email_verified: true } })).toBe("a@b.co");
+    expect(claimsToEmail({ email: "a@b.co", user_metadata: {} })).toBe("a@b.co"); // Confirm email ON is the guarantee
+    expect(claimsToEmail({ email: "a@b.co", user_metadata: "x" })).toBe("a@b.co");
   });
 });
 

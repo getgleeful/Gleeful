@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { paymentsMode } from "@/lib/billing/config";
 import { activeProvider } from "@/lib/billing/active";
-import { isCheckoutItem, returnUrl, topupReturnUrl } from "@/lib/billing/links";
+import { checkoutItemFrom, returnUrl, topupReturnUrl } from "@/lib/billing/links";
 import { topupOffer } from "@/lib/billing/plans";
 import { pgStore } from "@/lib/billing/store";
 import { SITE_URL } from "@/lib/seo/site";
@@ -41,15 +41,17 @@ const text = (status: number, body: string) => new NextResponse(body, { status, 
  * The plan comes from a fixed list and the destination only from Dodo's API answer on Dodo's own domain: no open redirect.
  * A request started on another site, or by a parent who already has a trial or plan, is sent to the parent page instead
  * of creating a checkout (no double subscription). Per-parent brake: 5 a minute.
- * `plan=topup` sells the one-time 5-hour top-up: only to a PAID active plan with time left in its period and fewer than
- * 4 top-ups this period (else back to the parent page).
+ * `plan=solo|family&interval=month|year` sells a plan (monthly default). `plan=topup5|topup10` sells a one-time pack
+ * (`plan=topup` = the 5-hour pack): only to a PAID active plan inside its current allowance window and fewer than
+ * 4 packs this window (else back to the parent page).
  */
 export async function GET(req: NextRequest) {
-  const plan = req.nextUrl.searchParams.get("plan");
-  if (paymentsMode() === "off" || !isCheckoutItem(plan)) return new NextResponse(null, { status: 404 });
+  const plan = checkoutItemFrom(req.nextUrl.searchParams.get("plan"), req.nextUrl.searchParams.get("interval"));
+  if (paymentsMode() === "off" || !plan) return new NextResponse(null, { status: 404 });
+  const isTopup = plan === "topup5" || plan === "topup10";
   const provider = activeProvider();
   if (!provider) return text(503, "Checkout isn't available right now. Please try again later.");
-  if (plan === "topup" && !provider.topupConfigured) return new NextResponse(null, { status: 404 });
+  if (!provider.offers(plan)) return new NextResponse(null, { status: 404 }); // annual plans and packs are optional products
   const site = req.headers.get("sec-fetch-site");
   if (site !== null && site !== "same-origin" && site !== "none") return go(new URL("/parent", req.url));
 
@@ -63,7 +65,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const { sub, usedTurns } = await pgStore.lookup(parent.email);
-    if (plan === "topup") {
+    if (isTopup) {
       // Top-up: only a paid active plan, inside its period, under 4 top-ups this period. Not blocked by the live-row rule.
       const o = topupOffer(sub, usedTurns, new Date());
       if (o !== "available" && o !== "prominent") return go(new URL("/parent", req.url));
@@ -72,7 +74,7 @@ export async function GET(req: NextRequest) {
     return text(503, "Checkout isn't available right now. Please try again in a minute."); // cannot rule out a double subscription
   }
   if (braked(parent.id, Date.now())) return text(429, "Too many checkout attempts. Please wait a minute and try again.");
-  const r = await provider.createCheckout({ plan, email: parent.email, returnUrl: plan === "topup" ? topupReturnUrl(SITE_URL) : returnUrl(SITE_URL) });
+  const r = await provider.createCheckout({ plan, email: parent.email, returnUrl: isTopup ? topupReturnUrl(SITE_URL) : returnUrl(SITE_URL) });
   if (!r.ok) {
     console.warn("[billing] checkout not created", r.reason); // no e-mail, no body
     return text(503, "Checkout isn't available right now. Please try again in a minute.");

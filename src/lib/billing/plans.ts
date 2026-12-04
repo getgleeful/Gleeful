@@ -10,14 +10,70 @@
  */
 export type PlanId = "solo" | "family";
 export type SubStatus = "trialing" | "active" | "past_due" | "canceled" | "refunded";
+/** How often the plan is billed. The ALLOWANCE resets monthly either way (annual plans: monthly windows). */
+export type BillingInterval = "month" | "year";
+export const isInterval = (x: unknown): x is BillingInterval => x === "month" || x === "year";
 
-export const PLANS: Readonly<Record<PlanId, { priceUsd: number; monthlyMinutes: number; maxChildren: number }>> = Object.freeze({
-  solo: Object.freeze({ priceUsd: 29, monthlyMinutes: 600, maxChildren: 1 }),
-  family: Object.freeze({ priceUsd: 79, monthlyMinutes: 2400, maxChildren: 4 }),
+/** Annual prices (founder, 4 Dec 2026): Solo US$300/yr, Family US$850/yr; same 7-day card-required trial. */
+export const PLANS: Readonly<Record<PlanId, { priceUsd: number; annualUsd: number; monthlyMinutes: number; maxChildren: number }>> = Object.freeze({
+  solo: Object.freeze({ priceUsd: 29, annualUsd: 300, monthlyMinutes: 600, maxChildren: 1 }),
+  family: Object.freeze({ priceUsd: 79, annualUsd: 850, monthlyMinutes: 2400, maxChildren: 4 }),
 });
+/** Honest saving of annual vs 12 monthly payments, rounded: Solo 348 -> 300 = 14%, Family 948 -> 850 = 10%. */
+export function annualSavingPercent(plan: PlanId): number {
+  const twelve = PLANS[plan].priceUsd * 12;
+  return Math.round(((twelve - PLANS[plan].annualUsd) / twelve) * 100);
+}
 export const TRIAL_DAYS = 7;
-/** Top-up (founder, 4 Dec 2026): US$25 one-time = 5 extra hours in the CURRENT paid period, at most 4 per period. */
-export const TOPUP = Object.freeze({ priceUsd: 25, minutes: 300, maxPerPeriod: 4 });
+/** Top-up packs (founder, 4 Dec 2026): one-time extra hours for the CURRENT allowance window, at most 4 packs per window. */
+export type TopupPack = "topup5" | "topup10";
+export const TOPUP_PACKS: Readonly<Record<TopupPack, { minutes: number; priceUsd: number }>> = Object.freeze({
+  topup5: Object.freeze({ minutes: 300, priceUsd: 25 }),
+  topup10: Object.freeze({ minutes: 600, priceUsd: 40 }),
+});
+export const TOPUP_MAX_PER_WINDOW = 4;
+/** "5 hours · US$25" / "10 hours · US$40 (best value)". The 10-hour pack is US$4/h vs US$5/h. */
+export function topupPackLabel(pack: TopupPack): string {
+  const p = TOPUP_PACKS[pack];
+  return `${p.minutes / 60} hours · US$${p.priceUsd}${pack === "topup10" ? " (best value)" : ""}`;
+}
+/** "US$29/month" or "US$300/yr — about 14% off" (vs 12 monthly payments). */
+export function planPriceLabel(plan: PlanId, interval: BillingInterval): string {
+  return interval === "year" ? `US$${PLANS[plan].annualUsd}/yr — about ${annualSavingPercent(plan)}% off` : `US$${PLANS[plan].priceUsd}/month`;
+}
+export const isTopupPack = (x: unknown): x is TopupPack => x === "topup5" || x === "topup10";
+
+const MONTH_MS_GUARD = 13; // at most 13 monthly boundaries in a yearly period
+
+/** Same day-of-month n months later (UTC, same time of day); a day the month lacks is clamped (Jan 31 + 1 = Feb 28/29). */
+export function addMonthsClamped(d: Date, n: number): Date {
+  const y = d.getUTCFullYear(), m = d.getUTCMonth() + n, day = d.getUTCDate();
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(day, last), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()));
+}
+
+/**
+ * The allowance window that contains `now`. Monthly plans and trials: the billing period itself (ends at periodEnd).
+ * Annual plans: month slices anchored to the period start (each boundary is start + k months, day clamped), the last
+ * one cut at periodEnd. Start unknown: periodEnd minus 12 months. Pure.
+ */
+export function allowanceWindow(sub: { status: SubStatus; periodEnd: string | null; periodStart?: string | null; interval?: BillingInterval; wasTrial?: boolean }, now: Date): { start: string | null; end: string } | null {
+  if (!sub.periodEnd) return null;
+  const pe = new Date(sub.periodEnd);
+  if (!Number.isFinite(pe.getTime())) return null;
+  if (sub.interval !== "year" || sub.status === "trialing" || (sub.status === "canceled" && sub.wasTrial)) return { start: sub.periodStart ?? null, end: pe.toISOString() };
+  const ps = sub.periodStart ? new Date(sub.periodStart) : null;
+  // A start more than 13 months before the end is stale (from an older period): derive it instead.
+  const start = ps && Number.isFinite(ps.getTime()) && ps.getTime() < pe.getTime() && ps.getTime() >= addMonthsClamped(pe, -13).getTime() ? ps : addMonthsClamped(pe, -12);
+  let from = start;
+  for (let k = 1; k <= MONTH_MS_GUARD; k++) {
+    const next = addMonthsClamped(start, k);
+    const end = next.getTime() < pe.getTime() ? next : pe;
+    if (now.getTime() < end.getTime() || end.getTime() === pe.getTime()) return { start: from.toISOString(), end: end.toISOString() };
+    from = next;
+  }
+  return { start: from.toISOString(), end: pe.toISOString() };
+}
 export const TRIAL_MINUTES = 120;
 /** ESTIMATE (see header). */
 export const TURNS_PER_MINUTE = 2.7;
@@ -37,10 +93,16 @@ export interface Subscription {
   periodEnd: string | null;
   /** True when a canceled row was still a trial when it was cancelled: it keeps the TRIAL allowance until the trial end. */
   wasTrial?: boolean;
-  /** Paid top-up minutes for the CURRENT period (after any refund). Gone when the period end changes (renewal). */
+  /** Paid top-up minutes for the CURRENT allowance window (after any refund). Gone when the window ends. */
   bonusMinutes?: number;
-  /** Top-ups bought in the current period and not refunded (for the 4-per-period limit). */
+  /** Top-ups bought in the current window and not refunded (for the 4-per-window limit). */
   topups?: number;
+  /** Monthly (default) or yearly billing. */
+  interval?: BillingInterval;
+  /** Start of the current billing period, when known (anchors annual windows). */
+  periodStart?: string | null;
+  /** End of the current allowance window (= periodEnd for monthly plans and trials). Usage and top-ups are keyed by it. */
+  windowEnd?: string;
 }
 
 /** The allowance (minutes) that applies to this row: the trial cap for a trial, also after it was cancelled. */
@@ -59,7 +121,7 @@ export function topupOffer(sub: Subscription | null, usedTurns: number, now: Dat
   if (!sub || sub.status !== "active" || !isPlanId(sub.plan)) return "none";
   const end = sub.periodEnd ? Date.parse(sub.periodEnd) : NaN;
   if (!Number.isFinite(end) || end <= now.getTime()) return "none";
-  if ((sub.topups ?? 0) >= TOPUP.maxPerPeriod) return "limit";
+  if ((sub.topups ?? 0) >= TOPUP_MAX_PER_WINDOW) return "limit";
   const d = decide(sub, usedTurns, now);
   return !d.allowed && d.reason === "cap_reached" ? "prominent" : "available";
 }
