@@ -12,14 +12,14 @@ import { ANIMAL_FILES } from "../animalFiles";
 const rnd = (i: number, k: number) => ((i * 9301 + k * 49297 + 233) % 233280) / 233280; // deterministic 0..1 (same on server and browser)
 
 /** One depth layer. `raster`: the browser may keep it as a picture while it moves (cheap); the two cloths stay vector so their stripes stay sharp at any size. */
-function Layer({ id, depth, raster = true, children }: { id: string; depth: number; raster?: boolean; children: React.ReactNode }) {
+export function Layer({ id, depth, raster = true, children }: { id: string; depth: number; raster?: boolean; children: React.ReactNode }) {
   return (
     <svg className={raster ? "tr-l tr-l-r" : "tr-l"} data-l={id} data-depth={depth} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       {children}
     </svg>
   );
 }
-function Sprite({ id, x, y, w, flip = false }: { id: SpriteId; x: number; y: number; w: number; flip?: boolean }) {
+export function Sprite({ id, x, y, w, flip = false }: { id: SpriteId; x: number; y: number; w: number; flip?: boolean }) {
   const s = SPRITES[id], h = w * s.ratio;
   return <image href={`${s.base}-${s.widths[1]}.webp`} x={flip ? -x - w : x} y={y} width={w} height={h} transform={flip ? "scale(-1 1)" : undefined} preserveAspectRatio="xMidYMid meet" />;
 }

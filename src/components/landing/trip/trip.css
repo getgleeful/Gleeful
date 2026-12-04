@@ -6,8 +6,8 @@
  * Text and controls are HTML. Colours: Gleeful cream, navy, teal, coral and gold.
  * ==================================================================================================== */
 .lp-trip { position: relative; --tr-navy: #14213D; --tr-cream: #FFF7EA; --tr-coral: #E76F51; --tr-teal: #2A9D8F; --tr-gold: #FFB627; --tr-board: #1F4D41; }
-/* 12 screens for the full story; the built part ends at 48% of it (timeline.ts SCREENS x STORY_END = 5.76 screens of scrolling). */
-.lp-pin .lp-trip { height: calc(100vh * 6.76); height: calc(100svh * 6.76); }
+/* 12 screens of scrolling for the full story (timeline.ts SCREENS x STORY_END), plus the one screen the stage itself fills. */
+.lp-pin .lp-trip { height: calc(100vh * 13); height: calc(100svh * 13); }
 .lp-pin .lp-trip > .lp-class { position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; z-index: 3; }
 .lp-pin .lp-trip > .lp-class .lp-class-ui { will-change: transform, opacity; transform-origin: 30% 40%; }
 
@@ -113,3 +113,65 @@
 .tr-askbtn:focus-visible { outline: 3px solid var(--tr-navy); outline-offset: 4px; }
 .tr-asknote { font-size: .92rem; font-weight: 700; color: #4A3A2A; }
 .lp-pin .lp-onestage .lp-bd-hello { transition: none; will-change: transform, opacity; transform-origin: 0 100%; }
+
+/* ---- the second half: space, the storybook, the Moon that carries one into the other ---- */
+.lp-pin .tr-egypt { z-index: 1; } .lp-pin .tr-space { z-index: 2; } .lp-pin .tr-market { z-index: 3; } .lp-pin .tr-book { z-index: 4; }
+.tr-carrier { display: none; }
+.lp-pin .tr-carrier { display: block; position: absolute; left: 0; top: 0; z-index: 5; visibility: hidden; overflow: visible; pointer-events: none; will-change: transform; }
+.lp-pin .tr-still { display: none; }
+.tr-cap-dark { color: #FFF7EA; }
+.tr-cap-dark::before { background: radial-gradient(closest-side, rgba(10, 17, 48, .9), rgba(10, 17, 48, .62) 55%, rgba(10, 17, 48, 0)); }
+.tr-cap-dark .tr-line { color: #E6EAF7; }
+.tr-cap-dark .tr-textbtn { color: #FFF7EA; text-decoration-color: var(--tr-gold); }
+.tr-cap-dark .tr-textbtn:hover { text-decoration-color: #FFF7EA; }
+.tr-cap-dark .tr-textbtn:focus-visible, .tr-moonbtn:focus-visible, .tr-word:focus-visible { outline: 3px solid var(--tr-gold); outline-offset: 4px; border-radius: 6px; box-shadow: 0 0 0 7px #0A1130; }
+.tr-cap-dark .tr-asknote { color: #D6DCF0; }
+.tr-cap-dark .tr-askbtn { border-color: #0A1130; box-shadow: 0 3px 0 #05091C; }
+.tr-place-space { font-family: "Unbounded Variable", var(--display); font-weight: 800; font-size: clamp(1.5rem, 2.7vw, 2.5rem); letter-spacing: .04em; text-transform: uppercase; color: var(--tr-gold); text-shadow: 0 0 24px rgba(255, 214, 107, .45); margin-bottom: 14px; }
+.tr-place-story { font-family: var(--display); font-variation-settings: var(--display-axes); font-style: italic; font-weight: 800; font-size: clamp(1.5rem, 2.4vw, 2.3rem); letter-spacing: -.02em; color: var(--tr-gold); text-shadow: none; margin-bottom: 8px; }
+.tr-svg-label { font-family: var(--display); font-weight: 700; font-size: 26px; fill: #E6F1FF; text-anchor: middle; transition: opacity 160ms linear; }
+.tr-svg-sun { fill: #FFD66B; text-anchor: start; opacity: .95; }
+.tr-svg-small { font-size: 20px; font-weight: 600; fill: #AFC0E6; }
+.tr-space[data-shape="tall"] .tr-svg-label { font-size: 21px; } .tr-space[data-shape="tall"] .tr-svg-small { font-size: 17px; }
+.tr-tw { animation: tr-tw 5.5s ease-in-out infinite; } .tr-tw2 { animation-duration: 4.2s; animation-delay: -1.6s; } .tr-tw3 { animation-duration: 6.4s; animation-delay: -3.1s; }
+@keyframes tr-tw { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .tr-tw, .tr-zzz { animation: none; } }
+.tr-moonbtn .tr-stone-ring { border-color: var(--tr-gold); filter: none; }
+.lp:not(.lp-pin) .tr-moonbtn { display: none; }
+/* The Moon as seen from Earth: a small labelled picture, bottom right (phones: bottom middle). */
+.tr-fe { position: absolute; z-index: 5; right: clamp(24px, 5.2vw, 84px); bottom: clamp(24px, 8vh, 80px); margin: 0; display: grid; grid-template-columns: auto auto; align-items: center; gap: 14px; color: #FFF7EA; }
+.tr-fe svg { display: block; filter: drop-shadow(0 0 18px rgba(143, 211, 255, .35)); }
+.tr-fe figcaption { display: grid; gap: 2px; }
+.tr-fe-l { font-size: .92rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #AFC0E6; }
+.tr-fe-n { font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 760; font-size: clamp(1.4rem, 2vw, 1.9rem); letter-spacing: -.02em; min-width: 9.5ch; }
+.lp:not(.lp-pin) .tr-fe { position: relative; right: auto; bottom: auto; padding: 0 20px 32px; justify-content: start; }
+/* The story. */
+.tr-story { margin: 0 0 10px; font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 560; font-size: clamp(1.3rem, 1.9vw, 1.75rem); line-height: 1.35; max-width: 24ch; }
+.tr-word { appearance: none; border: 0; padding: 0 .12em; margin: 0 -.02em; min-height: 0; font: inherit; font-weight: 800; color: #14213D; background: var(--tr-gold); border-radius: 5px; cursor: pointer; pointer-events: auto; box-shadow: 0 2px 0 #05091C; }
+.tr-word:hover { background: #FFC94D; }
+.tr-meaning { margin: 0 0 10px; min-height: 1.6em; font-size: 1.05rem; color: #FFE7A8; }
+.tr-read { margin: 0 0 6px; font-weight: 700; font-size: clamp(1.05rem, 1.35vw, 1.25rem); line-height: 1.4; max-width: 30ch; }
+.tr-clue { margin: 0; font-size: clamp(1.02rem, 1.25vw, 1.18rem); line-height: 1.45; color: #E6EAF7; max-width: 32ch; }
+.tr-zzz { animation: tr-tw 3.4s ease-in-out infinite; }
+.tr-finale { display: none; }
+.lp:not(.lp-pin) .tr-finale { display: grid; gap: 18px; justify-items: start; padding: 56px 20px 64px; background: #FFF7EA; color: var(--tr-navy); }
+.lp:not(.lp-pin) .tr-space { background: #101A40; } .lp:not(.lp-pin) .tr-book { background: #101A40; justify-content: space-between; }
+@media (min-width: 900px) {
+  .lp-pin .tr-cap-space { top: 15vh; top: 15svh; width: min(34vw, 500px); }
+  .lp-pin .tr-cap-book { top: 16vh; top: 16svh; left: clamp(120px, 13vw, 220px); width: min(34vw, 500px); }
+}
+@media (max-width: 899px) {
+  .lp-pin .tr-cap-space { top: 76px; }
+  .lp-pin .tr-cap-space .tr-line { display: none; }
+  .tr-place-space { font-size: 1.35rem; margin-bottom: 6px; }
+  .tr-fe { right: 50%; transform: translateX(50%); bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px)); width: max-content; }
+  .tr-fe svg { width: 76px; height: 76px; }
+  .lp-pin .tr-cap-book { top: auto; bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px)); }
+  .lp-pin .tr-cap-book::before { inset: -30px -30px -40px; background: linear-gradient(180deg, rgba(10, 17, 48, 0), rgba(10, 17, 48, .92) 22%, rgba(10, 17, 48, .96)); }
+  .tr-place-story { font-size: 1.25rem; margin-bottom: 2px; }
+  .tr-cap-book .tr-q { font-size: 1.45rem; margin-bottom: 6px; }
+  .tr-story { font-size: 1.14rem; margin-bottom: 4px; max-width: none; }
+  .tr-meaning { margin-bottom: 4px; min-height: 1.5em; font-size: .98rem; }
+  .tr-read, .tr-clue { font-size: .98rem; max-width: none; }
+  .tr-cap-book .tr-ask { margin-top: 8px; }
+}

@@ -24,6 +24,28 @@ function chalkPyramid(ctx: CanvasRenderingContext2D, w: number, h: number) {
   for (const [a, b, y] of [[196, 282, 68], [142, 298, 132], [88, 306, 196], [40, 312, 254]]) line([[a, y], [b, y]], 3.5, 0.6);
   ctx.restore();
 }
+/**
+ * Landing: the open storybook from the field trip, lying on the desk (desk-local coordinates; world middle = CameraRig TRIP_STORYBOOK).
+ * Same proportions and colours as the page's drawn book (trip/art2.tsx BookArt: 3540 x 1180), so the drawn one can hand over to this one.
+ */
+function Storybook() {
+  const W = 0.5, D = W / 3, u = W / 3540; // metres per art unit
+  const tex = useCanvasTexture((ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#1B2A5E"); g.addColorStop(1, "#0A1130");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#1D4E55"; ctx.beginPath(); ctx.moveTo(0, h * 0.8); ctx.quadraticCurveTo(w * 0.3, h * 0.7, w * 0.6, h * 0.8); ctx.quadraticCurveTo(w * 0.8, h * 0.84, w, h * 0.78); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
+    ctx.fillStyle = "#F6EED2"; ctx.beginPath(); ctx.arc(w * 0.76, h * 0.21, h * 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#E2793A"; ctx.fillRect(w * 0.5, h * 0.74, w * 0.07, h * 0.05); ctx.fillStyle = "#B98350"; ctx.fillRect(w * 0.64, h * 0.75, w * 0.07, h * 0.045);
+  }, 256, 160, []);
+  return (
+    <group position={[-0.12, 0.811, 0.13]}>
+      <mesh position={[0, 0.006, 0]} castShadow><boxGeometry args={[W, 0.012, D]} /><meshStandardMaterial color="#e76f51" roughness={0.8} /></mesh>
+      <mesh position={[-880 * u, 0.0135, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[1720 * u, 1120 * u]} /><meshStandardMaterial color="#fbf4e6" roughness={0.95} /></mesh>
+      <mesh position={[880 * u, 0.0135, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[1720 * u, 1120 * u]} /><meshStandardMaterial color="#fff8ea" roughness={0.95} /></mesh>
+      <mesh position={[880 * u, 0.0142, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[1600 * u, 1000 * u]} /><meshStandardMaterial map={tex} roughness={0.95} /></mesh>
+    </group>
+  );
+}
 function Board() {
   const raw = useSession((s) => s.boardText);
   /** While a story visual hangs on the left half of the board, the chalk title moves to the right half. */
@@ -191,7 +213,7 @@ function MarsGlobe() {
   const tex = useCanvasTexture(drawEarthTexture, 512, 256, []);
   useFrame((_, dt) => { if (ball.current) ball.current.rotation.y += dt * 0.25; });
   return (
-    <group ref={ref} position={[1.75, 1.07, -1.25]}>
+    <group ref={ref} position={fx.startFrame === "landing" ? [2.16, 1.07, -1.4] : [1.75, 1.07, -1.25]}>{/* landing: the globe stands at the back corner of the desk, clear of the storybook */}
       <mesh ref={ball} castShadow>
         <sphereGeometry args={[0.19, 40, 28]} />
         <meshStandardMaterial map={tex} roughness={0.6} />
@@ -339,10 +361,12 @@ export default function Classroom() {
               <meshStandardMaterial color="#8f6741" />
             </mesh>
           ))}
+          {fx.startFrame === "landing" ? <Storybook /> : (
           <mesh position={[-0.35, 0.84, 0.05]} castShadow>
             <boxGeometry args={[0.28, 0.05, 0.2]} />
             <meshStandardMaterial color="#e76f51" />
           </mesh>
+          )}
         </group>
         <MarsGlobe />
       </group>

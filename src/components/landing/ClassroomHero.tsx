@@ -33,7 +33,7 @@ import BounceText from "./BounceText";
 import { Backdrop } from "./Backdrop";
 import { BEAT_EVENT, emitSpeaking } from "@/lib/sound/events";
 import { CHOOSE_LINE, HERO_H1, TRIAL_LINE } from "./scenes";
-import { HERO_COPY } from "./trip/copy";
+import { FINALE_COPY, HERO_COPY } from "./trip/copy";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -77,6 +77,13 @@ export default function ClassroomHero() {
   /** "Meet your tutor" (the hero button, or Try free in the top bar) swaps the two opening actions for the tutor picker, in place. */
   const [meet, setMeet] = useState(false);
   const chooseCard = useRef<HTMLDivElement>(null);
+  /** The end of the field trip: back in the classroom, the headline asks "What would you ask?" and the tutor picker is in reach. */
+  const [finale, setFinale] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => { const f = !!(e as CustomEvent<{ on: boolean }>).detail?.on; setFinale(f); if (f) setMeet(true); };
+    window.addEventListener("gleeful:finale", on);
+    return () => window.removeEventListener("gleeful:finale", on);
+  }, []);
   /** A scene's "Ask Leo this, live" button: the question waits here until a tutor is picked, then it is sent to the live tutor (one free try). */
   const pendingAsk = useRef<{ q: string; who: Teacher } | null>(null);
   const [askTick, setAskTick] = useState(0);
@@ -628,7 +635,7 @@ export default function ClassroomHero() {
          *  headline stays at the top and the card at the bottom, as before. The chat and paywall states keep their own layout. */}
         <div className={!teacher && !over ? "lp-intro lp-intro-card" : "lp-intro"}>
           <div className="lp-class-head">
-            <BounceText as="h1" id="class-h" className="lp-class-h" text={name ? `Ask ${name} a question.` : HERO_H1} />
+            <BounceText as="h1" id="class-h" className="lp-class-h" text={name ? `Ask ${name} a question.` : finale ? FINALE_COPY.h : HERO_H1} />
             {!name && <p className="lp-class-sub">{HERO_COPY.line}</p>}
           </div>
           {!teacher && !over && !meet && (

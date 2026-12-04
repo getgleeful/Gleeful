@@ -40,6 +40,9 @@ const LANDING = { textLeftX: -0.85 } as const;
 /** The classroom board's face in world space and the chalk pyramid drawn on it (Classroom.tsx `Board`): its height and the height of its middle above the board's middle, in metres. */
 export const TRIP_BOARD = { x: 0.25, y: 2.12, z: -2.928, pyramidH: 0.3, pyramidW: 0.5, pyramidY: -0.21 } as const;
 
+/** The open storybook on the landing's desk (Classroom.tsx `Storybook`): its middle in world space, its width (both pages), and how far the camera leans toward the visitor when it looks down at it. */
+export const TRIP_STORYBOOK = { x: 1.63, y: 0.825, z: -1.12, w: 0.5, d: 0.5 / 3, tilt: 0.2 } as const;
+
 /** Time-travel scenes: Leo is framed in the part of the canvas the page's card leaves free (fx.eraInset), with the era's wide / medium / close preset. */
 const ERA_FOV: PL = [54, 38];
 
@@ -120,8 +123,19 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
       pos.set(pos.x + (TRIP_BOARD.x - pos.x) * aim, pos.y + (cy - pos.y) * aim, pos.z + (TRIP_BOARD.z + dist - pos.z) * push);
       look.set(look.x + (TRIP_BOARD.x - look.x) * aim, look.y + (cy - look.y) * aim, look.z + (TRIP_BOARD.z - look.z) * push);
     }
-    const tripSnap = dolly > 0 || dollied.current;
-    dollied.current = dolly > 0;
+    // The way back: the camera starts above the storybook on the desk (the open book exactly `wf` of the screen wide, as the page's drawn book is at
+    // the hand-over) and flies to the shot computed above. Straight from the scroll value.
+    const back = fx.tripBook.on;
+    if (back) {
+      const B = TRIP_STORYBOOK, t = fx.tripBook.t;
+      const dist = B.w / (fx.tripBook.wf * 2 * Math.tan((fov * Math.PI) / 360) * (size.width / size.height));
+      end.set(B.x, B.y + dist * Math.cos(B.tilt), B.z + dist * Math.sin(B.tilt));
+      pos.lerpVectors(end, pos, t);
+      end.set(B.x, B.y, B.z);
+      look.lerpVectors(end, look, 1 - Math.pow(1 - t, 2)); // turn toward the room early, travel later
+    }
+    const tripSnap = dolly > 0 || dollied.current || back;
+    dollied.current = dolly > 0 || back;
     // Snap on a world swap (hidden by the flash) so the camera never sweeps across a new world.
     const snap = (fx.shot !== lastShot.current && lastShot.current === "space") || fx.eraSnap || tripSnap;
     lastShot.current = fx.shot;

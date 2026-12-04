@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const ORIGIN = process.env.ORIGIN || "http://localhost:3111";
 const [W, H] = (process.env.SIZE || "1440x900").split("x").map(Number);
 const TAG = process.env.TAG || "film", COLS = Number(process.env.COLS || 4), THUMB = Number(process.env.THUMB || 480);
-const END = 0.48;
+const END = 1;
 let P = process.env.P ? process.env.P.split(",").map(Number) : (() => { const a = Number(process.env.FROM || 0), b = Number(process.env.TO || END), n = Number(process.env.N || 24); return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1)); })();
 if (process.env.REVERSE === "1") P = [...P, ...[...P].reverse().slice(1)];
 const OUT = fileURLToPath(new URL(`./out/${TAG}/`, import.meta.url));
@@ -39,7 +39,7 @@ try {
   for (let i = 0; i < P.length; i++) {
     if (process.env.FLICK === "1") { await go(0); await sleep(250); }
     await go(P[i]);
-    await sleep(P[i] < 0.085 ? 900 : 350);
+    await sleep(P[i] < 0.085 || P[i] > 0.86 ? 1100 : 350);
     const f = `${OUT}${String(i).padStart(3, "0")}-p${P[i].toFixed(4)}.png`;
     await page.screenshot({ path: f });
     const got = await page.evaluate(() => document.querySelector("[data-testid=trip-stage]")?.dataset.p);

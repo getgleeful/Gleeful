@@ -160,13 +160,18 @@ function BeatPause() {
   // Pause only after the classroom has drawn some frames (a visitor who reloads half way down the page still sees a classroom, not an empty canvas).
   useFrame(() => { frames.current++; if (want.current && frames.current >= 24) setFrameloop("never"); });
   useEffect(() => {
-    const on = (e: Event) => {
-      const b = Number((e as CustomEvent<{ beat: number }>).detail?.beat);
-      want.current = b > 1;
+    // The field trip says when the classroom is on screen ("gleeful:stage3d"): then the canvas draws whatever the beat is (the way back
+    // to the classroom starts before the classroom's own beat). Without that event the beat alone decides, as before.
+    let beat = 1, shown: boolean | null = null;
+    const set = () => {
+      want.current = shown === null ? beat > 1 : !shown;
       if (!want.current) { frames.current = 0; setFrameloop("always"); }
     };
+    const on = (e: Event) => { beat = Number((e as CustomEvent<{ beat: number }>).detail?.beat); set(); };
+    const on3d = (e: Event) => { shown = !!(e as CustomEvent<{ on: boolean }>).detail?.on; set(); };
     window.addEventListener("gleeful:beat", on);
-    return () => { window.removeEventListener("gleeful:beat", on); setFrameloop("always"); };
+    window.addEventListener("gleeful:stage3d", on3d);
+    return () => { window.removeEventListener("gleeful:beat", on); window.removeEventListener("gleeful:stage3d", on3d); setFrameloop("always"); };
   }, [setFrameloop]);
   return null;
 }

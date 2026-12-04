@@ -39,8 +39,8 @@ try {
     const p = PLAN[i], f = `${OUT}${String(i).padStart(5, "0")}.jpg`;
     if (p === last && prev) { fs.copyFileSync(prev, f); continue; }
     const jump = Math.abs(p - last) > 0.02;
-    await page.evaluate((p) => { const t = document.querySelector("[data-trip-track]"); window.scrollTo({ top: t.offsetTop + ((t.offsetHeight - innerHeight) * p) / 0.48, behavior: "instant" }); }, p);
-    await sleep(p < 0.082 ? (jump ? 900 : 260) : jump ? 300 : 70);
+    await page.evaluate((p) => { const t = document.querySelector("[data-trip-track]"); window.scrollTo({ top: t.offsetTop + ((t.offsetHeight - innerHeight) * p) / 1, behavior: "instant" }); }, p);
+    await sleep(p < 0.082 || p > 0.862 ? (jump ? 1000 : 260) : jump ? 300 : 70);
     await page.screenshot({ path: f, type: "jpeg", quality: 90 });
     last = p; prev = f;
   }

@@ -20,7 +20,7 @@ export const EGYPT_COPY = {
   hint: "Tap the stone to look closer",
   stoneLabel: "Look closer at the stone",
   noteTitle: "Why pour water on the sand?",
-  ask: "Ask Leo this, live",
+  ask: "Ask Leo",
   who: "leo",
   note: "Damp sand is firmer than dry sand, so the sledge slid over it far more easily. A painting in an ancient Egyptian tomb shows a worker pouring water in front of a sledge.",
 } as const;
@@ -30,9 +30,40 @@ export const MARKET_COPY = {
   question: "If we share 12 oranges equally, how many go in each basket?",
   line: "Keep scrolling to share them out, one at a time.",
   answer: "12 divided by 3 equals 4. Each basket gets 4 oranges.",
-  ask: "Ask Mia this, live",
+  ask: "Ask Mia",
   who: "mia",
 } as const;
 
 /** Under every live button: what it costs the visitor. */
 export const ASK_NOTE = `Live AI tutor. Uses 1 of your ${TASTE_MAX_TURNS} free tries.`;
+
+export const SPACE_COPY = {
+  place: "Outer space",
+  question: "Why does the Moon change shape?",
+  line: "The Sun always lights half of the Moon. Keep scrolling to send the Moon around Earth.",
+  hint: "Tap the Moon to look closer",
+  moonLabel: "Look closer at the Moon",
+  noteTitle: "It only looks like it changes",
+  note: "Sunlight lights up one half of the Moon. As the Moon moves around Earth, we see different amounts of that bright half. South of the equator the same phases look flipped.",
+  fromEarth: "From Earth",
+  sunlight: "Sunlight",
+  scale: "Not to scale",
+  ask: "Ask Leo",
+  who: "leo",
+} as const;
+
+export const STORY_COPY = {
+  place: "Story time",
+  title: "The Quiet Fox",
+  before: "When the moon rose, the fox ",
+  word: "crept",
+  after: " past the sleeping dog.",
+  wordLabel: "crept: what does it mean?",
+  meaning: "Moved slowly and quietly.",
+  question: "Why might the fox be moving so quietly?",
+  clue: "The dog is asleep. Maybe the fox is trying not to wake it.",
+  ask: "Ask Mia",
+  who: "mia",
+} as const;
+
+export const FINALE_COPY = { h: "What would you ask?", go: "Meet your tutor" } as const;

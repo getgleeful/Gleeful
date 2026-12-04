@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { fx } from "@/components/scene/shared";
 import { emitBeat } from "@/lib/sound/events";
 import { ChalkPyramid, EgyptArt, MarketArt } from "./art";
-import { align, awningSim, css, egyptLayer, EGYPT, marketLayer, marketSpots, orangePos, view, ART, type Sim, type View } from "./layout";
+import { BookArt, Carrier, FromEarth, SpaceArt } from "./art2";
+import { makeLater } from "./later";
+import { align, awningSim, css, egyptLayer, EGYPT, MARKET, marketLayer, marketSpots, orangePos, view, ART, type Sim, type View } from "./layout";
 import { beatOf, MATH, orangesAt, sceneAt, STORY_END, T, tweens, type SceneId } from "./timeline";
-import { ASK_NOTE, EGYPT_COPY, MARKET_COPY } from "./copy";
+import { ASK_NOTE, EGYPT_COPY, FINALE_COPY, MARKET_COPY, SPACE_COPY, STORY_COPY } from "./copy";
 import BounceText from "../BounceText";
 import { playSfx } from "@/lib/sound";
 
@@ -27,11 +29,13 @@ const put = (el: HTMLElement | SVGElement | null, m: Sim) => { if (el) { el.styl
 
 export default function FieldTrip() {
   const stage = useRef<HTMLDivElement>(null);
-  const [note, setNote] = useState(false);
-  const stoneBtn = useRef<HTMLButtonElement>(null);
+  /** Which short note is open: the stone (Egypt), the Moon (space) or the word "crept" (the story). They open in place; the page never moves. */
+  const [note, setNote] = useState<null | "stone" | "moon" | "crept">(null);
+  const stoneBtn = useRef<HTMLButtonElement>(null), moonBtn = useRef<HTMLButtonElement>(null), wordBtn = useRef<HTMLButtonElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   const closeNote = useRef<() => void>(() => {});
-  closeNote.current = () => { if (note) setNote(false); };
+  closeNote.current = () => { if (note) setNote(null); };
+  const toggle = (n: "stone" | "moon" | "crept") => setNote((cur) => (cur === n ? null : n));
 
   useEffect(() => {
     const st = stage.current, track = st?.closest<HTMLElement>("[data-trip-track]"), root = st?.closest<HTMLElement>(".lp");
@@ -52,6 +56,7 @@ export default function FieldTrip() {
     const rm = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
     let v: View = view(window.innerWidth, st.clientHeight || window.innerHeight);
+    const later = makeLater(st, () => v);
     let scene: SceneId | null = null, pinned = false, raf = 0, lastP = -1;
     const xu = (ax: number) => (ax - ART.w / 2) * v.k + v.W / 2, yu = (ay: number) => (ay - ART.h / 2) * v.k + v.H / 2;
     const at = (m: Sim, ax: number, ay: number): [number, number] => [m.s * xu(ax) + m.x, m.s * yu(ay) + m.y];
@@ -70,6 +75,7 @@ export default function FieldTrip() {
       fx.tripAlign = { hFrac: a.hFrac, cyFrac: a.cyFrac };
       chalk.style.width = `${a.w}px`; chalk.style.height = `${a.h}px`;
       chalk.style.left = `${a.cx - a.w / 2}px`; chalk.style.top = `${a.cy - a.h / 2}px`;
+      later.layout();
       fx.landingTextLeft = window.innerWidth >= 900; // the hero's words sit left on wide screens: the camera puts the tutors right of centre
     };
 
@@ -85,14 +91,15 @@ export default function FieldTrip() {
     const apply = (p: number) => {
       const tw = tweens(p), sc = sceneAt(p);
       st.dataset.p = p.toFixed(4);
-      fx.tripDolly = tw.dolly;
+      fx.tripDolly = p >= T.storyOut[0] ? 0 : tw.dolly; // on the way back the camera is on the desk, not at the board
       // The classroom's words are the nearest layer: they leave first.
       if (heroUi && heroSec) {
-        heroUi.style.opacity = tw.heroOut > 0 ? (1 - tw.heroOut).toFixed(3) : "";
-        heroUi.style.transform = tw.heroOut > 0 ? `translate3d(0,${(-56 * tw.heroOut).toFixed(1)}px,0) scale(${(1 + 0.06 * tw.heroOut).toFixed(4)})` : "";
+        const hv = Math.max(1 - tw.heroOut, tw.heroIn), back = tw.heroIn > 0;
+        heroUi.style.opacity = hv < 1 ? hv.toFixed(3) : "";
+        heroUi.style.transform = hv < 1 ? (back ? `translate3d(0,${(22 * (1 - hv)).toFixed(1)}px,0)` : `translate3d(0,${(-56 * (1 - hv)).toFixed(1)}px,0) scale(${(1 + 0.06 * (1 - hv)).toFixed(4)})`) : "";
         // the cat on the floor is nearer still: it slides off the bottom corner faster than anything else
-        if (cat) { cat.style.opacity = tw.heroOut > 0 ? (1 - tw.heroOut).toFixed(3) : ""; cat.style.transform = tw.heroOut > 0 ? `translate3d(${(-90 * tw.heroOut).toFixed(1)}px,${(150 * tw.heroOut).toFixed(1)}px,0) scale(${(1 + 0.5 * tw.heroOut).toFixed(3)})` : ""; }
-        const off = tw.heroOut >= 1;
+        if (cat) { cat.style.opacity = hv < 1 ? hv.toFixed(3) : ""; cat.style.transform = hv < 1 && !back ? `translate3d(${(-90 * (1 - hv)).toFixed(1)}px,${(150 * (1 - hv)).toFixed(1)}px,0) scale(${(1 + 0.5 * (1 - hv)).toFixed(3)})` : ""; }
+        const off = hv <= 0;
         heroSec.style.visibility = off ? "hidden" : "";
         heroSec.inert = off;
       }
@@ -134,17 +141,19 @@ export default function FieldTrip() {
       cloth.style.visibility = tw.cloth > 0.004 ? "visible" : "hidden";
       cloth.style.backgroundPositionX = `${(p * 2600 * v.k).toFixed(0)}px`;
       // The market: on from the moment the cloth changes hands.
-      const mOn = p >= T.swap;
+      const mOn = p >= T.swap && p < T.marketOut[1];
       market.style.visibility = mOn ? "visible" : "hidden";
-      market.inert = sc !== "market";
+      market.style.opacity = tw.marketOut > 0 ? (1 - tw.marketOut).toFixed(3) : "";
+      market.inert = sc !== "market" || tw.marketCap < 0.5;
+      let counter: Sim | null = marketLayer(v, tw, MARKET.depth.counter);
       if (mOn) {
-        let counter: Sim | null = null;
         for (const l of mLayers) { const m = l.id === "m-awning" ? awningSim(v, tw) : marketLayer(v, tw, l.depth); put(l.el, m); if (l.id === "m-counter") counter = m; }
         setOranges(p);
         mCap.style.opacity = tw.marketCap.toFixed(3);
         mCap.style.transform = `translate3d(0,${(18 * (1 - tw.marketCap)).toFixed(1)}px,0)`;
         if (counter) { const sp = marketSpots(v.portrait), [ex, ey] = at(counter, sp.eq[0], sp.eq[1]); eq.style.transform = `translate3d(${ex.toFixed(1)}px,${ey.toFixed(1)}px,0) translate(-50%,-50%) scale(${(0.9 + 0.1 * tw.equation).toFixed(3)})`; eq.style.opacity = tw.equation.toFixed(3); }
       }
+      later.apply(p, tw, sc, counter);
       if (sc !== scene) {
         scene = sc;
         track.dataset.scene = sc;
@@ -169,6 +178,8 @@ export default function FieldTrip() {
       const k = Math.max(egypt.clientWidth / ART.w, egypt.clientHeight / ART.h), f = v.portrait ? EGYPT.focus : ART.w / 2, d = 186 * B.scale * k;
       stone.style.width = stone.style.height = `${d}px`;
       stone.style.transform = `translate3d(${(B.x - B.travel + 14 * B.scale - f) * k + egypt.clientWidth / 2 - d / 2}px,${(B.y - 60 * B.scale - ART.h / 2) * k + egypt.clientHeight / 2 - d / 2}px,0)`;
+      market.style.opacity = "";
+      later.still();
       track.dataset.scene = "classroom"; scene = null;
     };
 
@@ -226,9 +237,9 @@ export default function FieldTrip() {
     };
   }, []);
 
-  // The stone's note: opens in place (the page never moves), Escape or the button closes it, focus goes back to the stone.
-  useEffect(() => { if (note) noteRef.current?.focus({ preventScroll: true }); }, [note]);
-  const shut = () => { setNote(false); stoneBtn.current?.focus({ preventScroll: true }); };
+  // A note opens in place (the page never moves); Escape or its button closes it and focus goes back to what opened it.
+  useEffect(() => { if (note === "stone" || note === "moon") noteRef.current?.focus({ preventScroll: true }); }, [note]);
+  const shut = () => { const from = note === "moon" ? moonBtn : note === "crept" ? wordBtn : stoneBtn; setNote(null); from.current?.focus({ preventScroll: true }); };
 
   return (
     <div className="tr-stage" ref={stage} data-testid="trip-stage">
@@ -236,7 +247,7 @@ export default function FieldTrip() {
         <EgyptArt />
         <div className="tr-veil" aria-hidden="true" />
         <ChalkPyramid />
-        <button type="button" ref={stoneBtn} className="tr-stone" aria-expanded={note} aria-controls="trip-stone-note" onClick={() => setNote((n) => !n)} data-testid="trip-stone">
+        <button type="button" ref={stoneBtn} className="tr-stone" aria-expanded={note === "stone"} aria-controls="trip-stone-note" onClick={() => toggle("stone")} data-testid="trip-stone">
           <span className="tr-stone-ring" aria-hidden="true" />
           <span className="tr-sr">{EGYPT_COPY.stoneLabel}</span>
         </button>
@@ -244,10 +255,10 @@ export default function FieldTrip() {
           <p className="tr-place" data-testid="trip-egypt-place">{EGYPT_COPY.place}</p>
           <BounceText as="h2" id="trip-egypt-h" className="tr-q" text={EGYPT_COPY.question} />
           <p className="tr-line">{EGYPT_COPY.line}</p>
-          <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note} aria-controls="trip-stone-note" onClick={() => setNote((n) => !n)}>{EGYPT_COPY.hint}</button></p>
+          <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note === "stone"} aria-controls="trip-stone-note" onClick={() => toggle("stone")}>{EGYPT_COPY.hint}</button></p>
           <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={EGYPT_COPY.question} data-ask-who={EGYPT_COPY.who} data-testid="trip-ask-egypt">{EGYPT_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>
-        {note && (
+        {note === "stone" && (
           <div id="trip-stone-note" ref={noteRef} className="tr-note" role="dialog" aria-label={EGYPT_COPY.noteTitle} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") shut(); }} data-testid="trip-stone-note">
             <p className="tr-note-h">{EGYPT_COPY.noteTitle}</p>
             <p>{EGYPT_COPY.note}</p>
@@ -267,6 +278,48 @@ export default function FieldTrip() {
         <p className="tr-eq" data-testid="trip-eq"><span aria-hidden="true">{MATH.total} ÷ {MATH.baskets} = {MATH.each}</span><span className="tr-sr">{MARKET_COPY.answer}</span></p>
       </section>
 
+      <section className="tr-scene tr-space" id="trip-space" aria-labelledby="trip-space-h" data-testid="trip-space">
+        <SpaceArt />
+        <button type="button" ref={moonBtn} className="tr-stone tr-moonbtn" aria-expanded={note === "moon"} aria-controls="trip-moon-note" onClick={() => toggle("moon")} data-testid="trip-moon">
+          <span className="tr-stone-ring" aria-hidden="true" />
+          <span className="tr-sr">{SPACE_COPY.moonLabel}</span>
+        </button>
+        <div className="tr-cap tr-cap-dark tr-cap-space">
+          <p className="tr-place tr-place-space">{SPACE_COPY.place}</p>
+          <BounceText as="h2" id="trip-space-h" className="tr-q" text={SPACE_COPY.question} />
+          <p className="tr-line">{SPACE_COPY.line}</p>
+          <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note === "moon"} aria-controls="trip-moon-note" onClick={() => toggle("moon")}>{SPACE_COPY.hint}</button></p>
+          <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={SPACE_COPY.question} data-ask-who={SPACE_COPY.who} data-testid="trip-ask-space">{SPACE_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
+        </div>
+        <FromEarth label={SPACE_COPY.fromEarth} name="Full Moon" />
+        {note === "moon" && (
+          <div id="trip-moon-note" ref={noteRef} className="tr-note" role="dialog" aria-label={SPACE_COPY.noteTitle} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") shut(); }} data-testid="trip-moon-note">
+            <p className="tr-note-h">{SPACE_COPY.noteTitle}</p>
+            <p>{SPACE_COPY.note}</p>
+            <button type="button" className="tr-textbtn" onClick={shut}>Close</button>
+          </div>
+        )}
+      </section>
+
+      <section className="tr-scene tr-book" id="trip-story" aria-labelledby="trip-story-h" data-testid="trip-story">
+        <BookArt />
+        <div className="tr-cap tr-cap-dark tr-cap-book">
+          <p className="tr-place tr-place-story">{STORY_COPY.place}</p>
+          <BounceText as="h2" id="trip-story-h" className="tr-q" text={STORY_COPY.title} />
+          <p className="tr-story" data-testid="trip-sentence">&ldquo;{STORY_COPY.before}<button type="button" ref={wordBtn} className="tr-word" aria-expanded={note === "crept"} aria-controls="trip-crept" aria-label={STORY_COPY.wordLabel} onClick={() => toggle("crept")} onKeyDown={(e) => { if (e.key === "Escape" && note === "crept") shut(); }} data-testid="trip-word">{STORY_COPY.word}</button>{STORY_COPY.after}&rdquo;</p>
+          <p id="trip-crept" className="tr-meaning" role="status" data-testid="trip-meaning">{note === "crept" && <><b>{STORY_COPY.word}:</b> &ldquo;{STORY_COPY.meaning}&rdquo;</>}</p>
+          <p className="tr-read" data-testid="trip-read">&ldquo;{STORY_COPY.question}&rdquo;</p>
+          <p className="tr-clue" data-testid="trip-clue">&ldquo;{STORY_COPY.clue}&rdquo;</p>
+          <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={STORY_COPY.question} data-ask-who={STORY_COPY.who} data-testid="trip-ask-story">{STORY_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
+        </div>
+      </section>
+
+      <section className="tr-finale" aria-labelledby="trip-finale-h" data-testid="trip-finale">
+        <BounceText as="h2" id="trip-finale-h" className="tr-q" text={FINALE_COPY.h} />
+        <a className="tr-askbtn" href="#beat-hello" data-trip-go="ask">{FINALE_COPY.go}</a>
+      </section>
+
+      <Carrier />
       <div className="tr-cloth" aria-hidden="true" />
       <div className="tr-grain" aria-hidden="true" />
     </div>

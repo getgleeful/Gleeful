@@ -8,7 +8,7 @@ import { FAQ, faqItems } from "@/components/landing/content";
 import { beatAt } from "@/components/landing/StageNav";
 import { ICON_NAMES } from "@/components/landing/icons";
 import PlanPicker from "@/components/landing/PlanPicker";
-import { ASK_NOTE, EGYPT_COPY, HERO_COPY, MARKET_COPY } from "@/components/landing/trip/copy";
+import { ASK_NOTE, EGYPT_COPY, HERO_COPY, MARKET_COPY, SPACE_COPY, STORY_COPY } from "@/components/landing/trip/copy";
 import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
 import { PLANS, TOPUP_PACKS, TRIAL_DAYS, TRIAL_MINUTES } from "@/lib/billing/plans";
 
@@ -27,13 +27,13 @@ describe("one continuous field trip, server-rendered (works with no JavaScript, 
     expect(grown).toContain(`<h1 id="class-h" class="lp-bt lp-class-h" aria-label="${HERO_H1}"`); // BounceText: the heading carries the plain text, the letters are aria-hidden
     expect(grown).toContain(HERO_COPY.line);
     const h2 = [...grown.matchAll(/<h2 id="([a-z-]+)"/g)].map((m) => m[1]);
-    expect(h2).toEqual(["trip-egypt-h", "trip-market-h"]);
+    expect(h2).toEqual(["trip-egypt-h", "trip-market-h", "trip-space-h", "trip-story-h", "trip-finale-h"]);
   });
   it("the scenes are real sections inside ONE scroll track and ONE stage (not stacked blocks with their own backgrounds)", () => {
     expect(grown.match(/data-trip-track/g)).toHaveLength(1);
     expect(grown.match(/data-testid="trip-stage"/g)).toHaveLength(1);
     const track = grown.match(/<div class="lp-trip" data-trip-track[\s\S]*<\/main>/)?.[0] ?? "";
-    expect([...track.matchAll(/<section class="tr-scene [a-z-]+" id="(trip-[a-z]+)"/g)].map((m) => m[1])).toEqual(["trip-egypt", "trip-market"]);
+    expect([...track.matchAll(/<section class="tr-scene [a-z-]+" id="(trip-[a-z]+)"/g)].map((m) => m[1])).toEqual(["trip-egypt", "trip-market", "trip-space", "trip-story"]);
     expect(track).toContain('aria-labelledby="class-h"');
     expect(grown).not.toMatch(/lp-stagewrap|data-beat-n="[2-9]"|lp-stepper|lp-stage-past|lp-stage-plans|lp-stage-scrim/); // the old stacked beats, their backgrounds and the step dots are gone
   });
@@ -51,7 +51,7 @@ describe("one continuous field trip, server-rendered (works with no JavaScript, 
   });
   it("no em dashes or en dashes anywhere in the landing's words, and no dash rules (founder, 5 Dec 2026)", () => {
     expect(text(grown)).not.toMatch(/[\u2014\u2013]/);
-    for (const c of [HERO_COPY, EGYPT_COPY, MARKET_COPY]) expect(Object.values(c).join(" ")).not.toMatch(/[\u2014\u2013]|--/);
+    for (const c of [HERO_COPY, EGYPT_COPY, MARKET_COPY, SPACE_COPY, STORY_COPY]) expect(Object.values(c).join(" ")).not.toMatch(/[\u2014\u2013]|--/);
   });
   it("safety copy (now for /faq and the parent pages): three points, and none claims more than today", () => {
     expect(SAFETY).toHaveLength(3);
@@ -86,14 +86,15 @@ describe("one continuous field trip, server-rendered (works with no JavaScript, 
     expect(trip).toMatch(/pinned = !rm\?\.matches;/);
   });
   it("the free tries are the live AI (founder, 5 Dec 2026): each scene has one live button that says what it costs, and the landing never says demo or scripted", () => {
-    expect(grown.match(/data-trip-go="ask" data-ask-q="[^"]+" data-ask-who="(leo|mia)"/g)).toHaveLength(2);
-    expect(text(grown).match(new RegExp(ASK_NOTE.replace(/\./g, "\\."), "g"))).toHaveLength(2);
+    expect(grown.match(/data-trip-go="ask" data-ask-q="[^"]+" data-ask-who="(leo|mia)"/g)).toHaveLength(4);
+    expect(text(grown).match(new RegExp(ASK_NOTE.replace(/\./g, "\\."), "g"))).toHaveLength(4);
+    expect(grown).toMatch(/data-testid="trip-ask-egypt">Ask Leo<\/a>/); expect(grown).toMatch(/data-testid="trip-ask-market">Ask Mia<\/a>/);
     expect(ASK_NOTE).toBe(`Live AI tutor. Uses 1 of your ${TASTE_MAX_TURNS} free tries.`);
     expect(text(grown)).not.toMatch(/\bdemo\b|scripted|follows a script|preview/i);
     expect(fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8")).not.toMatch(/demo lesson|follows a script/);
   });
   it("the scripted examples never call the tutor: the field trip has no fetch, no taste client and no mic", () => {
-    for (const f of ["FieldTrip.tsx", "art.tsx", "timeline.ts", "layout.ts", "copy.ts"]) {
+    for (const f of ["FieldTrip.tsx", "later.ts", "art.tsx", "art2.tsx", "timeline.ts", "layout.ts", "copy.ts"]) {
       expect(fs.readFileSync(`src/components/landing/trip/${f}`, "utf8"), f).not.toMatch(/fetch\(|askTaste|TASTE_ENDPOINT|listenOnce|speakTaste|\/api\//);
     }
   });

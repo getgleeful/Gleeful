@@ -93,7 +93,7 @@ describe("bouncing letters", () => {
   });
   it("every landing h1 and h2 is a BounceText heading with its plain text as the name (and no duplicate text for a screen reader)", () => {
     const heads = [...landing.matchAll(/<(h[12]) id="([a-z-]+)"[^>]*>/g)];
-    expect(heads.length).toBe(3); // the classroom headline and the two scene questions
+    expect(heads.length).toBe(6); // the classroom headline, the four scenes and the closing question
     for (const h of heads) { expect(h[0], h[2]).toMatch(/aria-label="[^"]+"/); expect(h[0]).toContain("data-bounce"); }
   });
   it("the bounce is off for reduced motion and does not call preventDefault", () => {

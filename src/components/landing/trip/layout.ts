@@ -114,14 +114,89 @@ export function awningSim(v: View, tw: Tweens): Sim {
   return { s: lerp(s0, 1, m), x: lerp(x0, bx, m), y: lerp(y0, 0, m), o: 1 };
 }
 
-/** One market layer: the camera comes out from under the cloth, so the stall grows a little toward the viewer, nearer things most. */
+/** One market layer: the camera comes out from under the cloth, so the stall grows a little toward the viewer, nearer things most. At the end the stall falls away behind the orange. */
 export function marketLayer(v: View, tw: Tweens, depth: number): Sim {
   const f = focusOf(v, MARKET.focus);
   const base: Sim = { s: 1, x: (ART.w / 2 - f) * v.k, y: 0, o: 1 };
   const e = 1 - tw.marketIn;
   const entry = about(v.W / 2, v.H * 0.58, 1 - (0.08 + 0.2 * depth) * e, 0, v.H * 0.1 * depth * e);
   const hold = about(v.W / 2, v.H * 0.6, 1 + 0.045 * depth * tw.marketDrift);
-  return then(then(base, entry), hold);
+  const away = about(v.W / 2, v.H * 0.62, 1 - (0.16 + 0.42 * depth) * tw.marketOut, 0, v.H * 0.2 * depth * tw.marketOut);
+  return then(then(then(base, entry), hold), away);
+}
+
+/* ---------------------------------------------------------------- space ---------------------------------------------------------------- */
+export const SPACE = { focus: 800, depth: { sky: 0.03, constellations: 0.1, stars: 0.22, planet: 0.34, system: 0.6 } } as const;
+/** Earth, the Moon's orbit and their sizes, in art units. Phones: a smaller orbit in the middle of the screen, under the question. */
+export function spaceSpots(portrait: boolean) {
+  return portrait ? { earth: [800, 600] as const, R: 150, er: 46, mr: 25 } : { earth: [1010, 530] as const, R: 245, er: 76, mr: 36 };
+}
+/** The big Moon the orange turns into: the middle of the screen, a fifth of the short side in radius. */
+export const bigMoon = (v: View) => ({ x: v.W / 2, y: v.H * (v.portrait ? 0.5 : 0.47), r: Math.min(v.W, v.H) * (v.portrait ? 0.26 : 0.2) });
+const geo = (a: number, b: number, t: number) => a * Math.pow(b / a, t);
+/**
+ * The Earth-and-Moon layer. It starts zoomed in until its Moon (at the full-Moon place, right of Earth) is exactly the big Moon, then pulls
+ * back to the whole orbit. On the way out it sinks and fades while the Moon rises to the top of the frame.
+ */
+export function spaceSystem(v: View, tw: Tweens): Sim {
+  const f = focusOf(v, SPACE.focus), sp = spaceSpots(v.portrait), big = bigMoon(v);
+  const [qx, qy] = toScreen(v, ART.w / 2, sp.earth[0] + sp.R, sp.earth[1]), bx = (ART.w / 2 - f) * v.k;
+  const e = tw.spaceIn, s = geo(big.r / (sp.mr * v.k), 1, e);
+  const mx = lerp(big.x, qx + bx, e), my = lerp(big.y, qy, e);
+  const m: Sim = { s, x: mx - s * qx, y: my - s * qy, o: 1 };
+  const out = tw.spaceOut;
+  // Earth, the orbit and the labels fade in once the pull-back is under way (zoomed right in they would be huge), and out again at the end.
+  return then(m, { ...about(v.W / 2, v.H * 0.5, 1 - 0.18 * out, 0, v.H * 0.16 * out), o: Math.min(1, Math.max(0, (e - 0.62) / 0.33)) * (1 - out) });
+}
+/** A star layer: it follows the pull-back a little (far layers least) and drifts sideways for the whole scene. */
+export function spaceLayer(v: View, tw: Tweens, depth: number): Sim {
+  const sp = spaceSpots(v.portrait), z = geo(bigMoon(v).r / (sp.mr * v.k), 1, tw.spaceIn);
+  return about(v.W / 2, v.H / 2, 1 + (z - 1) * depth * 0.16 + 0.05 * depth * tw.spaceDrift, -110 * v.k * depth * tw.spaceDrift, 0);
+}
+/** Where the Moon is on its orbit (art units) after `turn` of a trip that starts at full Moon (right of Earth) and goes round anticlockwise. */
+export function orbitPoint(portrait: boolean, turn: number): [number, number] {
+  const sp = spaceSpots(portrait), a = 2 * Math.PI * turn;
+  return [sp.earth[0] + sp.R * Math.cos(a), sp.earth[1] - sp.R * Math.sin(a)];
+}
+/**
+ * The Moon as seen from Earth (north of the equator), as an SVG path of its bright part in a circle of radius `r` about 0,0.
+ * `age` 0 new, 0.25 first quarter (right half lit), 0.5 full, 0.75 last quarter (left half lit).
+ */
+export function phasePath(age: number, r: number): string {
+  const a = ((age % 1) + 1) % 1, c = Math.cos(2 * Math.PI * a), rx = Math.abs(c) * r, waxing = a < 0.5;
+  if (rx > r * 0.999 && c > 0) return ""; // new Moon: nothing lit
+  const limb = waxing ? 1 : 0; // the lit limb: right when waxing, left when waning
+  const bulge = c < 0 ? limb : 1 - limb; // gibbous: the terminator bulges to the dark side; crescent: it curves back toward the limb
+  return `M0 ${-r} A${r} ${r} 0 0 ${limb} 0 ${r} A${rx.toFixed(2)} ${r} 0 0 ${bulge} 0 ${-r} Z`;
+}
+
+/* ---------------------------------------------------------------- storybook ---------------------------------------------------------------- */
+/** The open book, in art units: the right page holds the 1600 x 1000 picture with a paper margin; the left page mirrors it. */
+export const BOOK = { focus: 800, margin: 60, spine: 40, cx: -80, cy: 500, w: 3540, h: 1180, wood: "#C39A6B" } as const;
+/** How wide the open book is on screen (share of the width) when the drawn book hands over to the 3D one on the desk. */
+export const bookWidth = (v: View, dissolve: number) => (v.portrait ? 0.8 : 0.6) * (1 - 0.14 * dissolve);
+export function storySpots(portrait: boolean) {
+  return portrait
+    ? { moon: [905, 150, 56] as const, drop: -290, scale: 0.92, dog: 868, fox: [620, 1010] as const, mia: false }
+    : { moon: [1215, 210, 80] as const, drop: 0, scale: 1.75, dog: 940, fox: [300, 1175] as const, mia: true };
+}
+/** The book layer: the page fills the screen, pulls back a little (edges, Mia), leans toward the dog, then pulls back until the whole open book lies small on the desk. */
+export function bookSim(v: View, tw: Tweens): Sim {
+  const f = focusOf(v, BOOK.focus), sp = storySpots(v.portrait);
+  const base: Sim = { s: 1, x: (ART.w / 2 - f) * v.k, y: 0, o: 1 };
+  const pull = about(v.W / 2, v.H / 2, 1 - 0.15 * tw.bookPull);
+  const [dx, dy] = toScreen(v, f, sp.dog, 800 + sp.drop - 60);
+  const read = about(dx, dy, 1 + 0.035 * tw.bookDrift + 0.07 * (tw.look - tw.storyOut * tw.look));
+  const a = then(then(base, pull), read);
+  if (tw.storyOut <= 0) return a;
+  const [qx, qy] = toScreen(v, ART.w / 2, BOOK.cx, BOOK.cy), sF = (bookWidth(v, tw.dissolve) * v.W) / (BOOK.w * v.k), u = tw.storyOut;
+  const s = geo(a.s, sF, u), cx = lerp(a.s * qx + a.x, v.W / 2, u), cy = lerp(a.s * qy + a.y, v.H / 2, u);
+  return { s, x: cx - s * qx, y: cy - s * qy, o: 1 - tw.dissolve };
+}
+/** Mia stands in front of the page, bottom right: she steps in with the first pull-back and is gone before the last one ends (she must never be on screen with the 3D Mia). */
+export function readerSim(v: View, tw: Tweens): Sim {
+  const inn = 1 - tw.bookPull, out = Math.min(1, tw.storyOut * 2.2);
+  return { s: 1 + 0.25 * out, x: v.W * (0.3 * inn + 0.5 * out), y: v.H * (0.5 * inn + 0.7 * out), o: 1 };
 }
 
 export const css = (m: Sim) => `matrix(${m.s.toFixed(5)},0,0,${m.s.toFixed(5)},${m.x.toFixed(2)},${m.y.toFixed(2)})`;
