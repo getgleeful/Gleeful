@@ -7,18 +7,18 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 const ORIGIN = process.env.ORIGIN || "http://localhost:3111";
 const [W, H] = (process.env.SIZE || "1280x800").split("x").map(Number);
-const TAG = process.env.TAG || "trip";
+const TAG = process.env.TAG || "trip", STEP = Number(process.env.STEP || 0.0016);
 const OUT = fileURLToPath(new URL(`./out/rec-${TAG}/`, import.meta.url));
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (a, b, step) => { const o = []; if (a < b) for (let p = a; p < b; p += step) o.push(p); else for (let p = a; p > b; p -= step) o.push(p); o.push(b); return o; };
 const hold = (p, n) => Array.from({ length: n }, () => p);
 // classroom -> Egypt (pause at the midpoint), back up; then Egypt -> market (pause at the midpoint), back up; then a flick.
-const PLAN = process.env.PLAN === "full" ? [...run(0, 0.48, 0.0012), ...hold(0.48, 20), ...run(0.48, 0, 0.004)] : [
-  ...hold(0, 14), ...run(0, 0.1, 0.0011), ...hold(0.1, 26), ...run(0.1, 0.15, 0.0011), ...hold(0.15, 18), ...run(0.15, 0, 0.0028), ...hold(0, 12),
-  ...run(0.225, 0.275, 0.0011), ...hold(0.275, 26), ...run(0.275, 0.312, 0.0011), ...hold(0.312, 26), ...run(0.312, 0.35, 0.0011), ...hold(0.35, 18), ...run(0.35, 0.225, 0.0028), ...hold(0.225, 12),
-  ...hold(0, 16), ...hold(0.4, 20), ...hold(0.19, 20), ...hold(0, 16),
-];
+// The whole story, slowly, with a pause halfway through every transition; then a reverse scroll; then fast flicks.
+const MID = [0.045, 0.1, 0.275, 0.312, 0.505, 0.55, 0.675, 0.715, 0.89, 0.915, 0.95];
+const fwd = []; { let a = 0; for (const m of [...MID, 1]) { fwd.push(...run(a, m, STEP), ...hold(m, m === 1 ? 30 : 22)); a = m; } }
+const STEP_BACK = Number(process.env.BACK || 0.006);
+const PLAN = [...hold(0, 14), ...fwd, ...run(1, 0, STEP_BACK), ...hold(0, 14), ...[0.4, 0.62, 0.8, 0.2, 1, 0].flatMap((p) => hold(p, 18))];
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new",
   args: ["--no-sandbox", "--no-proxy-server", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 try {
