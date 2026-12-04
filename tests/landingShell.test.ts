@@ -37,12 +37,13 @@ describe("one stage, four beats, server-rendered (works with no JavaScript, what
     expect(grown.indexOf('id="faq"')).toBeGreaterThan(grown.indexOf('id="beat-cost"'));
     expect(grown).not.toMatch(/data-testid="q-(show|safe|cost)"|class="lp-q /);
   });
-  it("the step pill: four in-page links to the beats, the first marked current, and a counter; no Sound control (no sound ships)", () => {
+  it("the step dots: four in-page links to the beats, the first marked current, no counter text and no bottom bar; no Sound control (no sound ships)", () => {
     const nav = grown.match(/<nav class="lp-stepper" aria-label="Steps on this page">[\s\S]*?<\/nav>/)?.[0] ?? "";
     expect([...nav.matchAll(/href="#(beat-[a-z]+)"/g)].map((m) => m[1])).toEqual(BEATS.map((b) => b.id));
     expect(nav.match(/aria-current="step"/g)).toHaveLength(1);
     expect(nav).toMatch(/href="#beat-hello"[^>]*aria-current="step"/);
-    expect(text(grown)).toMatch(/01 \/ 04·Hello/); // spans carry no space; the dot has its own margin in CSS
+    expect([...nav.matchAll(/<span class="lp-step-t">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(BEATS.map((b) => b.pill)); // the label is real text (the accessible name), shown only on hover and focus
+    expect(grown).not.toMatch(/stage-counter|lp-count2|01 \/ 04/); // founder 4 Dec 20:12: no counter, no bar
     expect(grown).not.toMatch(/Sound (on|off)|data-testid="(nav-)?sound"/i);
   });
   it("the past: one example that works today (Egypt), its picture says it is pretend and has alt text; nothing says coming soon", () => {

@@ -23,7 +23,7 @@ export function beatAt(tops: readonly number[], h: number, current: number): num
  * - Pin: with JavaScript and without reduced motion, `.lp-pin` makes the classroom stage sticky and the beats scroll over it.
  *   Reduced motion or no JavaScript: no pin, the beats are plain sections (landing.css), nothing changes on scroll.
  * - The active beat goes to the wrapper's data-beat (CSS crossfades the stage: Egypt for beat 2, the night-and-pyramids plan scene
- *   for beat 4) and to the step pill (aria-current="step"). The counter repeats it visually (aria-hidden: the pill already says it).
+ *   for beat 4) and to the four step dots on the right edge (aria-current="step"; labels on hover and focus only, hidden on phones and when not pinned).
  */
 export default function StageNav() {
   const [beat, setBeat] = useState<number>(1);
@@ -81,17 +81,12 @@ export default function StageNav() {
     history.replaceState(null, "", `#${id}`);
   }
 
-  const cur = BEATS[Math.min(BEATS.length, Math.max(1, beat)) - 1];
-  const two = (n: number) => String(n).padStart(2, "0");
   return (
     <div className={`lp-steps-bar${pinned ? " lp-steps-pinned" : ""}${past ? " lp-steps-past" : ""}`} data-at={beat} data-testid="stage-nav">
-      <p className="lp-count2" aria-hidden="true" data-testid="stage-counter">
-        <span>{two(cur.n)}</span> / <span>{two(BEATS.length)}</span><span className="lp-count2-dot">·</span>{cur.name}
-      </p>
       <nav className="lp-stepper" aria-label="Steps on this page">
         {BEATS.map((b) => (
           <a key={b.id} href={`#${b.id}`} onClick={(e) => go(e, b.id)} aria-current={b.n === (beat as BeatN) ? "step" : undefined} data-testid={`step-${b.n}`}>
-            <span className="lp-step-n" aria-hidden="true">{two(b.n)}</span><span className="lp-step-t">{b.pill}</span>
+            <span className="lp-step-dot" aria-hidden="true" /><span className="lp-step-t">{b.pill}</span>
           </a>
         ))}
       </nav>

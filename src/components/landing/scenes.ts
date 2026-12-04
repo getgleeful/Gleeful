@@ -55,7 +55,7 @@ export const TRIES_OFF = "Leo and Mia are on a short break. Come back soon to tr
 
 /**
  * The one stage (docs/LANDING_DIRECTION.md "Step 2: one stage"): four beats on one pinned classroom, in page order.
- * `pill` is the short label on the step pill; `name` is the counter's caps label ("02 / 04 · ASK ABOUT THE PAST").
+ * `pill` is the dot's label (shown on hover and focus); `name` is the beat's full name.
  */
 export const BEATS = [
   { n: 1, id: "beat-hello", pill: "Hello", name: "Hello" },

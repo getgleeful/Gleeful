@@ -772,13 +772,13 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 /* The pretend-picture label rides with the picture itself, so it is on screen exactly when the picture is. */
 .lp-stage-tag { margin: 0; position: absolute; top: 84px; right: clamp(16px, 4vw, 56px); max-width: calc(100% - 32px);
   padding: 6px 14px; border-radius: 999px; background: var(--st-chalk); border: 2px solid var(--night); box-shadow: 0 3px 0 var(--night); color: var(--night); font-weight: 700; font-size: .85rem; }
-@media (max-width: 899px) { .lp-stage-tag { top: auto; bottom: 86px; right: 50%; transform: translateX(50%); width: max-content; text-align: center; font-size: .78rem; } }
+@media (max-width: 899px) { .lp-stage-tag { top: auto; bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px)); right: 50%; transform: translateX(50%); width: max-content; text-align: center; font-size: .78rem; } }
 
 /* Beats */
 .lp-sec { position: relative; z-index: 1; min-height: 100vh; min-height: 100svh; }
 .lp-v2 .lp-class { background: transparent; }
 .lp-sec-in { position: relative; z-index: 1; max-width: 1360px; min-height: 100vh; min-height: 100svh; margin: 0 auto; display: grid; align-content: center; gap: 18px;
-  padding: 104px clamp(20px, 4vw, 56px) 112px; }
+  padding: 104px clamp(20px, 4vw, 56px) max(56px, calc(env(safe-area-inset-bottom) + 40px)); }
 .lp-kicker { display: inline-flex; align-items: center; gap: 8px; justify-self: start; margin: 0; padding: 6px 14px 6px 12px; border-radius: 999px; font-weight: 700; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase;
   background: var(--st-chalk); color: var(--night); border: 2px solid var(--night); box-shadow: 0 3px 0 var(--night); }
 .lp-sec-h { margin: 0; max-width: 15ch; font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 640; font-size: clamp(2.3rem, 5vw, 4.6rem); line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; }
@@ -796,7 +796,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-v2 .lp-btn-main { border: 2px solid var(--night); background: var(--st-rug); color: var(--night); box-shadow: 0 4px 0 var(--night); font-size: 1.1rem; }
 .lp-b2-fig { margin: 0; }
 .lp-b2-pic { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 28px; border: 3px solid var(--night); box-shadow: 0 8px 0 var(--night); background: var(--st-sand); }
-.lp-pretend { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: .85rem; font-weight: 700; }
+.lp-pretend { max-width: 100%; display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: .85rem; font-weight: 700; }
 /* Not pinned: the picture sits beside the words. Pinned: the stage shows it full screen (decorative), so this copy is for screen readers. */
 @media (min-width: 900px) {
   .lp-b2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -806,7 +806,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 @media (max-width: 899px) { .lp-b2 { display: flex; flex-direction: column-reverse; } .lp-b2-fig { padding: 0 20px 72px; } .lp-b2 .lp-sec-in { min-height: 0; padding-bottom: 24px; } }
 .lp-pin .lp-b2 { display: block; background: none; }
 .lp-pin .lp-b2-fig { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.lp-pin .lp-b2 .lp-sec-in { min-height: 100svh; padding-bottom: 112px; }
+.lp-pin .lp-b2 .lp-sec-in { min-height: 100svh; padding-bottom: max(56px, calc(env(safe-area-inset-bottom) + 40px)); }
 
 /* Beat 3: is it safe? Chalkboard green, three bright cards. Chalk on board green 8.3:1. */
 .lp-b3 { background: var(--st-board); color: var(--st-chalk); --focus: var(--st-sun); }
@@ -826,32 +826,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-b3 .lp-kicker { background: var(--st-sun); }
 @media (max-width: 899px) { .lp-safe3 { grid-template-columns: minmax(0, 1fr); gap: 14px; } .lp-safe3-i { padding: 16px 18px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; } .lp-safe3-i h3 { margin: 0; } .lp-safe3-i p { grid-column: 1 / -1; margin-top: 8px; } .lp-badge { width: 42px; height: 42px; } }
 
-/* The step pill and the counter (StageNav). In-page links, so they also work as plain anchors; hidden with no JavaScript. */
-.lp-steps-bar { position: fixed; z-index: 30; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; pointer-events: none;
-  transition: opacity 220ms var(--m-ease-out), visibility 220ms; }
-.lp-steps-bar > * { pointer-events: auto; }
-.lp-stepper { display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: var(--st-chalk); border: 2px solid var(--night); box-shadow: 0 4px 0 var(--night); }
-.lp-stepper a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: .92rem; color: var(--night); text-decoration: none; white-space: nowrap; }
-.lp-stepper a:hover { background: var(--st-wall); }
-.lp-stepper a[aria-current="step"] { background: var(--st-board); color: var(--st-chalk); }
-.lp-step-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .55; }
-.lp-stepper a[aria-current="step"] .lp-step-dot { background: var(--st-sun); opacity: 1; }
-.lp-stepper a:focus-visible { outline: 3px solid var(--night); outline-offset: 2px; }
-.lp-count2 { position: absolute; left: clamp(16px, 4vw, 56px); bottom: 10px; margin: 0; padding: 6px 14px; border-radius: 999px; background: rgba(255, 251, 232, .92); border: 2px solid var(--night);
-  font-family: var(--display); font-weight: 650; font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; color: var(--night); font-variant-numeric: lining-nums tabular-nums; }
-.lp-count2-dot { margin: 0 8px; color: var(--st-coral); }
-@media (scripting: none) { .lp-steps-bar { display: none; } }
-.lp-steps-bar.lp-steps-past { opacity: 0; visibility: hidden; }
-@media (max-width: 1099px) { .lp-count2 { display: none; } }
-/* Beat 1 belongs to the Ask box: the pill steps aside while a lesson card or the grown-up card is up, and on phones (the card sits at the bottom). */
-.lp-stagewrap[data-beat="1"]:has([data-testid="taste-live"], [data-testid="paywall"]) .lp-steps-bar { opacity: 0; visibility: hidden; }
-@media (max-width: 899px) {
-  .lp-stagewrap[data-beat="1"] .lp-steps-bar { opacity: 0; visibility: hidden; }
-  .lp-stepper a { padding: 0 11px; font-size: .84rem; gap: 6px; }
-  .lp-step-dot { display: none; }
-}
-@media (max-width: 360px) { .lp-stepper a { padding: 0 8px; font-size: .78rem; } }
-@media (prefers-reduced-motion: reduce) { .lp-stage-past, .lp-stage-scrim, .lp-steps-bar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lp-stage-past, .lp-stage-scrim { transition: none; } }
 
 /* Beat 1: the headline and its one action now sit on the LEFT (the camera moves Leo and Mia to the right). */
 @media (min-width: 900px) {
@@ -897,7 +872,8 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-bill .lp-plan2 .lp-plan2-name { margin: 0; font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: 1.75rem; letter-spacing: -0.01em; text-transform: none; color: var(--night); }
 .lp-plan2-badge { padding: 4px 11px; border-radius: 999px; font-size: .78rem; font-weight: 700; background: #FBE3A8; color: #5B3E06; white-space: nowrap; }
 .lp-plan2-family .lp-plan2-badge { background: #C9EAD6; color: #164A37; }
-.lp-bill .lp-plan2-price { margin: 14px 0 2px; color: var(--night); display: block; font-weight: 700; white-space: nowrap; }
+.lp-bill .lp-plan2-price { margin: 14px 0 2px; color: var(--night); font-weight: 700; white-space: nowrap; }
+.lp-bill .lp-plan2-price:not(.lp-when-y) { display: block; } /* never a plain display on the price line: it beat .lp-when-y {display:none} and showed both prices (tester, stage e3cc16e) */
 .lp-bill .lp-plan2-price .lp-num { margin: 0 4px 0 2px; }
 .lp-bill .lp-plan2-price span { font: inherit; margin: 0; color: inherit; letter-spacing: 0; }
 .lp-bill .lp-plan2-price .lp-cur { font-family: var(--display); font-weight: 700; font-size: 1rem; }
@@ -968,7 +944,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-past-leo { right: calc(clamp(16px, 4vw, 56px) + min(13vw, 190px)); }
 .lp-past-mia { right: clamp(16px, 4vw, 56px); bottom: 5svh; }
 @media (max-width: 899px) { .lp-past-tutor { width: 74px; bottom: auto; top: 58px; } .lp-past-leo { right: 92px; } .lp-past-mia { right: 18px; top: 64px; }
-  .lp-pin .lp-b2 .lp-sec-in { padding-top: 220px; align-content: start; } .lp-stage-tag { bottom: 92px; } }
+  .lp-pin .lp-b2 .lp-sec-in { padding-top: 220px; align-content: start; } }
 .lp-pin .lp-b4 .lp-sec-in { padding-bottom: 120px; }
 /* Links inside FAQ answers: a full 44px target even though they sit in a sentence. */
 .lp-calm .lp-faq2 p a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--ink); text-underline-offset: 4px; text-decoration-thickness: 2px; }
@@ -1052,27 +1028,6 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-pricing-page, .lp-pricing2 { background: #FCEBD0; }
 .lp-trial-fine a, .lp-extra summary { text-transform: uppercase; letter-spacing: .1em; font-size: .8rem; }
 
-/* Step rail: a thin line with numbered ticks; the active tick gets an ink rule and full colour. The counter sits at its left end. */
-.lp-steps-bar { bottom: 0; padding: 26px clamp(14px, 3vw, 40px) max(10px, env(safe-area-inset-bottom)); justify-content: flex-start; gap: 28px;
-  background: linear-gradient(0deg, rgb(251, 246, 234) 0, rgb(251, 246, 234) 64%, rgba(251, 246, 234, 0) 100%); }
-.lp-stepper { flex: 1; display: flex; gap: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; border-top: 2px solid rgba(31, 42, 68, .25); }
-.lp-stepper a { position: relative; flex: 1 1 0; justify-content: flex-start; gap: 8px; min-height: 44px; padding: 0 8px 0 0; border-radius: 0; background: none !important;
-  text-transform: uppercase; letter-spacing: var(--track); font-size: .78rem; font-weight: 700; color: #59627A; }
-.lp-stepper a::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 2px; background: transparent; transition: background-color 220ms; }
-.lp-stepper a:hover { color: var(--night); }
-.lp-stepper a:hover::before { background: rgba(31, 42, 68, .5); }
-.lp-stepper a[aria-current="step"] { color: var(--night); }
-.lp-stepper a[aria-current="step"]::before { top: -3px; height: 4px; background: var(--night); }
-.lp-step-n { font-family: var(--display); font-weight: 650; letter-spacing: .02em; font-size: .9rem; font-variant-numeric: lining-nums; }
-.lp-stepper a[aria-current="step"] .lp-step-n { color: var(--st-coral); }
-.lp-stepper a:focus-visible { outline: 3px solid var(--night); outline-offset: -3px; border-radius: 2px; }
-.lp-count2 { position: static; flex: none; padding: 0; border: 0; border-radius: 0; background: none; font-size: .78rem; min-height: 44px; display: flex; align-items: center; border-top: 2px solid var(--night); }
-@media (max-width: 1099px) { .lp-count2 { display: none; } }
-@media (max-width: 699px) { .lp-steps-bar { padding-inline: 10px; } .lp-stepper a { font-size: .66rem; letter-spacing: .06em; gap: 4px; padding-right: 2px; } .lp-step-n { font-size: .78rem; } }
-@media (max-width: 360px) { .lp-stepper a { font-size: 0; } .lp-step-n { font-size: .85rem; } .lp-stepper a[aria-current="step"] { font-size: .62rem; } }
-@media (prefers-reduced-motion: reduce) { .lp-stepper a::before { transition: none; } }
-/* Phones: the plans beat keeps clear of the rail at the end of its content. */
-@media (max-width: 699px) { .lp-pin .lp-b4 .lp-sec-in, .lp-b4 .lp-sec-in { padding-bottom: 132px; } }
 
 /* ======================================================================================================
  * DESIGNER PASS (4 Dec 2026, branch stage-d). One control language: soft "clay" edges, like the 3D tutors (a darker lower lip of the
@@ -1081,7 +1036,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp { background: var(--paper); }
 .lp-v2 { --edge-pink: #B92F5E; --edge-sun: #B97B0E; --edge-card: #E4D2AE;
   /* Beat 3: the green panel ends just right of the three cards (cards are 860px wide at most), so Mia stands clear beside it. */
-  --b3-edge: calc(max((100vw - 1360px) / 2, 0px) + clamp(20px, 4vw, 56px) + 860px + 32px); }
+  --b3-w: min(860px, 62vw); --b3-edge: calc(max((100vw - 1360px) / 2, 0px) + clamp(20px, 4vw, 56px) + var(--b3-w) + 32px); }
 
 /* ---- Buttons: solid colour + a lip of its own hue. Press sinks into the lip. */
 .lp-cta { border: 0 !important; box-shadow: 0 4px 0 var(--edge, var(--edge-sun)) !important; }
@@ -1136,7 +1091,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
   .lp-stage-scrim::after { content: ""; display: none; position: absolute; top: 0; bottom: 0; left: 0; width: var(--b3-edge); background: #2A5A4E; border-right: 10px solid #A57A4D; box-shadow: 10px 0 28px rgba(0, 0, 0, .25); }
   .lp-pin [data-beat="3"] .lp-stage-scrim::after { display: block; }
 }
-.lp-safe3 { max-width: 860px; }
+.lp-safe3 { max-width: var(--b3-w); }
 
 /* ---- Plans beat: one screen at 1440x900, nothing under the rail. */
 .lp-b4-in { padding-top: clamp(80px, 9svh, 112px); gap: 10px; }
@@ -1183,21 +1138,13 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 @media (max-width: 599px) { .lp-b4-in { --cw: 116px; padding-top: 80px; } .lp-bill .lp-plan2 { padding: 16px 16px 14px; } }
 @media (max-width: 340px) { .lp-bill .lp-plan2-solo { margin-left: 0; } .lp-bill .lp-plan2-family { margin-right: 0; } .lp-cut { display: none; } }
 /* The last thing in the beat clears the rail (rail 44px tall + its fade): phones scroll past the trial bar. */
-@media (max-width: 999px) { .lp-pin .lp-b4 .lp-sec-in, .lp-b4 .lp-sec-in { padding-bottom: 140px; } }
-@media (max-height: 760px) and (min-width: 1000px) { .lp-plans-h { font-size: clamp(2rem, 3.8vw, 3.2rem); } .lp-b4-in { padding-top: 72px; } .lp-bill .lp-plans2 { margin-top: 36px; } .lp-bill .lp-plan2 { padding: 16px 22px 14px; } .lp-bill .lp-plan2-who { margin-top: 8px; padding-top: 8px; } .lp-bill .lp-trial2 { padding: 14px 22px; } }
+@media (max-width: 999px) { .lp-pin .lp-b4 .lp-sec-in, .lp-b4 .lp-sec-in { padding-bottom: max(56px, calc(env(safe-area-inset-bottom) + 40px)); } }
+@media (max-height: 820px) and (min-width: 1000px) { .lp-plans-h { font-size: clamp(2rem, 3.8vw, 3.2rem); } .lp-b4-in { padding-top: 72px; } .lp-bill .lp-plans2 { margin-top: 36px; } .lp-bill .lp-plan2 { padding: 16px 22px 14px; } .lp-bill .lp-plan2-who { margin-top: 8px; padding-top: 8px; } .lp-bill .lp-trial2 { padding: 14px 22px; } }
 
 /* ---- Beat 2 (Egypt): the tutors stand above the rail, with a contact shadow. */
 .lp-past-tutor { filter: drop-shadow(0 8px 10px rgba(80, 50, 10, .26)); }
-@media (min-width: 900px) { .lp-past-tutor { bottom: calc(64px + 3svh); } .lp-past-mia { bottom: calc(66px + 3svh); } }
+@media (min-width: 900px) { .lp-past-tutor { bottom: calc(28px + 3svh); } .lp-past-mia { bottom: calc(30px + 3svh); } }
 .lp-past-tutor::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -4px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(90, 55, 20, .38), rgba(90, 55, 20, 0)); z-index: -1; }
-
-/* ---- Rail: >= 11px labels, a real text span (the accessible name keeps the words even when the labels are hidden for width). */
-@media (max-width: 699px) { .lp-stepper a { font-size: .72rem; letter-spacing: .04em; } }
-@media (max-width: 360px) {
-  .lp-stepper a { font-size: 0; }
-  .lp-stepper a .lp-step-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .lp-stepper a[aria-current="step"] .lp-step-t { position: static; width: auto; height: auto; clip: auto; font-size: .72rem; }
-}
 
 /* ---- FAQ: question cards on warm paper, a numbered tab in the scene colours, lead column on the left. */
 .lp-calm { border-top: 0; background: linear-gradient(180deg, #FCEBD0 0, var(--paper) 220px); padding-bottom: clamp(64px, 8vw, 96px); }
@@ -1230,3 +1177,40 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-b2-tut { position: absolute; bottom: 7%; width: 17%; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(80, 50, 10, .28)); }
 .lp-b2-tut img { display: block; width: 100%; height: auto; }
 .lp-b2-tut-leo { right: 25%; } .lp-b2-tut-mia { right: 8%; bottom: 8%; }
+
+/* ---- Where am I: four tiny dots on the right edge, nothing else (founder, 4 Dec 2026: "so the scroll would feel and look magical").
+ * No bar, no strip, no counter. Real <a href="#beat"> links with aria-current="step"; each has a 44px target and a label that appears only on
+ * hover or keyboard focus. Shown only while the stage is pinned (JavaScript on, no reduced motion), never on phones (they would sit on the
+ * cards) and not after the stage. Dot colour follows the scene behind the right edge (ink on the light classroom and sand, cream on the night sky). */
+.lp-steps-bar { position: fixed; z-index: 30; top: 50%; right: 0; transform: translateY(-50%); display: none; pointer-events: none; transition: opacity 220ms var(--m-ease-out), visibility 220ms; --dot: #1F2A44; --halo: rgba(255, 251, 232, .9); }
+.lp-steps-bar.lp-steps-pinned { display: block; }
+.lp-steps-bar[data-at="4"] { --dot: #FFF6E3; --halo: rgba(12, 20, 51, .85); }
+.lp-steps-bar.lp-steps-past { opacity: 0; visibility: hidden; }
+.lp-stagewrap[data-beat="1"]:has([data-testid="taste-live"], [data-testid="paywall"]) .lp-steps-bar { opacity: 0; visibility: hidden; }
+@media (max-width: 899px) { .lp-steps-bar[data-at="3"] { --dot: #FFF6E3; --halo: rgba(12, 20, 51, .85); } }
+@media (max-width: 699px), (scripting: none) { .lp-steps-bar { display: none !important; } }
+.lp-stepper { display: grid; justify-items: end; margin: 0; padding: 0 4px 0 0; pointer-events: none; }
+.lp-stepper a { position: relative; pointer-events: auto; display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 44px; min-height: 44px; padding: 0 8px 0 8px; color: var(--dot); text-decoration: none; }
+.lp-step-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .85; box-shadow: 0 0 0 2px var(--halo); transition: transform 180ms var(--m-ease-out), opacity 180ms; }
+.lp-stepper a[aria-current="step"] .lp-step-dot { transform: scale(1.7); opacity: 1; box-shadow: 0 0 0 2.5px var(--halo); }
+.lp-stepper a:hover .lp-step-dot { opacity: 1; transform: scale(1.4); }
+.lp-stepper a[aria-current="step"]:hover .lp-step-dot { transform: scale(1.7); }
+/* The label: plain text, a soft halo so it reads on any scene; shown on hover and keyboard focus only. */
+.lp-step-t { position: absolute; right: 100%; top: 50%; transform: translate(6px, -50%); margin-right: -4px; white-space: nowrap; font: 700 .8rem/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--dot);
+  text-shadow: 0 0 3px var(--halo), 0 0 8px var(--halo), 0 0 14px var(--halo); opacity: 0; transition: opacity 160ms, transform 160ms var(--m-ease-out); pointer-events: none; }
+.lp-stepper a:hover .lp-step-t, .lp-stepper a:focus-visible .lp-step-t { opacity: 1; transform: translate(-2px, -50%); }
+.lp-stepper a:focus-visible { outline: 0; }
+.lp-stepper a:focus-visible .lp-step-dot { outline: 2px solid var(--dot); outline-offset: 5px; box-shadow: 0 0 0 4px var(--halo), 0 0 0 7px var(--halo); }
+@media (prefers-reduced-motion: reduce) { .lp-step-dot, .lp-step-t, .lp-steps-bar { transition: none; } }
+
+/* Beat 3 between 900 and 1199px: Mia would be cut by the panel, so the panel runs full width there (no frame) and the cards keep their width. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .lp-v2 { --b3-w: 920px; --b3-edge: 100%; }
+  .lp-pin .lp-b3::before, .lp-stage-scrim::after { border-right: 0; box-shadow: none; }
+}
+.lp-fq-t { min-width: 0; overflow-wrap: anywhere; }
+.lp-calm-in { min-width: 0; } .lp-calm-lead, .lp-faq2 { min-width: 0; }
+@media (max-width: 340px) { .lp-calm .lp-faq2 summary { padding: 14px 12px; gap: 10px; } .lp-calm-h { font-size: 1.9rem; } }
+@media (max-width: 420px) { .lp-btn-sun { white-space: normal; text-align: center; line-height: 1.25; padding-block: 10px; letter-spacing: .06em; } }
+.lp-safe3-i, .lp-safe3-i h3, .lp-safe3-i p { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 340px) { .lp-safe3-i { padding: 14px 12px; column-gap: 10px; } .lp-safe3-i h3 { font-size: 1.15rem; } }

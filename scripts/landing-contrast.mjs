@@ -1,5 +1,5 @@
 // Contrast of every visible text pair on the landing at several scroll offsets (designer pass; looks, not behaviour). One Chrome at a time.
-//   ORIGIN=http://localhost:3340 node scripts/landing-contrast.mjs        Knobs: SIZES ("1440x900,390x844"), RM=1
+//   ORIGIN=http://localhost:3340 node scripts/landing-contrast.mjs        Knobs: SIZES ("1440x900,390x844"), RM=1, PACKS=1 (annual selected, packs open: needs the catalog env)
 // For each beat and offset (beat top at the top of the screen, at the middle of the screen as it arrives, and the end of a tall beat) it
 // screenshots the page with all text made transparent, then compares each text element's colour with the WORST 5th-percentile pixel
 // behind its box. Pass: >= 4.5:1 body, >= 3:1 large (>= 24px, or >= 18.66px bold). Software rendering: the 3D canvas is one frame.
@@ -28,6 +28,7 @@ for (const [w, h] of SIZES) {
   });
   await page.goto(ORIGIN + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
   await sleep(6000);
+  if (process.env.PACKS === "1") await page.evaluate(() => { document.querySelector('[data-testid="bill-annual"]')?.click(); document.querySelectorAll('.lp-extra').forEach((d) => (d.open = true)); }); // needs a server with the catalog env (scripts/plans-catalog-smoke.mjs header)
   const beats = await page.evaluate(() => ["beat-hello", "beat-past", "beat-safe", "beat-cost"].map((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); return { id, top: r.top + scrollY, h: r.height }; }));
   for (const b of beats) {
     const offs = [["top", b.top], ["arriving", b.top - h * 0.5]];
@@ -61,7 +62,8 @@ for (const [w, h] of SIZES) {
       const bad = [];
       for (const e of els) {
         const L = lum(...e.c), vals = [];
-        for (let yy = Math.floor(e.y); yy < Math.min(h, e.y + e.h); yy += 2) for (let xx = Math.floor(e.x); xx < Math.min(w, e.x + e.w); xx += 2) { const i = (yy * info.width + xx) * 4; vals.push(ratio(L, lum(raw[i], raw[i + 1], raw[i + 2]))); }
+        const ins = Math.min(4, e.w / 4, e.h / 4); // inset: rounded corners of a button are not behind its text
+        for (let yy = Math.floor(e.y + ins); yy < Math.min(h, e.y + e.h - ins); yy += 2) for (let xx = Math.floor(e.x + ins); xx < Math.min(w, e.x + e.w - ins); xx += 2) { const i = (yy * info.width + xx) * 4; vals.push(ratio(L, lum(raw[i], raw[i + 1], raw[i + 2]))); }
         if (!vals.length) continue; vals.sort((a, b) => a - b);
         const worst = vals[Math.floor(vals.length * 0.05)], large = e.px >= 24 || (e.px >= 18.66 && e.bold), need = large ? 3 : 4.5;
         checked++; if (worst < need) { fails++; bad.push(`${e.s} "${e.t}" ${worst.toFixed(2)}:1 < ${need} (${e.px}px)`); }

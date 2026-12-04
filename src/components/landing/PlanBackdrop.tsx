@@ -56,13 +56,6 @@ export default function PlanBackdrop({ className = "lp-planbg", uid = "pb" }: { 
       <path d="M900 772 L990 690 L1080 772Z" fill="#E6BE87" opacity=".8" />
       <rect y="690" width="1440" height="120" fill={`url(#${u("haze")})`} />
       <rect y="768" width="1440" height="180" fill={`url(#${u("sand")})`} />
-      {/* palms by the water */}
-      {[[1196, 868], [1250, 874], [196, 872]].map(([x, y], i) => (
-        <g key={i} fill="#6F9A57">
-          <path d={`M${x} ${y} q-4 -40 4 -78`} stroke="#8A6A3C" strokeWidth="5" fill="none" strokeLinecap="round" />
-          {[-60, -25, 15, 50].map((r) => <ellipse key={r} cx={x + 4} cy={y - 78} rx="26" ry="7" transform={`rotate(${r} ${x + 4} ${y - 78}) translate(18 0)`} />)}
-        </g>
-      ))}
       </g>
       {/* the river */}
       <path d="M0 700 Q360 680 720 694 T1440 688 V1000 H0Z" fill={`url(#${u("water")})`} />
