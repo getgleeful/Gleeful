@@ -420,3 +420,15 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
 .app .era-tag b { font-size:var(--t-1); font-weight:800; line-height:1.2; }
 .app .era-tag span { font-size:.875rem; font-weight:700; line-height:1.25; }
 .app .lstory.era { padding-right:52px; min-height:56px; align-content:center; } /* with the 3D scene there is no picture row, so the progress pill must clear the close button */
+
+/* Usage bar (parent page and lesson menu). Fill colours from the palette; the words carry the meaning too. */
+.usage { display:flex; flex-direction:column; gap:6px; margin:8px 0; max-width:44ch; }
+.usage-track { height:12px; border-radius:var(--pill); background:var(--paper-2); border:1px solid var(--ink-2); overflow:hidden; }
+.usage-fill { height:100%; background:var(--board); border-radius:var(--pill); }
+.usage[data-level="amber"] .usage-fill { background:var(--sun); box-shadow:inset 0 0 0 1px var(--ink-2); }
+.usage[data-level="red"] .usage-fill { background:var(--coral-deep); }
+.usage-label { margin:0; font-size:var(--t-s); color:var(--ink); line-height:1.35; }
+.usage.compact { margin:0; gap:4px; }
+.usage.compact .usage-track { height:8px; }
+.usage.compact .usage-label { font-size:var(--t-xs); }
+@media (prefers-reduced-motion: no-preference) { .usage-fill { transition:width .3s ease; } }

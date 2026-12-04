@@ -6,6 +6,8 @@ import { offerFor, summarize, type Offer } from "@/lib/billing/summary";
 import { activeProvider } from "@/lib/billing/active";
 import { checkoutHref, portalHref, topupHref } from "@/lib/billing/links";
 import { TOPUP, topupOffer, type TopupOffer } from "@/lib/billing/plans";
+import { usageBar, type UsageBar } from "@/lib/billing/usage";
+import UsageMeter from "@/components/UsageMeter";
 
 /** Parent-area plan and usage. Renders nothing while PAYMENTS_MODE is off. Server component: no billing data reaches the browser except these words. */
 export default async function BillingSection({ email, justReturned = false, topupReturned = false }: { email: string | null; justReturned?: boolean; topupReturned?: boolean }) {
@@ -15,6 +17,7 @@ export default async function BillingSection({ email, justReturned = false, topu
   let hasSub = false;
   let offer: Offer = "none";
   let topup: TopupOffer = "none";
+  let bar: UsageBar | null = null;
   if (email) {
     try {
       const { sub, usedTurns } = await pgStore.lookup(email);
@@ -22,12 +25,15 @@ export default async function BillingSection({ email, justReturned = false, topu
       hasSub = sub !== null;
       offer = offerFor(sub, body, justReturned);
       topup = topupOffer(sub, usedTurns, new Date());
+      bar = usageBar(sub, usedTurns, new Date());
     } catch { body = null; }
   }
   // The buttons go through /api/checkout (same site), which creates the Dodo checkout for this e-mail and redirects to it.
   const provider = activeProvider();
   const connected = provider !== null;
   const topupOn = Boolean(provider?.topupConfigured);
+  // At 80% used or more, the top-up button sits right next to the bar (paid plans only; topupOffer is "none" on trials).
+  const topupNearBar = topupOn && bar !== null && bar.fraction >= 0.8 && (topup === "available" || topup === "prominent");
   const solo = connected ? checkoutHref("solo") : null;
   const family = connected ? checkoutHref("family") : null;
   const portal = connected && hasSub ? portalHref : null;
@@ -41,6 +47,13 @@ export default async function BillingSection({ email, justReturned = false, topu
         <>
           <h3 data-testid="billing-headline">{body.headline}</h3>
           <p data-testid="billing-detail">{body.detail}</p>
+          {bar && (
+            <>
+              <UsageMeter fraction={bar.fraction} level={bar.level} label={bar.label} status={bar.status} testId="usage-bar" />
+              {topupNearBar && <p data-testid="topup-near-bar"><a className="ghost" href={topupHref} rel="noopener">Add {TOPUP.minutes / 60} hours · US${TOPUP.priceUsd}</a> <span className="fine">Adds {TOPUP.minutes / 60} hours to this month. Unused top-up hours end when your plan renews.</span></p>}
+              <p className="fine" data-testid="usage-estimate-note">Hours are estimated from lesson activity.</p>
+            </>
+          )}
           {offer === "confirming" && (
             // Back from Dodo's checkout before its webhook arrived: no buy buttons, so nobody pays twice.
             <p role="status" data-testid="billing-confirming">Confirming with Dodo Payments. Refresh this page in a minute. <a href="/parent" data-testid="billing-show-plans">Still not updated after a few minutes? Show plans</a></p>
@@ -61,7 +74,7 @@ export default async function BillingSection({ email, justReturned = false, topu
           {topupOn && topupReturned && (
             <p role="status" data-testid="topup-confirming">Adding your extra hours. Refresh this page in a minute.</p>
           )}
-          {topupOn && (topup === "available" || topup === "prominent") && (
+          {topupOn && (topup === "available" || topup === "prominent") && !topupNearBar && (
             <div data-testid="topup" data-prominent={topup === "prominent" ? "true" : "false"}>
               {topup === "prominent" && <p className="warn">This month&apos;s time is used up. Add more hours to keep going today.</p>}
               <p><a className="ghost" href={topupHref} rel="noopener">Add {TOPUP.minutes / 60} hours · US${TOPUP.priceUsd}</a></p>
