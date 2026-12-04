@@ -3,37 +3,41 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import fs from "node:fs";
 import Landing from "@/components/landing/Landing";
-import { audienceOf, SCENES, TRIAL_LINE } from "@/components/landing/scenes";
+import { PLAN_ROWS, TOPUP_LINE } from "@/components/landing/PlanPicker";
+import { HERO_H1, HERO_LINE, PRETEND_LABEL, SAFETY, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
 import { ICON_NAMES } from "@/components/landing/icons";
 import { PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
 
 /**
- * Landing step 1 (docs/LANDING_DIRECTION.md section 7): the no-JavaScript shell, the pill nav, the honest trial line.
+ * The landing as a parent's six questions (founder, 4 Dec 2026): the no-JavaScript shell, the top bar, the honest money lines.
  * The browser checks (looks, tap sizes, reduced motion) are in scripts/landing-smoke.mjs and scripts/landing-shots.mjs.
  */
 const grown = renderToStaticMarkup(createElement(Landing));
-const kids = renderToStaticMarkup(createElement(Landing, { aud: "kids" }));
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
-describe("six scenes, server-rendered (works with no JavaScript, what crawlers read)", () => {
-  it("one h1 (the classroom, scene 1) and an h2 for each of scenes 2-6", () => {
+describe("the parent's six questions, server-rendered (works with no JavaScript, what crawlers read)", () => {
+  it("one h1 (what is this?), then one h2 per question in order: what it does, safety, cost, questions", () => {
     expect(grown.match(/<h1[\s>]/g)).toHaveLength(1);
-    expect(SCENES.map((s) => s.id)).toEqual(["egypt", "rome", "pacific", "space", "evening"]);
-    for (const s of SCENES) {
-      expect(grown).toContain(`data-testid="scene-${s.id}"`);
-      expect(grown).toMatch(new RegExp(`<h2 id="sc-${s.id}"[^>]*>${s.h2.grownups.replace(/[.?]/g, "\\$&")}</h2>`));
-    }
-    expect(grown.match(/<h2[\s>]/g)).toHaveLength(SCENES.length);
+    expect(grown).toContain(`>${HERO_H1}</h1>`);
+    expect(grown).toContain(HERO_LINE);
+    const h2 = [...grown.matchAll(/<h2 id="(q-[a-z]+)"/g)].map((m) => m[1]);
+    expect(h2).toEqual(["q-show", "q-safe", "q-cost", "q-faq"]);
   });
-  it("every poster has alt text and says it is pretend (or a simulation); scenes with no 3D files say Preview", () => {
-    for (const s of SCENES) expect(grown).toContain(`aria-label="${s.alt}"`);
-    expect(grown.match(/A pretend picture to help us imagine, not the real thing\./g)).toHaveLength(SCENES.filter((s) => !s.sim).length);
-    expect(grown.match(/A simulation to help us imagine, not the real thing\./g)).toHaveLength(SCENES.filter((s) => s.sim).length);
-    expect(grown.match(/data-testid="scene-preview"/g)).toHaveLength(SCENES.filter((s) => s.preview).length);
-    expect(SCENES.find((s) => s.id === "pacific")?.place).toMatch(/Pacific/);
+  it("showcase: Egypt works today, Rome and the Pacific say Coming soon; every picture says it is pretend and has alt text", () => {
+    expect(SHOWCASE.map((s) => [s.id, s.soon])).toEqual([["egypt", false], ["rome", true], ["pacific", true]]);
+    for (const s of SHOWCASE) expect(grown).toContain(`aria-label="${s.alt}"`);
+    expect(grown.match(/data-testid="show-soon"/g)).toHaveLength(2);
+    expect(grown.match(new RegExp(PRETEND_LABEL.replace(/\./g, "\\."), "g"))).toHaveLength(SHOWCASE.length);
+  });
+  it("safety: three points, and none claims more than today (no 'never wrong', no outcome claims, no live voice)", () => {
+    expect(SAFETY).toHaveLength(3);
+    const all = SAFETY.map((s) => s.title + " " + s.body).join(" ");
+    expect(all).toMatch(/can be wrong/);
+    expect(all).not.toMatch(/guarantee|100%|always safe|never wrong|live voice|lip.?sync|COPPA.?(compliant|certified)/i);
+    expect(grown).toContain('href="/privacy"');
   });
   it("the copy keeps to the rules (no 'anything', no 'real <place>', no outcome or speed claims)", () => {
-    const all = SCENES.flatMap((s) => [s.h2.grownups, s.h2.kids, s.line.grownups, s.line.kids, s.place, s.alt]).join(" ");
+    const all = [HERO_H1, HERO_LINE, SHOWCASE_H2, SHOWCASE_LINE, ...SHOWCASE.flatMap((s) => [s.ask, s.place, s.alt])].join(" ");
     expect(all).not.toMatch(/\banything\b|\breal (Egypt|Rome|Mars|place)|guarantee|faster|smarter|grades? up|live voice|lip.?sync/i);
   });
   it("the classroom still is a poster of our own, not a blank box, before the 3D stage is ready", () => {
@@ -42,30 +46,18 @@ describe("six scenes, server-rendered (works with no JavaScript, what crawlers r
   });
 });
 
-describe("pill nav", () => {
-  it("Kids | Grown-ups are real links (no JavaScript needed); Grown-ups is the default", () => {
-    expect(grown).toMatch(/<a href="\/\?for=kids" data-testid="nav-kids">Kids<\/a>/);
-    expect(grown).toMatch(/<a href="\/" aria-current="true" data-testid="nav-grownups">Grown-ups<\/a>/);
-    expect(kids).toMatch(/<a href="\/\?for=kids" aria-current="true" data-testid="nav-kids">Kids<\/a>/);
+describe("top bar (founder, 4 Dec 2026): logo, Try free, Menu; nothing else", () => {
+  it("no copy-mode toggle and no sound control until sound exists", () => {
+    expect(grown).not.toMatch(/for=kids|data-testid="nav-kids"|data-testid="nav-sound"|lp-pill"|Grown-ups/);
+    const top = grown.match(/<header class="lp-top">[\s\S]*?<\/header>/)?.[0] ?? "";
+    expect(top).toContain('data-testid="nav-try"');
+    expect(top).toContain('<details class="lp-menu">');
   });
-  it("only the words change between the two", () => {
-    expect(kids).toContain(SCENES[0].line.kids);
-    expect(grown).toContain(SCENES[0].line.grownups);
-    const secs = (h: string) => (h.match(/<section class="lp-sc [^"]*"[^>]*data-testid="scene-[a-z]+"/g) ?? []).join("|");
-    expect(secs(kids)).toBe(secs(grown));
-    expect(secs(grown).split("|")).toHaveLength(5);
-  });
-  it("Sound is visible but says it is not built yet (never a toggle that does nothing silently)", () => {
-    expect(grown).toMatch(/<button type="button" class="lp-pill-btn lp-sound" aria-disabled="true" aria-label="Sound: coming soon"/);
-    expect(grown).not.toMatch(/aria-pressed[^>]*lp-sound|lp-sound[^>]*aria-pressed/);
-  });
-  it("Pricing, About, FAQ and Sign in are in the menu (a <details>, no JavaScript) and the footer", () => {
+  it("Pricing, About, FAQ and Sign in are in the menu (a <details>, no JavaScript) and Pricing, Privacy, Sign in in the footer", () => {
     const menu = grown.match(/<details class="lp-menu">[\s\S]*?<\/details>/)?.[0] ?? "";
     for (const h of ["/pricing", "/about", "/faq", "/sign-in"]) expect(menu).toContain(`href="${h}"`);
-  });
-  it("hostile or repeated ?for= values fall back to the grown-ups' words", () => {
-    for (const v of [undefined, "", "KIDS", ["kids", "kids"], "kids ", "__proto__", { toString: () => "kids" }]) expect(audienceOf(v)).toBe("grownups");
-    expect(audienceOf("kids")).toBe("kids");
+    const foot = grown.match(/<footer[\s\S]*?<\/footer>/)?.[0] ?? "";
+    for (const h of ["/pricing", "/privacy", "/sign-in"]) expect(foot).toContain(`href="${h}"`);
   });
 });
 
@@ -76,15 +68,21 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     expect(PLANS.family.priceUsd).toBe(pricing.plans.find((p) => p.name === "Family")?.price);
     expect(TRIAL_LINE).toBe(`${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`);
   });
-  it("grown-ups: the trial button, the card-required line and the payments-off line sit in one box", () => {
-    const box = grown.match(/<div class="lp-trial" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
+  it("cost: Solo and Family side by side from the billing rules; trial button, card-required line and payments-off line in one box", () => {
+    expect(PLAN_ROWS.map((p) => [p.name, p.month, p.year, p.off, p.hours])).toEqual([["Solo", 29, 300, 14, 10], ["Family", 79, 850, 10, 40]]);
+    for (const p of PLAN_ROWS) {
+      expect(text(grown)).toContain(`US$${p.month} a month`);
+      expect(text(grown)).toContain(`US$${p.year} a year`); // both prices are in the HTML (no JavaScript needed)
+    }
+    expect(grown).toMatch(/<input class="lp-bill-r" type="radio" id="bill-m"[^>]*checked=""[^>]*value="monthly"/); // Monthly by default
+    expect(grown).not.toMatch(/<input[^>]*value="annual"[^>]*checked/);
+    expect(TOPUP_LINE).toBe("Need more? Add 5 hours for US$25 or 10 hours for US$40.");
+    expect(text(grown)).toContain(TOPUP_LINE);
+    const box = grown.match(/<div class="lp-trial2" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
     expect(box).toContain('href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>');
     expect(text(box)).toContain(TRIAL_LINE);
     expect(text(box)).toMatch(/Payments are not switched on yet, so nothing is charged today\./);
-    expect(text(grown)).toMatch(/3 free tries when the live tutor is on, no card needed\./);
-  });
-  it("kids, server-rendered first paint only: no price, card, trial or charge words (the menu link to /pricing stays; the hero paywall for kids is checked by smoke:landing)", () => {
-    expect(text(kids)).not.toMatch(/US\$|\bcard\b|trial|charged|price/i);
+    expect(text(grown)).toMatch(/3 free questions on this page while the live tutor is on, no card needed\./);
   });
   it("the in-hero paywall carries the same card-required line", () => {
     const src = fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8");

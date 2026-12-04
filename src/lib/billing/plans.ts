@@ -15,6 +15,10 @@ export const PLANS: Readonly<Record<PlanId, { priceUsd: number; monthlyMinutes: 
   solo: Object.freeze({ priceUsd: 29, monthlyMinutes: 600, maxChildren: 1 }),
   family: Object.freeze({ priceUsd: 79, monthlyMinutes: 2400, maxChildren: 4 }),
 });
+/** Annual prices (founder, 4 Dec 2026). Hours still reset monthly on annual plans. Shown on the landing and /pricing; checkout does not sell them yet. */
+export const ANNUAL_PRICE_USD: Readonly<Record<PlanId, number>> = Object.freeze({ solo: 300, family: 850 });
+/** Extra hours a parent can add (founder, 4 Dec 2026). Shown on the landing and /pricing; not sold yet. */
+export const TOPUPS: readonly { readonly hours: number; readonly usd: number }[] = Object.freeze([Object.freeze({ hours: 5, usd: 25 }), Object.freeze({ hours: 10, usd: 40 })]);
 export const TRIAL_DAYS = 7;
 export const TRIAL_MINUTES = 120;
 /** ESTIMATE (see header). */

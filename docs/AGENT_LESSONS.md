@@ -94,6 +94,10 @@ Rules for entries:
 - Screenshots of timed beats: take them right after `waitFor` the caption, and slow the silent reading time with the test-only `?storyms=0.9` (test build only), or the beat has moved on (or is still fading in) when the shot happens.
 - A control that talks to the server on "Yes" must not abort-and-forget silently: Escape drops the request and the counter catches up at the next answer (the server still counted it) -> noted in taste-break2 S4b.
 
+- (4 Dec, designer) Reduced motion showed both GLB teachers in a T-pose: the animator snapshotted bones BEFORE its first mixer write, and three's PropertyMixer only writes a bone when the blended value changes, so a clip held at timeScale 0 never rewrote the rest pose the animator restored each frame. -> take any "base pose" snapshot after the first `mixer.update`; a frozen clip must be tested for its POSE, not only for stillness -> tests/glbAnimator.test.ts "no T-pose".
+- (4 Dec, designer) Overlap checks that read every `header a` counted the links inside a CLOSED `<details>` (Chrome lays them out under content-visibility: hidden) and a `<fieldset>` kept min-width: min-content and pushed a 195px (200% zoom) page sideways. -> filter with `checkVisibility()`; give fieldsets `min-width: 0`; scripts/landing-a11y.mjs.
+- (4 Dec, designer) Prices in Atkinson show a slashed zero ("US$300", "10 hours"): set price lines in the display face -> landing.css "Prices are set in the display face".
+
 ## Ports
 3111 main session · 3222 tester · 3333/3444/3555 builders · 3199 /security-check. Start with `npx next start -p <n>`, test with `SMOKE_URL=http://localhost:<n>/learn?test=1`, stop with `npm run stop`.
 

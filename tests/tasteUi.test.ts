@@ -11,7 +11,7 @@ describe("landing classroom: honest first paint", () => {
   const page = renderToStaticMarkup(createElement(Landing));
   it("renders the classroom hero with nothing live, no input and no paywall", () => {
     expect(page).toContain("lp-class");
-    expect(page).not.toContain("<input");
+    expect(page).not.toMatch(/<input(?![^>]*type="radio")/); // no question box on first paint (the plan switch radios are fine)
     expect(page).not.toContain('data-testid="taste-live"');
     expect(page).not.toContain('data-testid="paywall"');
     expect(page).not.toMatch(/waitlist/i);
@@ -20,9 +20,11 @@ describe("landing classroom: honest first paint", () => {
     expect(page).toContain('href="/pricing"');
     expect(page).toContain('href="/faq"');
     expect(page).toContain('data-testid="nav-signin"');
-    // Founder, 4 Dec 2026: the one price on the home page is the trial line, right beside "Card required" (tests/landingShell.test.ts).
+    // Founder, 4 Dec 2026: prices appear only in the "What does it cost?" section, in the same box as "Card required".
+    const cost = page.match(/<section class="lp-q lp-q-cost"[\s\S]*?<\/section>/)?.[0] ?? "";
     const prices = page.match(/US\$\s?\d+/g) ?? [];
-    expect(prices).toEqual(["US$29"]);
-    expect(page).toMatch(/then from US\$29 a month\. Card required, cancel anytime\./);
+    expect(prices.length).toBeGreaterThan(0);
+    expect((cost.match(/US\$\s?\d+/g) ?? []).length).toBe(prices.length);
+    expect(cost).toMatch(/then from US\$29 a month\. Card required, cancel anytime\./);
   });
 });

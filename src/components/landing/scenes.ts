@@ -1,99 +1,54 @@
 /**
- * The six landing scenes (docs/LANDING_DIRECTION.md section 2), as data. Step 1 renders them as a server-rendered shell:
- * one section per scene, a still poster of our own, the copy line. The scroll timeline (step 2) will drive the shared 3D
- * stage from this same list. Scene 1 is the live classroom hero (it carries the page's h1); scenes 2-6 each have an h2.
- *
- * Copy rules: warm and plain, no "anything" (overclaims the tutor's scope), no learning-outcome or speed claims, never
- * "real Egypt" (say "pretend"). Era names come from ERAS (src/lib/story/eras.ts). The kids line never mentions money.
+ * Landing copy (founder, 4 Dec 2026): the page answers a parent's six questions, in order, and nothing else.
+ *   1 What is this?          the hero headline + one line (ClassroomHero)
+ *   2 Can I try it now?      the Leo / Mia box in the hero (3 free tries, no card)
+ *   3 What does it do?       SHOWCASE: a history question can become a short story with pretend pictures
+ *   4 Is it safe?            SAFETY: three plain points, each one true today
+ *   5 What does it cost?     COST: Solo and Family from src/lib/billing/plans.ts, the card-required trial line
+ *   6 Questions?             FAQ (content.ts), then the footer
+ * One audience: grown-ups (the kids' copy mode is gone). Every line must be true today; the reviewer checks each one.
+ * Copy rules: no "anything" (the tutor's scope is science, maths, reading, history and the world), never "real Egypt"
+ * (say "pretend"), no learning-outcome or speed claims, no live-voice or lip-sync claims.
  */
 import { eraById } from "@/lib/story/eras";
 import { PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
 
-export type Audience = "grownups" | "kids";
 export type SceneId = "classroom" | "egypt" | "rome" | "pacific" | "space" | "evening";
-
-/** `?for=kids` shows the kids' words; anything else (missing, hostile, repeated) is the grown-ups' default. */
-export function audienceOf(v: unknown): Audience {
-  return v === "kids" ? "kids" : "grownups";
-}
 
 const label = (id: string, fallback: string) => eraById(id)?.label ?? fallback;
 
-export type Scene = {
-  id: SceneId;
-  /** Shown over the poster: what the picture is, in our words. */
-  place: string;
-  /** Preview: no 3D files for this scene yet (the page says so). */
-  preview: boolean;
-  /** Science scenes say "simulation" instead of "pretend picture". */
-  sim?: boolean;
-  h2: Record<Audience, string>;
-  line: Record<Audience, string>;
-  /** Shown instead of `line` when the live tutor is switched off (the hero sets data-taste="unavailable" on .lp). */
-  offLine?: Record<Audience, string>;
-  /** Alt text for the poster (it is a real picture of the scene, so not decorative). */
-  alt: string;
-};
+/** 1. What is this? The hero's one line under the headline. */
+export const HERO_H1 = "An AI tutor for curious kids.";
+export const HERO_LINE = "Your child asks Leo or Mia a question. A history question can turn into a short story with pretend pictures.";
+/** 2. Can I try it now? The choose card's one paragraph: what it is (it replaces HERO_LINE while the card is up) and the tutor's scope. */
+export const CHOOSE_LINE = "Your child asks Leo or Mia about science, maths, reading, history or the world. A history question can turn into a short story with pretend pictures.";
 
-export const SCENES: readonly Scene[] = [
-  {
-    id: "egypt", place: label("egypt", "Ancient Egypt"), preview: false,
-    h2: { grownups: "Ask how the pyramids were built.", kids: "Ask how the pyramids were built." },
-    line: {
-      grownups: "The tutor answers in a sentence or two, and can take your child into a pretend picture of the place, one short step at a time.",
-      kids: "Leo takes you there. Sand, sunshine and a very big pyramid.",
-    },
-    alt: "A drawing of Leo and Mia in a pretend desert with pyramids, a palm tree and the sun.",
-  },
-  {
-    id: "rome", place: label("rome", "Ancient Rome"), preview: true,
-    h2: { grownups: "Ask who sat in the Colosseum.", kids: "Ask who sat in the Colosseum." },
-    line: {
-      grownups: "History, science, maths, reading and the world. Most answers end with a question back to your child.",
-      kids: "Walk past the big stone arches and look around with Leo.",
-    },
-    alt: "A drawing of Leo and Mia in front of a pretend round stone arena with arches, in warm evening light.",
-  },
-  {
-    id: "pacific", place: label("pacific", "The Pacific Ocean"), preview: true,
-    h2: { grownups: "Ask how sailors crossed the Pacific.", kids: "Ask how sailors crossed the Pacific." },
-    line: {
-      grownups: "Stories from all over the world, told kindly and simply, from voyaging canoes to the Nile.",
-      kids: "Ride the waves at sunset, with the stars as your map.",
-    },
-    alt: "A drawing of a voyaging canoe with a sail on a calm sea at dusk, with the first stars out.",
-  },
-  {
-    id: "space", place: "Mars, a simulation", preview: false, sim: true,
-    h2: { grownups: "Ask why Mars is red.", kids: "Ask why Mars is red." },
-    line: {
-      grownups: "Science trips are simulations: a way to imagine the place, not the real thing.",
-      kids: "Helmets on. Look at the red dust from up close.",
-    },
-    alt: "A drawing of Leo and Mia in space helmets, with a red planet and stars behind them.",
-  },
-  {
-    id: "evening", place: "Back in the classroom", preview: false,
-    h2: { grownups: "Your turn. Ask Leo or Mia something.", kids: "Your turn. Ask Leo or Mia something." },
-    line: {
-      grownups: "3 free tries when the live tutor is on, no card needed.",
-      kids: "You get 3 free tries when Leo and Mia are awake.",
-    },
-    offLine: {
-      grownups: "The live tutor is resting right now. The scripted demo lesson still works.",
-      kids: "Leo and Mia are resting right now. The demo lesson still works.",
-    },
-    alt: "A drawing of Leo and Mia in the classroom in the evening, a lamp on and a question on the board.",
-  },
+/** 3. What does it do? Egypt works today; the others are marked "Coming soon" (no 3D files yet). */
+export type Showcase = { id: SceneId; place: string; ask: string; soon: boolean; alt: string };
+export const SHOWCASE: readonly Showcase[] = [
+  { id: "egypt", place: label("egypt", "Ancient Egypt"), ask: "How were the pyramids built?", soon: false, alt: "A drawing of Leo and Mia in a pretend desert with pyramids, a palm tree and the sun." },
+  { id: "rome", place: label("rome", "Ancient Rome"), ask: "Who sat in the Colosseum?", soon: true, alt: "A drawing of Leo and Mia in front of a pretend round stone arena with arches, in warm evening light." },
+  { id: "pacific", place: label("pacific", "The Pacific Ocean"), ask: "How did sailors cross the Pacific?", soon: true, alt: "A drawing of a voyaging canoe with a sail on a calm sea at dusk, with the first stars out." },
+];
+export const SHOWCASE_H2 = "Ask about the past, then look around.";
+export const SHOWCASE_LINE = "Leo or Mia answers in a sentence or two. For history, the answer can become a short story told one step at a time, with a pretend picture of the place.";
+export const PRETEND_LABEL = "A pretend picture to help us imagine, not the real thing.";
+
+/** 4. Is it safe? Each point is backed by the privacy notice, the tutor's rules or the parent area as they are today. */
+export const SAFETY_H2 = "Is it safe for my child?";
+export const SAFETY: readonly { title: string; body: string }[] = [
+  { title: "No recordings", body: "We don't record or keep audio of your child. A question is sent as text to Anthropic (Claude) to write the reply, and Gleeful doesn't save it." },
+  { title: "Learning topics only", body: "The tutor is set up for science, maths, reading, history and the world. It is told never to ask for a name, school or address and to say no to mature or unsafe requests, and links are stripped out. It is an AI, so it can be wrong." },
+  { title: "Parents own the profiles", body: "There are no child accounts. In the parent area you add each child with a nickname and grade, never a surname, school or birthday, and you can withdraw permission any time." },
 ];
 
-/** The trial line next to the trial button. Price and days come from the billing rules (src/lib/billing/plans.ts),
- *  which tests/landingShell.test.ts keeps equal to config/pricing.json. "from": the Family plan costs more. */
+/** 5. What does it cost? Numbers come from the billing rules (tests/landingShell.test.ts keeps them equal to config/pricing.json). */
+export const COST_H2 = "What does it cost?";
+/* The plan cards (monthly / annual, hours, top-ups) are in PlanPicker.tsx, from the same billing rules. */
+/** The trial line next to the trial button. "from": the Family plan costs more. */
 export const TRIAL_LINE = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`;
 /** HONEST STATUS until billing is live. Remove at billing go-live (docs/BILLING_GO_LIVE.md lists it). */
 export const PAYMENTS_OFF_LINE = "Payments are not switched on yet, so nothing is charged today.";
-
-export const HERO_SUB: Record<Audience, string> = {
-  grownups: "An AI tutor for kids, in a friendly 3D classroom.",
-  kids: "Leo and Mia love a good question.",
-};
+/** The free tries line follows the live tutor's state (data-taste on .lp, set by the hero). Without JS the qualified line shows. */
+export const TRIES_LIVE = "Try it first: 3 free questions on this page while the live tutor is on, no card needed.";
+export const TRIES_OFF = "The live tutor is resting right now. The scripted demo lesson still works.";

@@ -102,14 +102,14 @@ for (const w of [900, 960, 1000, 1050, 1100]) {
   const rect = (sel) => page.evaluate((s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect().toJSON(); }, sel);
   const ov = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   let h1 = await rect("h1"), card = await rect('[data-testid="choose-teacher"]'), nav = await rect("header");
-  const navBtns = await page.evaluate(() => [...document.querySelectorAll("header a, header button")].map((e) => e.getBoundingClientRect().toJSON()));
+  const navBtns = await page.evaluate(() => [...document.querySelectorAll("header a, header button, header summary")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().toJSON()));
   check(`${w} choose: headline does not overlap card`, !ov(h1, card), JSON.stringify([h1 && [h1.left, h1.top, h1.right, h1.bottom], card && [card.top]]));
   check(`${w} choose: headline does not overlap nav links`, !navBtns.some((b) => ov(h1, b)));
   await page.screenshot({ path: OUT + `a11y-${w}-choose.png` });
   await page.click('[data-testid="pick-mia"]'); await page.waitForSelector("#class-q"); await sleep(800);
   h1 = await rect("h1"); card = await rect('[data-testid="taste-live"]');
   check(`${w} chat: headline does not overlap card`, !ov(h1, card), JSON.stringify([h1 && [h1.left, h1.top, h1.right, h1.bottom], card && [card.left, card.top, card.right]]));
-  check(`${w} chat: headline does not overlap nav links`, !(await page.evaluate(() => [...document.querySelectorAll("header a, header button")].map((e) => e.getBoundingClientRect().toJSON()))).some((b) => ov(h1, b)));
+  check(`${w} chat: headline does not overlap nav links`, !(await page.evaluate(() => [...document.querySelectorAll("header a, header button, header summary")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().toJSON()))).some((b) => ov(h1, b)));
   await page.screenshot({ path: OUT + `a11y-${w}-chat.png` });
   await browser.close();
 }

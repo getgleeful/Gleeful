@@ -29,7 +29,7 @@ import { fx } from "@/components/scene/shared";
 import { storyDigest } from "./storyHistory";
 import ScenePoster from "./ScenePosters";
 import { Icon } from "./icons";
-import { HERO_SUB, PAYMENTS_OFF_LINE, TRIAL_LINE, type Audience } from "./scenes";
+import { CHOOSE_LINE, HERO_H1, HERO_LINE, PAYMENTS_OFF_LINE, TRIAL_LINE } from "./scenes";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -68,7 +68,7 @@ const ERA_LEAVE_MS = 1800;
  *  card is added below it and focus stays where the visitor is: a timer must not move focus (WCAG 3.2.1 / 2.2.1). */
 function focusOnce(el: HTMLElement | null) { if (el && !el.dataset.focused) { el.dataset.focused = "1"; el.focus({ preventScroll: true }); } }
 
-export default function ClassroomHero({ aud = "grownups" }: { aud?: Audience }) {
+export default function ClassroomHero() {
   const [phase, setPhase] = useState<Phase>("checking");
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [used, setUsed] = useState(0);
@@ -572,8 +572,8 @@ export default function ClassroomHero({ aud = "grownups" }: { aud?: Audience }) 
          *  headline stays at the top and the card at the bottom, as before. The chat and paywall states keep their own layout. */}
         <div className={!teacher && !over ? "lp-intro lp-intro-card" : "lp-intro"}>
           <div className="lp-class-head">
-            <h1 id="class-h" className="lp-class-h">{name ? `Ask ${name} a question.` : "Meet your tutor."}</h1>
-            {!name && <p className="lp-class-sub">{HERO_SUB[aud]}</p>}
+            <h1 id="class-h" className="lp-class-h">{name ? `Ask ${name} a question.` : HERO_H1}</h1>
+            {!name && <p className="lp-class-sub">{HERO_LINE}</p>}
           </div>
           <noscript>
             <div className="lp-card lp-rest" data-testid="taste-nojs">
@@ -590,8 +590,8 @@ export default function ClassroomHero({ aud = "grownups" }: { aud?: Audience }) 
           )}
           {phase === "live" && !over && !teacher && (
             <div className="lp-card" data-testid="choose-teacher">
-              <p className="lp-tag lp-tag-live"><span aria-hidden className="lp-dot" /> Live AI tutor · {TASTE_MAX_TURNS} free tries</p>
-              <p>Choose who teaches you today, then ask about science, maths, reading, history or the world.</p>
+              <p className="lp-tag lp-tag-live"><span aria-hidden className="lp-dot" /> Live AI tutor · {TASTE_MAX_TURNS} free tries, no card</p>
+              <p>{CHOOSE_LINE}</p>
               <div className="lp-pick">
                 <button type="button" className="lp-btn lp-btn-main" onClick={() => pick("leo")} data-testid="pick-leo">Leo</button>
                 <button type="button" className="lp-btn lp-btn-main" onClick={() => pick("mia")} data-testid="pick-mia">Mia</button>
@@ -722,15 +722,6 @@ export default function ClassroomHero({ aud = "grownups" }: { aud?: Audience }) 
         <p className="lp-sr" role="status">{over && lines.length > 0 ? "Your free tries are used. A note for grown-ups follows." : ""}</p>
         {over && (() => {
           const p = paywallCopy(name, topic);
-          // Kids' words (?for=kids): nothing about paying is aimed at the child. No price, card, trial or pricing link; the
-          // child is sent to a grown-up, and the link opens the grown-ups' words of the same page.
-          if (aud === "kids") return (
-            <div className="lp-card lp-paywall" data-testid="paywall" role="region" aria-label="Keep learning" tabIndex={-1} ref={lines.length === 0 ? focusOnce : undefined}>
-              <h2 className="lp-paywall-h" data-testid="paywall-h">{name ? `${name} would love to keep going.` : "Leo and Mia would love to keep going."}</h2>
-              <p>Ask a grown-up to keep going.</p>
-              <a className="lp-btn lp-btn-soft" href="/" data-testid="paywall-grownups">Show this to a grown-up</a>
-            </div>
-          );
           return (
             <div className="lp-card lp-paywall" data-testid="paywall" role="region" aria-label="For grown-ups: keep learning" tabIndex={-1} ref={lines.length === 0 ? focusOnce : undefined}>
               <p className="lp-tag">For grown-ups</p>

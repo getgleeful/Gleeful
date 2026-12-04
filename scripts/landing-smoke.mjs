@@ -85,7 +85,7 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
 {
   const { page, errors, res, posts } = await open("/");
   check("/ responds 200", res.status() === 200);
-  check("headline is real text", /Meet your tutor/i.test(await page.$eval("h1", (e) => e.textContent)));
+  check("headline is real text", /An AI tutor for curious kids/i.test(await page.$eval("h1", (e) => e.textContent)));
   await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   check("visitor can choose Leo or Mia", !!(await page.$('[data-testid="pick-leo"]')) && !!(await page.$('[data-testid="pick-mia"]')));
   check("the 3D classroom canvas is on the page", !!(await page.$(".lp-class-stage canvas")));
@@ -135,28 +135,20 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   await page.close();
 }
 
+/** Founder, 4 Dec 2026: a price is only ever shown in a box that also says "Card required" (the cost section, the paywall). */
+const PRICES_OK = () => {
+  const boxes = [...document.querySelectorAll('[data-testid="q-cost"], [data-testid="paywall"]')];
+  const all = (document.body.innerText.match(/US\$\d+/g) ?? []).length;
+  const inBoxes = boxes.reduce((n, b) => n + (b.innerText.match(/US\$\d+/g) ?? []).length, 0);
+  return all > 0 && all === inBoxes && boxes.every((b) => !/US\$\d+/.test(b.innerText) || /Card required, cancel anytime\./.test(b.innerText));
+};
+
 // 2. A refresh does not reset: the server says 3 are used, so the page goes straight to the paywall.
 {
   const { page } = await open("/", { stub: "used" });
   await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
   check("returning visitor with 3 used sees the paywall, not new tries", !!(await page.$('[data-testid="paywall"]')) && !(await page.$("#class-q")));
-  { // founder, 4 Dec 2026: every price on the page (scene 6 and the paywall) sits in a sentence that says "Card required"
-    const txt = await page.evaluate(() => document.body.innerText);
-    const prices = txt.match(/US\$\d+/g) ?? [];
-    const beside = txt.match(/US\$\d+ a month\. Card required, cancel anytime\./g) ?? [];
-    check("paywall state: every US$ price is beside 'Card required'", prices.length >= 1 && prices.length === beside.length, `prices=${prices.length} beside=${beside.length}`);
-  }
-  await page.close();
-}
-
-// 2b. Kids' words: the paywall never shows the child a price, a card, a trial or a pricing link; it sends them to a grown-up.
-{
-  const { page } = await open("/?for=kids", { stub: "used" });
-  await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
-  const wall = await page.$eval('[data-testid="paywall"]', (e) => e.innerText).catch(() => "");
-  const links = await page.$$eval('[data-testid="paywall"] a', (as) => as.map((a) => a.getAttribute("href")));
-  check("kids paywall: no US$, card, trial or pricing; asks for a grown-up and links to the grown-ups' page", !!wall && !/US\$|\bcard\b|trial|charged|pric/i.test(wall) && /grown-up/i.test(wall) && links.length === 1 && links[0] === "/", `${wall.slice(0, 80)} ${links.join(",")}`);
-  await page.screenshot({ path: `${OUT}${TAG}-kids-paywall.png` });
+  check("paywall state: every US$ price sits in the cost section or the paywall, each of which says 'Card required'", await page.evaluate(PRICES_OK));
   await page.close();
 }
 
@@ -175,13 +167,18 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   check("no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   const tiny = await page.$$eval(".lp-class-ui button, .lp-class-ui a.lp-btn", (els) => els.filter((e) => e.getBoundingClientRect().height < 43).map((e) => e.outerHTML.slice(0, 60)));
   check("controls are at least 44px tall", tiny.length === 0, tiny.join(" | "));
-  const small = await page.$$eval(".lp-top a, .lp-top summary, .lp-top button, .lp-sc a", (els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5); }).map((e) => `${e.outerHTML.slice(0, 50)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
-  check("nav and scene links are at least 44x44", small.length === 0, small.join(" | "));
+  const small = await page.$$eval(".lp-top a, .lp-top summary, .lp-top button, .lp-q a, .lp-q summary, .lp-foot a", (els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5); }).map((e) => `${e.outerHTML.slice(0, 50)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
+  check("top bar, section and footer links are at least 44x44", small.length === 0, small.join(" | "));
   check("no raw markup shows as text (a <noscript> forced visible with scripting on did this)", !/<\/?(div|p) class=/.test(await page.evaluate(() => document.body.innerText)));
-  { // founder, 4 Dec 2026: the only price on the home page is the trial line, and it says "Card required" in the same sentence
-    const txt = await page.evaluate(() => document.body.innerText);
-    const prices = txt.match(/US\$\d+/g) ?? [];
-    check("first screen: the only price is the trial line, beside 'Card required'", prices.length === 1 && /US\$\d+ a month\. Card required, cancel anytime\./.test(txt), prices.join(","));
+  check("first screen: every US$ price sits in the cost section, beside 'Card required'", await page.evaluate(PRICES_OK));
+  { // Monthly / Annual (founder, 4 Dec 2026): Monthly by default, both prices always readable, the switch swaps the big one
+    const big = () => page.$eval('[data-testid="plan-solo"]', (e) => [...e.querySelectorAll(".lp-plan2-price")].filter((p) => p.checkVisibility()).map((p) => p.innerText).join("|"));
+    const solo = () => page.$eval('[data-testid="plan-solo"]', (e) => e.innerText);
+    const m = await big(), mt = await solo();
+    await page.click('label[for="bill-y"]');
+    const y = await big(), yt = await solo();
+    check("plan switch: Monthly first, Annual swaps the big price, both prices readable either way", /US\$29\s+a month/.test(m) && /US\$300\s+a year/.test(y) && /US\$300/.test(mt) && /US\$29/.test(yt), `${m} -> ${y}`);
+    await page.click('label[for="bill-m"]');
   }
   check("no console errors with reduced motion", real(errors).length === 0, real(errors).slice(0, 3).join(" | "));
   await page.close();

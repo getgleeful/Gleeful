@@ -13,6 +13,13 @@ Principle: the landing taste IS the product. One shared stage (docs/TIME_TRAVEL.
 - Colour is a flat sample palette (sun, pink, night, lagoon) with a navy slab; none of it is taken from the scene, so UI and 3D never feel like one world.
 - Phone: the headline pill collides with the board; card covers the floor and half of Leo's legs. Desktop: layout is fine but empty on the right.
 
+## 1b. Page structure (founder, 4 Dec 2026; supersedes the six-scene shell below for the page's HTML)
+The page answers a parent's six questions, in order, and cuts anything that answers none (copy in `src/components/landing/scenes.ts`):
+1. What is this? Hero headline + one line. 2. Can I try it now? The Leo / Mia box (3 free tries, no card), the main thing on screen.
+3. What does it do? Egypt (works today), Rome and the Pacific (Coming soon); every picture labelled pretend. Mars cut: it did not earn a place.
+4. Is it safe? Three points, each true today (privacy notice, the tutor's rules, the parent area). 5. What does it cost? Solo and Family from `src/lib/billing/plans.ts`, the card-required trial line, the payments-off caveat until go-live. 6. Questions? FAQ from `content.ts`, then the footer.
+The scroll story of section 2 still applies to the 3D stage (step 2), behind these sections.
+
 ## 2. Storyboard: one pinned stage, six scenes (about 600 vh of scroll on desktop, 500 on phone)
 Stage stays pinned; HTML copy scrolls over it; scroll progress feeds `Director` as a ref (no React re-render per frame). Each scene change is the existing `time_warp` (1.6 s; 0.8 s if scrolling fast). Scroll never owns the time: a scene change that starts runs to the end; scrolling back replays it reversed. Leo comes from `place()` per scene; no new animation needed for the first cut.
 Always on screen: the label "A pretend picture to help us imagine, not the real thing" (existing EraTag) in every era.
@@ -41,13 +48,13 @@ Proposal:
 
 ## 4. Interaction
 - One scroll controller: a `ScrollTimeline` ref (0..1) plus scene index with hysteresis (no flicker at boundaries); `scroll-snap` off; keyboard (Space, PageDown, arrows) works because it is real scroll. A "Skip to ask box" link after scene 1 for anyone who wants it.
-- Nav as a small floating pill, top centre: `Kids | Grown-ups` toggle, `Sound` toggle (icon + label), `Try free`. Everything else (Pricing, About, FAQ, Sign in) moves to a "Menu" icon and the footer. Kids/Grown-ups only swaps the copy line and the sub-line (kids: wonder and questions; grown-ups: how it works, privacy, price); same scenes, same stage. Grown-ups is the default (parents buy). Both are real links and work without JS.
+- **Top bar (founder, 4 Dec 2026, replaces the pill):** logo left; `Try free` and `Menu` right. No centre pill, no Kids/Grown-ups copy mode (one audience: grown-ups; old `?for=kids` links show the same page), no Sound button until sound exists (step 4 adds it back as a real control). Menu (a `<details>`, works without JS): Pricing, About, FAQ, Sign in. Footer: Pricing, Privacy, Terms, Refunds, Sign in. Phone: the logo mark, Try free, Menu.
 - Custom cursor: desktop only, `(pointer: fine) and (hover: hover)`, a small clay-coloured dot that grows over buttons; hidden when reduced motion is on; the system cursor is never hidden over text inputs. Cheap to drop if it costs anything.
 - Micro-interactions (all use `--m-*`): Leo and Mia blink every 3-6 s (random), head follows the pointer a few degrees on desktop (not on touch); scene copy fades up 8 px with 30 ms stagger; a small "tick" on the pill toggles; press scale 0.97. Nothing flashes; no more than 3 full-screen changes per second ever; warp flash is a colour dip, max 0.4 s peak brightness change below WCAG flash limits (to be checked by designer).
 - Touch: same scroll, no cursor, no hover-only info; tap targets 44 px; sticky ask box respects safe areas.
 
 ## 5. Sound (default OFF, no autoplay, ever)
-- One `Sound` toggle in the pill. First tap creates the `AudioContext` (user gesture), saved in `localStorage` as a choice only; it is off on every new visit.
+- One `Sound` toggle in the top bar (added only when sound exists). First tap creates the `AudioContext` (user gesture), saved in `localStorage` as a choice only; it is off on every new visit.
 - Per era: one ambient bed (classroom room tone, desert wind, city murmur, steppe wind, soft space hum), 20-30 s seamless loops, crossfade 1.2 s with the warp. Tiny tap sounds (pill, Leo's wave "pop", warp "whoosh"), under 0.4 s each.
 - Source: generate with our ElevenLabs sound-effects tools (loops, stings), review by ear, then store as mp3/ogg under `public/audio/landing/`. Every file gets an ASSET_LICENSES row first (prompt, date, model, plan, "commercial use per ElevenLabs terms, verify at launch"). CC0 (freesound CC0, Pixabay-free-of-attribution only if terms allow) is the backup; CC-BY-NC and anything from bloodybrilliant is out. Credits are spent only after Kiko's OK (no uncapped spend rule).
 - Budget: the six beds plus taps at 64 kbps mono should be about 1.5-2 MB total (estimate, not measured); lazy-load per era only after the toggle is on.
