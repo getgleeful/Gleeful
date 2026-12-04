@@ -5,7 +5,7 @@ import { emitBeat } from "@/lib/sound/events";
 import { ChalkPyramid, EgyptArt, MarketArt } from "./art";
 import { BookArt, Carrier, FromEarth, SpaceArt } from "./art2";
 import { makeLater } from "./later";
-import { align, awningSim, css, egyptLayer, EGYPT, MARKET, marketLayer, marketSpots, orangePos, view, ART, type Sim, type View } from "./layout";
+import { align, awningSim, blockSpots, css, egyptLayer, EGYPT, MARKET, marketLayer, marketSpots, orangePos, view, ART, type Sim, type View } from "./layout";
 import { beatOf, MATH, orangesAt, sceneAt, STORY_END, T, tweens, type SceneId } from "./timeline";
 import { ASK_NOTE, EGYPT_COPY, FINALE_COPY, MARKET_COPY, SPACE_COPY, STORY_COPY } from "./copy";
 import BounceText from "../BounceText";
@@ -49,7 +49,7 @@ export default function FieldTrip() {
     let lastMoved = -1;
     const eArt = egypt.querySelector<HTMLElement>(".tr-art")!, veil = q(".tr-veil")!, chalk = q<SVGElement>("[data-trip=chalk]")!;
     const eCap = egypt.querySelector<HTMLElement>(".tr-cap")!, mCap = market.querySelector<HTMLElement>(".tr-cap")!, eq = q(".tr-eq")!;
-    const block = q<SVGGElement>("[data-trip=block]")!, grooves = qa<SVGLineElement>("[data-trip=groove]");
+    const block = q<SVGGElement>("[data-trip=block]")!, face = q<SVGGElement>("[data-trip=stone-face]")!, grooves = qa<SVGLineElement>("[data-trip=groove]");
     const stone = stoneBtn.current!, cloth = q(".tr-cloth")!;
     const oranges = qa<SVGGElement>("[data-trip=orange]"), counts = qa<SVGTextElement>("[data-trip=count]");
     const crates = qa<SVGGElement>("[data-trip=crate]"), bBack = qa<SVGGElement>("[data-trip=basket-back]"), bFront = qa<SVGGElement>("[data-trip=basket-front]"), mia = q<SVGGElement>("[data-trip=mia]")!;
@@ -63,7 +63,11 @@ export default function FieldTrip() {
 
     /** Things that depend on the screen's shape only: where the market's props stand, where the chalk pyramid sits. */
     const layout = () => {
-      v = view(window.innerWidth, st.clientHeight || window.innerHeight);
+      // Not pinned, the stage is as tall as all its stills, so the screen's shape comes from the window. The stills are always the wide
+      // picture (the one the server renders): on a tall screen trip.css shows it whole, above the words.
+      const real = view(window.innerWidth, pinned ? st.clientHeight || window.innerHeight : window.innerHeight);
+      v = pinned ? real : { ...real, portrait: false };
+      egypt.dataset.shape = v.portrait ? "tall" : "wide";
       const sp = marketSpots(v.portrait), tr = (p: readonly [number, number]) => `translate(${p[0]} ${p[1]}) scale(${sp.scale})`;
       crates.forEach((c) => c.setAttribute("transform", tr(sp.crate)));
       bBack.forEach((b, i) => b.setAttribute("transform", tr(sp.baskets[i])));
@@ -71,7 +75,7 @@ export default function FieldTrip() {
       mia.setAttribute("transform", `translate(${sp.mia.x} ${sp.mia.top}) scale(${sp.mia.s})`);
       q<SVGGElement>("[data-trip=stand]")?.setAttribute("display", sp.stand ? "inline" : "none");
       qa<SVGGElement>("[data-trip=drop]").forEach((g) => g.setAttribute("transform", `translate(0 ${sp.drop})`)); // phones: the counter sits lower, under the question
-      const a = align(v);
+      const a = align(real);
       fx.tripAlign = { hFrac: a.hFrac, cyFrac: a.cyFrac };
       chalk.style.width = `${a.w}px`; chalk.style.height = `${a.h}px`;
       chalk.style.left = `${a.cx - a.w / 2}px`; chalk.style.top = `${a.cy - a.h / 2}px`;
@@ -129,12 +133,12 @@ export default function FieldTrip() {
             chalk.style.left = `${x0.toFixed(1)}px`; chalk.style.top = `${y0.toFixed(1)}px`; chalk.style.width = `${w.toFixed(1)}px`; chalk.style.height = `${h.toFixed(1)}px`;
           }
         }
-        const B = EGYPT.block, bx = B.x - B.travel * tw.block;
+        const B = EGYPT.block, bs = blockSpots(v.portrait), R = EGYPT.ring, bx = bs.x - bs.travel * tw.block;
         block.setAttribute("transform", `translate(${bx.toFixed(1)} ${B.y})`);
         grooves.forEach((g) => g.setAttribute("x2", (bx + 90).toFixed(1)));
         eCap.style.opacity = tw.egyptCap.toFixed(3);
         eCap.style.transform = `translate3d(${(-28 * (1 - tw.egyptCap)).toFixed(1)}px,0,0)`;
-        if (mid) { const [sx, sy] = at(mid, bx + 14 * B.scale, B.y - 60 * B.scale), d = 186 * B.scale * v.k * mid.s; stone.style.transform = `translate3d(${(sx - d / 2).toFixed(1)}px,${(sy - d / 2).toFixed(1)}px,0)`; stone.style.width = stone.style.height = `${d.toFixed(0)}px`; stone.style.opacity = tw.egyptCap.toFixed(3); }
+        if (mid) { const [sx, sy] = at(mid, bx + R.dx, B.y + R.dy), d = Math.max(48, bs.ring * v.k * mid.s); stone.style.transform = `translate3d(${(sx - d / 2).toFixed(1)}px,${(sy - d / 2).toFixed(1)}px,0)`; stone.style.width = stone.style.height = `${d.toFixed(0)}px`; stone.style.opacity = tw.egyptCap.toFixed(3); }
       }
       else { eArt.style.visibility = "hidden"; veil.style.visibility = "hidden"; chalk.style.visibility = "hidden"; } // a child set to "visible" would show through its hidden scene
       cloth.style.opacity = tw.cloth.toFixed(3);
@@ -174,10 +178,10 @@ export default function FieldTrip() {
       if (cat) { cat.style.opacity = ""; cat.style.transform = ""; }
       const B = EGYPT.block; block.setAttribute("transform", `translate(${B.x - B.travel} ${B.y})`);
       setOranges(1);
-      // the stone's button sits on the stone in the still picture
-      const k = Math.max(egypt.clientWidth / ART.w, egypt.clientHeight / ART.h), f = v.portrait ? EGYPT.focus : ART.w / 2, d = 186 * B.scale * k;
-      stone.style.width = stone.style.height = `${d}px`;
-      stone.style.transform = `translate3d(${(B.x - B.travel + 14 * B.scale - f) * k + egypt.clientWidth / 2 - d / 2}px,${(B.y - 60 * B.scale - ART.h / 2) * k + egypt.clientHeight / 2 - d / 2}px,0)`;
+      // the stone's button sits on the stone in the still picture, wherever the page's styles put that picture (read from the drawn stone itself)
+      const fr = face.getBoundingClientRect(), er = egypt.getBoundingClientRect(), d = Math.max(48, Math.max(fr.width, fr.height) * 1.3);
+      stone.style.width = stone.style.height = `${d.toFixed(0)}px`;
+      stone.style.transform = `translate3d(${(fr.left + fr.width / 2 - er.left - d / 2).toFixed(1)}px,${(fr.top + fr.height / 2 - er.top - d / 2).toFixed(1)}px,0)`;
       market.style.opacity = "";
       later.still();
       track.dataset.scene = "classroom"; scene = null;
@@ -200,6 +204,7 @@ export default function FieldTrip() {
     const setPin = () => {
       pinned = !rm?.matches;
       root.classList.toggle("lp-pin", pinned);
+      root.classList.toggle("lp-still", !pinned); // the stills are laid out by this script: only now may the stone's tap ring show
       layout(); lastP = -1;
       if (pinned) update(); else still();
     };
@@ -235,7 +240,7 @@ export default function FieldTrip() {
       window.removeEventListener("resize", onResize);
       document.removeEventListener("click", onClick);
       if (raf) cancelAnimationFrame(raf);
-      root.classList.remove("lp-pin");
+      root.classList.remove("lp-pin", "lp-still");
       io?.disconnect();
       fx.tripDolly = 0; fx.landingTextLeft = false; later.reset(); // nothing of the trip is left in the shared scene state (the lesson app uses the same camera)
     };

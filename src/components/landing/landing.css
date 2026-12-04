@@ -1263,3 +1263,9 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 @media (max-width: 599px) { .lp-pricing2-in { --cw: 116px; } }
 /* /pricing on a short laptop screen: smaller tutors so Leo's hair clears the wordmark and Mia's hand the Menu. */
 @media (min-width: 1000px) and (max-height: 820px) { .lp-pricing2 .lp-cut { width: 215px; } .lp-pricing2 .lp-cut-mia { width: 235px; } }
+/* Large screens (1600px and up): the opening card and its headline grow with the screen, so the headline stays on two lines (designer, 5 Dec 2026). */
+@media (min-width: 1600px) {
+  .lp-v2 .lp-intro-card { width: min(640px, 33vw); }
+  .lp-v2 .lp-intro-card .lp-class-h { font-size: clamp(3.5rem, 3.3vw, 4.4rem); }
+  .lp-v2 .lp-intro-card .lp-class-sub { font-size: clamp(1.15rem, 1.15vw, 1.4rem); max-width: 34ch; }
+}

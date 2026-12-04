@@ -1,5 +1,5 @@
 import { fx } from "@/components/scene/shared";
-import { ART, bigMoon, BOOK, bookSim, bookWidth, css, marketSpots, orangePos, orbitPoint, phasePath, readerSim, spaceLayer, spaceSpots, spaceSystem, storySpots, type Sim, type View } from "./layout";
+import { ART, bigMoon, BOOK, bookSim, bookWidth, css, marketSpots, orangePos, orbitPoint, phasePath, readerSim, spaceLabels, spaceLayer, spaceSpots, spaceSystem, storySpots, type Sim, type View } from "./layout";
 import { classroomShown, foxAt, lerp, MATH, moonAt, seg, smooth, T, type SceneId, type Tweens } from "./timeline";
 
 /**
@@ -33,15 +33,18 @@ export function makeLater(st: HTMLElement, getV: () => View) {
 
   /** Things that depend on the screen's shape only. */
   const layout = () => {
-    const v = getV(), sp = spaceSpots(v.portrait), [ex, ey] = sp.earth, out = sp.mr + 22;
+    const v = getV(), sp = spaceSpots(v.portrait), [ex, ey] = sp.earth, lab = spaceLabels(v.portrait);
     ring.setAttribute("cx", String(ex)); ring.setAttribute("cy", String(ey)); ring.setAttribute("r", String(sp.R));
     earth.setAttribute("transform", `translate(${ex} ${ey}) scale(${sp.er})`);
-    const place: Record<string, [number, number]> = { "0": [ex + sp.R, ey - out], "0.25": [ex, ey - sp.R - out], "0.5": [ex - sp.R, ey - out], "0.75": [ex, ey + sp.R + out + 22] };
-    keys.forEach((k) => { const [x, y] = place[k.dataset.turn ?? "0"]; k.setAttribute("x", String(x)); k.setAttribute("y", String(y)); });
-    const rayY = (i: number) => ey + (v.portrait ? i * 0.45 : 0.7 + i * 0.3) * sp.R; // wide screens: below the words, so no ray runs behind them
-    rays.forEach((r) => r.setAttribute("transform", `translate(${ex - sp.er - 26} ${rayY(Number(r.dataset.ray))})`));
-    sunLabel.setAttribute("x", String(v.portrait ? 584 : ex - sp.R - 330)); sunLabel.setAttribute("y", String(rayY(1) + (v.portrait ? 50 : 46)));
-    scale.setAttribute("x", String(ex)); scale.setAttribute("y", String(ey + sp.R + out + (v.portrait ? 56 : 62)));
+    keys.forEach((k) => {
+      const at = lab.keys[k.dataset.turn ?? "0"], w2 = k.lastElementChild as SVGTSpanElement;
+      k.setAttribute("x", String(at.x)); k.setAttribute("y", String(at.y)); k.style.textAnchor = at.anchor;
+      if (at.stack) { w2.setAttribute("x", String(at.x)); w2.setAttribute("dy", "1.05em"); w2.removeAttribute("dx"); } // two lines beside the orbit
+      else { w2.removeAttribute("x"); w2.removeAttribute("dy"); w2.setAttribute("dx", ".3em"); }
+    });
+    rays.forEach((r, i) => { const at = lab.rays[i]; r.setAttribute("transform", `translate(${at.x} ${at.y})`); r.setAttribute("display", at.show ? "inline" : "none"); r.firstElementChild?.setAttribute("d", `M-${lab.rayLen} 0 H-70`); });
+    sunLabel.setAttribute("x", String(lab.sun.x)); sunLabel.setAttribute("y", String(lab.sun.y));
+    scale.setAttribute("x", String(lab.scale.x)); scale.setAttribute("y", String(lab.scale.y));
     const sm = orbitPoint(v.portrait, 0); stillMoon.setAttribute("transform", `translate(${sm[0]} ${sm[1]}) scale(${sp.mr / 21})`);
     space.dataset.shape = v.portrait ? "tall" : "wide";
     const b = storySpots(v.portrait);

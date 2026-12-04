@@ -98,6 +98,12 @@ Rules for entries:
 - (4 Dec, designer) Overlap checks that read every `header a` counted the links inside a CLOSED `<details>` (Chrome lays them out under content-visibility: hidden) and a `<fieldset>` kept min-width: min-content and pushed a 195px (200% zoom) page sideways. -> filter with `checkVisibility()`; give fieldsets `min-width: 0`; scripts/landing-a11y.mjs.
 - (4 Dec, designer) Prices in Atkinson show a slashed zero ("US$300", "10 hours"): set price lines in the display face -> landing.css "Prices are set in the display face".
 
+## Field trip look (5 Dec 2026, designer)
+- **A caption column and moving art were tuned by eye at one size and collided at others** (fox, orange pile, orbiting Moon under the fine print or a label). -> never judge from one frame: `node scripts/trip-overlap.mjs` sweeps 149 positions at five sizes and lists every text-on-art hit, cut-off ring and label under the top bar; it must print no new kinds. Art is moved in the `*Spots` tables (`drop`), words by the `--tr-fs-*` scale; labels that an object orbits go OUTSIDE its path plus its tap ring (`spaceLabels`, tests/trip.test.ts "words and moving art keep apart").
+- Not pinned, the stage is as tall as all five stills, so `view(innerWidth, stage.clientHeight)` said "portrait" on a 1440px desktop (phone layout, tap ring on the jar). -> shape comes from the window when not pinned; anything placed over a still is read from the drawn element's own rect, not recomputed.
+- Stills (reduced motion, no JavaScript) are ONE picture: the wide one the server draws. Tall screens show it whole above the words (`max-aspect-ratio: 9/10`), so nothing can overlap; SVG words that only script used to place must be server-rendered with their positions.
+- A server started with `(cmd &)` from an agent shell dies when the call ends: start it with `setsid nohup` and curl it before filming.
+
 ## Ports
 3111 main session · 3222 tester · 3333/3444/3555 builders · 3199 /security-check. Start with `npx next start -p <n>`, test with `SMOKE_URL=http://localhost:<n>/learn?test=1`, stop with `npm run stop`.
 

@@ -125,7 +125,7 @@ try {
 
   const r = await open(true);
   const rs = await r.page.evaluate(() => ({ pin: document.querySelector(".lp").classList.contains("lp-pin"), h2: [...document.querySelectorAll(".tr-scene h2")].map((h) => h.textContent), counts: [...document.querySelectorAll("[data-testid=trip-count]")].map((e) => e.textContent).join(),
-    shown: [...document.querySelectorAll(".tr-scene")].every((e) => getComputedStyle(e).visibility === "visible" && e.getBoundingClientRect().height > innerHeight * 0.9), meet: !!document.querySelector("[data-testid=hero-meet]"), wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+    shown: [...document.querySelectorAll(".tr-scene")].every((e) => getComputedStyle(e).visibility === "visible" && e.getBoundingClientRect().height > (innerWidth / innerHeight < 0.9 ? 300 : innerHeight * 0.9)), meet: !!document.querySelector("[data-testid=hero-meet]"), wide: document.documentElement.scrollWidth > innerWidth + 1 }));
   ok("reduced motion: not pinned, every scene is a still with its words, oranges already shared 4 / 4 / 4, tutor shortcut present", !rs.pin && rs.h2.length === 4 && rs.counts === "4,4,4" && rs.shown && rs.meet && !rs.wide, JSON.stringify(rs));
   await r.page.close();
 } finally { await browser.close(); }

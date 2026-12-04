@@ -1,5 +1,5 @@
 import { Layer, Sprite, Orange } from "./art";
-import { BOOK, SPACE, orbitPoint, phasePath, spaceSpots, storySpots } from "./layout";
+import { BOOK, SPACE, orbitPoint, phasePath, spaceLabels, spaceSpots, storySpots } from "./layout";
 
 /**
  * The later scenes of the field trip (ASSET_LICENSES.md "Field-trip scenery"): outer space, the storybook page and the Moon that carries
@@ -61,10 +61,10 @@ const PATTERNS: readonly (readonly [number, number])[][] = [
   [[1180, 120], [1250, 196], [1330, 150], [1404, 232], [1486, 172]],
   [[330, 720], [392, 650], [470, 700], [560, 640], [622, 716]],
 ];
-const KEY = [["Full Moon", 0], ["Last Quarter", 0.25], ["New Moon", 0.5], ["First Quarter", 0.75]] as const;
+const KEY = [["Full", "Moon", 0], ["Last", "Quarter", 0.25], ["New", "Moon", 0.5], ["First", "Quarter", 0.75]] as const;
 
 export function SpaceArt() {
-  const D = SPACE.depth, sp = spaceSpots(false), [ex, ey] = sp.earth, still = orbitPoint(false, 0);
+  const D = SPACE.depth, sp = spaceSpots(false), [ex, ey] = sp.earth, still = orbitPoint(false, 0), lab = spaceLabels(false);
   return (
     <div className="tr-art tr-art-space" aria-hidden="true">
       <Layer id="s-sky" depth={D.sky}>
@@ -105,11 +105,12 @@ export function SpaceArt() {
         </defs>
         {/* sunlight: it comes from the left, in straight lines */}
         <g data-trip="rays" stroke="#FFD66B" strokeWidth="4" strokeLinecap="round" fill="none">
-          {[-1, 0, 1].map((i) => <g key={i} data-ray={i}><path d="M-1700 0 H-70" strokeOpacity=".5" strokeDasharray="2 16" /><path d="M-96 -14 L-70 0 L-96 14" strokeOpacity=".9" /></g>)}
+          {[-1, 0, 1].map((i) => <g key={i} data-ray={i} transform={`translate(${lab.rays[i + 1].x} ${lab.rays[i + 1].y})`}><path data-trip="ray-line" d={`M-${lab.rayLen} 0 H-70`} strokeOpacity=".5" strokeDasharray="2 16" /><path d="M-96 -14 L-70 0 L-96 14" strokeOpacity=".9" /></g>)}
         </g>
-        <text data-trip="sunlabel" className="tr-svg-label tr-svg-sun">Sunlight</text>
+        <text data-trip="sunlabel" className="tr-svg-label tr-svg-sun" x={lab.sun.x} y={lab.sun.y}>Sunlight</text>
         <circle data-trip="ring" cx={ex} cy={ey} r={sp.R} fill="none" stroke="#BFE6FF" strokeOpacity=".45" strokeWidth="2.5" strokeDasharray="3 12" strokeLinecap="round" />
-        {KEY.map(([name, turn]) => <text key={name} data-trip="key" data-turn={turn} className="tr-svg-label">{name}</text>)}
+        {/* each name is two words, so phones can stack the side names in two lines */}
+        {KEY.map(([a, b, turn]) => { const k = lab.keys[String(turn)]; return <text key={a} data-trip="key" data-turn={turn} className="tr-svg-label" x={k.x} y={k.y} style={{ textAnchor: k.anchor }}><tspan>{a}</tspan><tspan dx=".3em">{b}</tspan></text>; })}
         <g data-trip="earth" transform={`translate(${ex} ${ey}) scale(${sp.er})`}>
           <circle r="1" fill="url(#s-earth)" />
           <g clipPath="url(#s-earth-c)" fill="#5DB36A"><path d="M-.7 -.5 q.3 -.3 .6 -.1 q.2 .3 -.1 .5 q-.1 .4 -.4 .3 q-.3 -.3 -.1 -.7z" /><path d="M.1 .1 q.4 -.2 .6 .1 q0 .5 -.3 .7 q-.4 -.1 -.3 -.8z" /><path d="M.2 -.8 q.4 0 .5 .3 q-.3 .2 -.5 -.3z" /></g>
@@ -117,7 +118,7 @@ export function SpaceArt() {
           <path d="M0 -1 A1 1 0 0 1 0 1 Z" fill="#0A1130" opacity=".72" />
           <circle r="1" fill="none" stroke="#BFE6FF" strokeOpacity=".5" strokeWidth=".04" />
         </g>
-        <text data-trip="scale" className="tr-svg-label tr-svg-small">Not to scale</text>
+        <text data-trip="scale" className="tr-svg-label tr-svg-small" x={lab.scale.x} y={lab.scale.y}>Not to scale</text>
         {/* the Moon of the still picture (no JavaScript, reduced motion); when pinned the carrier is the Moon */}
         <g className="tr-still" transform={`translate(${still[0]} ${still[1]}) scale(${sp.mr / 21})`}><MoonFace uid="s-still" /><path d="M0 -21 A21 21 0 0 1 0 21 Z" fill="#141B3A" opacity=".86" /></g>
       </Layer>

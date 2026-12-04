@@ -81,7 +81,7 @@ export function EgyptArt() {
         <g fill="#FFFDF4" opacity=".7">
           <ellipse cx="1180" cy="170" rx="210" ry="13" /><ellipse cx="1290" cy="196" rx="130" ry="9" /><ellipse cx="820" cy="118" rx="120" ry="8" />
         </g>
-        <g fill="none" stroke="#1F2A44" strokeOpacity=".55" strokeWidth="3" strokeLinecap="round">
+        <g className="tr-birds" fill="none" stroke="#1F2A44" strokeOpacity=".55" strokeWidth="3" strokeLinecap="round">
           {[[760, 250, 1], [800, 232, 0.8], [838, 258, 0.7], [1360, 290, 0.8], [1396, 276, 0.6]].map(([x, y, s], i) => <path key={i} d={`M${x - 11 * s} ${y - 5 * s} Q${x - 4 * s} ${y - 9 * s} ${x} ${y} Q${x + 4 * s} ${y - 9 * s} ${x + 11 * s} ${y - 5 * s}`} />)}
         </g>
       </Layer>
@@ -100,7 +100,7 @@ export function EgyptArt() {
         {/* the river, far left, with a line of small palms */}
         <path d="M-1700 604 Q-400 590 250 600 Q520 606 640 618 L640 628 Q500 620 250 616 Q-400 608 -1700 622 Z" fill="#2A9D8F" />
         <g fill="#1D6F66">
-          {[452, 498, 560, 604].map((x, i) => (
+          {[498, 560, 604].map((x, i) => (
             <path key={x} d={`M${x} 604 q2 -${22 + (i % 3) * 6} -1 -${40 + (i % 3) * 8} q-16 -3 -24 6 q10 -14 24 -10 q-4 -14 -18 -16 q16 -4 22 12 q6 -16 22 -12 q-14 2 -18 16 q14 -4 24 10 q-8 -9 -24 -6 q3 18 3 ${40 + (i % 3) * 8} z`} />
           ))}
         </g>
@@ -131,9 +131,11 @@ export function EgyptArt() {
           <path d="M-98 2 Q-110 2 -116 -12 L-106 -12 Q-102 -4 -92 -4 L96 -4 L96 12 L-88 12 Q-98 12 -98 2 Z" fill="#8E5F33" />
           <rect x="-92" y="-10" width="188" height="8" rx="2" fill="#B98350" />
           {/* the stone */}
+          <g data-trip="stone-face">
           <path d="M-52 -10 L-52 -104 L66 -104 L66 -10 Z" fill="#F3E3C0" />
           <path d="M66 -104 L86 -92 L86 -6 L66 -10 Z" fill="#D2B88A" />
           <path d="M-52 -104 L-32 -116 L86 -116 L86 -92 L66 -104 Z" fill="#FFF6DE" />
+          </g>
           <path d="M-52 -40 L66 -40" stroke="#E2CDA0" strokeWidth="2" /><path d="M-34 -76 h36 M14 -58 h38 M-40 -24 h24" stroke="#C9B183" strokeWidth="3" strokeLinecap="round" />
           {/* the water jar, tipped at the front of the sledge */}
           <g transform="translate(-84 -14) rotate(-52)">

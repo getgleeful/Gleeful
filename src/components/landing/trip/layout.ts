@@ -27,8 +27,13 @@ export const EGYPT = {
   cloth: { x: 1300, y: 392, w: 200, h: 120, stripe: 20 },
   /** Where the stone starts (its sledge's middle on the sand) and how far it travels left as the visitor scrolls. */
   block: { x: 1110, y: 800, travel: 230, scale: 1.4 },
+  /** The tap ring around the stone: its diameter in art units and its middle relative to the block's origin (the stone's face, not the jar). */
+  ring: { d: 230, dx: 24, dy: -88 },
   depth: { sky: 0.03, pyramids: 0.25, dunes: 0.38, mid: 0.55, canopy: 0.6, near: 0.85, front: 1.15 },
 } as const;
+
+/** The stone's start and travel for the screen's shape. Phones: a shorter trip in the middle of the column, so the stone and its tap ring stay inside the frame all the way. */
+export const blockSpots = (portrait: boolean) => (portrait ? { x: 1090, travel: 170, ring: 200 } : { x: EGYPT.block.x, travel: EGYPT.block.travel, ring: EGYPT.ring.d });
 
 export const MARKET = {
   focus: 800,
@@ -129,7 +134,29 @@ export function marketLayer(v: View, tw: Tweens, depth: number): Sim {
 export const SPACE = { focus: 800, depth: { sky: 0.03, constellations: 0.1, stars: 0.22, planet: 0.34, system: 0.6 } } as const;
 /** Earth, the Moon's orbit and their sizes, in art units. Phones: a smaller orbit in the middle of the screen, under the question. */
 export function spaceSpots(portrait: boolean) {
-  return portrait ? { earth: [800, 600] as const, R: 150, er: 46, mr: 25 } : { earth: [1010, 530] as const, R: 245, er: 76, mr: 36 };
+  return portrait ? { earth: [800, 560] as const, R: 118, er: 40, mr: 22 } : { earth: [985, 500] as const, R: 215, er: 70, mr: 34 };
+}
+/**
+ * Where the space diagram's words and sunlight go (art units). The four phase names sit OUTSIDE the Moon's path, past its tap ring, so the
+ * Moon never crosses a name; phones stack the two side names in two lines (there is no room beside the orbit). No ray runs through a name.
+ * Wide screens: short rays that start right of the caption column. One table for the server-rendered still and the live layout.
+ */
+export function spaceLabels(portrait: boolean) {
+  const sp = spaceSpots(portrait), [ex, ey] = sp.earth, out = 1.7 * sp.mr + (portrait ? 8 : 12);
+  const rayY = (i: number) => ey + (portrait ? i * 0.5 : 0.55 + i * 0.3) * sp.R;
+  const side = portrait ? ey - 3 : ey + 9;
+  return {
+    keys: {
+      "0": { x: ex + sp.R + out, y: side, anchor: "start", stack: portrait },
+      "0.25": { x: ex, y: ey - sp.R - out, anchor: "middle", stack: false },
+      "0.5": { x: ex - sp.R - out, y: side, anchor: "end", stack: portrait },
+      "0.75": { x: ex, y: ey + sp.R + out + 20, anchor: "middle", stack: false },
+    } as Record<string, { x: number; y: number; anchor: "start" | "middle" | "end"; stack: boolean }>,
+    rays: [-1, 0, 1].map((i) => ({ x: ex - sp.er - 26, y: rayY(i), show: !(portrait && i === 0) })),
+    rayLen: portrait ? 1700 : 250,
+    sun: { x: portrait ? 590 : ex - sp.er - 26 - 250, y: rayY(1) + (portrait ? 38 : 42) },
+    scale: { x: ex, y: ey + sp.R + out + (portrait ? 54 : 64) },
+  };
 }
 /** The big Moon the orange turns into: the middle of the screen, a fifth of the short side in radius. */
 export const bigMoon = (v: View) => ({ x: v.W / 2, y: v.H * (v.portrait ? 0.5 : 0.47), r: Math.min(v.W, v.H) * (v.portrait ? 0.26 : 0.2) });
@@ -177,8 +204,8 @@ export const BOOK = { focus: 800, margin: 60, spine: 40, cx: -80, cy: 500, w: 35
 export const bookWidth = (v: View, dissolve: number) => (v.portrait ? 0.8 : 0.6) * (1 - 0.14 * dissolve);
 export function storySpots(portrait: boolean) {
   return portrait
-    ? { moon: [905, 150, 56] as const, drop: -290, scale: 0.92, dog: 868, fox: [620, 1010] as const, mia: false }
-    : { moon: [1215, 210, 80] as const, drop: 0, scale: 1.75, dog: 940, fox: [300, 1175] as const, mia: true };
+    ? { moon: [905, 150, 56] as const, drop: -290, scale: 0.92, dog: 800, fox: [600, 905] as const, mia: false }
+    : { moon: [1215, 210, 80] as const, drop: 90, scale: 1.75, dog: 940, fox: [300, 1175] as const, mia: true };
 }
 /** The book layer: the page fills the screen, pulls back a little (edges, Mia), leans toward the dog, then pulls back until the whole open book lies small on the desk. */
 export function bookSim(v: View, tw: Tweens): Sim {
@@ -204,8 +231,8 @@ export const css = (m: Sim) => `matrix(${m.s.toFixed(5)},0,0,${m.s.toFixed(5)},$
 /** Where the market's things stand, in art units. Portrait stacks the crate above the baskets so the question, the oranges and the baskets fit one phone screen. */
 export function marketSpots(portrait: boolean) {
   return portrait
-    ? { crate: [800, 548] as const, baskets: [[664, 648], [800, 648], [936, 648]] as const, scale: 0.8, mia: { x: 960, top: 322, s: 0.9 }, eq: [800, 958] as const, stand: true, drop: 132 }
-    : { crate: [452, 630] as const, baskets: [[770, 598], [985, 598], [1200, 598]] as const, scale: 1.4, mia: { x: 1442, top: 212, s: 1.3 }, eq: [985, 452] as const, stand: false, drop: 64 };
+    ? { crate: [800, 548] as const, baskets: [[664, 648], [800, 648], [936, 648]] as const, scale: 0.8, mia: { x: 960, top: 322, s: 0.9 }, eq: [800, 931] as const, stand: true, drop: 132 }
+    : { crate: [452, 630] as const, baskets: [[770, 598], [985, 598], [1200, 598]] as const, scale: 1.4, mia: { x: 1442, top: 212, s: 1.3 }, eq: [985, 478] as const, stand: false, drop: 110 };
 }
 /** An orange's place in the crate pile (3 rows of 4; the top row leaves first) and in its basket (three in a row, the fourth on top), relative to the crate / basket origin. */
 export const crateSlot = (i: number): [number, number] => [-66 + (i % 4) * 44, -84 + Math.floor(i / 4) * 30];

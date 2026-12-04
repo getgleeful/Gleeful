@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { beatOf, classroomShown, foxAt, MATH, moonAt, orangesAt, sceneAt, SCREENS, STORY_END, T, tweens } from "@/components/landing/trip/timeline";
-import { align, ART, awningSim, bigMoon, BOOK, bookSim, bookWidth, clothCover, EGYPT, egyptLayer, MARKET, marketLayer, marketSpots, orangePos, orbitPoint, phasePath, spaceSpots, spaceSystem, storySpots, view } from "@/components/landing/trip/layout";
+import { align, ART, awningSim, bigMoon, BOOK, bookSim, bookWidth, clothCover, EGYPT, egyptLayer, MARKET, marketLayer, marketSpots, orangePos, orbitPoint, phasePath, spaceLabels, blockSpots, spaceSpots, spaceSystem, storySpots, view } from "@/components/landing/trip/layout";
 import { TRIP_STORYBOOK } from "@/components/scene/CameraRig";
 import { ASK_NOTE, EGYPT_COPY, FINALE_COPY, HERO_COPY, MARKET_COPY, SPACE_COPY, STORY_COPY } from "@/components/landing/trip/copy";
 import { CHALK } from "@/components/landing/trip/art";
@@ -199,5 +199,27 @@ describe("assets and licences", () => {
     for (const f of fs.readdirSync("public/assets/landing/trip")) expect(fs.statSync(`public/assets/landing/trip/${f}`).size, f).toBeLessThanOrEqual(45 * 1024);
     const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as { dependencies: Record<string, string> };
     expect(pkg.dependencies["@fontsource/cinzel-decorative"]).toMatch(/^\d+\.\d+\.\d+$/); // pinned exactly
+  });
+});
+
+describe("words and moving art keep apart (designer pass, 5 Dec 2026; scripts/trip-overlap.mjs checks the real page)", () => {
+  it("the four phase names sit outside the Moon's path and its tap ring, and no sunlight ray runs through a side name", () => {
+    for (const portrait of [false, true]) {
+      const sp = spaceSpots(portrait), lab = spaceLabels(portrait), ring = 1.7 * sp.mr; // the tap ring is 3.4 Moon radii across (later.ts)
+      for (const k of Object.values(lab.keys)) expect(Math.hypot(k.x - sp.earth[0], k.y - sp.earth[1]), `${portrait} ${k.anchor}`).toBeGreaterThan(sp.R + ring);
+      for (const r of lab.rays.filter((x) => x.show)) for (const t of ["0", "0.5"]) expect(Math.abs(r.y - lab.keys[t].y)).toBeGreaterThan(30);
+      expect(new Set(moonNames()).size).toBe(4);
+    }
+    function moonNames() { return Object.keys(spaceLabels(true).keys); }
+  });
+  it("phones: the stone and its tap ring stay inside a 390 x 844 frame for the whole pull", () => {
+    const v = view(390, 844), bs = blockSpots(true), half = v.W / v.k / 2;
+    for (const t of [0, 1]) { const cx = bs.x - bs.travel * t + EGYPT.ring.dx - EGYPT.focus; expect(Math.abs(cx) + bs.ring / 2).toBeLessThan(half - (t ? 20 : 0)); } // the hold drift pushes the end a little further left
+    expect(blockSpots(false)).toEqual({ x: EGYPT.block.x, travel: EGYPT.block.travel, ring: EGYPT.ring.d });
+  });
+  it("wide screens: the crate pile and the fox stand below the words (the art is dropped clear of the caption column)", () => {
+    expect(marketSpots(false).drop).toBeGreaterThanOrEqual(100);
+    expect(storySpots(false).drop).toBeGreaterThanOrEqual(80);
+    const b = storySpots(true); expect(b.fox[1] + 110 * b.scale).toBeLessThan(BOOK.focus + 390 / view(390, 844).k / 2); // phones: the fox's nose ends inside the frame
   });
 });
