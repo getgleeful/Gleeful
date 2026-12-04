@@ -477,6 +477,7 @@ export default function ClassroomHero() {
   function endStory() {
     if (!player.current?.active) return;
     postCtl.current?.abort(); // a pending "Yes" is dropped; a late answer is ignored
+    cancelPrefetch(); // Not now / Escape: do not spend voice characters on a beat nobody will hear
     player.current.notNow();
     setTimeout(focusCard, 30);
   }

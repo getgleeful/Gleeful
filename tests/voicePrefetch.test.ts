@@ -106,3 +106,13 @@ describe("prefetchEleven: fetched ahead, played on start()", () => {
     vi.unstubAllGlobals();
   });
 });
+
+import { readFileSync } from "node:fs";
+describe("prefetch is released on every way a story ends", () => {
+  const src = readFileSync("src/components/landing/ClassroomHero.tsx", "utf8");
+  it("hush() and endStory() (Not now / Escape) both cancel the held prefetch", () => {
+    const body = (name: string) => src.slice(src.indexOf(`function ${name}(`), src.indexOf(`function ${name}(`) + 700);
+    expect(body("endStory")).toContain("cancelPrefetch()");
+    expect(src).toMatch(/cancelPrefetch\(\); \/\/ a held next beat/);
+  });
+});
