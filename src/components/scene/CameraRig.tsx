@@ -34,6 +34,9 @@ const SHOT = {
   classroom: { followX: [0.5, 0.35] as PL, camY: [1.62, 1.66] as PL, camZ: [4.1, 4.0] as PL, depthFollow: 0.35, depthOrigin: 0.8, lookFollowX: [0.85, 0.6] as PL, lookY: [1.0, 1.05] as PL },
 } as const;
 
+/** Landing stage (step 2): with the headline on the left, the landscape start screen puts the tutors right of centre (camera x, metres). */
+const LANDING = { textLeftX: -0.85 } as const;
+
 /** Time-travel scenes: Leo is framed in the part of the canvas the page's card leaves free (fx.eraInset), with the era's wide / medium / close preset. */
 const ERA_FOV: PL = [54, 38];
 
@@ -70,7 +73,7 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
     } else if (onboarding) {
       // Landscape: teachers left of centre, picker card on the right.
       const wide = size.width >= 760 && !portrait;
-      const o = SHOT.onboarding, x = wide ? o.wideX : o.x;
+      const o = SHOT.onboarding, x = wide ? (fx.landingTextLeft ? LANDING.textLeftX : o.wideX) : o.x;
       const near = portrait && fx.startFrame === "landing";
       pos.set(x, pick(o.camY, portrait), near ? SHOT.onboardingLanding.camZ : pick(o.camZ, portrait));
       look.set(x, near ? SHOT.onboardingLanding.lookY : pick(o.lookY, portrait), o.lookZ);

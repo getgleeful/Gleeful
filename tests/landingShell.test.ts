@@ -4,30 +4,54 @@ import { renderToStaticMarkup } from "react-dom/server";
 import fs from "node:fs";
 import Landing from "@/components/landing/Landing";
 import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
-import { TRIAL_LINE_YEAR, HERO_H1, HERO_LINE, PRETEND_LABEL, SAFETY, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
+import { BEATS, TRIAL_LINE_YEAR, HERO_H1, HERO_LINE, PRETEND_LABEL, SAFETY, SHOWCASE, SHOWCASE_H2, SHOWCASE_LINE, TRIAL_LINE } from "@/components/landing/scenes";
+import { FAQ, faqItems } from "@/components/landing/content";
+import { beatAt } from "@/components/landing/StageNav";
 import { ICON_NAMES } from "@/components/landing/icons";
-import { PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { PLANS, TOPUP_PACKS, TRIAL_DAYS } from "@/lib/billing/plans";
 
 /**
- * The landing as a parent's six questions (founder, 4 Dec 2026): the no-JavaScript shell, the top bar, the honest money lines.
+ * The landing as ONE stage with four beats (founder, 4 Dec 2026): the no-JavaScript shell, the top bar, the honest money lines.
  * The browser checks (looks, tap sizes, reduced motion) are in scripts/landing-smoke.mjs and scripts/landing-shots.mjs.
  */
 const grown = renderToStaticMarkup(createElement(Landing));
-const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+/** Inline spans (the big price numerals) carry no word break, so drop them before the tag-to-space pass. */
+const flat = (html: string) => html.replace(/<\/?span[^>]*>/g, "");
+const text = (html: string) => flat(html).replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
-describe("the parent's six questions, server-rendered (works with no JavaScript, what crawlers read)", () => {
-  it("one h1 (what is this?), then one h2 per question in order: what it does, safety, cost, questions", () => {
+describe("one stage, four beats, server-rendered (works with no JavaScript, what crawlers read)", () => {
+  it("one h1 (what is this?), then one h2 per beat in order (the past, safety, cost), then the FAQ after the stage", () => {
     expect(grown.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(grown).toContain(`>${HERO_H1}</h1>`);
     expect(grown).toContain(HERO_LINE);
-    const h2 = [...grown.matchAll(/<h2 id="(q-[a-z]+)"/g)].map((m) => m[1]);
-    expect(h2).toEqual(["q-show", "q-safe", "q-cost", "q-faq"]);
+    const h2 = [...grown.matchAll(/<h2 id="([a-z-]+)"/g)].map((m) => m[1]);
+    expect(h2).toEqual(["b-past", "b-safe", "b-cost", "q-faq"]);
   });
-  it("showcase: Egypt works today, Rome and the Pacific say Coming soon; every picture says it is pretend and has alt text", () => {
-    expect(SHOWCASE.map((s) => [s.id, s.soon])).toEqual([["egypt", false], ["rome", true], ["pacific", true]]);
-    for (const s of SHOWCASE) expect(grown).toContain(`aria-label="${s.alt}"`);
-    expect(grown.match(/data-testid="show-soon"/g)).toHaveLength(2);
-    expect(grown.match(new RegExp(PRETEND_LABEL.replace(/\./g, "\\."), "g"))).toHaveLength(SHOWCASE.length);
+  it("the beats are real sections in page order, each labelled by its heading, inside ONE stage wrapper (one stage, not stacked blocks)", () => {
+    const stage = grown.match(/<div class="lp-stagewrap" data-stage="[^"]*" data-beat="1" data-testid="stage">[\s\S]*<\/main>/)?.[0] ?? "";
+    const ids = [...stage.matchAll(/<section id="(beat-[a-z]+)" data-beat-n="(\d)"/g)].map((m) => `${m[2]}:${m[1]}`);
+    expect(ids).toEqual(BEATS.map((b) => `${b.n}:${b.id}`));
+    expect(stage).toContain('aria-labelledby="class-h"');
+    for (const h of ["b-past", "b-safe", "b-cost"]) expect(stage).toContain(`aria-labelledby="${h}"`);
+    // the FAQ comes after the stage, not as a fifth beat
+    expect(grown.indexOf('id="faq"')).toBeGreaterThan(grown.indexOf('id="beat-cost"'));
+    expect(grown).not.toMatch(/data-testid="q-(show|safe|cost)"|class="lp-q /);
+  });
+  it("the step pill: four in-page links to the beats, the first marked current, and a counter; no Sound control (no sound ships)", () => {
+    const nav = grown.match(/<nav class="lp-stepper" aria-label="Steps on this page">[\s\S]*?<\/nav>/)?.[0] ?? "";
+    expect([...nav.matchAll(/href="#(beat-[a-z]+)"/g)].map((m) => m[1])).toEqual(BEATS.map((b) => b.id));
+    expect(nav.match(/aria-current="step"/g)).toHaveLength(1);
+    expect(nav).toMatch(/href="#beat-hello"[^>]*aria-current="step"/);
+    expect(text(grown)).toMatch(/01 \/ 04·Hello/); // spans carry no space; the dot has its own margin in CSS
+    expect(grown).not.toMatch(/Sound (on|off)|data-testid="(nav-)?sound"/i);
+  });
+  it("the past: one example that works today (Egypt), its picture says it is pretend and has alt text; nothing says coming soon", () => {
+    expect(SHOWCASE.id).toBe("egypt");
+    expect(grown).toContain(`aria-label="${SHOWCASE.alt}"`);
+    expect(text(grown)).toContain(`“${SHOWCASE.ask}”`);
+    // the label shows twice: under the section's picture and on the stage's full-screen copy of it (aria-hidden)
+    expect(grown.match(new RegExp(PRETEND_LABEL.replace(/\./g, "\\."), "g"))).toHaveLength(2);
+    expect(text(grown)).not.toMatch(/coming soon|preview only/i);
   });
   it("safety: three points, and none claims more than today (no 'never wrong', no outcome claims, no live voice)", () => {
     expect(SAFETY).toHaveLength(3);
@@ -37,15 +61,30 @@ describe("the parent's six questions, server-rendered (works with no JavaScript,
     expect(SAFETY[0].body).toMatch(/browser's own speech service \(Google, Microsoft or Apple\)/);
     expect(SAFETY[0].body).toMatch(/Typing works instead\./);
     expect(all).not.toMatch(/guarantee|100%|always safe|never wrong|live voice|lip.?sync|COPPA.?(compliant|certified)/i);
+    for (const s of SAFETY) expect(text(grown)).toContain(s.body.replace(/'/g, "'"));
     expect(grown).toContain('href="/privacy"');
   });
   it("the copy keeps to the rules (no 'anything', no 'real <place>', no outcome or speed claims)", () => {
-    const all = [HERO_H1, HERO_LINE, SHOWCASE_H2, SHOWCASE_LINE, ...SHOWCASE.flatMap((s) => [s.ask, s.place, s.alt])].join(" ");
+    const all = [HERO_H1, HERO_LINE, SHOWCASE_H2, SHOWCASE_LINE, SHOWCASE.ask, SHOWCASE.place, SHOWCASE.alt].join(" ");
     expect(all).not.toMatch(/\banything\b|\breal (Egypt|Rome|Mars|place)|guarantee|faster|smarter|grades? up|live voice|lip.?sync/i);
+  });
+  it("launch copy: no staging notes anywhere on the page, the FAQ included (founder, 4 Dec 2026)", () => {
+    expect(text(grown)).not.toMatch(/not switched on|nothing is charged|payments (are )?(off|not)|at launch|coming soon/i);
+    expect(FAQ.map((f) => f.a).join(" ")).not.toMatch(/not switched on|nothing is charged|at launch/i);
   });
   it("the classroom still is a poster of our own, not a blank box, before the 3D stage is ready", () => {
     expect(grown).toMatch(/class="lp-class-still"><svg class="lp-class-poster" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"/);
     expect(grown).toMatch(/<noscript>[\s\S]*Asking needs JavaScript[\s\S]*<\/noscript>/);
+  });
+  it("the stage never hijacks scrolling: no wheel/touch listeners, no preventDefault on scroll, passive scroll listener only", () => {
+    const nav = fs.readFileSync("src/components/landing/StageNav.tsx", "utf8");
+    expect(nav).not.toMatch(/addEventListener\("(wheel|touchmove|touchstart|keydown)"/);
+    expect(nav).toMatch(/addEventListener\("scroll", onScroll, \{ passive: true \}\)/);
+    expect(nav).not.toMatch(/scroll-snap|scrollTo\(/);
+    const css = fs.readFileSync("src/components/landing/landing.css", "utf8");
+    expect(css).not.toMatch(/scroll-snap-type/);
+    // reduced motion: StageNav only pins when reduced motion is off
+    expect(nav).toMatch(/const on = !rm\?\.matches;/);
   });
 });
 
@@ -75,11 +114,11 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     for (const p of ["solo", "family"] as const) expect(text(grown)).toContain(`US$${PLANS[p].priceUsd} a month`);
     expect(grown).not.toMatch(/US\$300|US\$850|data-testid="pricing-toggle"|data-testid="pricing-packs"/);
     const box = grown.match(/<div class="lp-trial2" data-testid="trial-box">[\s\S]*?<\/div>/)?.[0] ?? "";
-    expect(box).toContain('href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>');
+    expect(box).toMatch(/href="\/sign-in" data-testid="scene-trial">Start 7-day free trial <svg/);
     expect(text(box)).toContain(TRIAL_LINE);
     expect(text(box)).not.toContain(TRIAL_LINE_YEAR);
     expect(text(box)).not.toMatch(/not switched on|nothing is charged/i);
-    expect(text(grown)).toContain(`Try it first: ${TASTE_MAX_TURNS} free questions on this page while the live tutor is on, no card needed.`);
+    expect(text(grown)).toContain(`Try it first: ask Leo or Mia ${TASTE_MAX_TURNS} questions free, right here. No card.`);
   });
   it("cost, annual and packs configured: Monthly by default, both prices in the HTML, annual trial line, packs with the estimate note", () => {
     const all = renderToStaticMarkup(createElement(Landing, { catalog: { soloAnnual: true, familyAnnual: true, topup5: true, topup10: true } }));
@@ -130,5 +169,53 @@ describe("type and icons: licensed, pinned, self-hosted", () => {
     expect(ICON_NAMES.length).toBeLessThanOrEqual(14);
     expect(grown).toMatch(/<svg class="lp-icon" viewBox="0 0 256 256"[^>]*aria-hidden="true"/);
     expect(grown).not.toMatch(/lp-icon[^>]*>[^<]*<path[^>]*fill="(?!currentColor)/);
+  });
+});
+
+describe("beat picking (StageNav.beatAt): the centre line decides, with hysteresis", () => {
+  const H = 800;
+  it("picks the last beat whose top has passed the middle of the screen", () => {
+    expect(beatAt([0, 800, 1600, 2400], H, 1)).toBe(1);
+    expect(beatAt([-900, -100, 700, 1500], H, 1)).toBe(2);
+    expect(beatAt([-3000, -2200, -1400, -100], H, 3)).toBe(4);
+  });
+  it("does not flicker when a beat edge parks near the middle", () => {
+    expect(beatAt([-400, 390, 1200, 2000], H, 1)).toBe(1); // 10px past the line: not yet
+    expect(beatAt([-400, 340, 1200, 2000], H, 1)).toBe(2); // clearly past
+    expect(beatAt([-400, 410, 1200, 2000], H, 2)).toBe(2); // 10px back: stays
+    expect(beatAt([-400, 460, 1200, 2000], H, 2)).toBe(1); // clearly back
+  });
+  it("a jump over several beats (a step link) lands on the right one", () => {
+    expect(beatAt([-2600, -1800, -1000, 0], H, 1)).toBe(4);
+  });
+});
+
+describe("FAQ (founder, 4 Dec 2026): parent questions, confident answers, numbers from the billing rules, no staging words", () => {
+  const all = faqItems({ topup5: true, topup10: true });
+  const none = faqItems({ topup5: false, topup10: false });
+  const body = (f: readonly { q: string; a: string }[]) => f.map((x) => `${x.q} ${x.a}`).join(" ");
+  it("hours, children, trial days and pack prices equal src/lib/billing/plans.ts", () => {
+    const t = body(all);
+    expect(t).toContain(`Solo is up to ${PLANS.solo.monthlyMinutes / 60} hours a month for one child`);
+    expect(t).toContain(`up to ${PLANS.family.monthlyMinutes / 60} hours a month for up to ${PLANS.family.maxChildren} children`);
+    expect(t).toContain(`${TRIAL_DAYS} days free with a card. You're charged on day ${TRIAL_DAYS + 1}`);
+    for (const p of Object.values(TOPUP_PACKS)) expect(t).toContain(`${p.minutes / 60} hours for US$${p.priceUsd}`);
+  });
+  it("hour packs are offered only when they can be bought (the catalog)", () => {
+    expect(body(none)).not.toMatch(/US\$\d+|Running low/);
+  });
+  it("no staging, apology or meta lines; the honest ones stay (it can be wrong, no recordings, the homework answer is not handed over)", () => {
+    const t = body(all);
+    expect(t).not.toMatch(/charged today|today's demo|at launch|coming soon|switched (on|off)|early access|for now|scripted|page says so|instead of faking/i);
+    expect(t).toMatch(/It can: it's an AI\./);
+    expect(t).toMatch(/We never record your child's voice/);
+    expect(t).toMatch(/one step or hint at a time/);
+    expect(all.find((f) => /privacy|keep/.test(f.q))?.link?.href).toBe("/privacy");
+    expect(all.find((f) => /cancel/.test(f.q))?.link?.href).toBe("/refunds");
+  });
+  it("the homework answer claim is backed by the lesson prompt (PROBLEM_RULES is in the system prompt)", () => {
+    const prompt = fs.readFileSync("src/lib/brain/server/prompt.ts", "utf8");
+    expect(prompt).toMatch(/do NOT state the final answer in your first reply/);
+    expect(prompt).toMatch(/const parts = \[SAFETY_RULES, PROBLEM_RULES/);
   });
 });

@@ -20,8 +20,8 @@ describe("landing classroom: honest first paint", () => {
     expect(page).toContain('href="/pricing"');
     expect(page).toContain('href="/faq"');
     expect(page).toContain('data-testid="nav-signin"');
-    // Founder, 4 Dec 2026: prices appear only in the "What does it cost?" section, in the same box as "Card required".
-    const cost = page.match(/<section class="lp-q lp-q-cost"[\s\S]*?<\/section>/)?.[0] ?? "";
+    // Founder, 4 Dec 2026: prices appear only in the cost beat ("What does it cost?"), in the same box as "Card required".
+    const cost = page.match(/<section id="beat-cost"[\s\S]*?<\/section>/)?.[0] ?? "";
     const prices = page.match(/US\$\s?\d+/g) ?? [];
     expect(prices.length).toBeGreaterThan(0);
     expect((cost.match(/US\$\s?\d+/g) ?? []).length).toBe(prices.length);

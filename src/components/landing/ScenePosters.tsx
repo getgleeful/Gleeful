@@ -12,6 +12,7 @@ const C = {
   sand: "#F2D7A6", sandDeep: "#E3B872", terracotta: "#C9603E", terraLight: "#F0B48E", dusk: "#2B3866", duskLow: "#E98A5A", space: "#141B33",
 };
 
+const TEACHERS_EGYPT = <Teachers x={236} y={226} />;
 const art: Record<SceneId, React.ReactNode> = {
   classroom: (
     <>
@@ -37,7 +38,7 @@ const art: Record<SceneId, React.ReactNode> = {
       <rect y="214" width="400" height="86" fill={C.sand} />
       <path d="M40 240 q-6 -50 8 -86" stroke="#8A6A3C" strokeWidth="8" fill="none" strokeLinecap="round" />
       {[-60, -20, 20, 60].map((r) => <ellipse key={r} cx="48" cy="152" rx="30" ry="9" fill={C.teal} transform={`rotate(${r} 48 154) translate(22 0)`} />)}
-      <Teachers x={236} y={226} />
+      {TEACHERS_EGYPT}
     </>
   ),
   rome: (
@@ -97,12 +98,15 @@ const art: Record<SceneId, React.ReactNode> = {
   ),
 };
 
+const EGYPT_BARE = (art.egypt as React.ReactElement<{ children: React.ReactNode[] }>).props.children.filter((c) => c !== TEACHERS_EGYPT);
+
 /** `title` = alt text: the poster is a real picture of the scene (role img). Pass no title to make it decorative. */
-export default function ScenePoster({ id, title, className, fit = "slice" }: { id: SceneId; title?: string; className?: string; fit?: "slice" | "meet" }) {
+/** `bare`: the Egypt scene without the drawn tutors (the landing stage stands the rendered Leo and Mia in it instead). */
+export default function ScenePoster({ id, title, className, fit = "slice", bare = false }: { id: SceneId; title?: string; className?: string; fit?: "slice" | "meet"; bare?: boolean }) {
   return (
     <svg className={className ?? "lp-sc-poster"} viewBox="0 0 400 300" preserveAspectRatio={`xMidYMid ${fit}`} focusable="false"
       {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true })}>
-      {art[id]}
+      {bare && id === "egypt" ? EGYPT_BARE : art[id]}
     </svg>
   );
 }

@@ -60,7 +60,6 @@ export default function Privacy() {
           <h2>Payments</h2>
           <p>Payments are handled by Dodo Payments, which is the merchant of record (it sells you the subscription and handles sales tax) and the payment processor. You enter your card on Dodo Payments&apos; own checkout page. Gleeful never sees, receives or stores your card details.</p>
           <p>To give your family access, Dodo Payments sends our server the e-mail you checked out with, the plan, its customer and subscription IDs, the payment ID of any one-time top-up (extra hours), and whether a trial started, a payment went through or failed, or the plan or a top-up was cancelled or refunded. We keep that with your plan and the estimated lesson time used. We never send Dodo Payments anything about your child. Dodo Payments handles your payment details under its own privacy policy.</p>
-          <p>Until payments are switched on for this site, nothing is charged.</p>
 
           <h2>Contact</h2>
           <p>Privacy contact email: <a href="mailto:privacy@getgleeful.com">privacy@getgleeful.com</a>.</p>

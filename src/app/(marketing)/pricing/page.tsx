@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import PlanPicker from "@/components/landing/PlanPicker";
+import PlanBackdrop from "@/components/landing/PlanBackdrop";
+import { COST_H2 } from "@/components/landing/scenes";
 import { productCatalog } from "@/lib/billing/catalog";
 
 export const metadata: Metadata = { title: "Pricing · Gleeful", description: "Gleeful prices in US dollars: a 7-day free trial, then monthly or yearly." };
@@ -12,14 +14,15 @@ export default async function Pricing({ searchParams }: { searchParams?: Promise
   const catalog = productCatalog();
   const initial = (await searchParams)?.billing === "annual" ? "year" : "month";
   return (
-    <div className="lp">
-      <header className="lp-nav"><a className="lp-mark" href="/">gleeful</a><nav aria-label="Main"><a href="/faq">FAQ</a><a href="/sign-in">Sign in</a></nav><a className="lp-btn lp-btn-nav" href="/">Try free</a></header>
-      <main className="lp-section lp-pricing" style={{ paddingTop: 120 }}>
-        <div className="lp-wrap">
-          <h1 className="lp-h2">Prices at launch.</h1>
-          <p className="lp-lede">One price in every country, in US dollars. At launch every plan starts with a 7-day free trial. Card required; you are charged on day 8 unless you cancel, and you can cancel any time.</p>
+    <div className="lp lp-v2 lp-pricing-page">
+      <header className="lp-nav"><a className="lp-logo" href="/"><img src="/brand/gleeful-wordmark-light.svg" alt="Gleeful home" width={130} height={44} /></a><nav aria-label="Main"><a href="/faq">FAQ</a><a href="/sign-in">Sign in</a></nav><a className="lp-btn lp-btn-nav lp-btn-sun" href="/">Try free</a></header>
+      <main className="lp-pricing2">
+        <PlanBackdrop className="lp-planbg" />
+        <div className="lp-pricing2-in">
+          <h1 className="lp-plans-h">{COST_H2}</h1>
+          <p className="lp-plans-sub">One price in every country, in US dollars. Cancel any time.</p>
           <PlanPicker catalog={catalog} initial={initial} headingLevel={2} />
-          <p className="lp-join-alt"><a href="/faq">Questions?</a></p>
+          <p className="lp-trial-fine"><a href="/faq">Questions parents ask</a></p>
         </div>
       </main>
     </div>

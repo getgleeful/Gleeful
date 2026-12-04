@@ -137,7 +137,7 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
 
 /** Founder, 4 Dec 2026: a price is only ever shown in a box that also says "Card required" (the cost section, the paywall). */
 const PRICES_OK = () => {
-  const boxes = [...document.querySelectorAll('[data-testid="q-cost"], [data-testid="paywall"]')];
+  const boxes = [...document.querySelectorAll('[data-testid="beat-cost"], [data-testid="paywall"]')];
   const all = (document.body.innerText.match(/US\$\d+/g) ?? []).length;
   const inBoxes = boxes.reduce((n, b) => n + (b.innerText.match(/US\$\d+/g) ?? []).length, 0);
   return all > 0 && all === inBoxes && boxes.every((b) => !/US\$\d+/.test(b.innerText) || /Card required, cancel anytime\./.test(b.innerText));
@@ -167,8 +167,8 @@ const PRICES_OK = () => {
   check("no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   const tiny = await page.$$eval(".lp-class-ui button, .lp-class-ui a.lp-btn", (els) => els.filter((e) => e.getBoundingClientRect().height < 43).map((e) => e.outerHTML.slice(0, 60)));
   check("controls are at least 44px tall", tiny.length === 0, tiny.join(" | "));
-  const small = await page.$$eval(".lp-top a, .lp-top summary, .lp-top button, .lp-q a, .lp-q summary, .lp-foot a", (els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5); }).map((e) => `${e.outerHTML.slice(0, 50)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
-  check("top bar, section and footer links are at least 44x44", small.length === 0, small.join(" | "));
+  const small = await page.$$eval(".lp-top a, .lp-top summary, .lp-top button, .lp-sec:not(.lp-class) a, .lp-calm a, .lp-calm summary, .lp-stepper a, .lp-extra summary, .lp-foot a", (els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5); }).map((e) => `${e.outerHTML.slice(0, 50)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
+  check("top bar, beat, step pill, FAQ and footer links are at least 44x44", small.length === 0, small.join(" | "));
   check("no raw markup shows as text (a <noscript> forced visible with scripting on did this)", !/<\/?(div|p) class=/.test(await page.evaluate(() => document.body.innerText)));
   check("first screen: every US$ price sits in the cost section, beside 'Card required'", await page.evaluate(PRICES_OK));
   { // Monthly / Annual (founder, 4 Dec 2026): offered only when the annual products are configured (productCatalog)
@@ -294,6 +294,64 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   await page.click(`[data-testid="pick-${pickOf("leo")}"]`); await page.waitForSelector("#class-q"); await sleep(1200);
   check("a stored value other than exactly 'yes' is ignored: opener silent", (await page.evaluate(() => window.__spoken.length)) === 0);
+  await page.close();
+}
+
+// 7. The one stage (founder, 4 Dec 2026): four beats on one pinned classroom, native scroll, a step pill, launch copy only.
+{
+  const { page, errors } = await open("/");
+  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 }).catch(() => {});
+  const st = () => page.evaluate(() => ({ beat: document.querySelector("[data-stage]")?.dataset.beat, pin: document.querySelector(".lp")?.classList.contains("lp-pin"),
+    cur: document.querySelector('.lp-stepper [aria-current="step"]')?.textContent?.trim(), n: document.querySelectorAll('.lp-stepper [aria-current="step"]').length,
+    counter: document.querySelector('[data-testid="stage-counter"]')?.textContent, sticky: getComputedStyle(document.querySelector(".lp-onestage")).position }));
+  const s0 = await st();
+  check("stage: pinned (sticky classroom) with JavaScript and full motion; beat 1 is current", s0.pin && s0.sticky === "sticky" && s0.beat === "1" && s0.cur === "Hello" && s0.n === 1, JSON.stringify(s0));
+  check("stage: exactly four step links, in order, to the four beats", (await page.$$eval(".lp-stepper a", (as) => as.map((a) => a.getAttribute("href")).join(" "))) === "#beat-hello #beat-past #beat-safe #beat-cost");
+  check("stage: no Sound control (no sound ships)", !(await page.evaluate(() => /\bSound (on|off)\b/i.test(document.body.innerText))));
+  // Native scroll: the wheel scrolls the page by itself (nothing intercepts it) and the beat follows the scroll position.
+  const y0 = await page.evaluate(() => scrollY);
+  await page.mouse.move(W / 2, H / 2); await page.mouse.wheel({ deltaY: H * 1.2 }); await sleep(900);
+  const y1 = await page.evaluate(() => scrollY);
+  check("stage: the wheel scrolls the page natively (no hijack, no snap back)", y1 - y0 > H * 0.9, `${y0} -> ${y1}`);
+  for (const [id, name, n] of [["beat-past", "The past", "02"], ["beat-safe", "Safety", "03"], ["beat-cost", "Plans", "04"]]) {
+    await page.evaluate((id) => window.scrollTo(0, document.getElementById(id).getBoundingClientRect().top + scrollY), id); await sleep(900);
+    const s1 = await st();
+    check(`stage: scrolled to ${id}: the pill marks "${name}" and the counter says ${n} / 04`, s1.cur === name && s1.n === 1 && s1.counter?.startsWith(`${n} / 04`), JSON.stringify(s1));
+    await page.screenshot({ path: `${OUT}${TAG}-stage-${id}.png` });
+  }
+  check("stage: the Egypt picture is labelled pretend whenever it is on screen", await page.evaluate(() => { const t = document.querySelector(".lp-stage-tag"); return !!t && /Pretend picture/.test(t.textContent); }));
+  check("plans: Leo and Mia cut-outs are decorative images with a size (no layout shift)", await page.$$eval('[data-testid^="cutout-"] img', (is) => is.length >= 2 && is.every((i) => i.getAttribute("alt") === "" && +i.getAttribute("width") > 0 && +i.getAttribute("height") > 0)));
+  // A step link: scrolls to the beat and moves focus to its heading (keyboard users land there too).
+  await page.evaluate(() => window.scrollTo(0, 0)); await sleep(500);
+  await page.click('[data-testid="step-3"]').catch(() => {}); await sleep(1600);
+  const f = await page.evaluate(() => ({ id: document.activeElement?.id, top: Math.round(document.getElementById("beat-safe").getBoundingClientRect().top), cur: document.querySelector('.lp-stepper [aria-current="step"]')?.textContent?.trim() }));
+  check("stage: a step link scrolls to its beat and focuses the beat's heading", f.id === "b-safe" && Math.abs(f.top) < 4 && f.cur === "Safety", JSON.stringify(f));
+  // Tab from the heading reaches the safety beat's own link (nothing is only reachable by scroll position).
+  await page.keyboard.press("Tab");
+  check("stage: Tab from a beat heading goes into that beat (privacy link)", (await page.evaluate(() => document.activeElement?.getAttribute("href"))) === "/privacy");
+  check("launch copy: no staging words anywhere on the page", !(await page.evaluate(() => /not switched on|nothing is charged|coming soon|at launch|payments open/i.test(document.body.innerText))));
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(900);
+  check("stage: after the stage (FAQ, footer) the step pill steps aside", await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="stage-nav"]')).visibility === "hidden"));
+  check("no console errors on the stage", real(errors).length === 0, real(errors).slice(0, 3).join(" | "));
+  await page.close();
+}
+{ // 7b. Reduced motion: no pin, the beats are plain sections; the pill still works as links.
+  const { page, errors } = await open("/", { rm: true });
+  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 }).catch(() => {});
+  const r = await page.evaluate(() => ({ pin: document.querySelector(".lp")?.classList.contains("lp-pin"), sticky: getComputedStyle(document.querySelector(".lp-onestage")).position,
+    bg: getComputedStyle(document.getElementById("beat-safe")).backgroundColor }));
+  check("reduced motion: the stage is not pinned and the beats are opaque sections (nothing changes with scroll)", !r.pin && r.sticky !== "sticky" && r.bg !== "rgba(0, 0, 0, 0)", JSON.stringify(r));
+  check("no console errors with reduced motion on the stage", real(errors).length === 0, real(errors).slice(0, 2).join(" | "));
+  await page.close();
+}
+{ // 7c. No JavaScript: every beat's words are there, the stage is not pinned, the step pill is hidden.
+  const page = await browser.newPage();
+  await page.setViewport({ width: W, height: H, deviceScaleFactor: 1, isMobile: W < 700, hasTouch: W < 700 });
+  await page.setJavaScriptEnabled(false);
+  await page.goto(ORIGIN + "/", { waitUntil: "domcontentloaded" });
+  const r = await page.evaluate(() => ({ h2: [...document.querySelectorAll("h2")].map((h) => h.id).join(","), nav: getComputedStyle(document.querySelector('[data-testid="stage-nav"]')).display,
+    plans: !!document.querySelector('[data-testid="plan-solo"]') && !!document.querySelector('[data-testid="scene-trial"]'), wide: document.documentElement.scrollWidth <= innerWidth + 1 }));
+  check("no JavaScript: all beats readable (past, safety, plans, FAQ), pill hidden, no sideways scroll", r.h2 === "b-past,b-safe,b-cost,q-faq" && r.nav === "none" && r.plans && r.wide, JSON.stringify(r));
   await page.close();
 }
 

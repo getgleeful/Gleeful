@@ -24,16 +24,15 @@ export const HERO_LINE = "Your child asks Leo or Mia a question. A history quest
 /** 2. Can I try it now? The choose card's one paragraph: what it is (it replaces HERO_LINE while the card is up) and the tutor's scope. */
 export const CHOOSE_LINE = "Ask Leo or Mia about science, maths, reading, history or the world. A history question can turn into a short story with pretend pictures.";
 
-/** 3. What does it do? Egypt works today; the others are marked "Coming soon" (no 3D files yet). */
-export type Showcase = { id: SceneId; place: string; ask: string; soon: boolean; alt: string };
-export const SHOWCASE: readonly Showcase[] = [
-  { id: "egypt", place: label("egypt", "Ancient Egypt"), ask: "How were the pyramids built?", soon: false, alt: "A drawing of Leo and Mia in a pretend desert with pyramids, a palm tree and the sun." },
-  { id: "rome", place: label("rome", "Ancient Rome"), ask: "Who sat in the Colosseum?", soon: true, alt: "A drawing of Leo and Mia in front of a pretend round stone arena with arches, in warm evening light." },
-  { id: "pacific", place: label("pacific", "The Pacific Ocean"), ask: "How did sailors cross the Pacific?", soon: true, alt: "A drawing of a voyaging canoe with a sail on a calm sea at dusk, with the first stars out." },
-];
+/** 3. What does it do? One example that works today (Egypt). Launch copy: nothing on the page is marked "coming soon" (founder, 4 Dec 2026). */
+export type Showcase = { id: SceneId; place: string; ask: string; alt: string };
+export const SHOWCASE: Showcase = {
+  id: "egypt", place: label("egypt", "Ancient Egypt"), ask: "How were the pyramids built?",
+  alt: "A drawing of Leo and Mia in a pretend desert with pyramids, a palm tree and the sun.",
+};
 export const SHOWCASE_H2 = "Ask about the past, then look around.";
-export const SHOWCASE_LINE = "Leo or Mia answers in a sentence or two. For history, the answer can become a short story told one step at a time, with a pretend picture of the place.";
-export const PRETEND_LABEL = "A pretend picture to help us imagine, not the real thing.";
+export const SHOWCASE_LINE = "Leo or Mia answers in a sentence or two. Ask about history and the answer often becomes a short story, told step by step, with a picture of the place.";
+export const PRETEND_LABEL = "Pretend picture, not the real place.";
 
 /** 4. Is it safe? Each point is backed by the privacy notice, the tutor's rules or the parent area as they are today. */
 export const SAFETY_H2 = "Is it safe for my child?";
@@ -44,12 +43,24 @@ export const SAFETY: readonly { title: string; body: string }[] = [
 ];
 
 /** 5. What does it cost? Numbers come from the billing rules (tests/landingShell.test.ts keeps them equal to config/pricing.json). */
-export const COST_H2 = "What does it cost?";
+export const COST_H2 = "Find your Gleeful plan.";
 /* The plan cards, switch, top-ups and trial box are in PlanPicker.tsx, from the same billing rules. */
 /** The trial line next to the trial button. "from": the Family plan costs more. */
 export const TRIAL_LINE = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.priceUsd} a month. Card required, cancel anytime.`;
 /** The same line when Annual is selected. */
 export const TRIAL_LINE_YEAR = `${TRIAL_DAYS} days free, then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`;
 /** The free tries line follows the live tutor's state (data-taste on .lp, set by the hero). Without JS the qualified line shows. */
-export const TRIES_LIVE = `Try it first: ${TASTE_MAX_TURNS} free questions on this page while the live tutor is on, no card needed.`;
-export const TRIES_OFF = "The live tutor is resting right now. The scripted demo lesson still works.";
+export const TRIES_LIVE = `Try it first: ask Leo or Mia ${TASTE_MAX_TURNS} questions free, right here. No card.`;
+export const TRIES_OFF = "Leo and Mia are on a short break. Come back soon to try them free, no card.";
+
+/**
+ * The one stage (docs/LANDING_DIRECTION.md "Step 2: one stage"): four beats on one pinned classroom, in page order.
+ * `pill` is the short label on the step pill; `name` is the counter's caps label ("02 / 04 · ASK ABOUT THE PAST").
+ */
+export const BEATS = [
+  { n: 1, id: "beat-hello", pill: "Hello", name: "Hello" },
+  { n: 2, id: "beat-past", pill: "The past", name: "Ask about the past" },
+  { n: 3, id: "beat-safe", pill: "Safety", name: "Is it safe" },
+  { n: 4, id: "beat-cost", pill: "Plans", name: "What it costs" },
+] as const;
+export type BeatN = (typeof BEATS)[number]["n"];

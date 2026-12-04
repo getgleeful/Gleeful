@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { FAQ } from "@/components/landing/content";
+import { faqItems } from "@/components/landing/content";
+import { productCatalog } from "@/lib/billing/catalog";
 
 export const metadata: Metadata = { title: "FAQ · Gleeful", description: "Questions parents ask about Gleeful." };
 
@@ -10,7 +11,7 @@ export default function Faq() {
       <main className="lp-section lp-faq" style={{ paddingTop: 120 }}>
         <div className="lp-wrap lp-wrap-narrow">
           <h1 className="lp-h2">Questions parents ask.</h1>
-          {FAQ.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
+          {faqItems(productCatalog()).map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}{f.link && <> <a href={f.link.href}>{f.link.label}</a></>}</p></details>)}
         </div>
       </main>
     </div>

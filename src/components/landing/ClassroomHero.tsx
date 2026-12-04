@@ -28,8 +28,10 @@ import EraTag from "@/components/EraTag";
 import { fx } from "@/components/scene/shared";
 import { storyDigest } from "./storyHistory";
 import ScenePoster from "./ScenePosters";
+import PlanBackdrop from "./PlanBackdrop";
+import Cutout from "./Cutout";
 import { Icon } from "./icons";
-import { CHOOSE_LINE, HERO_H1, HERO_LINE, TRIAL_LINE } from "./scenes";
+import { CHOOSE_LINE, HERO_H1, HERO_LINE, PRETEND_LABEL, TRIAL_LINE } from "./scenes";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -555,17 +557,25 @@ export default function ClassroomHero() {
   const vdef = sv ? visualById(sv.visual) : undefined;
 
   return (
-    <section className={eraOn || eraUsed ? "lp-class lp-class-era" : "lp-class"} aria-labelledby="class-h">
+    <>
+    {/* The one stage (docs/LANDING_DIRECTION.md "Step 2"): the classroom canvas and the beat-2 still. Sticky behind every beat when the
+     *  page is pinned (StageNav adds .lp-pin); otherwise it is beat 1's background only. Decorative: each beat carries its own words. */}
+    <div className="lp-onestage" aria-hidden data-testid="stage-layer">
+      <div className="lp-class-stage">
+        {webgl ? <Stage flash={flash} /> : <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
+        <div ref={flash} className="flash" aria-hidden />
+      </div>
+      <div className="lp-stage-past" data-testid="stage-past"><ScenePoster id="egypt" className="lp-stage-past-pic" bare /><Cutout who="leo" className="lp-past-tutor lp-past-leo" /><Cutout who="mia" className="lp-past-tutor lp-past-mia" /><p className="lp-stage-tag">{PRETEND_LABEL}</p></div>
+      <div className="lp-stage-plans" data-testid="stage-plans"><PlanBackdrop /></div>
+      <div className="lp-stage-scrim" />
+    </div>
+    <section id="beat-hello" data-beat-n="1" className={eraOn || eraUsed ? "lp-class lp-sec lp-class-era" : "lp-class lp-sec"} aria-labelledby="class-h">
       {perfOn && (
         <div aria-hidden="true" data-testid="voice-perf" style={{ position: "fixed", left: 4, top: 4, zIndex: 60, maxWidth: "min(330px, calc(100vw - 8px))", padding: "3px 6px", borderRadius: 6, background: "rgba(20,33,61,.78)", color: "#fff", font: "11px/1.35 ui-monospace, monospace", pointerEvents: "none" }}>
           {perfMarks().length ? perfMarks().map(([k, v]) => <div key={k}>{k}: {v} ms</div>) : <div>voice timing: ask a question</div>}
           <div style={{ opacity: 0.8 }}>measured on this device</div>
         </div>
       )}
-      <div className="lp-class-stage" aria-hidden>
-        {webgl ? <Stage flash={flash} /> : <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
-        <div ref={flash} className="flash" aria-hidden />
-      </div>
       <div className="lp-class-ui">
         {/* Scene 1 intro: the headline and the one thing to do (pick a tutor, or the resting note) read as one block.
          *  Desktop: one soft panel in the right-hand column, clear of Leo, Mia and the rug. Phone: display:contents, so the
@@ -583,8 +593,8 @@ export default function ClassroomHero() {
           </noscript>
           {phase === "unavailable" && (
             <div className="lp-card lp-rest" data-testid="taste-unavailable">
-              <p className="lp-rest-h"><Icon name="moonStars" size={22} /> Leo and Mia are resting</p>
-              <p>The live AI tutor is switched off for now. The demo lesson still works: it is scripted, not AI.</p>
+              <p className="lp-rest-h"><Icon name="moonStars" size={22} /> Leo and Mia are on a short break</p>
+              <p>Come back soon to ask them your question. Meanwhile, the demo lesson is open: it follows a script, so it isn&apos;t the AI.</p>
               <a className="lp-btn lp-btn-soft" href="/learn">Open the demo lesson</a>
             </div>
           )}
@@ -736,5 +746,6 @@ export default function ClassroomHero() {
       </div>
       <div className="lp-board" aria-live="polite"><StoryPanel /></div>
     </section>
+    </>
   );
 }

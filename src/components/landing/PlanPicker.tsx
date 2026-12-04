@@ -1,26 +1,33 @@
-import { HOURS_ESTIMATE_NOTE, PLANS, annualSavingPercent, topupPackLabel, type BillingInterval, type PlanId, type TopupPack } from "@/lib/billing/plans";
+import { HOURS_ESTIMATE_NOTE, PLANS, TRIAL_DAYS, annualSavingPercent, topupPackLabel, type BillingInterval, type PlanId, type TopupPack } from "@/lib/billing/plans";
+import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
 import { Icon } from "./icons";
+import Cutout from "./Cutout";
 import { TRIAL_LINE, TRIAL_LINE_YEAR } from "./scenes";
 
 /**
- * The plans block, ONE implementation for the landing ("What does it cost?") and /pricing (founder, 4 Dec 2026).
+ * The plans block, ONE implementation and ONE look for the landing's plans beat and /pricing (founder, 4 Dec 2026, target mockup):
+ * a dark Monthly / Annual pill, two big cards (Solo warm cream, Family soft mint) with Leo leaning on Solo and Mia on Family, the
+ * hours line, "Need extra hours?" for the packs, and a dark trial bar with the button and the card-required line.
  * - Only offers what can be bought: the caller passes the product catalog (src/lib/billing/catalog.ts, server-only), so the
  *   Annual switch, annual prices and the top-up packs appear only when their Dodo products are configured.
  * - The switch is two native radio buttons and CSS (:has): works with no JavaScript and by keyboard. Monthly by default;
- *   /pricing?billing=annual starts on Annual. Each card shows BOTH prices when annual exists (the chosen one large, the
- *   other on the line below), so a browser without :has still shows both.
- * - The trial line follows the switch: "then from US$29 a month" or "then from US$300 a year", always "Card required".
- * Numbers come only from src/lib/billing/plans.ts.
+ *   /pricing?billing=annual starts on Annual. Each card has BOTH prices in its text when annual exists (the chosen one large).
+ * - Numbers come only from src/lib/billing/plans.ts. No launch-status words (founder, 4 Dec 2026).
  */
 export type Catalog = { soloAnnual: boolean; familyAnnual: boolean; topup5: boolean; topup10: boolean };
 export const NO_EXTRAS: Catalog = { soloAnnual: false, familyAnnual: false, topup5: false, topup10: false };
 
 export const HOURS_LINE = "Hours reset every month, on annual plans too.";
 const NAME: Record<PlanId, string> = { solo: "Solo", family: "Family" };
-const WHO: Record<PlanId, string> = { solo: "For one child.", family: `For up to ${PLANS.family.maxChildren} children.` };
+const BADGE: Record<PlanId, string> = { solo: "1 child", family: `Up to ${PLANS.family.maxChildren} kids` };
+const HOURS: Record<PlanId, [string, string]> = {
+  solo: [`Up to ${Math.round(PLANS.solo.monthlyMinutes / 60)} hours`, "with the tutor every month"],
+  family: [`Up to ${Math.round(PLANS.family.monthlyMinutes / 60)} hours`, "shared every month"],
+};
 
-export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial = "month", headingLevel = 3, pricingLink = false }: {
-  id?: string; catalog?: Catalog; initial?: BillingInterval; headingLevel?: 2 | 3; pricingLink?: boolean;
+/** "stage": the landing (cut-outs load lazily, a link back to the free tries); "page": /pricing (cut-outs load first, they are above the fold). */
+export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial = "month", headingLevel = 3, pricingLink = false, variant = "page" }: {
+  id?: string; catalog?: Catalog; initial?: BillingInterval; headingLevel?: 2 | 3; pricingLink?: boolean; variant?: "page" | "stage";
 }) {
   const hasAnnual = (plan: PlanId) => (plan === "solo" ? catalog.soloAnnual : catalog.familyAnnual);
   const annualOn = catalog.soloAnnual || catalog.familyAnnual;
@@ -28,7 +35,7 @@ export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial =
   const packs = (["topup5", "topup10"] as const).filter((p: TopupPack) => catalog[p]);
   const H = headingLevel === 2 ? "h2" : "h3";
   return (
-    <div className="lp-bill" data-testid="plan-picker">
+    <div className={`lp-bill lp-bill-${variant}`} data-testid="plan-picker">
       {annualOn && (
         <fieldset className="lp-bill-seg" data-testid="pricing-toggle">
           <legend className="lp-sr">Pay monthly or yearly</legend>
@@ -42,29 +49,40 @@ export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial =
         {(["solo", "family"] as const).map((plan) => {
           const m = PLANS[plan].priceUsd, y = PLANS[plan].annualUsd, off = annualSavingPercent(plan), a = hasAnnual(plan);
           return (
-            <article key={plan} className="lp-plan2" data-testid={`plan-${plan}`}>
-              <H className="lp-plan2-name">{NAME[plan]}</H>
-              <p className={a ? "lp-plan2-price lp-when-m" : "lp-plan2-price"}><span>{`US$${m}`}</span> a month</p>
-              {a && <p className="lp-plan2-price lp-when-y"><span>{`US$${y}`}</span> a year</p>}
-              {a && <p className="lp-plan2-alt lp-when-m">{`or US$${y} a year, about ${off}% off`}</p>}
-              {a && <p className="lp-plan2-alt lp-when-y">{`Monthly: US$${m}. About ${off}% off.`}</p>}
-              <p className="lp-plan2-who">{`${WHO[plan]} Up to ${Math.round(PLANS[plan].monthlyMinutes / 60)} hours a month with the tutor.`}</p>
+            <article key={plan} className={`lp-plan2 lp-plan2-${plan}`} data-testid={`plan-${plan}`}>
+              <Cutout who={plan === "solo" ? "leo" : "mia"} eager={variant === "page"} />
+              <div className="lp-plan2-top">
+                <H className="lp-plan2-name">{NAME[plan]}</H>
+                <span className="lp-plan2-badge">{BADGE[plan]}</span>
+              </div>
+              <p className={a ? "lp-plan2-price lp-when-m" : "lp-plan2-price"}><span className="lp-cur">US$</span><span className="lp-num">{m}</span><span className="lp-per"> a month</span></p>
+              {a && <p className="lp-plan2-price lp-when-y"><span className="lp-cur">US$</span><span className="lp-num">{y}</span><span className="lp-per"> a year</span></p>}
+              <p className={a ? "lp-plan2-alt lp-when-m" : "lp-plan2-alt"}>{a ? `Billed monthly. Or US$${y} a year, about ${off}% off.` : "Billed monthly."}</p>
+              {a && <p className="lp-plan2-alt lp-when-y">{`Billed yearly. Monthly: US$${m}. About ${off}% off.`}</p>}
+              <p className="lp-plan2-who"><Icon name="check" size={18} /><span><b>{HOURS[plan][0]}</b> {HOURS[plan][1]}</span></p>
             </article>
           );
         })}
       </div>
-      {(annualOn || packs.length > 0) && (
-        <p className="lp-bill-fine">
-          {annualOn ? `${HOURS_LINE} ` : ""}
-          {packs.length > 0 && <span data-testid="pricing-packs">{`Paid plans can add ${packs.map(topupPackLabel).join(" or ")}. Unused extra hours end when that month's hours reset. ${HOURS_ESTIMATE_NOTE}`}</span>}
-        </p>
+      <p className="lp-bill-fine">{HOURS_LINE}</p>
+      {packs.length > 0 && (
+        <details className="lp-extra">
+          <summary>Need extra hours? <span aria-hidden="true">+</span></summary>
+          <p data-testid="pricing-packs">{`Paid plans can add ${packs.map(topupPackLabel).join(" or ")}. Unused extra hours end when that month's hours reset. ${HOURS_ESTIMATE_NOTE}`}</p>
+        </details>
       )}
       <div className="lp-trial2" data-testid="trial-box">
-        <a className="lp-btn lp-btn-ink" href="/sign-in" data-testid="scene-trial">Start 7-day free trial</a>
+        <p className="lp-trial-h">{`Start with ${TRIAL_DAYS} days free.`}</p>
         <p className={annualOn ? "lp-trial-note lp-when-m" : "lp-trial-note"} data-testid="trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</p>
         {annualOn && <p className="lp-trial-note lp-when-y" data-testid="trial-note-year"><Icon name="lock" size={16} /> {TRIAL_LINE_YEAR}</p>}
-        {pricingLink && <p className="lp-trial-fine"><a href="/pricing">Full pricing</a></p>}
+        <a className="lp-btn lp-btn-sun" href="/sign-in" data-testid="scene-trial">Start 7-day free trial <Icon name="sparkle" size={18} /></a>
       </div>
+      {(pricingLink || variant === "stage") && (
+        <p className="lp-trial-fine">
+          {variant === "stage" && <a href="#beat-hello">{`Or ask Leo or Mia ${TASTE_MAX_TURNS} questions free first`}</a>}
+          {pricingLink && variant !== "stage" && <a href="/pricing">Full pricing</a>}
+        </p>
+      )}
     </div>
   );
 }

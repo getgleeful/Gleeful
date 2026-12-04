@@ -1,10 +1,13 @@
 import ClassroomHero from "./ClassroomHero";
-import Sections from "./Scenes";
+import StageBeats, { QuietFaq } from "./Scenes";
+import StageNav from "./StageNav";
 import { Icon } from "./icons";
 import { NO_EXTRAS, type Catalog } from "./PlanPicker";
 
 /**
- * The landing page (founder, 4 Dec 2026): it answers a parent's six questions in order (scenes.ts header) and nothing else.
+ * The landing page (founder, 4 Dec 2026): ONE stage. The classroom with Leo and Mia stays on screen while four beats scroll over it:
+ * hello (the Ask box), the past (Egypt), is it safe, what it costs (docs/LANDING_DIRECTION.md "Step 2: one stage"). After the stage, a
+ * calm FAQ and the footer. It answers a parent's questions in order (scenes.ts header) and nothing else.
  * Top bar: logo, Try free, Menu. One audience (grown-ups); no copy modes, no sound control until sound exists.
  * Pricing, About, FAQ and Sign in sit in the Menu (a <details>, no JavaScript needed) and the footer.
  */
@@ -17,7 +20,7 @@ export default function Landing({ catalog = NO_EXTRAS }: { catalog?: Catalog }) 
           <img src="/brand/gleeful-wordmark-dark.svg" alt="Gleeful home" width={142} height={48} />
         </a>
         <div className="lp-top-r">
-          <a className="lp-pill-cta" href="#main" data-testid="nav-try">Try free</a>
+          <a className="lp-pill-cta" href="#beat-hello" data-testid="nav-try">Try free</a>
           <details className="lp-menu">
             <summary aria-label="Menu"><Icon name="list" size={20} /><span className="lp-menu-w" aria-hidden>Menu</span></summary>
             <nav className="lp-menu-list" aria-label="Main">
@@ -31,8 +34,12 @@ export default function Landing({ catalog = NO_EXTRAS }: { catalog?: Catalog }) 
       </header>
 
       <main id="main">
-        <ClassroomHero />
-        <Sections catalog={catalog} />
+        <div className="lp-stagewrap" data-stage data-beat="1" data-testid="stage">
+          <ClassroomHero />
+          <StageBeats catalog={catalog} />
+          <StageNav />
+        </div>
+        <QuietFaq catalog={catalog} />
       </main>
 
       <footer className="lp-foot lp-foot2">
