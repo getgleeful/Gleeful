@@ -5,6 +5,18 @@ import { currentParentId } from "@/lib/auth/parent";
 import { safeNext } from "@/lib/auth/safeNext";
 import { MESSAGES } from "@/lib/auth/signin";
 import SignInForm from "./SignInForm";
+import SiteHeader from "@/components/landing/SiteHeader";
+
+/** The same top bar, skip link and fonts as the rest of the site (landing.css is loaded by this segment's layout); behaviour is unchanged. */
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="lp lp-v2 lp-signin-page">
+      <a className="lp-skip" href="#main">Skip to content</a>
+      <SiteHeader cta={{ label: "Try free", href: "/" }} />
+      <main id="main" className="auth">{children}</main>
+    </div>
+  );
+}
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +29,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   if (!accountsAvailable()) {
     return (
-      <main className="auth">
-        <a href="/">← Gleeful</a>
+      <Shell>
         <h1>Parent sign-in</h1>
         <p className="warn" role="status" data-testid="signin-unavailable">{MESSAGES.unavailable}</p>
         <a className="primary" href="/learn">Try the classroom demo</a>
-      </main>
+      </Shell>
     );
   }
 
@@ -30,8 +41,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   if (supabase && (await currentParentId(supabase))) redirect(next);
 
   return (
-    <main className="auth">
-      <a href="/">← Gleeful</a>
+    <Shell>
       <h1>Parent sign-in</h1>
       <p>Only parents have accounts. Children use Gleeful on a parent&apos;s signed-in device, and you choose what is stored about them.</p>
       {linkProblem && <p className="warn" role="alert">That sign-in link didn&apos;t work. It may have expired, been used already, or been opened in a different browser. Request a new one below.</p>}
@@ -48,6 +58,6 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       <p className="auth-or fine" aria-hidden="true">or</p>
       <SignInForm next={next} />
       <small className="fine">Early-access version. <a href="/privacy">Privacy notice</a>.</small>
-    </main>
+    </Shell>
   );
 }

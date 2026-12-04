@@ -4,8 +4,8 @@ import SiteHeader from "@/components/landing/SiteHeader";
 import { pageSeo } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: "About",
-  ...pageSeo("/about", "About · Gleeful", "How Gleeful works and how it treats kids and parents: what the tutor does, what is kept, and what a parent can control."),
+  title: { absolute: "About | Gleeful" },
+  ...pageSeo("/about", "About | Gleeful", "How Gleeful works and how it treats kids and parents: what the tutor does, what is kept, and what a parent can control."),
 };
 
 export default function About() {

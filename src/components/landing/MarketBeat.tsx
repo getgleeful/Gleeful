@@ -63,7 +63,7 @@ export default function MarketBeat() {
         <div className="lp-bm-text">
           <p className="lp-kicker"><Icon name="gradCap" size={18} /> {MATH.kicker}</p>
           <BounceText as="h2" id="b-math" className="lp-sec-h lp-bm-h" text={MATH.h2} />
-          <p className="lp-sec-line">{MATH.line}</p>
+          <p className="lp-sec-line">{MATH.line}<span className="lp-bm-hint"> {MATH.hint}</span></p>
           <p className="lp-bm-q" data-testid="math-question"><span className="lp-sr">The question: </span>{MATH.question}</p>
           <p className="lp-bm-a" data-testid="math-answer">{MATH.answer}</p>
           <p className="lp-bm-note">{MATH.note}</p>

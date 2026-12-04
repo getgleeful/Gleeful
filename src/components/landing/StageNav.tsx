@@ -63,16 +63,32 @@ export default function StageNav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     onScroll();
-    // A deep link (#beat-safe) lands, then the web fonts swap in and every beat changes height: jump again once the fonts are in, but only if the page is still
-    // parked at that beat (never fight a visitor who has already scrolled away).
-    const hash = window.location.hash;
-    if (/^#beat-/.test(hash)) {
-      void document.fonts?.ready.then(() => {
-        const el = document.getElementById(hash.slice(1));
-        if (el && Math.abs(el.getBoundingClientRect().top) < Math.max(160, window.innerHeight * 0.25)) el.scrollIntoView({ behavior: "auto", block: "start" });
-      });
+    // A deep link (#beat-safe, #faq) is resolved by the browser BEFORE this effect pins the stage (300svh) and before the web fonts swap in, so the
+    // target moves. Re-scroll to it after the pin, after fonts, after load and whenever the page height changes, for a short settle window.
+    // We stop as soon as a scroll we did not cause arrives (a visitor who scrolls is never fought) or after 4 s.
+    const target = window.location.hash.slice(1);
+    let settling = !!target && !!document.getElementById(target);
+    let ours = 0;
+    const stop = () => { settling = false; ro?.disconnect(); window.removeEventListener("scroll", ownScroll); };
+    const jump = () => {
+      const el = settling ? document.getElementById(target) : null;
+      if (!el) return;
+      ours = performance.now();
+      el.scrollIntoView({ behavior: "instant" as ScrollBehavior, block: "start" }); // "instant": the page has scroll-behavior: smooth
+    };
+    const ownScroll = () => { if (settling && performance.now() - ours > 250) stop(); };
+    let ro: ResizeObserver | undefined;
+    let settleTimer = 0;
+    if (settling) {
+      window.addEventListener("scroll", ownScroll, { passive: true });
+      jump();
+      void document.fonts?.ready.then(jump);
+      window.addEventListener("load", jump, { once: true });
+      if (typeof ResizeObserver !== "undefined") { ro = new ResizeObserver(jump); ro.observe(document.body); }
+      settleTimer = window.setTimeout(stop, 4000);
     }
     return () => {
+      stop(); window.clearTimeout(settleTimer); window.removeEventListener("load", jump);
       rm?.removeEventListener?.("change", setPin);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);

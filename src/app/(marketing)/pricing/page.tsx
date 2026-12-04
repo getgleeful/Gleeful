@@ -7,8 +7,8 @@ import { pageSeo } from "@/lib/seo/site";
 import SiteHeader from "@/components/landing/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "Pricing",
-  ...pageSeo("/pricing", "Pricing · Gleeful", "Gleeful prices in US dollars: a 7-day free trial with a card, then a monthly plan for one child or a family."),
+  title: { absolute: "Pricing | Gleeful" },
+  ...pageSeo("/pricing", "Pricing | Gleeful", "Gleeful prices in US dollars: a 7-day free trial with a card, then a monthly plan for one child or a family."),
 };
 
 /**

@@ -109,3 +109,10 @@
 }
 @media (max-height: 640px) { .lp-pin .lp-bm { height: auto; } .lp-pin .lp-bm-stick { position: relative; height: auto; min-height: 100svh; } }
 @media (prefers-reduced-motion: reduce) { .lp-bm-a { transform: none; } }
+
+/* The scroll hint is true only when the oranges actually move: the pinned stage (JS on, motion allowed). Everywhere else the idea is stated and the answer is simply shown. */
+.lp-bm-hint { display: none; }
+.lp-pin .lp-bm-hint { display: inline; }
+.lp-pl-moon { display: none; } /* on wide screens the little moon lands behind the headline (tester, 5 Dec); phones keep it */
+@media (max-width: 899px) { .lp-pin .lp-bd-safe { width: 100%; right: 0; } } /* the chalkboard-panel width limit is a desktop idea: on phones the sky spans the whole beat (a hard edge at x=294, tester 5 Dec) */
+.lp-b3 .lp-kicker, .lp-b3 .lp-kicker .lp-icon { color: #FFE2A0; } /* the sky layer behind the Safe beat lightens the green: 4.46:1 -> above 4.5 */

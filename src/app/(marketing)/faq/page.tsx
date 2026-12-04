@@ -5,8 +5,8 @@ import SiteHeader from "@/components/landing/SiteHeader";
 import { pageSeo } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: "Questions parents ask",
-  ...pageSeo("/faq", "Questions parents ask · Gleeful", "Questions parents ask about Gleeful: what a child does, privacy, tutoring time, the free trial and how to cancel."),
+  title: { absolute: "Questions parents ask | Gleeful" },
+  ...pageSeo("/faq", "Questions parents ask | Gleeful", "Questions parents ask about Gleeful: what a child does, privacy, tutoring time, the free trial and how to cancel."),
 };
 
 export default function Faq() {

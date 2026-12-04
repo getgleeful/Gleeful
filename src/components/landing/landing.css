@@ -82,7 +82,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
    Clip it at the hero edge (clip, not hidden: hidden would break sticky). Later sections also stack above it. */
 @supports (overflow: clip) { .lp-hero { overflow: clip; } }
 .lp-section, .lp-foot { position: relative; z-index: 2; }
-.lp-stage { display: none; position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; z-index: 0; overflow: hidden; background: var(--sun); }
+.lp-stage { display: none; position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; z-index: 0; overflow: clip; background: var(--sun); }
 .lp-hero.is-loading .lp-stage, .lp-hero.is-live .lp-stage { display: block; }
 .lp-canvas, .lp-canvas > div, .lp-stage canvas { width: 100% !important; height: 100% !important; display: block; }
 
@@ -226,7 +226,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
  * Chosen after comparing three palettes (honey, sky, mint) at 1280x800 and 390x844: mint + night headline pill. */
 .lp-class { --paper: #fff7ea; --edge: var(--night); --tint: #d9f3ea; --off-bg: #ece6da; --off-ink: #4a5368; --off-edge: #b9b09c;
   --head-bg: var(--night); --head-ink: #fff; --chip-bg: #fffdf8; --card-shadow: 0 18px 40px rgba(20,33,61,.38);
-  position: relative; min-height: 100svh; background: #f3e7d3; overflow: hidden; }
+  position: relative; min-height: 100svh; background: #f3e7d3; overflow: clip; }
 .lp-class::after { content: ""; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(to top, rgba(20,33,61,.32), rgba(20,33,61,0)); pointer-events: none; z-index: 2; }
 .lp-class-stage { position: absolute; inset: 0; }
 .lp-class-stage canvas { display: block; width: 100%; height: 100%; }
@@ -754,7 +754,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 }
 .lp-stagewrap { position: relative; }
 /* Not pinned: the stage is beat 1's background only. */
-.lp-onestage { position: absolute; top: 0; left: 0; right: 0; height: 100vh; height: 100svh; z-index: 0; overflow: hidden; background: var(--st-wall); }
+.lp-onestage { position: absolute; top: 0; left: 0; right: 0; height: 100vh; height: 100svh; z-index: 0; overflow: clip; background: var(--st-wall); }
 .lp-pin .lp-onestage { position: sticky; margin-bottom: -100vh; margin-bottom: -100svh; }
 .lp-onestage .lp-class-stage { position: absolute; inset: 0; }
 .lp-stage-past, .lp-stage-scrim { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 420ms var(--m-ease-out); }
@@ -851,7 +851,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-stage-plans { position: absolute; inset: 0; display: none; opacity: 0; pointer-events: none; transition: opacity 420ms var(--m-ease-out); background: #0C1433; }
 .lp-pin .lp-stage-plans { display: block; }
 .lp-pin [data-beat="5"] .lp-stage-plans { opacity: 1; }
-.lp-b4 { overflow: hidden; background: #0C1433; }
+.lp-b4 { overflow: clip; background: #0C1433; }
 .lp-pin .lp-b4 { background: none; overflow: visible; }
 .lp-pin .lp-b4-bg { display: none; }
 .lp-b4-in, .lp-pricing2-in { position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; text-align: center; gap: 14px; }
@@ -930,7 +930,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 @media (prefers-reduced-motion: reduce) { .lp-stage-plans { transition: none; } }
 /* /pricing: the same scene as the landing's plans beat. */
 .lp-pricing-page { background: #0C1433; }
-.lp-pricing2 { position: relative; min-height: 100svh; overflow: hidden; }
+.lp-pricing2 { position: relative; min-height: 100svh; overflow: clip; }
 .lp-pricing2-in { max-width: 1360px; margin: 0 auto; padding: 120px 20px 64px; }
 .lp-pricing-page .lp-nav .lp-logo { display: inline-flex; line-height: 0; }
 .lp-pricing-page .lp-nav .lp-btn-sun { min-height: 44px; font-size: .95rem; padding: 0 20px; }
@@ -1236,3 +1236,30 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-skip:focus { z-index: 30; }
 .lp-trial-h { text-wrap: balance; }
 .lp-foot nav a { min-width: 44px; justify-content: center; }
+
+/* ---- /sign-in: the site's top bar, fonts and clay buttons (no pills, no full-width green slab). Behaviour and messages are unchanged. ---- */
+.lp-signin-page { min-height: 100svh; background: #FBF4E6; color: var(--ink); }
+.lp-signin-page .auth { max-width: 460px; padding: 120px 20px max(64px, calc(env(safe-area-inset-bottom) + 40px)); gap: 14px; font-family: var(--body, "Atkinson Hyperlegible", system-ui, sans-serif); color: var(--ink); }
+.lp-signin-page .auth h1 { font-family: var(--display); font-weight: 600; font-size: clamp(2.1rem, 8vw, 3rem); line-height: 1.05; letter-spacing: -0.015em; }
+.lp-signin-page .auth p { color: #3D4763; font-size: 1.05rem; }
+.lp-signin-page .auth a:not(.primary):not(.google-btn) { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.lp-signin-page .auth .primary, .lp-signin-page .auth-form .primary { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border: 0; border-radius: 8px; background: var(--st-sun, #FFB627); color: var(--night); font-family: var(--body, "Atkinson Hyperlegible", system-ui, sans-serif); font-weight: 800; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; box-shadow: 0 4px 0 var(--edge-sun, #B97B0E); cursor: pointer; align-self: flex-start; }
+.lp-signin-page .auth .primary:hover:not(:disabled) { background: #FFC54F; box-shadow: 0 5px 0 var(--edge-sun, #B97B0E); }
+.lp-signin-page .auth .primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge-sun, #B97B0E); }
+.lp-signin-page .auth .primary:disabled { opacity: 1; background: #E9DFC7; color: #4A5470; box-shadow: 0 4px 0 #CDBF9F; cursor: not-allowed; }
+.lp-signin-page .auth a.google-btn { border-radius: 8px; background: #fff; box-shadow: 0 3px 0 #CDBF9F; border-color: #747775; text-decoration: none; }
+.lp-signin-page .auth-tabs button { border-radius: 8px; border-width: 2px; font-family: inherit; color: var(--ink); }
+.lp-signin-page .auth-tabs button[aria-pressed="true"] { background: var(--night); border-color: var(--night); color: #FFF6E3; }
+.lp-signin-page .auth-form input { border-radius: 8px; border-color: #A89873; background: #fff; }
+.lp-signin-page .auth .ghost { background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; font: inherit; font-weight: 700; cursor: pointer; align-self: flex-start; padding: 0 4px; }
+.lp-signin-page .auth .warn { border-radius: 8px; background: #FFF0C9; }
+.lp-signin-page .auth .fine { color: #3D4763; }
+.lp-signin-page .auth :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+/* "Up to 10 hours": set in the display face like the prices (the body face draws a slashed zero). */
+.lp-bill .lp-plan2-who b, .lp-plan2-who b { font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: 1.2rem; letter-spacing: -0.005em; font-feature-settings: "zero" 0; }
+
+/* /pricing on tablets and phones: the stacked layout reads --cw, which only the landing's plans beat defined, so the tutors were pushed off the left edge (tester, 5 Dec). */
+@media (max-width: 999px) { .lp-pricing2-in { --cw: 150px; padding-top: 96px; } }
+@media (max-width: 599px) { .lp-pricing2-in { --cw: 116px; } }
+/* /pricing on a short laptop screen: smaller tutors so Leo's hair clears the wordmark and Mia's hand the Menu. */
+@media (min-width: 1000px) and (max-height: 820px) { .lp-pricing2 .lp-cut { width: 215px; } .lp-pricing2 .lp-cut-mia { width: 235px; } }

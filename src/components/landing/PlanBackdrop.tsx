@@ -47,7 +47,7 @@ export default function PlanBackdrop({ className = "lp-planbg", uid = "pb" }: { 
       <g stroke="#FFFFFF" strokeOpacity=".35" strokeWidth="3.5" clipPath={`url(#${u("plc")})`}><line x1="30" y1="254" x2="86" y2="248" /><line x1="30" y1="268" x2="86" y2="264" /></g>
       {/* a small ringed planet that only a phone-width crop of the sky shows (the others sit at the wide edges); hidden on wide screens, where it would meet the headline */}
       <g className="lp-pl-phone" transform="rotate(-18 905 150)"><path d="M879 150 a26 6 0 0 1 52 0" fill="none" stroke="#F6D38A" strokeWidth="3" strokeOpacity=".7" /><circle cx="905" cy="150" r="15" fill={`url(#${u("pl1")})`} /><path d="M879 150 a26 6 0 0 0 52 0" fill="none" stroke="#F6D38A" strokeWidth="3" /></g>
-      <circle cx="545" cy="244" r="13" fill={`url(#${u("pl3")})`} /><circle cx="540" cy="240" r="3" fill="#B9AB93" opacity=".6" /><circle cx="550" cy="249" r="2.2" fill="#B9AB93" opacity=".6" />
+      <g className="lp-pl-moon"><circle cx="545" cy="244" r="13" fill={`url(#${u("pl3")})`} /><circle cx="540" cy="240" r="3" fill="#B9AB93" opacity=".6" /><circle cx="550" cy="249" r="2.2" fill="#B9AB93" opacity=".6" /></g>
       {SPARKS.map(([x, y, r], i) => <path key={i} d={spark(x, y, r)} fill="#FFF6DA" opacity=".95" />)}
       {[CONST_L, CONST_R].map((c, k) => (
         <g key={k} stroke="#FFF6DA" strokeOpacity=".55" strokeWidth="1.6" fill="none">

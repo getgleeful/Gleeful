@@ -101,6 +101,11 @@ describe("private paths", () => {
     expect(s.openGraph.images[0].url).toBe("/opengraph-image");
     expect(s.twitter.images).toEqual(["/opengraph-image"]);
   });
+  it("every private area sets meta noindex in its own layout, whatever SITE_INDEXING says (tester, voice lab, parent, feedback, sign-in, admin)", () => {
+    for (const f of ["tester", "voice-lab", "parent", "feedback", "sign-in", "admin"]) {
+      expect(readFileSync(`src/app/${f}/layout.tsx`, "utf8"), f).toMatch(/robots:\s*\{\s*index:\s*false/);
+    }
+  });
   it("next.config sends X-Robots-Tag noindex on every private prefix", async () => {
     const rules = (await nextConfig.headers!()) as HeaderRule[];
     expect(PRIVATE_ROUTE_SOURCES.map((s) => s.replace("/:path*", ""))).toEqual([...PRIVATE_PREFIXES]);
