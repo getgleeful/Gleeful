@@ -3,8 +3,12 @@ import PlanPicker from "@/components/landing/PlanPicker";
 import PlanBackdrop from "@/components/landing/PlanBackdrop";
 import { COST_H2 } from "@/components/landing/scenes";
 import { productCatalog } from "@/lib/billing/catalog";
+import { pageSeo } from "@/lib/seo/site";
 
-export const metadata: Metadata = { title: "Pricing · Gleeful", description: "Gleeful prices in US dollars: a 7-day free trial, then a monthly plan." };
+export const metadata: Metadata = {
+  title: "Pricing",
+  ...pageSeo("/pricing", "Pricing · Gleeful", "Gleeful prices in US dollars: a 7-day free trial with a card, then a monthly plan for one child or a family."),
+};
 
 /**
  * One plans implementation (PlanPicker, shared with the landing). Only offers what can be bought: the Annual switch and the

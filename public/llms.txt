@@ -3,19 +3,18 @@
 > Gleeful is a talking tutor for children from kindergarten to grade 12. The child asks a question out loud or by typing, and the tutor answers and takes them into an interactive 3D world to see it: under the sea, inside a leaf, out past the Moon. It is aimed at families worldwide, with the first testers in the Philippines.
 
 ## Status (honest)
-- Early test version, in early access. Not yet open to the public as a paid product.
-- The public demo lesson is scripted, not live AI. A Claude-based AI tutor is in private testing.
-- The worlds shown on the home page are previews of where the product is going; the demo lesson today is one trip.
-- The 3D characters are placeholders.
+- Early test version, in early access.
+- The public demo lesson (/learn) is scripted, not live AI. The Ask box on the home page is answered by a Claude-based AI tutor, with 3 free questions and no card.
+- The pictures on the home page are pretend pictures to help a child imagine a place; the demo lesson today is one trip.
 
 ## Who it is for
 - Children from kindergarten to grade 12, always under a parent's account. Children never have their own accounts.
 - Parents who want honest progress: the parent view separates help during a lesson from doing it alone in a later session.
 
-## Planned pricing (not yet charging)
-- Solo: US$29/month, one child, up to 10 live hours a month.
-- Family: US$79/month, up to 40 live hours a month shared.
-- One price worldwide. A 7-day free trial with a card is planned. No free tier.
+## Pricing
+- Solo: US$29/month, one child, up to 10 hours of tutoring a month.
+- Family: US$79/month, up to 4 children, up to 40 hours a month shared.
+- One price in US dollars worldwide. A 7-day free trial with a card, charged on day 8 unless cancelled.
 
 ## Privacy stance
 - Least data: a child's nickname, grade, language and teacher choice. No surname, birth date, school, photos or location.
@@ -24,13 +23,17 @@
 - Verifiable parental consent (COPPA, GDPR-K, Philippine Data Privacy Act) is required before real children use it, and is not built yet.
 
 ## Pages
-- [Home](/): what Gleeful is, how it works, what is true today, planned prices and FAQ.
+- [Home](/): what Gleeful is, a free try, a pretend picture of ancient Egypt, safety and plans.
+- [Pricing](/pricing): the two plans in US dollars and the free trial.
+- [Questions parents ask](/faq): what a child does, privacy, time, the trial and cancelling.
+- [About](/about): how Gleeful works and how it treats kids and parents.
+- [Try a lesson](/learn): the public demo lesson (scripted, no account).
 - [Privacy notice](/privacy): what is collected, parental consent, deletion.
 - [Terms of use](/terms): who can use Gleeful, subscriptions, limits.
 - [Refund policy](/refunds): free trial, cancelling and refunds.
 
 ## Not for crawlers
-- /about, /learn (the lesson app), /parent, /pricing, /faq, /feedback, /sign-in, /auth, /tester, /voice-lab and /api are private and must not be indexed or fetched.
+- /parent, /feedback, /sign-in, /auth, /tester, /voice-lab and /api are private and must not be indexed or fetched.
 
 ## Contact
 - Privacy contact: privacy@getgleeful.com (also on the privacy notice).

@@ -1,16 +1,15 @@
 /**
  * Discoverability policy for search engines and AI crawlers.
  *
- * Gleeful is a children's product, so the rule is: only the public landing page (/)
- * and the privacy notice (/privacy) may be indexed. Anything a family or child uses after
- * that (/learn, /parent, /sign-in, /auth, /tester, /api) is disallowed in robots.txt AND sent with
- * `X-Robots-Tag: noindex` (next.config.mjs), because robots.txt alone is a
- * request, not a control. No child data or session id ever appears in a URL.
+ * Founder decision (Kiko, 4 Dec 2026): "all should be indexable". Every PUBLIC page may be indexed and is in the sitemap:
+ * /, /pricing, /faq, /about, /privacy, /terms, /refunds and /learn (the public demo lesson: no account, no personal data, nothing
+ * sensitive in its URL). Everything private or technical (/admin, /api, /auth, /feedback, /parent, /sign-in, /tester, /voice-lab) is
+ * disallowed in robots.txt AND sent with `X-Robots-Tag: noindex` (next.config.mjs), because robots.txt alone is a request, not a
+ * control. No child data or session id ever appears in a URL.
  *
- * Indexing is OFF unless the server env `SITE_INDEXING=on` is set at build
- * time. While off, robots.txt disallows everything and every page is noindex.
- * Turn it on when Kiko is ready for the landing page to be found (it is
- * built); the lesson app stays noindex either way.
+ * Indexing is OFF unless the env `SITE_INDEXING=on` is set AT BUILD TIME (robots, meta robots and headers are baked into the build:
+ * setting it only at runtime on Vercel gives a header/meta mismatch, so set it in the Vercel env BEFORE the production build or
+ * redeploy; docs/BILLING_GO_LIVE.md). While off, robots.txt disallows everything and every page is noindex.
  */
 export const SITE_URL = normaliseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 
@@ -31,11 +30,10 @@ export function indexingEnabled(env: Record<string, string | undefined> = proces
 }
 
 /** Paths that may appear in the sitemap and be indexed (when indexing is on). */
-export const PUBLIC_PATHS: readonly string[] = ["/", "/privacy", "/terms", "/refunds"];
+export const PUBLIC_PATHS: readonly string[] = ["/", "/pricing", "/faq", "/about", "/privacy", "/terms", "/refunds", "/learn"];
 
 /** Never indexed, always disallowed. Keep in sync with next.config.mjs (tested). */
-/** /learn is the lesson app itself (a child uses it); it is not a page for search engines. */
-export const PRIVATE_PREFIXES: readonly string[] = ["/about", "/admin", "/api", "/auth", "/faq", "/feedback", "/learn", "/parent", "/pricing", "/sign-in", "/tester", "/voice-lab"];
+export const PRIVATE_PREFIXES: readonly string[] = ["/admin", "/api", "/auth", "/feedback", "/parent", "/sign-in", "/tester", "/voice-lab"];
 
 export function isPrivatePath(pathname: string): boolean {
   const p = pathname.toLowerCase().replace(/\/+$/, "") || "/";
@@ -76,6 +74,19 @@ export function sitemapEntries(siteUrl: string = SITE_URL, now: Date = new Date(
     changeFrequency: "weekly" as const,
     priority: p === "/" ? 1 : 0.5,
   }));
+}
+
+/**
+ * Per-page SEO for a PUBLIC page: its own description, canonical URL and social card (the root layout's defaults are the landing's, and
+ * Next replaces `openGraph` wholesale, so the whole object is given here). The page keeps its own `title`.
+ */
+export function pageSeo(path: string, title: string, description: string) {
+  return {
+    description,
+    alternates: { canonical: path },
+    openGraph: { type: "website" as const, siteName: "Gleeful", title, description, url: path, locale: "en_US" },
+    twitter: { card: "summary_large_image" as const, title, description },
+  };
 }
 
 export const SITE_NAME = "Gleeful";

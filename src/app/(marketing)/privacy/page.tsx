@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/landing/SiteHeader";
+import { pageSeo } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
   title: { absolute: "Privacy notice | Gleeful" },
-  description: "What Gleeful collects, why, how parental consent works and how to have your family's data deleted. Plain language, early-access version.",
+  ...pageSeo("/privacy", "Privacy notice | Gleeful", "What Gleeful collects, why, how parental consent works and how to have your family's data deleted. Plain language, early-access version."),
 };
 
 const COLLECTED = [

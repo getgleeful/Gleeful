@@ -38,12 +38,43 @@ describe("robots.txt when indexing is on", () => {
 });
 
 describe("private paths", () => {
-  it.each(["/api", "/api/brain", "/learn", "/learn/", "/parent", "/parent/", "/PARENT", "/tester", "/tester/x"])("%s is private", (p) => expect(isPrivatePath(p)).toBe(true));
-  it.each(["/", "/parents-guide", "/apiary", "/testers", "/learners"])("%s is not private", (p) => expect(isPrivatePath(p)).toBe(false));
-  it("the sitemap lists public pages only", () => {
+  it.each(["/api", "/api/brain", "/admin", "/auth/callback", "/feedback", "/parent", "/parent/", "/PARENT", "/sign-in", "/tester", "/tester/x", "/voice-lab"])("%s is private", (p) => expect(isPrivatePath(p)).toBe(true));
+  it.each(["/", "/pricing", "/faq", "/about", "/privacy", "/terms", "/refunds", "/learn", "/learn/", "/parents-guide", "/apiary", "/testers"])("%s is not private", (p) => expect(isPrivatePath(p)).toBe(false));
+  it("the public set is exactly the eight pages the founder named (4 Dec 2026: all public pages indexable), and the private set the eight technical ones", () => {
+    expect([...PUBLIC_PATHS]).toEqual(["/", "/pricing", "/faq", "/about", "/privacy", "/terms", "/refunds", "/learn"]);
+    expect([...PRIVATE_PREFIXES]).toEqual(["/admin", "/api", "/auth", "/feedback", "/parent", "/sign-in", "/tester", "/voice-lab"]);
+  });
+  it("the sitemap lists exactly the public pages, absolute https URLs, no private ones", () => {
     const urls = sitemapEntries(SITE).map((e) => e.url);
-    expect(urls).toEqual([SITE, `${SITE}/privacy`, `${SITE}/terms`, `${SITE}/refunds`]);
+    expect(urls).toEqual([SITE, ...PUBLIC_PATHS.filter((p) => p !== "/").map((p) => `${SITE}${p}`)]);
+    for (const u of sitemapEntries("https://gleeful.example").map((e) => e.url)) expect(u).toMatch(/^https:\/\//);
     for (const p of PUBLIC_PATHS) expect(isPrivatePath(p)).toBe(false);
+    for (const p of PRIVATE_PREFIXES) expect(urls.some((u) => u.endsWith(p))).toBe(false);
+  });
+  it("robots.txt (indexing on) allows every public page and disallows the private set; off, it disallows everything", () => {
+    const on = robotsConfig(true, SITE).rules[1];
+    for (const p of PUBLIC_PATHS) expect(on.allow).toContain(p);
+    for (const p of PRIVATE_PREFIXES) expect(on.disallow).toContain(p);
+    expect(robotsConfig(false, SITE).rules).toEqual([{ userAgent: "*", disallow: "/" }]);
+  });
+  it("X-Robots-Tag noindex is sent ONLY on the private set (while indexing is on), never on a public page", async () => {
+    const rules = (await nextConfig.headers!()) as HeaderRule[];
+    for (const r of rules.filter((x) => x.headers.some((h) => h.key === "X-Robots-Tag" && x.source !== "/:path*"))) {
+      expect(PRIVATE_ROUTE_SOURCES).toContain(r.source);
+    }
+    for (const p of PUBLIC_PATHS) expect(PRIVATE_ROUTE_SOURCES.some((src) => isPrivatePath(src.replace("/:path*", "")) && p === src.replace("/:path*", ""))).toBe(false);
+  });
+  it("each public page has its own title, description and canonical URL (and /learn is not noindex in its layout)", () => {
+    const files: Record<string, string> = { "/pricing": "src/app/(marketing)/pricing/page.tsx", "/faq": "src/app/(marketing)/faq/page.tsx", "/about": "src/app/(marketing)/about/page.tsx",
+      "/privacy": "src/app/(marketing)/privacy/page.tsx", "/terms": "src/app/(marketing)/terms/page.tsx", "/refunds": "src/app/(marketing)/refunds/page.tsx", "/learn": "src/app/learn/layout.tsx" };
+    const titles = new Set<string>();
+    for (const [path, f] of Object.entries(files)) {
+      const src = readFileSync(f, "utf8");
+      expect(src, `${path} sets its own canonical`).toContain(`pageSeo("${path}"`);
+      expect(src, `${path} must not be noindex by itself (the root switch decides)`).not.toMatch(/robots:\s*\{/);
+      const t = src.match(/pageSeo\("[^"]+", "([^"]+)"/)?.[1] ?? ""; expect(t.length).toBeGreaterThan(3);
+      expect(titles.has(t), `duplicate title ${t}`).toBe(false); titles.add(t);
+    }
   });
   it("next.config sends X-Robots-Tag noindex on every private prefix", async () => {
     const rules = (await nextConfig.headers!()) as HeaderRule[];
@@ -90,10 +121,11 @@ describe("llms.txt", () => {
     expect(txt).toMatch(/US\$79/);
     expect(txt).toMatch(/7-day free trial/);
   });
-  it("tells crawlers the private routes are off limits", () => {
+  it("tells crawlers the private routes are off limits, and lists the public pages", () => {
     // /admin is deliberately NOT named in the public llms.txt (no hint it exists); it is still in robots.txt and noindex.
     for (const p of PRIVATE_PREFIXES.filter((x) => x !== "/admin")) expect(txt).toContain(p);
     expect(txt).not.toContain("/admin");
+    for (const p of PUBLIC_PATHS) expect(txt).toContain(`(${p})`);
   });
 });
 
@@ -111,14 +143,12 @@ describe("page titles do not overclaim (the public demo is scripted)", () => {
   });
 });
 
-describe("/about is private (the long copy moved off the landing page)", () => {
-  it("is a private prefix, never in the sitemap, and noindex even when indexing is on", () => {
-    expect(isPrivatePath("/about")).toBe(true);
-    expect(PUBLIC_PATHS).not.toContain("/about");
-    expect(sitemapEntries(SITE).map((e) => e.url)).not.toContain(`${SITE}/about`);
-    expect(robotsConfig(true, SITE).rules[0].disallow).toContain("/about");
-    expect(PRIVATE_ROUTE_SOURCES).toContain("/about/:path*");
-    expect(readFileSync("src/app/(marketing)/about/page.tsx", "utf8")).toMatch(/robots:\s*\{\s*index:\s*false/);
+describe("/about is public (founder, 4 Dec 2026: all public pages indexable; the long copy lives here, not on the landing page)", () => {
+  it("is in the sitemap and not private", () => {
+    expect(isPrivatePath("/about")).toBe(false);
+    expect(PUBLIC_PATHS).toContain("/about");
+    expect(sitemapEntries(SITE).map((e) => e.url)).toContain(`${SITE}/about`);
+    expect(PRIVATE_ROUTE_SOURCES).not.toContain("/about/:path*");
   });
   it("the landing page no longer carries the long sections, and links to /about", () => {
     const land = readFileSync("src/components/landing/Landing.tsx", "utf8");

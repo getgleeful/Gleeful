@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { PLANS } from "@/lib/billing/plans";
 import SiteHeader from "@/components/landing/SiteHeader";
+import { pageSeo } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
   title: { absolute: "Refund policy | Gleeful" },
-  description: "How the free trial, cancelling and refunds work for Gleeful subscriptions. Plain language, early-access version.",
+  ...pageSeo("/refunds", "Refund policy | Gleeful", "How the free trial, cancelling and refunds work for Gleeful subscriptions. Plain language, early-access version."),
 };
 
 export default function Refunds() {

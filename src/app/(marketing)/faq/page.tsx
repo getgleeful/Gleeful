@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import { faqItems } from "@/components/landing/content";
 import { productCatalog } from "@/lib/billing/catalog";
 import SiteHeader from "@/components/landing/SiteHeader";
+import { pageSeo } from "@/lib/seo/site";
 
-export const metadata: Metadata = { title: "FAQ · Gleeful", description: "Questions parents ask about Gleeful." };
+export const metadata: Metadata = {
+  title: "Questions parents ask",
+  ...pageSeo("/faq", "Questions parents ask · Gleeful", "Questions parents ask about Gleeful: what a child does, privacy, tutoring time, the free trial and how to cancel."),
+};
 
 export default function Faq() {
   return (

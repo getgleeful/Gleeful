@@ -60,6 +60,15 @@ export default function StageNav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
     onScroll();
+    // A deep link (#beat-safe) lands, then the web fonts swap in and every beat changes height: jump again once the fonts are in, but only if the page is still
+    // parked at that beat (never fight a visitor who has already scrolled away).
+    const hash = window.location.hash;
+    if (/^#beat-/.test(hash)) {
+      void document.fonts?.ready.then(() => {
+        const el = document.getElementById(hash.slice(1));
+        if (el && Math.abs(el.getBoundingClientRect().top) < Math.max(160, window.innerHeight * 0.25)) el.scrollIntoView({ behavior: "auto", block: "start" });
+      });
+    }
     return () => {
       rm?.removeEventListener?.("change", setPin);
       window.removeEventListener("scroll", onScroll);

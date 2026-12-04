@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { pageSeo } from "@/lib/seo/site";
 import "@fontsource-variable/unbounded/wght.css";
 import "@fontsource/atkinson-hyperlegible/400.css";
 import "@fontsource/atkinson-hyperlegible/700.css";
 
-// The lesson itself is an app, not a page for search engines.
+// The public demo lesson (founder, 4 Dec 2026: every public page is indexable; the master switch SITE_INDEXING in the root layout still decides).
+// It needs no account and puts nothing about a child in its URL.
 export const metadata: Metadata = {
-  title: "Lesson",
-  description: "Gleeful demo lesson.",
-  robots: { index: false, follow: false },
+  title: "Try a lesson",
+  ...pageSeo("/learn", "Try a lesson · Gleeful", "Try a Gleeful demo lesson: ask Leo or Mia a question in a 3D classroom. The demo lesson is scripted and needs no account."),
 };
 
 export default function LearnLayout({ children }: { children: React.ReactNode }) {

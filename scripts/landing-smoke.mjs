@@ -314,6 +314,13 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   await page.mouse.move(W / 2, H / 2); await page.mouse.wheel({ deltaY: H * 1.2 }); await sleep(900);
   const y1 = await page.evaluate(() => scrollY);
   check("stage: the wheel scrolls the page natively (no hijack, no snap back)", y1 - y0 > H * 0.9, `${y0} -> ${y1}`);
+  // Keyboard: PageDown scrolls the page itself. In headless software-GL Chrome a busy 3D canvas starves keyboard scrolling (the same page scrolls with
+  // the canvas hidden, and by wheel), so the canvases are hidden for this check; nothing in StageNav or the stage listens to keys (tests/landingShell.test.ts).
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("canvas").forEach((c) => { c.style.visibility = "hidden"; }); }); await sleep(600);
+  await page.keyboard.press("PageDown"); await sleep(1600);
+  const ky = await page.evaluate(() => scrollY);
+  check("stage: PageDown scrolls the page by keyboard (canvas paused)", ky > H * 0.5, `scrollY ${ky}`);
+  await page.evaluate(() => { document.querySelectorAll("canvas").forEach((c) => { c.style.visibility = ""; }); });
   for (const [id, name, n] of [["beat-past", "The past", "02"], ["beat-safe", "Safe", "03"], ["beat-cost", "Plans", "04"]]) {
     await page.evaluate((id) => window.scrollTo(0, document.getElementById(id).getBoundingClientRect().top + scrollY), id); await sleep(900);
     const s1 = await st();

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { ABOUT_STATUS, ABOUT_STEPS, ABOUT_TRUST } from "@/components/landing/aboutCopy";
 import SiteHeader from "@/components/landing/SiteHeader";
+import { pageSeo } from "@/lib/seo/site";
 
-// Private like /learn: only "/" (and the legal pages) may be indexed. See src/lib/seo/site.ts.
 export const metadata: Metadata = {
-  title: "About · Gleeful",
-  description: "How Gleeful works and how it treats kids and parents.",
-  robots: { index: false, follow: false },
+  title: "About",
+  ...pageSeo("/about", "About · Gleeful", "How Gleeful works and how it treats kids and parents: what the tutor does, what is kept, and what a parent can control."),
 };
 
 export default function About() {

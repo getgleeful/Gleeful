@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { PLANS } from "@/lib/billing/plans";
 import SiteHeader from "@/components/landing/SiteHeader";
+import { pageSeo } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
   title: { absolute: "Terms of use | Gleeful" },
-  description: "The terms for using Gleeful, an AI tutor for children that parents set up and pay for. Plain language, early-access version.",
+  ...pageSeo("/terms", "Terms of use | Gleeful", "The terms for using Gleeful, an AI tutor for children that parents set up and pay for. Plain language, early-access version."),
 };
 
 export default function Terms() {

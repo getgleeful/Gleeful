@@ -34,6 +34,10 @@ Rules the code enforces: `sandbox` only works with `test_mode`, `live` only with
 Delete the old `FREEMIUS_*` variables from Vercel. Redeploy after changing env.
 Note: `sandbox` on the production site also gates real parents (they need a trial to use the live teacher). Prefer a Preview deployment for the test round, or accept that.
 
+### 1a. Search indexing (founder, 4 Dec 2026: every public page indexable)
+- Set `SITE_INDEXING=on` (and `NEXT_PUBLIC_SITE_URL=https://<the real domain>`) in the Vercel Production env BEFORE the production build or redeploy. It is read at BUILD time (meta robots, robots.txt and the noindex headers are baked in); setting it only at runtime gives a header/meta mismatch.
+- Public and indexable: `/`, `/pricing`, `/faq`, `/about`, `/privacy`, `/terms`, `/refunds`, `/learn`. Private and noindex: `/admin`, `/api`, `/auth`, `/feedback`, `/parent`, `/sign-in`, `/tester`, `/voice-lab`. After the deploy: open `/robots.txt` and `/sitemap.xml` and check them.
+
 ## 1b. Database: three new migrations to apply, in order, BEFORE deploying this code and BEFORE setting the annual product env vars (not applied yet)
 1. `supabase/migrations/20261204072551_billing_events_email_idx.sql` (an index only; changes no access).
 2. `supabase/migrations/20261204075230_billing_topups.sql` (the top-up table, 5- or 10-hour packs; browser roles get nothing, `billing_writer` adds and marks refunds only).
