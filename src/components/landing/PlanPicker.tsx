@@ -64,25 +64,24 @@ export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial =
           );
         })}
       </div>
-      <p className="lp-bill-fine">{HOURS_LINE}</p>
-      {packs.length > 0 && (
-        <details className="lp-extra">
-          <summary>Need extra hours? <span aria-hidden="true">+</span></summary>
-          <p data-testid="pricing-packs">{`Paid plans can add ${packs.map(topupPackLabel).join(" or ")}. Unused extra hours end when that month's hours reset. ${HOURS_ESTIMATE_NOTE}`}</p>
-        </details>
-      )}
+      <div className="lp-notes">
+        <p className="lp-bill-fine">{HOURS_LINE}</p>
+        {packs.length > 0 && (
+          <details className="lp-extra">
+            <summary>Need extra hours? <span aria-hidden="true">+</span></summary>
+            <p data-testid="pricing-packs">{`Paid plans can add ${packs.map(topupPackLabel).join(" or ")}. Unused extra hours end when that month's hours reset. ${HOURS_ESTIMATE_NOTE}`}</p>
+          </details>
+        )}
+
+      </div>
       <div className="lp-trial2" data-testid="trial-box">
         <p className="lp-trial-h">{`Start with ${TRIAL_DAYS} days free.`}</p>
         <p className={annualOn ? "lp-trial-note lp-when-m" : "lp-trial-note"} data-testid="trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</p>
         {annualOn && <p className="lp-trial-note lp-when-y" data-testid="trial-note-year"><Icon name="lock" size={16} /> {TRIAL_LINE_YEAR}</p>}
         <a className="lp-btn lp-btn-sun lp-cta" href="/sign-in" data-testid="scene-trial">Start 7-day free trial <Icon name="arrowRight" size={18} /></a>
+        {variant === "stage" && <p className="lp-trial-fine"><a href="#beat-hello">{`Or ask Leo or Mia ${TASTE_MAX_TURNS} questions free first`}</a></p>}
       </div>
-      {(pricingLink || variant === "stage") && (
-        <p className="lp-trial-fine">
-          {variant === "stage" && <a href="#beat-hello">{`Or ask Leo or Mia ${TASTE_MAX_TURNS} questions free first`}</a>}
-          {pricingLink && variant !== "stage" && <a href="/pricing">Full pricing</a>}
-        </p>
-      )}
+      {pricingLink && variant !== "stage" && <p className="lp-trial-fine"><a href="/pricing">Full pricing</a></p>}
     </div>
   );
 }

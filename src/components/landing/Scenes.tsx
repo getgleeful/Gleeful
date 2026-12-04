@@ -1,4 +1,5 @@
 import ScenePoster from "./ScenePosters";
+import Cutout from "./Cutout";
 import { Icon, type IconName } from "./icons";
 import { faqItems } from "./content";
 import PlanPicker, { NO_EXTRAS, type Catalog } from "./PlanPicker";
@@ -27,7 +28,11 @@ export default function StageBeats({ catalog = NO_EXTRAS }: { catalog?: Catalog 
     <>
       <section id="beat-past" data-beat-n="2" className="lp-sec lp-b2" aria-labelledby="b-past" data-testid="beat-past">
         <figure className="lp-b2-fig">
-          <ScenePoster id={SHOWCASE.id} title={SHOWCASE.alt} className="lp-b2-pic" />
+          <div className="lp-b2-picwrap">
+            <ScenePoster id={SHOWCASE.id} title={SHOWCASE.alt} className="lp-b2-pic" bare />
+            <Cutout who="leo" className="lp-b2-tut lp-b2-tut-leo" />
+            <Cutout who="mia" className="lp-b2-tut lp-b2-tut-mia" />
+          </div>
           <figcaption className="lp-pretend" data-testid="pretend-label"><Icon name="sparkle" size={16} /> {PRETEND_LABEL}</figcaption>
         </figure>
         <div className="lp-sec-in lp-b2-in">
@@ -70,14 +75,24 @@ export default function StageBeats({ catalog = NO_EXTRAS }: { catalog?: Catalog 
 
 /** After the stage: a calm block, not another section. FAQ as <details> (no JavaScript needed), for parents, crawlers and the legal links. */
 export function QuietFaq({ catalog = NO_EXTRAS }: { catalog?: Catalog }) {
+  const items = faqItems(catalog);
   return (
     <section className="lp-calm" id="faq" aria-labelledby="q-faq" data-testid="faq">
       <div className="lp-calm-in">
-        <h2 id="q-faq" className="lp-calm-h">Questions parents ask</h2>
-        <div className="lp-faq2">
-          {faqItems(catalog).map((f) => <details key={f.q}><summary>{f.q}<Icon name="caretDown" size={18} /></summary><p>{f.a}{f.link && <> <a href={f.link.href}>{f.link.label}</a></>}</p></details>)}
+        <div className="lp-calm-lead">
+          <p className="lp-kicker"><Icon name="globe" size={18} /> For parents</p>
+          <h2 id="q-faq" className="lp-calm-h">Questions parents ask</h2>
+          <p className="lp-calm-line">Short answers in plain words. The privacy notice and the refund page have the rest.</p>
+          <p className="lp-calm-more"><a className="lp-textlink" href="/faq">All questions <Icon name="arrowRight" size={16} /></a></p>
         </div>
-        <p className="lp-calm-more"><a href="/faq">All questions</a></p>
+        <div className="lp-faq2">
+          {items.map((f, i) => (
+            <details key={f.q} className={`lp-fq lp-fq${(i % 4) + 1}`}>
+              <summary><span className="lp-fq-n" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span><span className="lp-fq-t">{f.q}</span><Icon name="caretDown" size={18} /></summary>
+              <p>{f.a}{f.link && <> <a href={f.link.href}>{f.link.label}</a></>}</p>
+            </details>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -29,15 +29,24 @@ const art: Record<SceneId, React.ReactNode> = {
   ),
   egypt: (
     <>
-      <rect width="400" height="300" fill="#F6E4BE" />
-      <circle cx="320" cy="64" r="30" fill={C.mustard} />
-      <path d="M60 220 L150 92 L240 220z" fill={C.sandDeep} />
-      <path d="M150 92 L240 220 L186 220z" fill="#C99A55" />
-      <path d="M230 220 L290 134 L350 220z" fill={C.sandDeep} />
-      <path d="M290 134 L350 220 L314 220z" fill="#C99A55" />
+      {/* A warm dusk, drawn with flat bands (no gradient ids, so the picture can sit on the page several times): apricot sky, a glowing sun, lit and shaded pyramid faces, dunes, a palm. */}
+      <rect width="400" height="300" fill="#FBE3B4" />
+      {Array.from({ length: 20 }, (_, i) => { const t = i / 19, c = [0xF4, 0xC4, 0x86].map((a, k) => Math.round(a + ([0xFD, 0xEF, 0xD3][k] - a) * t)); return <rect key={i} y={i * 9} width="400" height="10" fill={`rgb(${c.join(",")})`} />; })}
+      {Array.from({ length: 16 }, (_, i) => <circle key={i} cx="318" cy="96" r={100 - i * 4.4} fill="#FFF2CF" opacity=".035" />)}
+      <circle cx="318" cy="96" r="30" fill="#F7BE45" />
+      <path d="M0 196 q70 -26 150 -8 t170 -4 t80 6 v40 h-400z" fill="#EFCC96" />
+      <path d="M60 222 L150 92 L240 222z" fill="#E9BC78" />
+      <path d="M150 92 L240 222 L184 222z" fill="#C48F4E" />
+      <g stroke="#B27B3D" strokeOpacity=".35" strokeWidth="1.4">
+        {[122, 150, 178, 204].map((y) => { const t = (y - 92) / 130; return <line key={y} x1={150 - 90 * t} y1={y} x2={150 + 90 * t} y2={y} />; })}
+      </g>
+      <path d="M230 222 L290 136 L350 222z" fill="#EFC98C" />
+      <path d="M290 136 L350 222 L314 222z" fill="#CE9A5B" />
       <rect y="214" width="400" height="86" fill={C.sand} />
-      <path d="M40 240 q-6 -50 8 -86" stroke="#8A6A3C" strokeWidth="8" fill="none" strokeLinecap="round" />
-      {[-60, -20, 20, 60].map((r) => <ellipse key={r} cx="48" cy="152" rx="30" ry="9" fill={C.teal} transform={`rotate(${r} 48 154) translate(22 0)`} />)}
+      <path d="M0 246 q90 -22 190 -8 t210 -4 v70 h-400z" fill="#EBCB92" />
+      <path d="M0 270 q120 -16 240 -2 t160 -6 v38 h-400z" fill="#E3BC7E" />
+      <path d="M40 244 q-6 -50 8 -86" stroke="#8A6A3C" strokeWidth="8" fill="none" strokeLinecap="round" />
+      {[-60, -20, 20, 60].map((r) => <ellipse key={r} cx="48" cy="152" rx="30" ry="9" fill="#4F8A4A" transform={`rotate(${r} 48 154) translate(22 0)`} />)}
       {TEACHERS_EGYPT}
     </>
   ),

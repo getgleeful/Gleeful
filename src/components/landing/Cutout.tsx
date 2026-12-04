@@ -9,7 +9,7 @@ export default function Cutout({ who, eager = false, className }: { who: CutoutI
   const c = CUTOUTS[who];
   const set = (ext: string) => c.widths.map((w) => `${c.base}-${w}.${ext} ${w}w`).join(", ");
   const w = c.widths[0], h = Math.round(w * c.ratio);
-  const sizes = "(max-width: 699px) 120px, 220px";
+  const sizes = "(max-width: 999px) 150px, 285px";
   return (
     <picture className={className ?? `lp-cut lp-cut-${who}`} style={{ "--hx": `${c.hand[0]}`, "--hy": `${c.hand[1]}`, "--ratio": `${c.ratio}` } as React.CSSProperties} data-testid={`cutout-${who}`}>
       <source type="image/avif" srcSet={set("avif")} sizes={sizes} />

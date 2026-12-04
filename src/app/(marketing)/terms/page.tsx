@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PLANS } from "@/lib/billing/plans";
+import SiteHeader from "@/components/landing/SiteHeader";
 
 export const metadata: Metadata = {
   title: { absolute: "Terms of use | Gleeful" },
@@ -10,11 +11,7 @@ export default function Terms() {
   return (
     <div className="lp">
       <a className="lp-skip" href="#main">Skip to content</a>
-      <header className="lp-nav">
-        <a className="lp-mark" href="/" aria-label="Gleeful home">gleeful</a>
-        <nav aria-label="Main"><a href="/">Home</a></nav>
-        <a className="lp-btn lp-btn-nav" href="/learn">Try the demo</a>
-      </header>
+      <SiteHeader cta={{ label: "Try the demo", href: "/learn" }} />
       <main id="main" className="lp-section">
         <div className="lp-wrap lp-wrap-narrow">
           <h1 className="lp-h2">Terms of use</h1>

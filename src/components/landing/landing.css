@@ -933,8 +933,8 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 /* Mid widths: smaller tutors so they still fit beside the cards. */
 @media (max-width: 1199px) { .lp-cut { width: 172px; } }
 @media (max-width: 1023px) { .lp-bill .lp-plans2 { max-width: 560px; } .lp-cut { width: 150px; } }
-/* Phones: cards stacked; Solo steps right so Leo fits on its left, Family steps left so Mia fits on its right. */
-@media (max-width: 699px) {
+/* Phones and tablets: cards stacked; Solo steps right so Leo fits on its left, Family steps left so Mia fits on its right. */
+@media (max-width: 999px) {
   .lp-b4-in { padding-top: 88px; padding-inline: 16px; gap: 10px; }
   .lp-plans-sub { font-size: 1rem; }
   .lp-bill .lp-plans2, .lp-bill > .lp-plans2:first-child { grid-template-columns: minmax(0, 1fr); gap: 112px; margin-top: 128px; }
@@ -1018,7 +1018,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-tag, .lp-card .lp-tag, .lp-v2 .lp-card .lp-tag-live { border-radius: 0; border: 0; background: none !important; padding: 0; gap: 8px; text-transform: uppercase; letter-spacing: var(--track); font-size: .74rem; font-weight: 700; color: var(--night); }
 .lp-kicker { border-radius: 0; border: 0; box-shadow: none; background: none; padding: 0; gap: 8px; font-size: .78rem; letter-spacing: var(--track); }
 .lp-kicker::after { content: ""; display: inline-block; width: 28px; height: 2px; margin-left: 4px; background: currentColor; opacity: .6; }
-.lp-b3 .lp-kicker { background: none; color: var(--st-sun); }
+.lp-b3 .lp-kicker { background: none; color: #FFCB57; }
 .lp-count { border-radius: 6px; }
 .lp-beat { border-radius: 3px; }
 .lp-era-tag, .lp-stage-tag { border-radius: 4px; border-width: 1.5px; box-shadow: none; }
@@ -1073,3 +1073,160 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 @media (prefers-reduced-motion: reduce) { .lp-stepper a::before { transition: none; } }
 /* Phones: the plans beat keeps clear of the rail at the end of its content. */
 @media (max-width: 699px) { .lp-pin .lp-b4 .lp-sec-in, .lp-b4 .lp-sec-in { padding-bottom: 132px; } }
+
+/* ======================================================================================================
+ * DESIGNER PASS (4 Dec 2026, branch stage-d). One control language: soft "clay" edges, like the 3D tutors (a darker lower lip of the
+ * same hue, no outline, no hard offset shadow). Plain warm paper on every page. Measured contrast notes sit beside each pair.
+ * ==================================================================================================== */
+.lp { background: var(--paper); }
+.lp-v2 { --edge-pink: #B92F5E; --edge-sun: #B97B0E; --edge-card: #E4D2AE;
+  /* Beat 3: the green panel ends just right of the three cards (cards are 860px wide at most), so Mia stands clear beside it. */
+  --b3-edge: calc(max((100vw - 1360px) / 2, 0px) + clamp(20px, 4vw, 56px) + 860px + 32px); }
+
+/* ---- Buttons: solid colour + a lip of its own hue. Press sinks into the lip. */
+.lp-cta { border: 0 !important; box-shadow: 0 4px 0 var(--edge, var(--edge-sun)) !important; }
+.lp-cta:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--edge, var(--edge-sun)) !important; }
+.lp-cta:active { transform: translateY(3px) !important; box-shadow: 0 1px 0 var(--edge, var(--edge-sun)) !important; }
+.lp-pill-cta.lp-cta { box-shadow: 0 3px 0 var(--edge-sun) !important; }
+.lp-pill-cta.lp-cta:hover { box-shadow: 0 5px 0 var(--edge-sun) !important; }
+.lp-v2 .lp-btn-main { border: 0; background: var(--st-rug); color: var(--night); box-shadow: 0 4px 0 var(--edge-pink); }
+.lp-v2 .lp-btn-main.lp-cta { --edge: var(--edge-pink); }
+.lp-btn-sun.lp-cta { --edge: #B8892F; }
+/* Leo and Mia take their own colours (jumper teal, jacket orange), so the choice reads as two people, not two identical buttons.
+   White on #1B6F64 = 6.0:1; white on #B4471C = 5.5:1. */
+.lp-v2 .lp-intro-card .lp-pick .lp-btn { border: 0; color: #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, .28); }
+.lp-v2 .lp-intro-card .lp-pick [data-testid="pick-leo"] { background: #1B6F64; }
+.lp-v2 .lp-intro-card .lp-pick [data-testid="pick-mia"] { background: #B4471C; }
+.lp-v2 .lp-intro-card .lp-pick .lp-btn:hover:not(:disabled) { box-shadow: 0 5px 0 rgba(0, 0, 0, .28); transform: translateY(-1px); }
+.lp-v2 .lp-intro-card .lp-pick .lp-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .28); }
+
+/* ---- Cards, bubble, badges: no outlines. A tinted lip instead of a black one. */
+.lp-bubble { border: 0; box-shadow: 0 5px 0 #E2B573, 0 14px 28px rgba(120, 70, 10, .14); border-radius: 22px 22px 22px 6px; }
+.lp-safe3-i { border: 0; border-radius: 22px; box-shadow: 0 6px 0 rgba(0, 0, 0, .22), 0 18px 34px rgba(0, 0, 0, .18); }
+.lp-safe3-1 { background: #E1F6EC; box-shadow: 0 6px 0 #9CCDB6, 0 18px 34px rgba(0, 0, 0, .18); }
+.lp-safe3-2 { background: #FFF1CD; box-shadow: 0 6px 0 #E6C066, 0 18px 34px rgba(0, 0, 0, .18); }
+.lp-safe3-3 { background: #FFE5EC; box-shadow: 0 6px 0 #EBA2B6, 0 18px 34px rgba(0, 0, 0, .18); }
+.lp-badge { border: 0; border-radius: 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, .2); }
+.lp-safe3-i p { font-size: 1.02rem; color: #263049; } /* #263049 on #E1F6EC 12.1:1 */
+.lp-stage-tag { border: 0; border-radius: 6px; background: rgba(255, 251, 232, .95); box-shadow: 0 2px 0 rgba(120, 70, 10, .18); }
+
+/* ---- Beats arrive on their own sky. With the stage pinned, a beat's backdrop swaps at the middle of the screen, so a beat that has
+ * just scrolled in (heading at ~60% of the screen) must not sit on the previous scene's colours: each beat carries a solid top of its own
+ * colour that fades out lower down, and the pinned scene shows through everywhere else. Text pairs below are measured by scripts/landing-contrast.mjs at several offsets. */
+.lp-pin .lp-b2::before, .lp-pin .lp-b3::before, .lp-pin .lp-b4::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 78svh; z-index: 0; pointer-events: none; }
+.lp-pin .lp-b2::before { background: linear-gradient(180deg, #FDE8BC 0, #FDE8BC 60%, rgba(253, 232, 188, 0) 100%); }
+.lp-pin .lp-b3::before { background: linear-gradient(180deg, #2A5A4E 0, #2A5A4E 60%, rgba(42, 90, 78, 0) 100%); }
+.lp-pin .lp-b4::before { height: 46svh; background: linear-gradient(180deg, #0C1433 0, #14204A 40%, rgba(20, 32, 74, 0) 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%); }
+@media (max-width: 899px) {
+  .lp-pin .lp-b2::before { height: 100%; background: linear-gradient(180deg, #FDE8BC 0, #FDE8BC 88%, rgba(253, 232, 188, 0) 100%); }
+  .lp-pin .lp-b3::before { height: 100%; background: #2A5A4E; }
+}
+@media (max-width: 999px) { .lp-pin .lp-b4::before { -webkit-mask-image: none; mask-image: none; } }
+@media (min-width: 900px) {
+  /* Beats 2 and 3 keep the wash on the words' side only; the solid top is just the entry. Make it a left-side wash so the tutors stay visible. */
+  .lp-pin .lp-b2::before { background: linear-gradient(90deg, #FDE8BC 0, #FDE8BC 52%, rgba(253, 232, 188, 0) 70%); height: 100%; }
+  /* Beat 3 on a wide screen: a chalkboard panel with a wooden frame (the classroom's own board green and wood) on the left, the classroom and Mia clear on the right. */
+  .lp-pin .lp-b3::before { width: var(--b3-edge); height: 100%; background: #2A5A4E; border-right: 10px solid #A57A4D; box-shadow: 10px 0 28px rgba(0, 0, 0, .25); -webkit-mask-image: none; mask-image: none; }
+}
+
+/* ---- Beat 3: the classroom behind the cards is dimmed, with Mia still in view on the right. */
+@media (min-width: 900px) {
+  .lp-pin [data-beat="3"] .lp-stage-scrim { background: none; }
+  .lp-stage-scrim::after { content: ""; display: none; position: absolute; top: 0; bottom: 0; left: 0; width: var(--b3-edge); background: #2A5A4E; border-right: 10px solid #A57A4D; box-shadow: 10px 0 28px rgba(0, 0, 0, .25); }
+  .lp-pin [data-beat="3"] .lp-stage-scrim::after { display: block; }
+}
+.lp-safe3 { max-width: 860px; }
+
+/* ---- Plans beat: one screen at 1440x900, nothing under the rail. */
+.lp-b4-in { padding-top: clamp(80px, 9svh, 112px); gap: 10px; }
+.lp-plans-h { font-size: clamp(2.4rem, 4.7vw, 4.3rem); }
+.lp-plans-sub { color: #FFF6E3; text-shadow: 0 1px 12px rgba(12, 20, 51, .6); } /* cream on #1B2657..#4A4378: >= 8:1 */
+.lp-bill { gap: 14px; }
+.lp-bill > .lp-plans2:first-child { margin-top: clamp(44px, 7svh, 68px); }
+.lp-bill .lp-plans2 { margin-top: clamp(40px, 6svh, 64px); max-width: 700px; }
+.lp-bill .lp-plan2 { padding: 22px 26px 18px; border: 0; border-radius: 22px; }
+.lp-bill .lp-plan2 .lp-plan2-name { font-size: 1.6rem; }
+.lp-bill .lp-plan2-price .lp-num { font-size: clamp(2.8rem, 4.4vw, 3.5rem); }
+.lp-bill .lp-plan2-who { margin-top: 12px; padding-top: 12px; }
+/* Tutors: the leaning hand rests ON the card's top edge; a soft contact shadow under the feet. */
+.lp-cut { top: -8px; width: 260px; overflow: visible; filter: drop-shadow(0 10px 12px rgba(12, 20, 51, .28)); }
+.lp-cut-mia { width: 285px; }
+.lp-cut::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -4px; height: 16px; border-radius: 50%; background: radial-gradient(closest-side, rgba(60, 35, 20, .42), rgba(60, 35, 20, 0)); z-index: -1; }
+@media (max-width: 1199px) { .lp-cut { width: 205px; } .lp-cut-mia { width: 225px; } .lp-bill .lp-plans2 { max-width: 560px; } }
+/* The notes under the cards sit on one solid cream card: the same ink on the same colour wherever the page is scrolled. #2B3350 on #FFF8EA 11.4:1 */
+.lp-notes { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 20px; width: 100%; max-width: 700px; padding: 2px 18px; border-radius: 12px; background: #FFF8EA; color: #2B3350; box-shadow: 0 3px 0 #E4D2AE; }
+.lp-bill .lp-notes .lp-bill-fine { margin: 0; padding: 8px 0; background: none; border-radius: 0; color: #2B3350; font-size: .98rem; }
+.lp-notes .lp-extra { margin: 0; }
+.lp-notes .lp-extra summary { background: none; border-radius: 0; padding: 0 4px; color: #2B3350; }
+.lp-notes .lp-extra[open] { flex-basis: 100%; text-align: center; padding-bottom: 8px; }
+.lp-notes .lp-extra p { color: #2B3350; }
+.lp-bill .lp-trial2 { margin-top: 2px; max-width: 700px; padding: 20px 26px; border-radius: 16px; row-gap: 2px; }
+.lp-bill .lp-trial2 .lp-btn-sun { grid-row: 1 / span 4; }
+.lp-bill .lp-trial2 .lp-trial-fine { grid-column: 1; margin: 2px 0 0; }
+.lp-bill .lp-trial2 .lp-trial-fine a { background: none; border-radius: 0; padding: 0; min-height: 44px; color: #FFD27A; letter-spacing: .08em; } /* #FFD27A on #141D3F 11.2:1 */
+.lp-bill .lp-trial-note { color: #E2E6F5; }
+.lp-btn-sun { border-radius: 8px; }
+.lp-plan2-badge { color: #2F3A57 !important; }
+.lp-bill-seg label { border-radius: 0; }
+/* Tablets and phones: stacked cards, tutors sized by one variable so nothing is clipped at 600-999px. */
+@media (max-width: 999px) {
+  .lp-b4-in { --cw: 150px; padding-top: 84px; }
+  .lp-bill .lp-plans2, .lp-bill > .lp-plans2:first-child { max-width: 520px; gap: calc(var(--cw) * .98); margin-top: calc(var(--cw) * 1.2); }
+  .lp-bill .lp-plan2-solo { margin-left: calc(var(--cw) * .85); }
+  .lp-bill .lp-plan2-family { margin-right: calc(var(--cw) * .85); }
+  .lp-cut, .lp-cut-mia { width: var(--cw); top: -6px; }
+  .lp-cut-leo { left: 8px; } .lp-cut-mia { left: calc(100% - 8px); }
+  .lp-bill .lp-trial2 { padding: 18px 20px; }
+  .lp-bill .lp-trial2 .lp-btn-sun { grid-column: 1; grid-row: auto; justify-self: stretch; margin-top: 10px; }
+}
+@media (max-width: 599px) { .lp-b4-in { --cw: 116px; padding-top: 80px; } .lp-bill .lp-plan2 { padding: 16px 16px 14px; } }
+@media (max-width: 340px) { .lp-bill .lp-plan2-solo { margin-left: 0; } .lp-bill .lp-plan2-family { margin-right: 0; } .lp-cut { display: none; } }
+/* The last thing in the beat clears the rail (rail 44px tall + its fade): phones scroll past the trial bar. */
+@media (max-width: 999px) { .lp-pin .lp-b4 .lp-sec-in, .lp-b4 .lp-sec-in { padding-bottom: 140px; } }
+@media (max-height: 760px) and (min-width: 1000px) { .lp-plans-h { font-size: clamp(2rem, 3.8vw, 3.2rem); } .lp-b4-in { padding-top: 72px; } .lp-bill .lp-plans2 { margin-top: 36px; } .lp-bill .lp-plan2 { padding: 16px 22px 14px; } .lp-bill .lp-plan2-who { margin-top: 8px; padding-top: 8px; } .lp-bill .lp-trial2 { padding: 14px 22px; } }
+
+/* ---- Beat 2 (Egypt): the tutors stand above the rail, with a contact shadow. */
+.lp-past-tutor { filter: drop-shadow(0 8px 10px rgba(80, 50, 10, .26)); }
+@media (min-width: 900px) { .lp-past-tutor { bottom: calc(64px + 3svh); } .lp-past-mia { bottom: calc(66px + 3svh); } }
+.lp-past-tutor::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -4px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(90, 55, 20, .38), rgba(90, 55, 20, 0)); z-index: -1; }
+
+/* ---- Rail: >= 11px labels, a real text span (the accessible name keeps the words even when the labels are hidden for width). */
+@media (max-width: 699px) { .lp-stepper a { font-size: .72rem; letter-spacing: .04em; } }
+@media (max-width: 360px) {
+  .lp-stepper a { font-size: 0; }
+  .lp-stepper a .lp-step-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lp-stepper a[aria-current="step"] .lp-step-t { position: static; width: auto; height: auto; clip: auto; font-size: .72rem; }
+}
+
+/* ---- FAQ: question cards on warm paper, a numbered tab in the scene colours, lead column on the left. */
+.lp-calm { border-top: 0; background: linear-gradient(180deg, #FCEBD0 0, var(--paper) 220px); padding-bottom: clamp(64px, 8vw, 96px); }
+.lp-calm-in { max-width: 1120px; display: grid; gap: 32px clamp(32px, 6vw, 80px); }
+@media (min-width: 900px) { .lp-calm-in { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; } .lp-calm-lead { position: sticky; top: 40px; } }
+.lp-calm-lead { display: grid; gap: 14px; justify-items: start; }
+.lp-calm-h { font-size: clamp(2.2rem, 4.2vw, 3.4rem); font-weight: 640; letter-spacing: -0.02em; line-height: 1.04; font-variation-settings: var(--display-axes); max-width: 12ch; }
+.lp-calm-line { margin: 0; max-width: 34ch; color: #3D4763; font-weight: 600; }
+.lp-calm-more { margin: 0; }
+.lp-calm .lp-faq2 { margin: 0; border: 0; display: grid; gap: 12px; }
+.lp-calm .lp-faq2 details { border: 0; border-radius: 14px; background: #FFFBF1; box-shadow: 0 4px 0 var(--edge-card), 0 14px 30px rgba(110, 78, 46, .08); --tab: #1B6F64; }
+.lp-calm .lp-faq2 .lp-fq2 { --tab: #B4471C; } .lp-calm .lp-faq2 .lp-fq3 { --tab: #8A5A00; } .lp-calm .lp-faq2 .lp-fq4 { --tab: #A8284F; }
+.lp-calm .lp-faq2 summary { gap: 14px; justify-content: flex-start; padding: 16px 18px; min-height: 64px; font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 600; font-size: 1.12rem; line-height: 1.25; color: var(--ink); cursor: pointer; }
+.lp-calm .lp-faq2 summary .lp-icon { margin-left: auto; flex: none; }
+.lp-fq-n { flex: none; font-family: var(--display); font-weight: 700; font-size: .95rem; letter-spacing: .02em; color: var(--tab); font-variant-numeric: lining-nums; } /* tab colours on #FFFBF1: 5.6:1 or more */
+.lp-calm .lp-faq2 details[open] { box-shadow: 0 4px 0 var(--tab), 0 18px 36px rgba(110, 78, 46, .12); }
+.lp-calm .lp-faq2 details p { padding: 0 18px 18px 52px; color: #2F3A57; max-width: 60ch; }
+.lp-calm .lp-faq2 summary:hover .lp-fq-t { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--tab); }
+@media (max-width: 899px) { .lp-calm .lp-faq2 details p { padding-left: 18px; } }
+
+/* ---- Footer: reeds rising from the Nile, then the wordmark and links. */
+.lp-foot2 { position: relative; padding-top: 72px; background: #14213D; }
+.lp-foot-reeds { position: absolute; left: 0; right: 0; top: -46px; width: 100%; height: 80px; pointer-events: none; }
+.lp-foot2 .lp-foot-row nav a { color: #FFF6E3; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.lp-foot2 .lp-fine { color: #D7DCEC; opacity: 1; } /* #D7DCEC on #14213D 11.6:1 */
+
+/* Beat 2 without the pinned stage (reduced motion, no JavaScript, phones before pinning): the same rendered Leo and Mia stand in the picture; no outline, a soft shadow. */
+.lp-b2-picwrap { position: relative; }
+.lp-b2-pic { border: 0; border-radius: 22px; box-shadow: 0 6px 0 #E2B573, 0 22px 40px rgba(120, 70, 10, .18); }
+.lp-b2-tut { position: absolute; bottom: 7%; width: 17%; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(80, 50, 10, .28)); }
+.lp-b2-tut img { display: block; width: 100%; height: auto; }
+.lp-b2-tut-leo { right: 25%; } .lp-b2-tut-mia { right: 8%; bottom: 8%; }

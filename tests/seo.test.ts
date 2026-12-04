@@ -123,7 +123,7 @@ describe("/about is private (the long copy moved off the landing page)", () => {
   it("the landing page no longer carries the long sections, and links to /about", () => {
     const land = readFileSync("src/components/landing/Landing.tsx", "utf8");
     expect(land).not.toMatch(/Ask\. Watch\. Explore|Answerable to parents|Honest status|Philippines/);
-    expect(land).toMatch(/href="\/about"/);
+    expect(land + readFileSync("src/components/landing/SiteHeader.tsx", "utf8")).toMatch(/href="\/about"/); // the menu lives in the shared SiteHeader the landing renders
   });
   it("the about copy makes no live-voice, lip-sync, latency or Philippines claims", () => {
     const copy = readFileSync("src/components/landing/aboutCopy.ts", "utf8");

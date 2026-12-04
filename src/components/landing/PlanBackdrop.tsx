@@ -41,6 +41,8 @@ export default function PlanBackdrop({ className = "lp-planbg", uid = "pb" }: { 
           {c.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3" fill="#FFF6DA" stroke="none" />)}
         </g>
       ))}
+      {/* Everything below the sky sits 190 units higher than the first draft so the cut-out tutors' feet (beside the cards) land on the haze: they stand on the ground, not in the sky. */}
+      <g transform="translate(0 -190)">
       <ellipse cx="720" cy="690" rx="760" ry="150" fill={`url(#${u("glow")})`} />
       {/* far pyramids, left, in the haze */}
       <path d="M150 760 L260 664 L370 760Z" fill="#E7C08E" opacity=".55" />
@@ -53,16 +55,17 @@ export default function PlanBackdrop({ className = "lp-planbg", uid = "pb" }: { 
       </g>
       <path d="M900 772 L990 690 L1080 772Z" fill="#E6BE87" opacity=".8" />
       <rect y="690" width="1440" height="120" fill={`url(#${u("haze")})`} />
-      <rect y="768" width="1440" height="110" fill={`url(#${u("sand")})`} />
+      <rect y="768" width="1440" height="180" fill={`url(#${u("sand")})`} />
       {/* palms by the water */}
-      {[[1070, 868], [1120, 874], [210, 872]].map(([x, y], i) => (
+      {[[1196, 868], [1250, 874], [196, 872]].map(([x, y], i) => (
         <g key={i} fill="#6F9A57">
           <path d={`M${x} ${y} q-4 -40 4 -78`} stroke="#8A6A3C" strokeWidth="5" fill="none" strokeLinecap="round" />
           {[-60, -25, 15, 50].map((r) => <ellipse key={r} cx={x + 4} cy={y - 78} rx="26" ry="7" transform={`rotate(${r} ${x + 4} ${y - 78}) translate(18 0)`} />)}
         </g>
       ))}
+      </g>
       {/* the river */}
-      <path d="M0 872 Q360 852 720 866 T1440 860 V1000 H0Z" fill={`url(#${u("water")})`} />
+      <path d="M0 700 Q360 680 720 694 T1440 688 V1000 H0Z" fill={`url(#${u("water")})`} />
       <g stroke="#E6F6F1" strokeOpacity=".7" strokeWidth="2.5" strokeLinecap="round" fill="none">
         <path d="M300 912 q30 -6 60 0" /><path d="M640 930 q40 -7 80 0" /><path d="M980 906 q30 -6 60 0" /><path d="M820 968 q36 -6 72 0" />
       </g>

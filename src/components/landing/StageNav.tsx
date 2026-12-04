@@ -44,6 +44,7 @@ export default function StageNav() {
     };
     const update = () => {
       raf = 0;
+      fx.landingTextLeft = window.innerWidth >= 900; // the CSS moves the headline left at min-width 900: the camera must agree (it moves the tutors right only then)
       setPast(wrap.getBoundingClientRect().bottom < window.innerHeight * 0.55); // the FAQ and footer: the pill steps aside
       const tops = BEATS.map((b) => document.getElementById(b.id)?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY);
       const next = beatAt(tops, window.innerHeight, beatRef.current);
@@ -54,7 +55,6 @@ export default function StageNav() {
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
 
-    fx.landingTextLeft = true;
     setPin();
     rm?.addEventListener?.("change", setPin);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -91,7 +91,7 @@ export default function StageNav() {
       <nav className="lp-stepper" aria-label="Steps on this page">
         {BEATS.map((b) => (
           <a key={b.id} href={`#${b.id}`} onClick={(e) => go(e, b.id)} aria-current={b.n === (beat as BeatN) ? "step" : undefined} data-testid={`step-${b.n}`}>
-            <span className="lp-step-n" aria-hidden="true">{two(b.n)}</span>{b.pill}
+            <span className="lp-step-n" aria-hidden="true">{two(b.n)}</span><span className="lp-step-t">{b.pill}</span>
           </a>
         ))}
       </nav>

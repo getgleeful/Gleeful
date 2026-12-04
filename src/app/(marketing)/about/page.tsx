@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ABOUT_STATUS, ABOUT_STEPS, ABOUT_TRUST } from "@/components/landing/aboutCopy";
+import SiteHeader from "@/components/landing/SiteHeader";
 
 // Private like /learn: only "/" (and the legal pages) may be indexed. See src/lib/seo/site.ts.
 export const metadata: Metadata = {
@@ -12,15 +13,7 @@ export default function About() {
   return (
     <div className="lp">
       <a className="lp-skip" href="#main">Skip to content</a>
-      <header className="lp-nav">
-        <a className="lp-mark" href="/" aria-label="Gleeful home">gleeful</a>
-        <nav aria-label="Main">
-          <a href="/pricing">Pricing</a>
-          <a href="/faq">FAQ</a>
-          <a href="/sign-in">Sign in</a>
-        </nav>
-        <a className="lp-btn lp-btn-nav" href="/">Try free</a>
-      </header>
+      <SiteHeader />
 
       <main id="main">
         <section className="lp-section lp-how lp-about-top" aria-labelledby="how-h">
