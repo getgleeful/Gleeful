@@ -32,11 +32,16 @@ export const TOPUP_PACKS: Readonly<Record<TopupPack, { minutes: number; priceUsd
   topup10: Object.freeze({ minutes: 600, priceUsd: 40 }),
 });
 export const TOPUP_MAX_PER_WINDOW = 4;
-/** "5 hours · US$25" / "10 hours · US$40 (best value)". The 10-hour pack is US$4/h vs US$5/h. */
+/**
+ * "About 5 hours · US$25" / "About 10 hours · US$40 (best value)". "About": hours are counted from lesson activity at an
+ * ESTIMATED 2.7 turns a minute, so a pack is never sold as exact minutes. The 10-hour pack is US$4/h vs US$5/h.
+ */
 export function topupPackLabel(pack: TopupPack): string {
   const p = TOPUP_PACKS[pack];
-  return `${p.minutes / 60} hours · US$${p.priceUsd}${pack === "topup10" ? " (best value)" : ""}`;
+  return `About ${p.minutes / 60} hours · US$${p.priceUsd}${pack === "topup10" ? " (best value)" : ""}`;
 }
+/** Shown next to every pack offer. */
+export const HOURS_ESTIMATE_NOTE = "Hours are estimated from lesson activity.";
 /** "US$29/month" or "US$300/yr — about 14% off" (vs 12 monthly payments). */
 export function planPriceLabel(plan: PlanId, interval: BillingInterval): string {
   return interval === "year" ? `US$${PLANS[plan].annualUsd}/yr — about ${annualSavingPercent(plan)}% off` : `US$${PLANS[plan].priceUsd}/month`;

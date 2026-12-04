@@ -1,5 +1,5 @@
 import "server-only";
-import { PLANS, isPlanId, turnsForMinutes, type PlanId } from "./plans";
+import { PLANS, allowanceWindow, isPlanId, turnsForMinutes, type PlanId, type SubStatus } from "./plans";
 import { db, billingConfigured } from "./store";
 import { loadBillingStats, type BillingStats } from "./stats";
 import { loadEventStats, type EventStats } from "@/lib/events/stats";
@@ -27,6 +27,8 @@ export interface Dashboard {
   funnel: { trialsStarted: number; trialToPaid: number };
   stats: BillingStats;
   usage: { subscribersWithUsage: number; turnsThisPeriod: number; atOrAbove80Percent: number };
+  /** Top-ups that were PAID but not credited (no active plan, limit reached): the founder refunds these in Dodo. */
+  topupsNotCredited: { at: string; who: string }[];
   recent: ActivityRow[];
   /** First-party product events (funnel, retention, sources, health). Null when the table is missing or could not be read; see eventsNote. */
   events: EventStats | null;
@@ -77,6 +79,25 @@ export function shapeSeries(rows: { d: string; trials_started: number; paid: num
   return { series, totals, previous };
 }
 
+/**
+ * Pure: usage rows matched to each subscriber's CURRENT window (same maths as the gate). People counted once; "high" =
+ * at or above 80% of the plan's monthly allowance (top-up hours not included in that limit here).
+ */
+export function matchUsageToWindows(subs: { email: string; plan: string; status: SubStatus; periodEnd: string | null; interval: "month" | "year"; periodStart: string | null }[], usage: { email: string; windowEnd: string; turns: number }[], now: Date): { people: number; turns: number; high: number } {
+  const byKey = new Map(usage.map((r) => [`${r.email}|${Date.parse(r.windowEnd)}`, r.turns]));
+  let people = 0, turns = 0, high = 0;
+  for (const s of subs) {
+    if (!isPlanId(s.plan)) continue;
+    const w = allowanceWindow(s, now);
+    if (!w) continue;
+    const t = byKey.get(`${s.email}|${Date.parse(w.end)}`);
+    if (!t) continue;
+    people++; turns += t;
+    if (t >= 0.8 * turnsForMinutes(PLANS[s.plan as PlanId].monthlyMinutes)) high++;
+  }
+  return { people, turns, high };
+}
+
 /** Everything /admin draws, from the database (no vendor calls). Sequential on the single connection. */
 export async function loadDashboard(days: RangeDays, now: Date = new Date()): Promise<Dashboard | null> {
   if (!billingConfigured()) return null;
@@ -108,15 +129,26 @@ export async function loadDashboard(days: RangeDays, now: Date = new Date()): Pr
     from public.billing_events where applied and received_at >= ${manilaMidnight(days - 1)}`)[0];
   guard();
 
-  const u = await sql<{ plan: string; turns: number }[]>`
-    select s.plan, u.turns from public.billing_usage u join public.subscriptions s on s.email_norm = u.email_norm and s.period_end = u.period_end
-    where u.period_end > now() order by u.turns desc limit 1000`;
-  guard();
-  let turnsThisPeriod = 0; let high = 0;
-  for (const r of u) {
-    turnsThisPeriod += r.turns;
-    if (isPlanId(r.plan) && r.turns >= 0.8 * turnsForMinutes(PLANS[r.plan as PlanId].monthlyMinutes)) high++;
+  // Usage is keyed by the CURRENT allowance window (the period for monthly plans, the monthly slice for annual ones),
+  // so the match is made here with the same window maths as the gate (allowanceWindow), not by a period_end join.
+  type SubRow = { email_norm: string; plan: string; status: string; period_end: Date | null; billing_interval?: string; period_start?: Date | null };
+  let subs: SubRow[];
+  try {
+    subs = await sql<SubRow[]>`select email_norm, plan, status, period_end, billing_interval, period_start from public.subscriptions where period_end > now() limit 2000`;
+  } catch (e) {
+    if ((e as { code?: unknown })?.code !== "42703") throw e;
+    subs = await sql<SubRow[]>`select email_norm, plan, status, period_end from public.subscriptions where period_end > now() limit 2000`;
   }
+  guard();
+  const usageRows = await sql<{ email_norm: string; period_end: Date; turns: number }[]>`select email_norm, period_end, turns from public.billing_usage where period_end > now() order by turns desc limit 2000`;
+  guard();
+  const u = matchUsageToWindows(subs.map((s) => ({ email: s.email_norm, plan: s.plan, status: s.status as SubStatus, periodEnd: s.period_end ? s.period_end.toISOString() : null, interval: s.billing_interval === "year" ? "year" as const : "month" as const, periodStart: s.period_start ? s.period_start.toISOString() : null })), usageRows.map((r) => ({ email: r.email_norm, windowEnd: r.period_end.toISOString(), turns: r.turns })), now);
+  const turnsThisPeriod = u.turns; const high = u.high;
+
+  const nc = await sql<{ received_at: Date; email_norm: string }[]>`
+    select received_at, email_norm from public.billing_events where type = 'payment.succeeded' and status is null and not applied order by received_at desc limit 20`;
+  const topupsNotCredited = nc.map((r) => ({ at: r.received_at.toISOString(), who: maskEmail(r.email_norm) }));
+  guard();
 
   const rec = await sql<{ received_at: Date; status: string | null; prev_status: string | null; email_norm: string; applied: boolean }[]>`
     select received_at, status, prev_status, email_norm, applied from public.billing_events order by received_at desc limit 12`;
@@ -127,5 +159,5 @@ export async function loadDashboard(days: RangeDays, now: Date = new Date()): Pr
   let eventsNote: Dashboard["eventsNote"] = null;
   try { events = await loadEventStats(days, now, guard); } catch (e) { eventsNote = (e as { code?: unknown })?.code === "42P01" ? "not_applied" : "unavailable"; }
 
-  return { days, series, totals, previous, funnel: { trialsStarted: f?.started ?? 0, trialToPaid: f?.became_paid ?? 0 }, stats, usage: { subscribersWithUsage: u.length, turnsThisPeriod, atOrAbove80Percent: high }, recent, events, eventsNote, generatedAt: now.toISOString() };
+  return { days, series, totals, previous, funnel: { trialsStarted: f?.started ?? 0, trialToPaid: f?.became_paid ?? 0 }, stats, usage: { subscribersWithUsage: u.people, turnsThisPeriod, atOrAbove80Percent: high }, topupsNotCredited, recent, events, eventsNote, generatedAt: now.toISOString() };
 }

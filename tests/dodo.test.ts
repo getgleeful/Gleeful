@@ -103,7 +103,7 @@ describe("dodo event mapping (field names UNVERIFIED, see dodo.ts)", () => {
     expect(m(ev("payment.succeeded", { total_amount: 2900, subscription_id: null }))).toBeNull();
   });
   it("plan_changed maps the new product to the plan (the store keeps the row's status)", () => {
-    expect(m(ev("subscription.plan_changed", { product_id: PRODUCTS.family }))).toMatchObject({ kind: "plan_changed", plan: "family", periodEnd: null }); // the store keeps the current period
+    expect(m(ev("subscription.plan_changed", { product_id: PRODUCTS.family }))).toMatchObject({ kind: "plan_changed", plan: "family", periodEnd: "2026-12-08T00:00:00.000Z" }); // Dodo's dates are passed; the store keeps the current period for a same-interval change
     expect(m(ev("subscription.plan_changed", { product_id: "pdt_Unknown00001" }))).toBeNull();
   });
   it("holds = past_due; cancel and expire = canceled; refund = refunded; payment.failed is left to Dodo's grace period", () => {

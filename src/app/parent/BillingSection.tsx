@@ -1,7 +1,7 @@
 import "server-only";
 import { paymentsMode } from "@/lib/billing/config";
 import { pgStore } from "@/lib/billing/store";
-import { TOPUP_MAX_PER_WINDOW, planPriceLabel, topupOffer, topupPackLabel, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
+import { HOURS_ESTIMATE_NOTE, TOPUP_MAX_PER_WINDOW, planPriceLabel, topupOffer, topupPackLabel, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
 import { offerFor, summarize, type Offer } from "@/lib/billing/summary";
 import { activeProvider } from "@/lib/billing/active";
 import { planHref, portalHref, topupHref } from "@/lib/billing/links";
@@ -17,7 +17,7 @@ function TopupPick({ packs, testId }: { packs: TopupPack[]; testId: string }) {
       <p className="topup-pick">
         {packs.map((p) => <a key={p} className="ghost" href={topupHref(p)} rel="noopener" data-testid={`topup-${p}`}>{topupPackLabel(p)}</a>)}
       </p>
-      <p className="fine">{TOPUP_NOTE} One-time payment on Dodo Payments&apos; secure page.</p>
+      <p className="fine">{TOPUP_NOTE} {HOURS_ESTIMATE_NOTE} One-time payment on Dodo Payments&apos; secure page.</p>
     </div>
   );
 }

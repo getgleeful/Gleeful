@@ -129,7 +129,7 @@ describe("top-up rules", () => {
     expect(topupOffer({ ...ACTIVE, topups: 4 }, 0, NOW)).toBe("limit");
     expect(TOPUP_PACKS).toEqual({ topup5: { minutes: 300, priceUsd: 25 }, topup10: { minutes: 600, priceUsd: 40 } });
     expect(TOPUP_MAX_PER_WINDOW).toBe(4);
-    expect([topupPackLabel("topup5"), topupPackLabel("topup10")]).toEqual(["5 hours · US$25", "10 hours · US$40 (best value)"]);
+    expect([topupPackLabel("topup5"), topupPackLabel("topup10")]).toEqual(["About 5 hours · US$25", "About 10 hours · US$40 (best value)"]);
   });
 });
 

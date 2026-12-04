@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("postgres", () => ({ default: () => { throw new Error("no real database in unit tests"); } }));
 const { allowanceWindow, addMonthsClamped, annualSavingPercent, planPriceLabel, capMinutes } = await import("@/lib/billing/plans");
 const { dodoConfig, mapDodoEvent, checkoutBody } = await import("@/lib/billing/dodo");
-const { grantPeriodEnd, topupRule, minutesAfterTopupRefund, periodEndFor } = await import("@/lib/billing/store");
+const { topupRule, minutesAfterTopupRefund, periodEndFor } = await import("@/lib/billing/store");
 const { usageBar } = await import("@/lib/billing/usage");
 const { checkoutItemFrom, planHref } = await import("@/lib/billing/links");
 const { entitlementFor } = await import("@/lib/auth/parent");
@@ -98,12 +98,8 @@ describe("interval mapping (product -> plan + interval)", () => {
     expect(m(ev("subscription.active", { product_id: PRODUCTS.familyAnnual }))).toMatchObject({ plan: "family", interval: "year" });
     expect(m(ev("subscription.renewed", { product_id: PRODUCTS.family }))).toMatchObject({ plan: "family", interval: "month" });
   });
-  it("plan_changed carries the new interval; switching interval takes the event's new period, same interval keeps it", () => {
-    const pc = m(ev("subscription.plan_changed", { product_id: PRODUCTS.soloAnnual }))!;
-    expect(pc).toMatchObject({ kind: "plan_changed", plan: "solo", interval: "year" });
-    const cur = { status: "active" as const, plan: "solo", periodEnd: Y("2026-12-20T00:00:00Z"), subscriptionId: "sub_1", interval: "month" as const };
-    expect(grantPeriodEnd({ ...pc, periodEnd: "2027-12-01T00:00:00.000Z" }, "solo", cur, Y("2026-12-05T00:00:00Z"))).toBe("2027-12-01T00:00:00.000Z");
-    expect(grantPeriodEnd({ ...pc, interval: "month", periodEnd: "2027-01-20T00:00:00.000Z" }, "solo", cur, Y("2026-12-05T00:00:00Z"))).toBe("2026-12-20T00:00:00.000Z");
+  it("plan_changed carries the new interval and Dodo's dates (the store decides what to keep: see tests/billingReview2.test.ts)", () => {
+    expect(m(ev("subscription.plan_changed", { product_id: PRODUCTS.soloAnnual }))).toMatchObject({ kind: "plan_changed", plan: "solo", interval: "year", periodEnd: "2027-12-01T00:00:00.000Z", periodStart: "2026-12-01T00:00:00.000Z" });
   });
   it("annual products are optional; a duplicate id switches the whole config off", () => {
     const env = { PAYMENTS_MODE: "sandbox", DODO_ENV: "test_mode", DODO_API_KEY: "test-api-key-not-real-000", DODO_WEBHOOK_SECRET: "whsec_" + Buffer.alloc(32, 1).toString("base64"), DODO_PRODUCT_SOLO: PRODUCTS.solo, DODO_PRODUCT_FAMILY: PRODUCTS.family };

@@ -17,9 +17,10 @@ export function sampleDashboard(days: 7 | 30 | 90 = 30): Dashboard {
     stats: {
       current: [{ plan: "solo", status: "active", count: 9 }, { plan: "family", status: "active", count: 3 }, { plan: "solo", status: "trialing", count: 7 }, { plan: "solo", status: "canceled", count: 4 }, { plan: "family", status: "past_due", count: 1 }],
       windows: [{ label: "Last 7 days", trialsStarted: 6, cancelledTrials: 1, trialToPaid: 2, directPaid: 0, paidCancelled: 1, refunds: 0, failedPayments: 1 }, { label: "Last 30 days", trialsStarted: 41, cancelledTrials: 8, trialToPaid: 12, directPaid: 1, paidCancelled: 3, refunds: 1, failedPayments: 2 }, { label: "All time", trialsStarted: 60, cancelledTrials: 10, trialToPaid: 17, directPaid: 2, paidCancelled: 5, refunds: 1, failedPayments: 3 }],
-      estMonthlyUsd: 9 * 29 + 3 * 79, generatedAt: "2026-11-24T06:05:00.000Z",
+      estMonthlyUsd: 9 * 29 + 3 * 79, topups30d: { count: 2, usd: 65 }, generatedAt: "2026-11-24T06:05:00.000Z",
     },
     usage: { subscribersWithUsage: 11, turnsThisPeriod: 4210, atOrAbove80Percent: 2 },
+    topupsNotCredited: [{ at: "2026-11-24T05:00:00.000Z", who: "m***@example.com" }],
     recent: [
       { at: "2026-11-24T05:40:00.000Z", label: "Started a trial", who: "m***@example.com", applied: true },
       { at: "2026-11-24T03:10:00.000Z", label: "Trial became paid", who: "a***@example.org", applied: true },
@@ -46,7 +47,7 @@ export function sampleEvents(days: 7 | 30 | 90 = 30): EventStats {
 export function emptyDashboard(days: 7 | 30 | 90 = 30): Dashboard {
   const s = sampleDashboard(days);
   const z = { trialsStarted: 0, paid: 0, cancelled: 0, refunds: 0, failed: 0 };
-  return { ...s, series: s.series.map((p) => ({ date: p.date, ...z })), totals: z, previous: z, funnel: { trialsStarted: 0, trialToPaid: 0 }, stats: { ...s.stats, current: [], estMonthlyUsd: 0, windows: s.stats.windows.map((w) => ({ ...w, trialsStarted: 0, cancelledTrials: 0, trialToPaid: 0, directPaid: 0, paidCancelled: 0, refunds: 0, failedPayments: 0 })) }, usage: { subscribersWithUsage: 0, turnsThisPeriod: 0, atOrAbove80Percent: 0 }, recent: [], events: { ...sampleEvents(days), funnel: { signups: 0, consents: 0, learners: 0, active: 0, checkoutClicks: 0 }, retention: { activeToday: 0, active7: 0, active30: 0, quiet: 0, signupsEver: 0 }, sources: [], health: sampleEvents(days).health.map((p) => ({ ...p, brainError: 0, brainFallback: 0, voiceError: 0 })), healthTotals: { brainError: 0, brainFallback: 0, voiceError: 0 } } };
+  return { ...s, series: s.series.map((p) => ({ date: p.date, ...z })), totals: z, previous: z, funnel: { trialsStarted: 0, trialToPaid: 0 }, stats: { ...s.stats, current: [], estMonthlyUsd: 0, windows: s.stats.windows.map((w) => ({ ...w, trialsStarted: 0, cancelledTrials: 0, trialToPaid: 0, directPaid: 0, paidCancelled: 0, refunds: 0, failedPayments: 0 })) }, usage: { subscribersWithUsage: 0, turnsThisPeriod: 0, atOrAbove80Percent: 0 }, topupsNotCredited: [], recent: [], events: { ...sampleEvents(days), funnel: { signups: 0, consents: 0, learners: 0, active: 0, checkoutClicks: 0 }, retention: { activeToday: 0, active7: 0, active30: 0, quiet: 0, signupsEver: 0 }, sources: [], health: sampleEvents(days).health.map((p) => ({ ...p, brainError: 0, brainFallback: 0, voiceError: 0 })), healthTotals: { brainError: 0, brainFallback: 0, voiceError: 0 } } };
 }
 export const sampleFeedback: FeedbackRow[] = [
   { id: "1", createdAt: "2026-11-24T04:00:00.000Z", message: "My daughter loves Mia. Can there be more maths?", contactEmail: "mum@example.com", page: "/learn" },

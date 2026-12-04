@@ -82,7 +82,7 @@ export function webhookKey(secret: string | undefined): Buffer | null {
   return k.length >= 16 ? k : null;
 }
 
-const PRODUCT = /^pdt_[A-Za-z0-9]{6,60}$/;
+export const PRODUCT_ID = /^pdt_[A-Za-z0-9]{6,60}$/;
 
 /**
  * Everything Dodo needs, or null (callers answer 503). DODO_ENV must match PAYMENTS_MODE (sandbox = test_mode,
@@ -99,7 +99,7 @@ export function dodoConfig(mode: PaymentsMode, env: Record<string, string | unde
   if (!key) return null;
   const solo = (env.DODO_PRODUCT_SOLO ?? "").trim();
   const family = (env.DODO_PRODUCT_FAMILY ?? "").trim();
-  if (!PRODUCT.test(solo) || !PRODUCT.test(family) || solo === family) return null;
+  if (!PRODUCT_ID.test(solo) || !PRODUCT_ID.test(family) || solo === family) return null;
   // Optional products: missing = not offered, everything else unaffected. Present but malformed or a duplicate id =
   // whole config off (a typo must be noticed, and one id must never mean two things).
   // DODO_PRODUCT_TOPUP (the first name of the 5-hour pack) is still read when DODO_PRODUCT_TOPUP_5 is not set.
@@ -107,7 +107,7 @@ export function dodoConfig(mode: PaymentsMode, env: Record<string, string | unde
   const soloAnnual = opt(env.DODO_PRODUCT_SOLO_ANNUAL), familyAnnual = opt(env.DODO_PRODUCT_FAMILY_ANNUAL);
   const topup5 = opt(env.DODO_PRODUCT_TOPUP_5) || opt(env.DODO_PRODUCT_TOPUP), topup10 = opt(env.DODO_PRODUCT_TOPUP_10);
   const all = [solo, family, soloAnnual, familyAnnual, topup5, topup10].filter(Boolean);
-  if (all.some((p) => !PRODUCT.test(p)) || new Set(all).size !== all.length) return null;
+  if (all.some((p) => !PRODUCT_ID.test(p)) || new Set(all).size !== all.length) return null;
   return { env: de, baseUrl: BASE[de], apiKey, webhookKey: key, products: Object.freeze({ solo, family, soloAnnual: soloAnnual || null, familyAnnual: familyAnnual || null, topup5: topup5 || null, topup10: topup10 || null }) };
 }
 
@@ -172,12 +172,19 @@ const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "
  * The product(s) a payment is for. UNVERIFIED: Dodo's payment payload may carry `product_id` directly or only a
  * `product_cart: [{product_id, quantity}]` (one-time checkouts); both are read.
  */
-function paymentProducts(data: Record<string, unknown>): string[] {
-  const out: string[] = [];
+export function paymentProducts(data: Record<string, unknown>): { ids: string[]; quantityOk: boolean } {
+  const out = new Set<string>(); // the same id in product_id and product_cart counts once
+  let quantityOk = true;
   const direct = str(data.product_id, 80);
-  if (direct) out.push(direct);
-  if (Array.isArray(data.product_cart)) for (const it of data.product_cart.slice(0, 20)) { const p = str(rec(it)?.product_id, 80); if (p) out.push(p); }
-  return out;
+  if (direct) out.add(direct);
+  if (Array.isArray(data.product_cart)) for (const it of data.product_cart.slice(0, 20)) {
+    const r = rec(it);
+    const p = str(r?.product_id, 80);
+    if (p) out.add(p);
+    // A quantity other than 1 (two packs in one payment?) is not something we sell: refuse rather than guess.
+    if (r && r.quantity !== undefined && r.quantity !== 1) quantityOk = false;
+  }
+  return { ids: [...out], quantityOk };
 }
 
 export function mapDodoEvent(json: unknown, eventId: string, products: Products): BillingChange | null {
@@ -211,10 +218,11 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
     case "payment.succeeded": {
       const amount = data.total_amount;
       // A one-time top-up: its own product, a real amount, a payment id to key it by. Never a subscription payment.
-      const packs = paymentProducts(data).map((p) => productMeaning(products, p));
+      const bought = paymentProducts(data);
+      const packs = bought.ids.map((p) => productMeaning(products, p));
       if (packs.some((x) => x && "pack" in x)) {
-        // Exactly one top-up product in the payment; anything mixed is not acted on.
-        if (!paymentId || typeof amount !== "number" || !(amount > 0) || packs.length !== 1 || !packs[0] || !("pack" in packs[0])) return null;
+        // Exactly one top-up product, quantity 1; anything mixed or multiplied is not acted on (logged by the webhook).
+        if (!paymentId || typeof amount !== "number" || !(amount > 0) || !bought.quantityOk || packs.length !== 1 || !packs[0] || !("pack" in packs[0])) return null;
         topupMinutes = TOPUP_PACKS[packs[0].pack].minutes;
         kind = "topup";
         break;
@@ -252,7 +260,9 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
   if ((kind === "renewed" || kind === "plan_changed") && !plan) return null;
   return {
     eventId, type, kind, email, plan, status: KIND_STATUS[kind],
-    periodEnd: grant && kind !== "payment_ok" && kind !== "plan_changed" && kind !== "topup" ? iso(data.next_billing_date) : null, // a plan change keeps the current period
+    // A plan change passes Dodo's dates too: the store keeps the current period for a same-interval change and takes
+    // the new period when the interval switches (grantPeriodEnd).
+    periodEnd: grant && kind !== "payment_ok" && kind !== "topup" ? iso(data.next_billing_date) : null,
     eventAt, customerId, subscriptionId,
     ...(kind === "topup" || kind === "topup_refunded" ? { paymentId } : {}),
     ...(kind === "topup" ? { topupMinutes } : {}),

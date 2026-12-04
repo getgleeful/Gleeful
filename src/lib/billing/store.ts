@@ -106,7 +106,37 @@ export function grantPeriodEnd(change: BillingChange, plan: string, cur: { statu
   const keep = cur?.periodEnd && cur.periodEnd.getTime() > now.getTime() && cur.plan === plan
     && !(cur.status === "trialing" && change.status === "active")
     && !(cur.subscriptionId && change.subscriptionId && cur.subscriptionId !== change.subscriptionId); // a new subscription gets its own period
-  return keep ? cur!.periodEnd!.toISOString() : periodEndFor({ ...change, periodEnd: null }, now);
+  // An event without a product (a payment) says nothing about the interval: the row's own interval decides the estimate.
+  return keep ? cur!.periodEnd!.toISOString() : periodEndFor({ ...change, periodEnd: null, interval: change.interval ?? cur?.interval ?? null }, now);
+}
+
+/**
+ * The period start to store for a granted change (anchors annual monthly windows). Pure, tested:
+ *  - the event's own previous_billing_date (UNVERIFIED field) when it has one;
+ *  - else keep the stored start when it is the same subscription and interval and the new period still contains now
+ *    (a re-sent or late event mid-year must not move the window key, which would orphan usage and top-ups);
+ *  - else unknown (windows then derive it as period end minus 12 months).
+ */
+export function grantPeriodStart(change: BillingChange, cur: { periodStart: Date | null; subscriptionId: string | null; interval?: BillingInterval } | null, end: string | null, now: Date): string | null {
+  if (change.periodStart) return change.periodStart;
+  if (!cur?.periodStart || !end) return null;
+  const sameSub = !change.subscriptionId || !cur.subscriptionId || change.subscriptionId === cur.subscriptionId;
+  const sameInterval = (change.interval ?? cur.interval ?? "month") === (cur.interval ?? "month");
+  const contains = cur.periodStart.getTime() <= now.getTime() && now.getTime() < Date.parse(end);
+  return sameSub && sameInterval && contains ? cur.periodStart.toISOString() : null;
+}
+
+/**
+ * Does the database have the annual-plan columns yet (migration 20261204080952)? Asked once per warm instance; a "no"
+ * is re-asked after a minute so applying the migration takes effect without a deploy. Until then the store behaves
+ * monthly and never writes the missing columns, so a deploy before the migration cannot fail every webhook.
+ */
+let intervalCols: { ok: boolean; at: number } | null = null;
+async function hasIntervalColumns(sql: ReturnType<typeof db>, now = Date.now()): Promise<boolean> {
+  if (intervalCols && (intervalCols.ok || now - intervalCols.at < 60_000)) return intervalCols.ok;
+  const r = await sql<{ n: number }[]>`select count(*)::int as n from information_schema.columns where table_schema = 'public' and table_name = 'subscriptions' and column_name in ('billing_interval', 'period_start')`;
+  intervalCols = { ok: r[0]?.n === 2, at: now };
+  return intervalCols.ok;
 }
 
 /** May this top-up payment add minutes? Only to a PAID active plan whose period is still running, under the limit. Pure. */
@@ -185,10 +215,14 @@ export const pgStore: BillingStore = {
       email = m[0].email_norm;
     }
     change = { ...change, email };
+    const withInterval = await hasIntervalColumns(sql);
     return sql.begin(async (tx) => {
       // Serialise this buyer (FOR UPDATE alone locks nothing when the row does not exist yet, e.g. two first events at once).
       await tx`select pg_advisory_xact_lock(hashtext(${change.email}))`;
-      const cur = (await tx<{ status: string; plan: string; period_end: Date | null; last_event_at: Date | null; sub_id: string | null; billing_interval: string; period_start: Date | null }[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id, billing_interval, period_start from public.subscriptions where email_norm = ${change.email} for update`)[0] ?? null;
+      type CurRow = { status: string; plan: string; period_end: Date | null; last_event_at: Date | null; sub_id: string | null; billing_interval?: string; period_start?: Date | null };
+      const cur = (withInterval
+        ? await tx<CurRow[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id, billing_interval, period_start from public.subscriptions where email_norm = ${change.email} for update`
+        : await tx<CurRow[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id from public.subscriptions where email_norm = ${change.email} for update`)[0] ?? null;
       const prev = cur ? (cur.status as SubStatus) : null;
       const curInterval: BillingInterval = cur && isInterval(cur.billing_interval) ? cur.billing_interval : "month";
       // The current allowance window (top-ups attach to it).
@@ -198,15 +232,20 @@ export const pgStore: BillingStore = {
         // Top-ups never change the plan or status: recorded with status NULL (the /admin plan counts ignore them).
         let verdict: "grant" | "ignore" = "ignore";
         let refundRow: { minutes: number; period_end: Date; refunded: boolean } | null = null;
-        if (change.kind === "topup") {
+        let tag = "";
+        if (change.kind === "topup" && change.paymentId && (await tx`select 1 from public.billing_topups where payment_id = ${change.paymentId}`).length > 0) {
+          // Same payment delivered again under a new webhook id: recorded, not applied, and tagged so /admin does not
+          // list it as "paid, not credited".
+          tag = ":duplicate";
+        } else if (change.kind === "topup") {
           const n = windowEnd ? (await tx<{ n: number }[]>`select count(*)::int as n from public.billing_topups where email_norm = ${change.email} and period_end = ${windowEnd} and not refunded`)[0].n : 0;
           verdict = change.paymentId && (change.topupMinutes === 300 || change.topupMinutes === 600) ? topupRule(cur ? { status: prev!, periodEnd: windowEnd } : null, n, now) : "ignore";
         } else {
           refundRow = (await tx<{ minutes: number; period_end: Date; refunded: boolean }[]>`select minutes, period_end, refunded from public.billing_topups where payment_id = ${change.paymentId ?? ""} and email_norm = ${change.email} for update`)[0] ?? null;
           verdict = refundRow && !refundRow.refunded ? "grant" : "ignore";
         }
-        const ins = await tx`insert into public.billing_events (event_id, type, email_norm, status, prev_status, applied) values (${change.eventId}, ${change.type}, ${change.email}, ${null}, ${prev}, ${verdict !== "ignore"}) on conflict (event_id) do nothing returning event_id`;
-        if (ins.length === 0) return "duplicate" as const;
+        const ins = await tx`insert into public.billing_events (event_id, type, email_norm, status, prev_status, applied) values (${change.eventId}, ${change.type + tag}, ${change.email}, ${null}, ${prev}, ${verdict !== "ignore"}) on conflict (event_id) do nothing returning event_id`;
+        if (ins.length === 0 || tag) return "duplicate" as const;
         if (verdict === "ignore") return "ignored" as const;
         if (change.kind === "topup") {
           const added = await tx`insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes) values (${change.paymentId!}, ${change.email}, ${windowEnd!}, ${change.topupMinutes!}, ${change.topupMinutes!}) on conflict (payment_id) do nothing returning payment_id`;
@@ -236,9 +275,17 @@ export const pgStore: BillingStore = {
       if (!plan) return "ignored" as const;
       const end = grantPeriodEnd(change, plan, cur ? { status: prev!, plan: cur.plan, periodEnd: cur.period_end, subscriptionId: cur.sub_id, interval: curInterval } : null, now);
       const interval: BillingInterval = change.interval ?? curInterval;
-      // Period start: the event's own (UNVERIFIED field) or, when the period did not move, the one we hold; else unknown.
-      const sameEnd = Boolean(cur?.period_end && end && cur.period_end.toISOString() === end);
-      const periodStart = change.periodStart ?? (sameEnd && cur?.period_start ? cur.period_start.toISOString() : null);
+      const periodStart = grantPeriodStart(change, cur ? { periodStart: cur.period_start ?? null, subscriptionId: cur.sub_id, interval: curInterval } : null, end, now);
+      if (!withInterval) {
+        // Migration not applied yet: monthly behaviour, the interval and start are simply not stored.
+        await tx`insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)
+          values (${change.email}, ${plan}, ${change.status}, ${end}, ${change.customerId}, ${change.subscriptionId}, ${at})
+          on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
+            freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
+            freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id),
+            updated_at = now()`;
+        return "applied" as const;
+      }
       // LEGACY COLUMN NAMES: freemius_user_id / freemius_subscription_id now hold the Dodo customer id and subscription id.
       // The columns are kept (tables unchanged, migration already applied live); rename in a later migration if wanted.
       await tx`insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at, billing_interval, period_start)
