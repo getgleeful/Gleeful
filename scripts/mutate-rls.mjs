@@ -130,6 +130,7 @@ const MUTANTS = [
   ["topups: writer may move a top-up to another period or person", "grant update (minutes, refunded) on table public.billing_topups to billing_writer;", "grant update on table public.billing_topups to billing_writer;", null, TOPUPS],
   ["topups: writer may delete", "grant select, insert on table public.billing_topups to billing_writer;", "grant select, insert, delete on table public.billing_topups to billing_writer;\ncreate policy \"oops\" on public.billing_topups for delete to billing_writer using (true);", null, TOPUPS],
   ["topups: any minutes", "check (minutes >= 0 and minutes <= bought_minutes)", "check (true)", null, TOPUPS],
+  ["topups: uncredited rows may carry minutes", "  check (credited or minutes = 0),\n", "", null, TOPUPS],
   ["topups: any pack size", "check (bought_minutes in (300, 600))", "check (bought_minutes > 0)", null, TOPUPS],
   ["interval: any interval", "check (billing_interval in ('month', 'year'))", "check (true)", null, INTERVAL],
   ["interval: writer may update every column", "grant update (billing_interval, period_start) on table public.subscriptions to billing_writer;", "grant update on table public.subscriptions to billing_writer;", null, INTERVAL],

@@ -27,8 +27,8 @@ export interface Dashboard {
   funnel: { trialsStarted: number; trialToPaid: number };
   stats: BillingStats;
   usage: { subscribersWithUsage: number; turnsThisPeriod: number; atOrAbove80Percent: number };
-  /** Top-ups that were PAID but not credited (no active plan, limit reached): the founder refunds these in Dodo. */
-  topupsNotCredited: { at: string; who: string }[];
+  /** Top-ups that were PAID but not credited (no active plan, limit reached, unreadable cart): the founder refunds these in Dodo. `refunded` = already done. */
+  topupsNotCredited: { at: string; who: string; refunded: boolean }[];
   recent: ActivityRow[];
   /** First-party product events (funnel, retention, sources, health). Null when the table is missing or could not be read; see eventsNote. */
   events: EventStats | null;
@@ -83,7 +83,7 @@ export function shapeSeries(rows: { d: string; trials_started: number; paid: num
  * Pure: usage rows matched to each subscriber's CURRENT window (same maths as the gate). People counted once; "high" =
  * at or above 80% of the plan's monthly allowance (top-up hours not included in that limit here).
  */
-export function matchUsageToWindows(subs: { email: string; plan: string; status: SubStatus; periodEnd: string | null; interval: "month" | "year"; periodStart: string | null }[], usage: { email: string; windowEnd: string; turns: number }[], now: Date): { people: number; turns: number; high: number } {
+export function matchUsageToWindows(subs: { email: string; plan: string; status: SubStatus; periodEnd: string | null; interval: "month" | "year"; periodStart: string | null; wasTrial?: boolean }[], usage: { email: string; windowEnd: string; turns: number }[], now: Date): { people: number; turns: number; high: number } {
   const byKey = new Map(usage.map((r) => [`${r.email}|${Date.parse(r.windowEnd)}`, r.turns]));
   let people = 0, turns = 0, high = 0;
   for (const s of subs) {
@@ -131,23 +131,32 @@ export async function loadDashboard(days: RangeDays, now: Date = new Date()): Pr
 
   // Usage is keyed by the CURRENT allowance window (the period for monthly plans, the monthly slice for annual ones),
   // so the match is made here with the same window maths as the gate (allowanceWindow), not by a period_end join.
-  type SubRow = { email_norm: string; plan: string; status: string; period_end: Date | null; billing_interval?: string; period_start?: Date | null };
+  type SubRow = { email_norm: string; plan: string; status: string; period_end: Date | null; billing_interval?: string; period_start?: Date | null; last_grant: string | null };
+  // last_grant: a cancelled TRIAL keeps the trial as its window (same rule as the store's lookup).
+  const lastGrant = () => sql`(select e.status from public.billing_events e where e.email_norm = s.email_norm and e.applied and e.status in ('trialing', 'active') order by e.received_at desc limit 1)`;
   let subs: SubRow[];
   try {
-    subs = await sql<SubRow[]>`select email_norm, plan, status, period_end, billing_interval, period_start from public.subscriptions where period_end > now() limit 2000`;
+    subs = await sql<SubRow[]>`select s.email_norm, s.plan, s.status, s.period_end, s.billing_interval, s.period_start, ${lastGrant()} as last_grant from public.subscriptions s where s.period_end > now() limit 2000`;
   } catch (e) {
     if ((e as { code?: unknown })?.code !== "42703") throw e;
-    subs = await sql<SubRow[]>`select email_norm, plan, status, period_end from public.subscriptions where period_end > now() limit 2000`;
+    subs = await sql<SubRow[]>`select s.email_norm, s.plan, s.status, s.period_end, ${lastGrant()} as last_grant from public.subscriptions s where s.period_end > now() limit 2000`;
   }
   guard();
   const usageRows = await sql<{ email_norm: string; period_end: Date; turns: number }[]>`select email_norm, period_end, turns from public.billing_usage where period_end > now() order by turns desc limit 2000`;
   guard();
-  const u = matchUsageToWindows(subs.map((s) => ({ email: s.email_norm, plan: s.plan, status: s.status as SubStatus, periodEnd: s.period_end ? s.period_end.toISOString() : null, interval: s.billing_interval === "year" ? "year" as const : "month" as const, periodStart: s.period_start ? s.period_start.toISOString() : null })), usageRows.map((r) => ({ email: r.email_norm, windowEnd: r.period_end.toISOString(), turns: r.turns })), now);
+  const u = matchUsageToWindows(subs.map((s) => ({ email: s.email_norm, plan: s.plan, status: s.status as SubStatus, periodEnd: s.period_end ? s.period_end.toISOString() : null, interval: s.billing_interval === "year" ? "year" as const : "month" as const, periodStart: s.period_start ? s.period_start.toISOString() : null, wasTrial: s.status === "canceled" && s.last_grant === "trialing" })), usageRows.map((r) => ({ email: r.email_norm, windowEnd: r.period_end.toISOString(), turns: r.turns })), now);
   const turnsThisPeriod = u.turns; const high = u.high;
 
-  const nc = await sql<{ received_at: Date; email_norm: string }[]>`
-    select received_at, email_norm from public.billing_events where type = 'payment.succeeded' and status is null and not applied order by received_at desc limit 20`;
-  const topupsNotCredited = nc.map((r) => ({ at: r.received_at.toISOString(), who: maskEmail(r.email_norm) }));
+  // Paid-but-not-credited top-ups live in billing_topups (credited = false), keyed by Dodo's payment id, so a refund
+  // of that payment marks them done. Table missing (migration not applied): nothing to list.
+  let topupsNotCredited: Dashboard["topupsNotCredited"] = [];
+  try {
+    const nc = await sql<{ created_at: Date; email_norm: string; refunded: boolean }[]>`
+      select created_at, email_norm, refunded from public.billing_topups where not credited order by created_at desc limit 20`;
+    topupsNotCredited = nc.map((r) => ({ at: r.created_at.toISOString(), who: maskEmail(r.email_norm), refunded: r.refunded }));
+  } catch (e) {
+    if ((e as { code?: unknown })?.code !== "42P01") throw e;
+  }
   guard();
 
   const rec = await sql<{ received_at: Date; status: string | null; prev_status: string | null; email_norm: string; applied: boolean }[]>`

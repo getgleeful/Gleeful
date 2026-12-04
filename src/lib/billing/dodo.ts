@@ -148,7 +148,7 @@ const ID = /^[A-Za-z0-9_-]{1,40}$/; // fits subscriptions.*_id columns (<= 40 ch
 const idOf = (v: unknown) => { const s = str(v, 40); return s && ID.test(s) ? s : null; };
 const EMAIL = /^[\x21-\x7e]+@[\x21-\x7e]+\.[\x21-\x7e]+$/; // ASCII only: the database lower-cases with its own rules
 
-const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "renewed", "payment_ok", "plan_changed", "topup"]);
+const GRANTS: ReadonlySet<ChangeKind> = new Set(["trial_started", "purchased", "renewed", "payment_ok", "plan_changed", "topup", "topup_refused"]);
 
 /**
  * Dodo event -> our change. Null for anything we do not act on or cannot read completely (fail closed: unknown never
@@ -221,10 +221,13 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
       const bought = paymentProducts(data);
       const packs = bought.ids.map((p) => productMeaning(products, p));
       if (packs.some((x) => x && "pack" in x)) {
-        // Exactly one top-up product, quantity 1; anything mixed or multiplied is not acted on (logged by the webhook).
-        if (!paymentId || typeof amount !== "number" || !(amount > 0) || !bought.quantityOk || packs.length !== 1 || !packs[0] || !("pack" in packs[0])) return null;
-        topupMinutes = TOPUP_PACKS[packs[0].pack].minutes;
-        kind = "topup";
+        // No payment id or no real amount: nothing to credit or refund. Ignored (logged by the webhook).
+        if (!paymentId || typeof amount !== "number" || !(amount > 0)) return null;
+        const first = packs.find((x): x is { pack: TopupPack } => Boolean(x && "pack" in x))!;
+        topupMinutes = TOPUP_PACKS[first.pack].minutes;
+        // Exactly one top-up product, quantity 1, is credited. Anything mixed or multiplied took money we will not
+        // credit: recorded as "paid, not credited" so the founder refunds it (/admin).
+        kind = bought.quantityOk && packs.length === 1 ? "topup" : "topup_refused";
         break;
       }
       // A 0 payment (e.g. a card check at trial start) must never turn a trial into a paid month.
@@ -262,13 +265,13 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
     eventId, type, kind, email, plan, status: KIND_STATUS[kind],
     // A plan change passes Dodo's dates too: the store keeps the current period for a same-interval change and takes
     // the new period when the interval switches (grantPeriodEnd).
-    periodEnd: grant && kind !== "payment_ok" && kind !== "topup" ? iso(data.next_billing_date) : null,
+    periodEnd: grant && kind !== "payment_ok" && kind !== "topup" && kind !== "topup_refused" ? iso(data.next_billing_date) : null,
     eventAt, customerId, subscriptionId,
-    ...(kind === "topup" || kind === "topup_refunded" ? { paymentId } : {}),
-    ...(kind === "topup" ? { topupMinutes } : {}),
+    ...(kind === "topup" || kind === "topup_refunded" || kind === "topup_refused" ? { paymentId } : {}),
+    ...(kind === "topup" || kind === "topup_refused" ? { topupMinutes } : {}),
     ...(interval ? { interval } : {}),
     // UNVERIFIED field: previous_billing_date = start of the current billing period (anchors annual monthly windows).
-    ...(grant && kind !== "topup" && iso(data.previous_billing_date) ? { periodStart: iso(data.previous_billing_date) } : {}),
+    ...(grant && kind !== "topup" && kind !== "topup_refused" && iso(data.previous_billing_date) ? { periodStart: iso(data.previous_billing_date) } : {}),
     ...(maybeReactivation ? { maybeReactivation } : {}),
   };
 }

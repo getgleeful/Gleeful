@@ -106,8 +106,8 @@ describe("M2: product ids deduplicated; a quantity other than 1 is refused", () 
     expect(paymentProducts({ product_id: PRODUCTS.topup5, product_cart: [{ product_id: PRODUCTS.topup5, quantity: 1 }] })).toEqual({ ids: [PRODUCTS.topup5], quantityOk: true });
     expect(ev("payment.succeeded", { subscription_id: undefined, payment_id: "pay_1", total_amount: 2500, product_id: PRODUCTS.topup5, product_cart: [{ product_id: PRODUCTS.topup5, quantity: 1 }] }, "2026-12-10T00:00:00Z")).toMatchObject({ kind: "topup", topupMinutes: 300 });
   });
-  it("quantity 2 (or 0, or junk) is not acted on", () => {
-    for (const q of [2, 0, "1"]) expect(ev("payment.succeeded", { subscription_id: undefined, payment_id: "pay_1", total_amount: 5000, product_cart: [{ product_id: PRODUCTS.topup5, quantity: q }] }, "2026-12-10T00:00:00Z"), String(q)).toBeNull();
+  it("quantity 2 (or 0, or junk) is never credited: it is recorded as paid, not credited (N1)", () => {
+    for (const q of [2, 0, "1"]) expect(ev("payment.succeeded", { subscription_id: undefined, payment_id: "pay_1", total_amount: 5000, product_cart: [{ product_id: PRODUCTS.topup5, quantity: q }] }, "2026-12-10T00:00:00Z"), String(q)).toMatchObject({ kind: "topup_refused" });
   });
 });
 
@@ -135,9 +135,9 @@ describe("M3/M4: /admin numbers", () => {
     for (const t of ["panel-topups-not-credited", "Top-up paid, not credited", "Refund each one in Dodo Payments", "stats-topups", "one-time top-ups", "yearly price divided by 12"]) expect(html, t).toContain(t);
     expect(renderToStaticMarkup(createElement(DashboardView, { d: emptyDashboard(30) }))).not.toContain("panel-topups-not-credited");
   });
-  it("not-credited means a top-up payment recorded but not applied; a duplicate delivery is tagged and excluded", () => {
+  it("not-credited means a top-up row kept with credited = false; a duplicate delivery is tagged and adds no row", () => {
     const src = readFileSync("src/lib/billing/dashboard.ts", "utf8");
-    expect(src).toMatch(/type = 'payment\.succeeded' and status is null and not applied/);
+    expect(src).toMatch(/from public\.billing_topups where not credited/);
     expect(readFileSync("src/lib/billing/store.ts", "utf8")).toMatch(/tag = ":duplicate"/);
   });
 });
@@ -178,5 +178,44 @@ describe("L1: /pricing only offers what can be bought", () => {
     expect(html).toContain("About 10 hours · US$40");
     expect(html).not.toContain("About 5 hours");
     for (const k of ["DODO_PRODUCT_TOPUP_10"]) delete process.env[k];
+  });
+});
+
+describe("ship notes", () => {
+  const pay = (data: Record<string, unknown>) => ev("payment.succeeded", { subscription_id: undefined, payment_id: "pay_9", total_amount: 5000, ...data }, "2026-12-10T00:00:00Z");
+  it("N1: a pack payment the mapper will not credit (mixed cart, quantity 2) becomes topup_refused, so it is recorded for /admin", () => {
+    expect(pay({ product_cart: [{ product_id: PRODUCTS.topup5, quantity: 2 }] })).toMatchObject({ kind: "topup_refused", paymentId: "pay_9", topupMinutes: 300, email: "mum@example.com" });
+    expect(pay({ product_cart: [{ product_id: PRODUCTS.topup10 }, { product_id: PRODUCTS.family }] })).toMatchObject({ kind: "topup_refused", topupMinutes: 600 });
+    expect(pay({ product_cart: [{ product_id: PRODUCTS.topup5 }, { product_id: PRODUCTS.topup10 }] })).toMatchObject({ kind: "topup_refused" });
+    // no money or no payment id: nothing to refund, nothing recorded
+    expect(pay({ product_id: PRODUCTS.topup5, total_amount: 0 })).toBeNull();
+    expect(pay({ product_id: PRODUCTS.topup5, payment_id: undefined })).toBeNull();
+    // no e-mail: cannot be recorded against anyone (log only)
+    expect(mapDodoEvent({ type: "payment.succeeded", data: { payment_id: "pay_9", total_amount: 5000, product_cart: [{ product_id: PRODUCTS.topup5, quantity: 2 }] } }, "m", PRODUCTS)).toBeNull();
+  });
+  it("N1: the store records refused and uncredited packs as credited = false, 0 minutes; the webhook logs them", () => {
+    const store = readFileSync("src/lib/billing/store.ts", "utf8");
+    expect(store).toMatch(/change\.kind === "topup_refused"/);
+    expect(store).toMatch(/values \(\$\{change\.paymentId\}, \$\{change\.email\}, \$\{now\}, 0, \$\{change\.topupMinutes\}, false\)/);
+    expect(readFileSync("src/lib/billing/webhook.ts", "utf8")).toMatch(/change\.kind === "topup_refused"/);
+  });
+  it("N4: the not-credited card marks refunded entries and only asks for action on open ones", () => {
+    const html = renderToStaticMarkup(createElement(DashboardView, { d: sampleDashboard(30) }));
+    expect(html).toContain("Needs a refund");
+    expect(html).toContain("Refunded");
+    const allDone = { ...sampleDashboard(30), topupsNotCredited: [{ at: "2026-11-23T05:00:00.000Z", who: "d***@example.com", refunded: true }] };
+    const done = renderToStaticMarkup(createElement(DashboardView, { d: allDone }));
+    expect(done).toContain("panel-topups-not-credited");
+    expect(done.slice(done.indexOf("panel-topups-not-credited"), done.indexOf("panel-topups-not-credited") + 400)).not.toContain("ACTION");
+  });
+  it("N5: a cancelled TRIAL on an annual product keeps the trial as its window in /admin usage too", () => {
+    const now = D("2026-12-10T00:00:00Z");
+    const sub = { email: "t@x.co", plan: "solo", status: "canceled" as const, periodEnd: "2026-12-14T00:00:00.000Z", interval: "year" as const, periodStart: null };
+    const usage = [{ email: "t@x.co", windowEnd: "2026-12-14T00:00:00.000Z", turns: 50 }];
+    expect(matchUsageToWindows([{ ...sub, wasTrial: true }], usage, now)).toEqual({ people: 1, turns: 50, high: 0 });
+    expect(matchUsageToWindows([sub], usage, now).people).toBe(1); // derived window ends at the period end here too
+    // a mid-year annual cancel with wasTrial false uses monthly windows
+    expect(matchUsageToWindows([{ ...sub, periodEnd: "2027-06-14T00:00:00.000Z" }], [{ email: "t@x.co", windowEnd: "2027-06-14T00:00:00.000Z", turns: 5 }], now).people).toBe(0);
+    expect(matchUsageToWindows([{ ...sub, periodEnd: "2027-06-14T00:00:00.000Z", wasTrial: true }], [{ email: "t@x.co", windowEnd: "2027-06-14T00:00:00.000Z", turns: 5 }], now).people).toBe(1);
   });
 });

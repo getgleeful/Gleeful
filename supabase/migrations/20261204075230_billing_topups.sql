@@ -21,7 +21,11 @@ create table public.billing_topups (
   period_end  timestamptz not null,
   bought_minutes integer not null check (bought_minutes in (300, 600)),
   minutes     integer not null check (minutes >= 0 and minutes <= bought_minutes),
+  check (credited or minutes = 0),
   refunded    boolean not null default false,
+  -- false = paid but NOT credited (no active paid plan, the window's limit reached, or a payment we could not read
+  -- fully): kept so /admin lists it for a refund. Such a row never adds minutes.
+  credited    boolean not null default true,
   created_at  timestamptz not null default now()
 );
 create index billing_topups_period_idx on public.billing_topups (email_norm, period_end);

@@ -34,11 +34,11 @@ Rules the code enforces: `sandbox` only works with `test_mode`, `live` only with
 Delete the old `FREEMIUS_*` variables from Vercel. Redeploy after changing env.
 Note: `sandbox` on the production site also gates real parents (they need a trial to use the live teacher). Prefer a Preview deployment for the test round, or accept that.
 
-## 1b. Database: three new migrations to apply, in order, BEFORE deploying this code (not applied yet)
+## 1b. Database: three new migrations to apply, in order, BEFORE deploying this code and BEFORE setting the annual product env vars (not applied yet)
 1. `supabase/migrations/20261204072551_billing_events_email_idx.sql` (an index only; changes no access).
 2. `supabase/migrations/20261204075230_billing_topups.sql` (the top-up table, 5- or 10-hour packs; browser roles get nothing, `billing_writer` adds and marks refunds only).
 3. `supabase/migrations/20261204080952_billing_interval.sql` (annual plans: `billing_interval` month/year, default month, and `period_start` on subscriptions).
-If they are missing, parents can still use their plans (reading falls back to monthly, no top-up hours), but webhooks that write plans or top-ups fail with 500 until applied (Dodo retries; you can replay from its log). I can apply them with the Supabase connector when you say go.
+Until (3) is applied, checkout refuses Annual ("Annual plans aren't available yet") and the parent page hides the Annual switch, so set `DODO_PRODUCT_SOLO_ANNUAL` / `_FAMILY_ANNUAL` only after it. If they are missing, parents can still use their plans (reading falls back to monthly, no top-up hours), but webhooks that write plans or top-ups fail with 500 until applied (Dodo retries; you can replay from its log). I can apply them with the Supabase connector when you say go.
 
 ## 2. Dodo dashboard
 1. Developer → Webhooks → Add endpoint, in BOTH test and live mode: URL `https://getgleeful.com/api/dodo/webhook` (for a Preview test, the preview URL + `/api/dodo/webhook`).
@@ -70,12 +70,13 @@ delete from public.subscriptions where freemius_user_id is null or freemius_user
 ## Annual plans (Solo US$300/yr ≈ 14% off, Family US$850/yr ≈ 10% off vs 12 monthly payments)
 - Same 7-day card-required trial (set on the products). Billed once a year, but the hours reset EVERY MONTH: 10 h (Solo) or 40 h (Family) per monthly window, anchored to the day the yearly period started (Jan 31 start → Feb 28/29, Mar 31, …; the last window ends with the year).
 - Parent page and /pricing have a Monthly / Annual switch. Switching interval later is done in the customer portal (Dodo sends `subscription.plan_changed`; we read the new product as plan + interval).
-- Test: start an Annual trial with the test card, check the parent page says "Free trial" and the checkout showed the yearly price. Send me one annual `subscription.active` / `renewed` payload so I can confirm `previous_billing_date` (UNVERIFIED; used as the start of the year).
+- Test: start an Annual trial with the test card, check the parent page says "Free trial" and the checkout showed the yearly price.
+- Test the interval switch in the customer portal: on a test PAID plan, switch Monthly → Annual, then Annual → Monthly. After each switch, write down what Dodo charged (or credited) and the subscription's next billing date in the Dodo dashboard, and check the parent page's "resets <date>". If switching back and forth is cheap (for example Annual → Monthly refunds most of the year, or a switch gives a free month), turn OFF plan/interval switching in Dodo's customer-portal settings and let parents cancel and re-buy instead. Send me what you saw. Send me one annual `subscription.active` / `renewed` payload so I can confirm `previous_billing_date` (UNVERIFIED; used as the start of the year).
 
 ## Top-ups (one-time: 5 hours US$25, 10 hours US$40 "best value"; this month only)
 - Shown only to parents on a PAID active plan (not during the trial), at most 4 packs per monthly window (both sizes count). Hours are added to the current month and end when the month's hours reset; the parent page says so next to the buttons.
 - Test: on a test-mode PAID plan (not a trial), click "5 hours · US$25" (then "10 hours · US$40"), pay with the test card, refresh: the minutes go up by 300 (then 600). Send me the delivered `payment.succeeded` for the top-up so I can confirm where Dodo puts the product id (UNVERIFIED: `product_id` or `product_cart[].product_id`) and `payment_id`.
-- If the Vercel log shows `[billing] event not acted on payment.succeeded` after a top-up, the hours were NOT added (no active paid plan, limit reached, or a field name differs): refund that payment in Dodo.
+- If a top-up was paid but could not be credited (no active paid plan, 4 packs already this month, or a payment for more than one pack), /admin lists it under "Top-up paid, not credited · Needs a refund". Refund it in Dodo; after Dodo's refund message arrives the entry shows "Refunded". A Vercel log line `[billing] event not acted on payment.succeeded` with nothing on /admin means a field name differs: send it to me.
 - Refunding a top-up removes its unused hours (never the hours already used). Refund the whole top-up, never part of it.
 
 ## Runbook: a paying parent is stuck (plan shows "Trial ended" / "Plan ended" after their card was charged)

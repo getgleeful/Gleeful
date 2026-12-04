@@ -160,6 +160,11 @@ export function minutesAfterTopupRefund(topup: { minutes: number; periodEnd: Dat
   return topup.minutes;
 }
 
+/** Can annual plans be sold yet? Only once the interval columns exist (otherwise the plan would be stored as monthly). Never throws. */
+export async function annualReady(): Promise<boolean> {
+  try { return await hasIntervalColumns(db()); } catch { return false; }
+}
+
 export const pgStore: BillingStore = {
   async lookup(email) {
     const sql = db();
@@ -188,7 +193,7 @@ export const pgStore: BillingStore = {
     // Usage and top-ups are keyed by the WINDOW end (= the period end for monthly plans, as before).
     const u = await sql<{ turns: number }[]>`select turns from public.billing_usage where email_norm = ${key} and period_end = ${w.end}`;
     try {
-      const t = (await sql<{ bonus: number; n: number }[]>`select coalesce(sum(minutes), 0)::int as bonus, (count(*) filter (where not refunded))::int as n
+      const t = (await sql<{ bonus: number; n: number }[]>`select coalesce(sum(minutes), 0)::int as bonus, (count(*) filter (where credited and not refunded))::int as n
         from public.billing_topups where email_norm = ${key} and period_end = ${w.end}`)[0];
       if (t && (t.bonus > 0 || t.n > 0)) { sub.bonusMinutes = t.bonus; sub.topups = t.n; }
     } catch (e) {
@@ -228,25 +233,33 @@ export const pgStore: BillingStore = {
       // The current allowance window (top-ups attach to it).
       const curWindow = cur ? allowanceWindow({ status: prev!, periodEnd: cur.period_end ? cur.period_end.toISOString() : null, periodStart: cur.period_start ? cur.period_start.toISOString() : null, interval: curInterval }, now) : null;
       const windowEnd = curWindow ? new Date(curWindow.end) : null;
-      if (change.kind === "topup" || change.kind === "topup_refunded") {
+      if (change.kind === "topup" || change.kind === "topup_refunded" || change.kind === "topup_refused") {
         // Top-ups never change the plan or status: recorded with status NULL (the /admin plan counts ignore them).
         let verdict: "grant" | "ignore" = "ignore";
         let refundRow: { minutes: number; period_end: Date; refunded: boolean } | null = null;
         let tag = "";
-        if (change.kind === "topup" && change.paymentId && (await tx`select 1 from public.billing_topups where payment_id = ${change.paymentId}`).length > 0) {
+        const isBuy = change.kind === "topup" || change.kind === "topup_refused";
+        if (isBuy && change.paymentId && (await tx`select 1 from public.billing_topups where payment_id = ${change.paymentId}`).length > 0) {
           // Same payment delivered again under a new webhook id: recorded, not applied, and tagged so /admin does not
           // list it as "paid, not credited".
           tag = ":duplicate";
         } else if (change.kind === "topup") {
-          const n = windowEnd ? (await tx<{ n: number }[]>`select count(*)::int as n from public.billing_topups where email_norm = ${change.email} and period_end = ${windowEnd} and not refunded`)[0].n : 0;
+          const n = windowEnd ? (await tx<{ n: number }[]>`select count(*)::int as n from public.billing_topups where email_norm = ${change.email} and period_end = ${windowEnd} and credited and not refunded`)[0].n : 0;
           verdict = change.paymentId && (change.topupMinutes === 300 || change.topupMinutes === 600) ? topupRule(cur ? { status: prev!, periodEnd: windowEnd } : null, n, now) : "ignore";
-        } else {
+        } else if (change.kind === "topup_refunded") {
           refundRow = (await tx<{ minutes: number; period_end: Date; refunded: boolean }[]>`select minutes, period_end, refunded from public.billing_topups where payment_id = ${change.paymentId ?? ""} and email_norm = ${change.email} for update`)[0] ?? null;
           verdict = refundRow && !refundRow.refunded ? "grant" : "ignore";
         }
         const ins = await tx`insert into public.billing_events (event_id, type, email_norm, status, prev_status, applied) values (${change.eventId}, ${change.type + tag}, ${change.email}, ${null}, ${prev}, ${verdict !== "ignore"}) on conflict (event_id) do nothing returning event_id`;
         if (ins.length === 0 || tag) return "duplicate" as const;
-        if (verdict === "ignore") return "ignored" as const;
+        if (verdict === "ignore") {
+          // Money taken for a pack we did not credit (no active paid plan, limit reached, or refused by the mapper):
+          // kept as credited = false, 0 minutes, so /admin lists it for a refund and a later refund can be matched.
+          if (isBuy && change.paymentId && (change.topupMinutes === 300 || change.topupMinutes === 600)) {
+            await tx`insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes, credited) values (${change.paymentId}, ${change.email}, ${now}, 0, ${change.topupMinutes}, false) on conflict (payment_id) do nothing`;
+          }
+          return "ignored" as const;
+        }
         if (change.kind === "topup") {
           const added = await tx`insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes) values (${change.paymentId!}, ${change.email}, ${windowEnd!}, ${change.topupMinutes!}, ${change.topupMinutes!}) on conflict (payment_id) do nothing returning payment_id`;
           return added.length ? "applied" as const : "duplicate" as const;

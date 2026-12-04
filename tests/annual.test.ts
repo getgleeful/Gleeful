@@ -141,14 +141,14 @@ describe("checkout picks the right product", () => {
   const P = "123e4567-e89b-42d3-a456-426614174000";
   const ENV = { PAYMENTS_MODE: "sandbox", DODO_ENV: "test_mode", DODO_API_KEY: "test-api-key-not-real-000", DODO_WEBHOOK_SECRET: "whsec_" + Buffer.alloc(32, 2).toString("base64"), DODO_PRODUCT_SOLO: "pdt_SoloTest0001", DODO_PRODUCT_FAMILY: "pdt_FamilyTest001", DODO_PRODUCT_SOLO_ANNUAL: "pdt_SoloYearTest01", DODO_PRODUCT_FAMILY_ANNUAL: "pdt_FamYearTest001" };
   beforeEach(() => { vi.resetModules(); vi.unstubAllGlobals(); });
-  const load = async (env: Record<string, string> = ENV) => {
+  const load = async (env: Record<string, string> = ENV, ready = true) => {
     vi.resetModules();
     for (const k of Object.keys(ENV)) delete process.env[k];
     Object.assign(process.env, env);
     vi.doMock("@/lib/events/record", () => ({ recordEvent: async () => {} }));
     vi.doMock("@/lib/supabase/server", () => ({ createServerSupabase: async () => ({}) }));
     vi.doMock("@/lib/auth/parent", () => ({ currentParent: async () => ({ id: P, email: "mum@example.com" }) }));
-    vi.doMock("@/lib/billing/store", () => ({ pgStore: { lookup: async () => ({ sub: null, usedTurns: 0 }) } }));
+    vi.doMock("@/lib/billing/store", () => ({ annualReady: async () => ready, pgStore: { lookup: async () => ({ sub: null, usedTurns: 0 }) } }));
     const bodies: Record<string, unknown>[] = [];
     vi.stubGlobal("fetch", vi.fn(async (_u: string, i: RequestInit) => { bodies.push(JSON.parse(String(i.body))); return new Response(JSON.stringify({ checkout_url: "https://test.checkout.dodopayments.com/s/1" })); }));
     return { GET: (await import("@/app/api/checkout/route")).GET, bodies };
@@ -166,6 +166,14 @@ describe("checkout picks the right product", () => {
     const { DODO_PRODUCT_FAMILY_ANNUAL: _o, ...rest } = ENV; void _o;
     expect((await (await load(rest)).GET(req("plan=family&interval=year"))).status).toBe(404);
     expect((await (await load()).GET(req("plan=solo&interval=decade"))).status).toBe(404);
+  });
+  it("N3: annual items are refused (503, no checkout) until the interval columns exist; monthly still sells", async () => {
+    const { GET, bodies } = await load(ENV, false);
+    const r = await GET(req("plan=solo&interval=year"));
+    expect(r.status).toBe(503);
+    expect(await r.text()).toMatch(/Annual plans aren't available yet/);
+    expect(bodies).toHaveLength(0);
+    expect((await GET(req("plan=solo"))).status).toBe(303);
   });
   it("checkout body for the annual item", () => {
     expect(checkoutBody(dodoConfig("sandbox", ENV)!, "solo_annual", "a@b.co", "https://x.test").metadata).toEqual({ plan: "solo_annual" });

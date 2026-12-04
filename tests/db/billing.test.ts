@@ -218,6 +218,14 @@ describe("billing_topups (top-ups: 5 extra hours in the current period)", () => 
     await refused(as("billing_writer", ADD, ["pay x;--", "tu@c.test", P1]), /check constraint/);
     await refused(as("billing_writer", ADD, ["pay_3", "TU@c.test", P1]), /check constraint/);
   });
+  it("paid but not credited: credited = false keeps 0 minutes, counts for nothing, and a refund marks it done", async () => {
+    await as("billing_writer", `insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes, credited) values ('pay_nc', 'nc@c.test', now(), 0, 300, false) on conflict (payment_id) do nothing`);
+    await refused(as("billing_writer", `insert into public.billing_topups (payment_id, email_norm, period_end, minutes, bought_minutes, credited) values ('pay_nc2', 'nc@c.test', now(), 300, 300, false)`), /check constraint/);
+    await refused(as("billing_writer", `update public.billing_topups set credited = true where payment_id = 'pay_nc'`), /permission denied/);
+    await as("billing_writer", `update public.billing_topups set minutes = 0, refunded = true where payment_id = 'pay_nc'`);
+    expect(await as("billing_writer", `select created_at is not null as at, email_norm, refunded from public.billing_topups where not credited order by created_at desc limit 20`)).toEqual([{ at: true, email_norm: "nc@c.test", refunded: true }]);
+    expect((await as<{ n: number }>("billing_writer", `select (count(*) filter (where credited and not refunded))::int as n from public.billing_topups where email_norm = 'nc@c.test'`))[0].n).toBe(0);
+  });
   it("the refund statements the store runs work as billing_writer", async () => {
     const r = await as("billing_writer", `select minutes, period_end, refunded from public.billing_topups where payment_id = $1 and email_norm = $2 for update`, ["pay_1", "tu@c.test"]);
     expect(r).toHaveLength(1);

@@ -4,7 +4,7 @@ import { paymentsMode } from "@/lib/billing/config";
 import { activeProvider } from "@/lib/billing/active";
 import { checkoutItemFrom, returnUrl, topupReturnUrl } from "@/lib/billing/links";
 import { topupOffer } from "@/lib/billing/plans";
-import { pgStore } from "@/lib/billing/store";
+import { annualReady, pgStore } from "@/lib/billing/store";
 import { SITE_URL } from "@/lib/seo/site";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { currentParent } from "@/lib/auth/parent";
@@ -52,6 +52,8 @@ export async function GET(req: NextRequest) {
   const provider = activeProvider();
   if (!provider) return text(503, "Checkout isn't available right now. Please try again later.");
   if (!provider.offers(plan)) return new NextResponse(null, { status: 404 }); // annual plans and packs are optional products
+  // An annual plan sold before migration 20261204080952 would be stored as monthly (wrong allowance windows): refuse.
+  if ((plan === "solo_annual" || plan === "family_annual") && !(await annualReady())) return text(503, "Annual plans aren't available yet. Please choose monthly, or try again later.");
   const site = req.headers.get("sec-fetch-site");
   if (site !== null && site !== "same-origin" && site !== "none") return go(new URL("/parent", req.url));
 

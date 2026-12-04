@@ -67,12 +67,13 @@ describe("top-up webhook mapping (payload fields UNVERIFIED)", () => {
     expect(m(pay({ product_id: PRODUCTS.topup10, total_amount: 4000 }))).toMatchObject({ kind: "topup", topupMinutes: 600 });
     expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup10 }] }))).toMatchObject({ topupMinutes: 600 });
   });
-  it("no amount, a 0 amount, no payment id, or a cart mixing other products: not acted on", () => {
+  it("no amount, a 0 amount or no payment id: not acted on; a mixed cart is recorded, never credited", () => {
     expect(m(pay({ product_id: PRODUCTS.topup5, total_amount: 0 }))).toBeNull();
     expect(m(pay({ product_id: PRODUCTS.topup5, total_amount: undefined }))).toBeNull();
     expect(m(pay({ product_id: PRODUCTS.topup5, payment_id: undefined }))).toBeNull();
-    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup5 }, { product_id: PRODUCTS.family }] }))).toBeNull();
-    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup5 }, { product_id: PRODUCTS.topup10 }] }))).toBeNull();
+    // a cart mixing products took money we will not credit: recorded as paid, not credited (topup_refused), never credited
+    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup5 }, { product_id: PRODUCTS.family }] }))).toMatchObject({ kind: "topup_refused" });
+    expect(m(pay({ product_cart: [{ product_id: PRODUCTS.topup5 }, { product_id: PRODUCTS.topup10 }] }))).toMatchObject({ kind: "topup_refused" });
     expect(m(pay({ product_id: PRODUCTS.topup5, customer: { customer_id: "cus_1" } }))).toBeNull(); // must name the buyer
   });
   it("with top-ups off, a top-up product's payment is not a subscription payment either", () => {

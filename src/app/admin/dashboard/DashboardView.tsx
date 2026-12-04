@@ -178,12 +178,13 @@ export function RecentCard({ d }: { d: Dashboard }) {
 /** Top-ups that were paid but not credited (no active paid plan, or the monthly limit was reached): refund them in Dodo. */
 export function TopupsNotCreditedCard({ d }: { d: Dashboard }) {
   if (d.topupsNotCredited.length === 0) return null;
+  const open = d.topupsNotCredited.filter((r) => !r.refunded).length;
   return (
     <section className="ad-card" aria-labelledby="a-topnc" data-testid="panel-topups-not-credited" style={{ marginBottom: 16 }}>
-      <h2 id="a-topnc">Top-up paid, not credited <span className="ad-tag">ACTION</span></h2>
+      <h2 id="a-topnc">Top-up paid, not credited {open > 0 && <span className="ad-tag">ACTION</span>}</h2>
       <p className="ad-small" style={{ margin: "0 0 8px" }}>These parents paid for extra hours that were not added (no active paid plan, or 4 top-ups already this month). Refund each one in Dodo Payments.</p>
       <ul className="ad-list">
-        {d.topupsNotCredited.map((r, i) => <li key={`${r.at}-${i}`}><span><strong>Top-up paid, not credited</strong> · {r.who}</span><span className="ad-small">{manilaDateTime(r.at)}</span></li>)}
+        {d.topupsNotCredited.map((r, i) => <li key={`${r.at}-${i}`} className={r.refunded ? "ad-dim" : undefined}><span><strong>Top-up paid, not credited</strong> · {r.who}{r.refunded ? " · Refunded" : " · Needs a refund"}</span><span className="ad-small">{manilaDateTime(r.at)}</span></li>)}
       </ul>
     </section>
   );

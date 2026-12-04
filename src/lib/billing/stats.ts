@@ -46,7 +46,7 @@ export async function loadBillingStats(now: Date = new Date()): Promise<BillingS
   const current = cur.filter((r) => r.plan === "solo" || r.plan === "family").map((r) => ({ plan: r.plan as PlanId, status: r.status, interval: (r.interval === "year" ? "year" : "month") as BillingInterval, count: r.n }));
   let topups30d: BillingStats["topups30d"] = null;
   try {
-    topups30d = topupUsd(await sql<{ bought_minutes: number; n: number }[]>`select bought_minutes, count(*)::int as n from public.billing_topups where not refunded and created_at >= ${new Date(now.getTime() - 30 * 86_400_000).toISOString()} group by bought_minutes`);
+    topups30d = topupUsd(await sql<{ bought_minutes: number; n: number }[]>`select bought_minutes, count(*)::int as n from public.billing_topups where credited and not refunded and created_at >= ${new Date(now.getTime() - 30 * 86_400_000).toISOString()} group by bought_minutes`);
   } catch (e) {
     if ((e as { code?: unknown })?.code !== "42P01") throw e;
   }

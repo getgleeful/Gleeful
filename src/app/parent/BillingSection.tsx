@@ -1,6 +1,6 @@
 import "server-only";
 import { paymentsMode } from "@/lib/billing/config";
-import { pgStore } from "@/lib/billing/store";
+import { annualReady, pgStore } from "@/lib/billing/store";
 import { HOURS_ESTIMATE_NOTE, TOPUP_MAX_PER_WINDOW, planPriceLabel, topupOffer, topupPackLabel, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
 import { offerFor, summarize, type Offer } from "@/lib/billing/summary";
 import { activeProvider } from "@/lib/billing/active";
@@ -48,7 +48,7 @@ export default async function BillingSection({ email, justReturned = false, topu
   const topupOn = packs.length > 0;
   // At 80% used or more, the top-up pick sits right next to the bar (paid plans only; topupOffer is "none" on trials).
   const topupNearBar = topupOn && bar !== null && bar.fraction >= 0.8 && (topup === "available" || topup === "prominent");
-  const annualOn = Boolean(provider?.offers("solo_annual") || provider?.offers("family_annual"));
+  const annualOn = Boolean(provider?.offers("solo_annual") || provider?.offers("family_annual")) && (await annualReady());
   const shown: BillingInterval = annualOn ? interval : "month";
   const sells = (plan: "solo" | "family") => connected && provider!.offers(shown === "year" ? (plan === "solo" ? "solo_annual" : "family_annual") : plan);
   const portal = connected && hasSub ? portalHref : null;

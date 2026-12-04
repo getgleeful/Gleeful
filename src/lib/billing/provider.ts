@@ -18,7 +18,8 @@ export type ChangeKind =
   | "expired"
   | "refunded"
   | "topup" // a paid one-time top-up (adds minutes to the current period; never changes the plan or status)
-  | "topup_refunded"; // a refund of one top-up payment (removes its minutes, never below what was used)
+  | "topup_refunded" // a refund of one top-up payment (removes its minutes, never below what was used)
+  | "topup_refused"; // money taken for a top-up pack we will not credit (mixed cart, quantity != 1): recorded for a refund
 
 export const KIND_STATUS: Readonly<Record<ChangeKind, SubStatus>> = Object.freeze({
   trial_started: "trialing",
@@ -32,6 +33,7 @@ export const KIND_STATUS: Readonly<Record<ChangeKind, SubStatus>> = Object.freez
   refunded: "refunded",
   topup: "active", // placeholder: top-ups never change the subscription status; recorded with status NULL
   topup_refunded: "active", // placeholder, as above
+  topup_refused: "active", // placeholder, as above
 });
 
 export interface BillingChange {

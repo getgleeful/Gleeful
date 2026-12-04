@@ -20,7 +20,7 @@ export function sampleDashboard(days: 7 | 30 | 90 = 30): Dashboard {
       estMonthlyUsd: 9 * 29 + 3 * 79, topups30d: { count: 2, usd: 65 }, generatedAt: "2026-11-24T06:05:00.000Z",
     },
     usage: { subscribersWithUsage: 11, turnsThisPeriod: 4210, atOrAbove80Percent: 2 },
-    topupsNotCredited: [{ at: "2026-11-24T05:00:00.000Z", who: "m***@example.com" }],
+    topupsNotCredited: [{ at: "2026-11-24T05:00:00.000Z", who: "m***@example.com", refunded: false }, { at: "2026-11-23T05:00:00.000Z", who: "d***@example.com", refunded: true }],
     recent: [
       { at: "2026-11-24T05:40:00.000Z", label: "Started a trial", who: "m***@example.com", applied: true },
       { at: "2026-11-24T03:10:00.000Z", label: "Trial became paid", who: "a***@example.org", applied: true },
