@@ -30,7 +30,7 @@ export const SPRITES = {
       260,
       520
     ],
-    "ratio": 2.3405
+    "ratio": 2.3125
   },
   "leoPoint": {
     "base": "/assets/landing/trip/leoPoint",
@@ -38,7 +38,7 @@ export const SPRITES = {
       300,
       600
     ],
-    "ratio": 1.5451
+    "ratio": 1.5362
   },
   "leoSpace": {
     "base": "/assets/landing/trip/leoSpace",
@@ -46,7 +46,7 @@ export const SPRITES = {
       220,
       440
     ],
-    "ratio": 1.8421
+    "ratio": 1.8439
   },
   "miaPoint": {
     "base": "/assets/landing/trip/miaPoint",
@@ -54,7 +54,7 @@ export const SPRITES = {
       300,
       600
     ],
-    "ratio": 1.5418
+    "ratio": 1.5353
   },
   "miaTalk": {
     "base": "/assets/landing/trip/miaTalk",
@@ -62,7 +62,7 @@ export const SPRITES = {
       320,
       640
     ],
-    "ratio": 1.4751
+    "ratio": 1.2715
   }
 } as const;
 export type SpriteId = keyof typeof SPRITES;

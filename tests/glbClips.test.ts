@@ -25,7 +25,7 @@ describe("retarget: bone names", () => {
       // Tracks that cannot resolve may only be bones that are not in the skin (finger tips, toe ends): never a real joint.
       const skinned = new Set<string>();
       c.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.bones.forEach((b) => skinned.add(b.name)); });
-      expect(skinned.size).toBe(53);
+      expect(skinned.size).toBe(65); // 53 driven by the clips + finger tips, toe ends and the head top that follow their parent
       for (const miss of r.skippedBones) {
         expect(skinned.has(miss), `${miss} is in the skin but a track could not find it`).toBe(false);
         expect(miss).toMatch(/Toe_End$|Hand\w+4$|HeadTop_End$/);

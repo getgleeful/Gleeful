@@ -1,6 +1,7 @@
 // Builds the shippable Leo and Mia from the raw Tripo exports (rigged T-pose meshes + one animated copy of Leo).
 //
-//   node scripts/build-characters.mjs [srcDir=/home/claude/rig-src] [outDir=public/assets/characters]
+//   node scripts/build-characters.mjs [srcDir=/home/claude/rig-src] [outDir=public/assets/characters] [--no-clips]
+//   --no-clips: build leo.glb and mia.glb only (clips.glb stays as it is; use this for new character files that scripts/repose-to-clips.mjs has put on the clips' T-pose)
 //
 // Writes  leo.glb, mia.glb  (mesh + skin + one 1024px JPEG, quantized; no animation)
 //         clips.glb         (skeleton + the clips only; retargeted onto each character by bone name at runtime)
@@ -13,15 +14,17 @@
 //  - Budgets: character <= 900 KB, clips <= 1.2 MB (CAPS below; tests/characters.test.ts checks the written files).
 import { Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { quantize, textureCompress, prune, dedup } from "@gltf-transform/functions";
+import { quantize, textureCompress, prune, dedup, weld } from "@gltf-transform/functions";
 import sharp from "sharp";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = path.resolve(process.argv[2] || process.env.CHAR_SRC || "/home/claude/rig-src");
-const OUT = path.resolve(ROOT, process.argv[3] || "public/assets/characters");
+const POS_ARGS = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const NO_CLIPS = process.argv.includes("--no-clips");
+const SRC = path.resolve(POS_ARGS[0] || process.env.CHAR_SRC || "/home/claude/rig-src");
+const OUT = path.resolve(ROOT, POS_ARGS[1] || "public/assets/characters");
 import { CAPS, CLIPS } from "./characters-config.mjs";
 const ROT_TOL = 0.0012; // radians: a key is dropped when slerp between its neighbours is this close (0.07 degrees)
 const POS_TOL = 0.0004; // metres in the 0.98 m source scale
@@ -177,6 +180,9 @@ function exactWeights(doc) {
 
 async function buildCharacter(id) {
   const doc = await io.read(path.join(SRC, `${id}.glb`));
+  // Some exports split every vertex per face corner (the 2025-12 Tripo low-poly files: 37k vertices for 18k triangles). Merge vertices whose
+  // position, UV, normal, joints and weights are all the same: lossless, and it is what brings the file inside the size cap.
+  await doc.transform(weld({ tolerance: 1e-5, toleranceNormal: 0.01 }));
   const before = (() => {
     const p = doc.getRoot().listMeshes()[0].listPrimitives()[0];
     return { verts: p.getAttribute("POSITION").getCount(), tris: p.getIndices().getCount() / 3, joints: doc.getRoot().listSkins()[0].listJoints().map((j) => j.getName()) };
@@ -221,7 +227,7 @@ async function buildCharacter(id) {
 }
 
 fs.mkdirSync(OUT, { recursive: true });
-await buildClips();
+if (!NO_CLIPS) await buildClips();
 await buildCharacter("leo");
 await buildCharacter("mia");
 if (failed) { console.error("build-characters: FAILED"); process.exit(1); }

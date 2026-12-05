@@ -8,7 +8,8 @@ import { CLIP_IDS } from "@/lib/teacher/glbClips";
  * The pipeline's OUTPUT (public/assets/characters, built by scripts/build-characters.mjs): joints, weights, clips,
  * sizes, and no WebAssembly-compressed buffers (our CSP has no 'wasm-unsafe-eval').
  */
-const BUDGET_SOURCE = { leo: 18613, mia: 17696 } as const; // triangles of the Tripo exports: the build must not simplify
+const BUDGET_SOURCE = { leo: 18221, mia: 19278 } as const; // triangles of the Tripo low-poly exports (2026-12-05, retopologised in Tripo to ~10k quads): the build must not simplify
+const JOINTS = 65; // the same Mixamo skeleton with the 4th finger-tip joints; clips.glb drives 53 of them by name (the rest follow the hand)
 
 describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
   const g = readGlb(`${id}.glb`);
@@ -20,15 +21,15 @@ describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
     expect(used.filter((e) => /meshopt|draco|basis|webp/i.test(e))).toEqual([]);
     expect(g.json.extensionsRequired ?? []).toEqual(["KHR_mesh_quantization"]);
   });
-  it("has one skin with 53 joints, all named mixamorig:*", () => {
+  it("has one skin with 65 joints, all named mixamorig:*", () => {
     expect(g.json.skins).toHaveLength(1);
     const joints: number[] = g.json.skins[0].joints;
-    expect(joints).toHaveLength(53);
+    expect(joints).toHaveLength(JOINTS);
     const names = joints.map((n) => g.json.nodes[n].name as string);
     expect(names.every((n) => n.startsWith("mixamorig:"))).toBe(true);
     for (const must of ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"])
       expect(names).toContain(`mixamorig:${must}`);
-    expect(new Set(names).size).toBe(53);
+    expect(new Set(names).size).toBe(JOINTS);
   });
   it("keeps all triangles (never simplified) and skin attributes on one mesh", () => {
     expect(g.json.meshes).toHaveLength(1);
@@ -49,7 +50,7 @@ describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
       const s = W.data[i * 4] + W.data[i * 4 + 1] + W.data[i * 4 + 2] + W.data[i * 4 + 3];
       if (s !== max) throw new Error(`vertex ${i} weights sum ${s}/${max}`);
       for (let k = 0; k < 4; k++) {
-        if (W.data[i * 4 + k] > 0) { influenced++; expect(J.data[i * 4 + k]).toBeLessThan(53); }
+        if (W.data[i * 4 + k] > 0) { influenced++; expect(J.data[i * 4 + k]).toBeLessThan(JOINTS); }
       }
     }
     expect(influenced).toBeGreaterThan(W.count); // more than one bone moves most vertices: it really is skinned
@@ -207,8 +208,14 @@ describe.each(["leo", "mia"] as const)("%s.glb face states (painted, switched by
       for (let y = 0; y < rh; y++) for (let x = xa; x < xb; x++) varSum += (data[((y0 + y) * W + x) * 3] - mean) ** 2;
       expect(Math.sqrt(varSum / n), `${name} row 0 is not flat`).toBeGreaterThan(5);
       for (const k of [1, 2]) {
+        // Measured over the texels that hold content in row 0: the tiles are small next to the half-strip they sit in, and the empty rest is black in every row.
         let d = 0, m = 0;
-        for (let y = 0; y < rh; y++) for (let x = xa; x < xb; x++) for (let c = 0; c < 3; c++) { d += Math.abs(data[((y0 + y) * W + x) * 3 + c] - data[((y0 + k * rh + y) * W + x) * 3 + c]); m++; }
+        for (let y = 0; y < rh; y++) for (let x = xa; x < xb; x++) {
+          const q0 = ((y0 + y) * W + x) * 3;
+          if (data[q0] + data[q0 + 1] + data[q0 + 2] < 60) continue;
+          for (let c = 0; c < 3; c++) { d += Math.abs(data[q0 + c] - data[((y0 + k * rh + y) * W + x) * 3 + c]); m++; }
+        }
+        expect(m, `${name} row 0 has painted content`).toBeGreaterThan(3000);
         expect(d / m, `${name} state ${k} differs from state 0`).toBeGreaterThan(3);
       }
     }

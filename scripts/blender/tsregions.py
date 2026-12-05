@@ -5,8 +5,15 @@ from glbmesh import read_mesh
 import numpy as np, mathutils
 from mathutils.bvhtree import BVHTree
 src,outf,who=args()[:3]
-P={'leo':dict(eyes=[(-0.032,0.8565),(0.034,0.8565)],erx=0.024,erz=0.0185,mouth=(0.002,0.797),mrx=0.026,mrz=0.0150),
-   'mia':dict(eyes=[(-0.035,0.845),(0.042,0.845)],erx=0.021,erz=0.0175,mouth=(0.001,0.795),mrx=0.024,mrz=0.0140)}[who]
+# Landmarks in metres (Blender world: x right of the picture, z up, the face looks toward -y), measured from orthographic front renders with a grid.
+# eyes: centres of the two painted eyes; erx/erz: half width/height of the painted eye incl. its dark outline; mouth: (x, z of the lip seam); mrx: half width of the lips.
+# msel_off / msel_rz: where the mouth selection ellipse sits below the seam and how tall it is (the open mouth hangs below the seam). Defaults are the v1 values.
+P={'leo':dict(eyes=[(-0.0272,0.8900),(0.0274,0.8900)],erx=0.0175,erz=0.0110,mouth=(0.002,0.843),mrx=0.028,mrz=0.0120,msel_off=0.011,msel_rz=0.020),
+   'mia':dict(eyes=[(-0.0339,0.8765),(0.0338,0.8770)],erx=0.0185,erz=0.0145,mouth=(0.0027,0.827),mrx=0.0215,mrz=0.0110,msel_off=0.010,msel_rz=0.019),
+   # the first Leo and Mia (shipped until 2026-12-05), kept for reference
+   'leo_v1':dict(eyes=[(-0.032,0.8565),(0.034,0.8565)],erx=0.024,erz=0.0185,mouth=(0.002,0.797),mrx=0.026,mrz=0.0150),
+   'mia_v1':dict(eyes=[(-0.035,0.845),(0.042,0.845)],erx=0.021,erz=0.0175,mouth=(0.001,0.795),mrx=0.024,mrz=0.0140)}[who]
+P.setdefault('msel_off',0.013); P.setdefault('msel_rz',0.024)
 ob=load(src); me=ob.data; M=ob.matrix_world
 wco=np.array([(M@v.co)[:] for v in me.vertices])
 m=read_mesh(src); tri=m['idx'].reshape(-1,3)
@@ -32,11 +39,11 @@ for i,c in enumerate(cen):
     if c[1]>-0.04: continue
     for k,(ex,ez) in enumerate(P['eyes']):
         if inside(c,ex,ez,P['erx'],P['erz'],1.35): reg[i]=1+k
-    if inside(c,P['mouth'][0],P['mouth'][1]-0.013,P['mrx'],0.024,1.25): reg[i]=3
+    if inside(c,P['mouth'][0],P['mouth'][1]-P['msel_off'],P['mrx'],P['msel_rz'],1.25): reg[i]=3
     if reg[i]:
         sy=surf_y(c[0],c[2])
         dev=abs(c[1]-sy) if sy is not None else 1
         core=any(math.hypot((c[0]-ex_)/P['erx'],(c[2]-ez_)/P['erz'])<0.95 for ex_,ez_ in P['eyes'])
         if (dev>0.0045 and not (core and dev<0.012)) or (dev>0.0012 and not core and not okcol(tricol(i))): reg[i]=0
 print('tris',len(tri),'eyeL',int((reg==1).sum()),'eyeR',int((reg==2).sum()),'mouth',int((reg==3).sum()))
-np.savez(outf,wco=wco,reg=reg,cen=cen,P=np.array([*P['eyes'][0],*P['eyes'][1],P['erx'],P['erz'],*P['mouth'],P['mrx'],P['mrz']]))
+np.savez(outf,wco=wco,reg=reg,cen=cen,P=np.array([*P['eyes'][0],*P['eyes'][1],P['erx'],P['erz'],*P['mouth'],P['mrx'],P['mrz'],P['msel_off'],P['msel_rz']]))

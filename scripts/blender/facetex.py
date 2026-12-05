@@ -9,7 +9,10 @@ from glbmesh import read_mesh
 inp,tsf,outf=sys.argv[1:4]; EST=int(sys.argv[4]) if len(sys.argv)>4 else 0; MST=int(sys.argv[5]) if len(sys.argv)>5 else 0
 JQ=int(__import__('os').environ.get('JQ','64'))
 m=read_mesh(inp); j=m['j']; b=m['b']; Z=np.load(tsf); wco=Z['wco']; reg=Z['reg']
-ex0,ez0,ex1,ez1,erx,erz,mx,mz,mrx,mrz=[float(v) for v in Z['P']]
+PP=[float(v) for v in Z['P']]
+ex0,ez0,ex1,ez1,erx,erz,mx,mz,mrx,mrz=PP[:10]
+MOFF=PP[10] if len(PP)>10 else 0.013; MSEL=PP[11] if len(PP)>11 else 0.024   # mouth selection: ellipse centre below the lip seam, half height
+ES=erx/0.0225; MS=mrx/0.025   # the stroke widths and mouth sizes below were tuned in metres on the first (bigger) heads; they scale with the eye width and lip width
 tri=m['idx'].reshape(-1,3).astype(int); N0=len(m['pos'])
 UV=m['uv'].astype(float)/65535.0*1024      # page px, v from top
 bv=j['bufferViews'][j['images'][0]['bufferView']]
@@ -91,38 +94,38 @@ def paint_eye(x,z,base,ex,ez,state,fillc,side):
         out=base*(1-cover[:,None])+fillc*cover[:,None]
         uc=np.clip(u,-1,1); zl=ez-0.30*erz*(1-uc**2)
         dl=np.abs(z-zl); outer=np.clip(u*side,0,1)
-        th=0.0011*(1+0.7*outer); a=sm(th+0.0007,th-0.0003,dl)*sm(1.08,0.88,np.abs(u))
+        th=ES*0.0011*(1+0.7*outer); a=sm(th+ES*0.0007,th-ES*0.0003,dl)*sm(1.08,0.88,np.abs(u))
         for k in (0.5,0.75,0.98):
-            uk=k*side; p0=(ex+uk*erx, ez-0.30*erz*(1-uk**2)); p1=(p0[0]+side*0.0032*(0.6+0.4*k), p0[1]-0.0030)
-            a=np.maximum(a,sm(0.0010,0.0004,seg_d(x,z,p0,p1))*0.95)
-        cr=np.abs(z-(zl+0.0068*(1-uc**2)+0.0012)); ca=sm(0.0009,0.0003,cr)*0.22*sm(1.0,0.8,np.abs(u))*cover
+            uk=k*side; p0=(ex+uk*erx, ez-0.30*erz*(1-uk**2)); p1=(p0[0]+side*ES*0.0032*(0.6+0.4*k), p0[1]-ES*0.0030)
+            a=np.maximum(a,sm(ES*0.0010,ES*0.0004,seg_d(x,z,p0,p1))*0.95)
+        cr=np.abs(z-(zl+ES*0.0068*(1-uc**2)+ES*0.0012)); ca=sm(ES*0.0009,ES*0.0003,cr)*0.22*sm(1.0,0.8,np.abs(u))*cover
         out=out*(1-ca[:,None])+(fillc*0.78)*ca[:,None]
         out=out*(1-a[:,None])+LASH*a[:,None]
         return out
     # state 1: half lid
-    uc=np.clip(u,-1,1); zl=ez+0.05*erz*(1-uc**2)-0.0004
-    above=sm(zl-0.0006,zl+0.0006,z)*cover
+    uc=np.clip(u,-1,1); zl=ez+0.05*erz*(1-uc**2)-ES*0.0004
+    above=sm(zl-ES*0.0006,zl+ES*0.0006,z)*cover
     out=base*(1-above[:,None])+fillc*above[:,None]
-    dl=np.abs(z-zl); a=sm(0.0013,0.0005,dl)*sm(1.06,0.9,np.abs(u))*cover
+    dl=np.abs(z-zl); a=sm(ES*0.0013,ES*0.0005,dl)*sm(1.06,0.9,np.abs(u))*cover
     out=out*(1-a[:,None])+LASH*a[:,None]
     return out
 def paint_mouth(x,z,base,state,fillc,lipc):
     if state==0: return base
-    a_,b_=(0.62*mrx,0.0058) if state==1 else (0.80*mrx,0.0122)
-    cz=mz-0.002+0.0035-b_*1.0
+    a_,b_=(0.62*mrx,MS*0.0058) if state==1 else (0.80*mrx,MS*0.0122)
+    cz=mz-MS*0.002+MS*0.0035-b_*1.0
     uu=(x-mx)/a_; vv=(z-cz)/b_; ro=np.hypot(uu,vv)
     out=base.copy()
     # old teeth strip outside the opening becomes skin
     white=(lum(base)>150)&((base.max(1)-base.min(1))/np.maximum(base.max(1),1)<0.32)
     out[white&(ro>1.0)]=fillc[white&(ro>1.0)]
     d=(ro-1)*math.sqrt(a_*b_)       # approx metres from the opening edge
-    ring=sm(0.0042,0.0024,d)*sm(-0.0004,0.0003,d)
-    inside=1-sm(-0.0004,0.0003,d)
+    ring=sm(MS*0.0042,MS*0.0024,d)*sm(-MS*0.0004,MS*0.0003,d)
+    inside=1-sm(-MS*0.0004,MS*0.0003,d)
     interior=np.tile(np.array([52,12,16.]),(len(x),1))
     tongue=sm(-0.15*b_,-0.55*b_,z-cz)*(sm(0.95,0.5,ro))
     interior=interior*(1-tongue[:,None]*0.9)+np.array([178,70,80.])*tongue[:,None]*0.9
     tz=cz+b_*(0.62-0.25*np.minimum(uu**2,1))
-    teeth=sm(tz-0.0005,tz+0.0005,z)
+    teeth=sm(tz-MS*0.0005,tz+MS*0.0005,z)
     interior=interior*(1-teeth[:,None])+np.array([244,238,230.])*teeth[:,None]
     out=out*(1-ring[:,None])+lipc*ring[:,None]
     out=out*(1-inside[:,None])+interior*inside[:,None]
@@ -159,13 +162,18 @@ for gname in('eye','mouth'):
                 out[near]=paint_eye(X[near],Zc[near],B[near],ex,ez,s,fc,side)
             res[s]=out
     else:
-        MCZ=mz-0.013; MRZ=0.024
+        MCZ=mz-MOFF; MRZ=MSEL
         near=((X-mx)/(mrx*1.25))**2+((Zc-MCZ)/MRZ)**2<1
         q=np.c_[X[near],Zc[near]]
         rr=np.hypot((T[:,2]-mx)/(mrx*1.25),(T[:,3]-MCZ)/MRZ); ok=(rr>0.8)&skinlike(B)
         if ok.sum()<8: ok=skinlike(B)
         fc=fill_from(q,T[ok][:,2:4],B[ok],0.008)
-        lip=fc*0.45+np.array([125,42,42.])*0.55
+        # lip colour from this character's own texture: the pinkest quarter of the texels in the lip band, a little darker for the rim
+        pink=B[:,0]-0.5*(B[:,1]+B[:,2]); band=(np.abs(X-mx)<0.55*mrx)&(np.abs(Zc-mz)<0.009)
+        if band.sum()>40:
+            cut=np.quantile(pink[band],0.75); lipbase=B[band&(pink>=cut)].mean(0)*0.86
+        else: lipbase=np.array([150,60,60.])
+        lip=fc*0.30+lipbase*0.70
         res={}
         for s in (1,2):
             out=B.copy(); out[near]=paint_mouth(X[near],Zc[near],B[near],s,fc,lip); res[s]=out

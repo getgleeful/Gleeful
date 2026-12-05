@@ -197,8 +197,9 @@ describe("GLB animator: acting out", () => {
     });
   }
   it("jump lifts the root (root.position.y is the jump height); reduced motion keeps it low", () => {
-    expect(play("jump").t.maxY).toBeGreaterThan(0.15);
-    expect(play("jump", { reducedMotion: true }).t.maxY).toBeLessThan(0.12);
+    // Measured on the 2026-12-05 models: 0.137 m (Leo and Mia) at full motion, 0.074 m with reduced motion (the first models gave about 0.16 and 0.08).
+    expect(play("jump").t.maxY).toBeGreaterThan(0.12);
+    expect(play("jump", { reducedMotion: true }).t.maxY).toBeLessThan(0.1);
   });
   it("run uses the run clip, with reduced motion the walk clip; sit shows the stool; clap and jump use their clips", () => {
     expect(play("run").t.clips.has("run")).toBe(true);
