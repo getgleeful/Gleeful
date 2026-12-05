@@ -50,6 +50,20 @@ try {
   ok("no sideways scroll", !s.wide);
   ok("no scroll-snap and no wheel or touch listeners that could hijack scrolling", await page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType === "none" && getComputedStyle(document.body).scrollSnapType === "none"));
   ok("opening: Meet your tutor and Scroll to explore are both there, the picker is not open yet", (await page.$("[data-testid=hero-meet]")) !== null && (await page.$("[data-testid=hero-explore]")) !== null && (await page.$("[data-testid=pick-leo]")) === null);
+  // The first screen: the still of the room is taken away once the live room is up, and the tutors then MOVE (hello wave, breathing).
+  // (5 Dec 2026: the still once stayed on top for good, so the founder saw frozen, soft-edged tutors. Looked at, not assumed.)
+  {
+    const { page: p2 } = await open();
+    await p2.waitForFunction(() => window.__gleefulStageReady === true, { timeout: 30000 }).catch(() => {});
+    const gone = await p2.waitForFunction(() => { const e = document.querySelector(".lp-class-shot"); if (!e) return true; const c = getComputedStyle(e); return c.visibility === "hidden" && Number(c.opacity) === 0; }, { timeout: 5000 }).then(() => true, () => false);
+    ok("first screen: the still of the room is gone once the live room has both tutors", gone);
+    const clip = W / H < 0.9 ? { x: 0, y: Math.round(H * 0.25), width: W, height: Math.round(H * 0.6) } : { x: Math.round(W * 0.4), y: Math.round(H * 0.12), width: Math.round(W * 0.6), height: Math.round(H * 0.8) };
+    const shot = async () => (await sharp(await p2.screenshot({ clip })).raw().toBuffer());
+    const first = await shot(); let most = 0;
+    for (let i = 0; i < 8; i++) { await sleep(350); const b = await shot(); let d = 0; for (let k = 0; k < b.length; k += 4) if (Math.abs(b[k] - first[k]) + Math.abs(b[k + 1] - first[k + 1]) + Math.abs(b[k + 2] - first[k + 2]) > 40) d++; most = Math.max(most, d / (b.length / 4)); }
+    ok("first screen: Leo and Mia move (hello wave, idle), they are not a frozen picture", most > 0.004, `${(most * 100).toFixed(2)}% of pixels changed`);
+    await p2.close();
+  }
   // a fast flick: straight from the top to the middle of the market
   await go(page, 0.4); await sleep(200); s = await state(page);
   const want = (p) => { const a = 0.352, b = 0.45, step = (b - a) / 12; const c = [0, 0, 0]; for (let i = 0; i < 12; i++) if (p >= a + i * step + step * 0.72) c[i % 3]++; return c; };

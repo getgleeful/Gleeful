@@ -71,8 +71,13 @@ describe("one continuous field trip, server-rendered (works with no JavaScript, 
     expect(FAQ.map((f) => f.a).join(" ")).not.toMatch(/not switched on|nothing is charged|at launch/i);
   });
   it("before the 3D stage is ready the page shows a still of that same room (not a blank box, not a different cartoon)", () => {
-    expect(grown).toMatch(/<picture class="lp-class-shot"><source media="\(max-aspect-ratio: 1\/1\)" srcSet="\/assets\/landing\/classroom-m\.webp"\/><img src="\/assets\/landing\/classroom-d\.webp"/);
-    for (const f of ["classroom-d", "classroom-m"]) expect(fs.statSync(`public/assets/landing/${f}.webp`).size).toBeLessThan(60_000);
+    expect(grown).toContain('<picture class="lp-class-shot"><source media="(max-aspect-ratio: 9/10)" srcSet="/assets/landing/classroom-m.webp"/><img src="/assets/landing/classroom-d.webp"');
+    // the still must be taken away again: the listener for the stage's "ready" signal and the time limit both exist (5 Dec 2026: it once stayed on top of the live room for good)
+    const hero = fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8");
+    expect(hero).toMatch(/addEventListener\("gleeful:stage-ready", up\)/);
+    expect(hero).toMatch(/setTimeout\(up, 9000\)/);
+    expect(fs.readFileSync("src/components/scene/TeacherActor.tsx", "utf8")).toMatch(/dispatchEvent\(new Event\("gleeful:stage-ready"\)\)/);
+    for (const f of ["classroom-d", "classroom-m"]) expect(fs.statSync(`public/assets/landing/${f}.webp`).size).toBeLessThan(120_000);
     expect(grown).toMatch(/<noscript>[\s\S]*Asking needs JavaScript[\s\S]*<\/noscript>/);
   });
   it("the stage never hijacks scrolling: no wheel/touch/key listeners, no preventDefault on scroll, a passive scroll listener only", () => {

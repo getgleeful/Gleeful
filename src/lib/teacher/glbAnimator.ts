@@ -120,13 +120,22 @@ interface HandWant { pose: HandPose; palm: THREE.Vector3 | null; w: number }
 const clonePose = (p: HandPose): HandPose => ({ curl: [...p.curl], spread: p.spread });
 
 /** Write a hand shape onto the finger bones: absolute (rest rotation + bend), so nothing piles up from frame to frame. */
+/**
+ * The 5 Dec 2026 models have mitten hands: the low-poly retopology fused the four fingers into one block (the thumb is separate). Bending the
+ * finger bones one by one tears that block into lumps, so the four fingers move as one, gently (never a fist), and do not fan out.
+ * Set to false again when a model with separate fingers ships.
+ */
+export const MITTEN_HANDS = true;
+const MITTEN_MAX = 0.2, MITTEN_THUMB_MAX = 0.25;
 export function applyHandPose(h: HandRig, pose: HandPose) {
+  const ok = (v: number) => clamp(Number.isFinite(v) ? v : 0, 0, 1);
+  const block = MITTEN_HANDS ? Math.min(MITTEN_MAX, ((ok(pose.curl[1]) + ok(pose.curl[2]) + ok(pose.curl[3]) + ok(pose.curl[4])) / 4) * 0.5) : 0;
   for (let i = 0; i < FINGER_NAMES.length; i++) {
-    const c = clamp(Number.isFinite(pose.curl[i]) ? pose.curl[i] : 0, 0, 1);
+    const c = MITTEN_HANDS ? (i === 0 ? Math.min(MITTEN_THUMB_MAX, ok(pose.curl[0])) : block) : ok(pose.curl[i]);
     for (let j = 0; j < 3; j++) {
       const jt = h.fingers[i][j];
       jt.bone.quaternion.copy(jt.rest).premultiply(pq.setFromAxisAngle(jt.flex, c * FLEX_MAX[i][j]));
-      if (j === 0 && SPREAD_MAX[i]) jt.bone.quaternion.premultiply(pq.setFromAxisAngle(jt.spread, clamp(pose.spread, 0, 1) * SPREAD_MAX[i]));
+      if (j === 0 && SPREAD_MAX[i] && !MITTEN_HANDS) jt.bone.quaternion.premultiply(pq.setFromAxisAngle(jt.spread, clamp(pose.spread, 0, 1) * SPREAD_MAX[i]));
     }
   }
 }

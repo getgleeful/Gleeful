@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { ACTIONS, GESTURES, type Action, type Gesture, type SceneCommand } from "@/lib/scene/commands";
 import { ACTION_SEC, GESTURE_SEC, TeacherAnimator, type FrameInput } from "@/lib/teacher/animator";
-import { GlbTeacherAnimator, HAND_POSES, IDLE_ARMS, IDLE_ARM_LIMIT } from "@/lib/teacher/glbAnimator";
+import { MITTEN_HANDS, GlbTeacherAnimator, HAND_POSES, IDLE_ARMS, IDLE_ARM_LIMIT } from "@/lib/teacher/glbAnimator";
 import { assembleGlbRig, GLB_HEIGHT, HAND_SCALE, loadGlbRig, clearGlbCache, palmFrame, type GlbRig } from "@/lib/teacher/glbRig";
 import { buildTeacher, LOOKS, type TeacherId } from "@/lib/teacher/rig";
 import { glbEnabled } from "@/lib/teacher/glbFlag";
@@ -410,8 +410,9 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
       step({ state: "idle", turnId: 1 }, 120);
       const fist = tipOf(g, "right", 2);
       // The middle fingertip comes toward the wrist and moves along the palm side.
-      expect(fist.distanceTo(base)).toBeLessThan(straight.distanceTo(base) * 0.75);
-      expect(fist.clone().sub(straight).dot(palmWorld(g, "right"))).toBeGreaterThan(0.01);
+      // Mitten hands (fused fingers, MITTEN_HANDS): the block only cups a little toward the palm and never makes a fist. Separate fingers: a real curl.
+      if (MITTEN_HANDS) { expect(fist.distanceTo(base)).toBeLessThan(straight.distanceTo(base)); expect(angleToRest(g, "right")).toBeLessThan(0.5); expect(fist.clone().sub(straight).dot(palmWorld(g, "right"))).toBeGreaterThan(0.001); }
+      else { expect(fist.distanceTo(base)).toBeLessThan(straight.distanceTo(base) * 0.75); expect(fist.clone().sub(straight).dot(palmWorld(g, "right"))).toBeGreaterThan(0.01); }
       // Back to the relaxed default: no pile-up, the same pose as the first time.
       anim.handOverride = { L: null, R: null };
       step({ state: "idle", turnId: 1 }, 200);
@@ -441,14 +442,19 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
       step({ state: "idle", turnId: 2 }, 70);
       const side = (g.bones.left.hand.getWorldPosition(new THREE.Vector3()).y > g.bones.right.hand.getWorldPosition(new THREE.Vector3()).y) ? "left" : "right";
       const f = g.hands[side].fingers;
-      expect(f[1][1].bone.quaternion.angleTo(f[1][1].rest)).toBeLessThan(0.2); // index straight
-      expect(f[2][1].bone.quaternion.angleTo(f[2][1].rest)).toBeGreaterThan(1.0); // middle curled
+      if (MITTEN_HANDS) { // fused fingers move as one block: no finger is bent apart from its neighbours, and nothing is a fist
+        expect(Math.abs(f[1][1].bone.quaternion.angleTo(f[1][1].rest) - f[2][1].bone.quaternion.angleTo(f[2][1].rest))).toBeLessThan(0.05);
+        expect(f[2][1].bone.quaternion.angleTo(f[2][1].rest)).toBeLessThan(0.5);
+      } else {
+        expect(f[1][1].bone.quaternion.angleTo(f[1][1].rest)).toBeLessThan(0.2); // index straight
+        expect(f[2][1].bone.quaternion.angleTo(f[2][1].rest)).toBeGreaterThan(1.0); // middle curled
+      }
     });
     it(`${id}: disposing the animator leaves the fingers on the rest pose`, () => {
       const { rig, anim, step } = harness("glb", id); const g = rig as GlbRig;
       anim.handOverride = { L: { curl: [1, 1, 1, 1, 1], spread: 1 }, R: { curl: [1, 1, 1, 1, 1], spread: 1 } };
       step({ state: "idle", turnId: 1 }, 100);
-      expect(angleToRest(g, "left")).toBeGreaterThan(0.5);
+      expect(angleToRest(g, "left")).toBeGreaterThan(MITTEN_HANDS ? 0.1 : 0.5);
       anim.dispose();
       expect(angleToRest(g, "left")).toBeLessThan(1e-4);
       expect(angleToRest(g, "right")).toBeLessThan(1e-4);

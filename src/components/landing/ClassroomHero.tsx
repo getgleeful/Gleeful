@@ -114,6 +114,14 @@ export default function ClassroomHero() {
   const [webgl, setWebgl] = useState(false);
   const [glChecked, setGlChecked] = useState(false); // false until the browser has been asked about WebGL
   const [stageUp, setStageUp] = useState(false); // true once the 3D room has both tutors on screen
+  useEffect(() => {
+    const w = window as unknown as { __gleefulStageReady?: boolean };
+    if (w.__gleefulStageReady) { setStageUp(true); return; }
+    const up = () => setStageUp(true);
+    window.addEventListener("gleeful:stage-ready", up);
+    const t = setTimeout(up, 9000); // never leave the still up for good (the GLB fallback itself gives up at 8 s)
+    return () => { window.removeEventListener("gleeful:stage-ready", up); clearTimeout(t); };
+  }, []);
   const [over, setOver] = useState(false);
   const id = useRef(randomId());
   const voice = useRef<TasteVoice | null>(null);
@@ -624,8 +632,8 @@ export default function ClassroomHero() {
         {/* Until the 3D room has both tutors drawn, a still of that very room (not the cartoon poster), so the page does not flash a different picture first. */}
         {(!glChecked || webgl) && (
           <picture className={stageUp ? "lp-class-shot is-gone" : "lp-class-shot"}>
-            <source media="(max-aspect-ratio: 1/1)" srcSet="/assets/landing/classroom-m.webp" />
-            <img src="/assets/landing/classroom-d.webp" alt="" width={1440} height={900} fetchPriority="high" decoding="async" data-testid="class-shot" />
+            <source media="(max-aspect-ratio: 9/10)" srcSet="/assets/landing/classroom-m.webp" />
+            <img src="/assets/landing/classroom-d.webp" alt="" width={3240} height={1080} fetchPriority="high" decoding="async" data-testid="class-shot" />
           </picture>
         )}
         <div ref={flash} className="flash" aria-hidden />

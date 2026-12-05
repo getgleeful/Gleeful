@@ -1272,6 +1272,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 
 /* A still of the real 3D room, shown until both tutors are drawn; then it fades away. */
 .lp-class-shot { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity .45s ease, visibility 0s .45s; }
-.lp-class-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+/* The camera keeps its vertical field of view, so the still is fitted by height and cropped at the sides (it is 3:1 wide; the tall one is 9:10), like the live view. */
+.lp-class-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
 .lp-class-shot.is-gone { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .lp-class-shot { transition: none; } }
