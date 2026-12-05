@@ -55,7 +55,9 @@ async function main() {
     const out = Number(q.get("lo") || 0.42), down = Number(q.get("ld") || 0.42), fwd = Number(q.get("lf") || 0.12);
     solveArm(sideOf(s), new THREE.Vector3(a.x + sx(s) * out, a.y - down, a.z + fwd), new THREE.Vector3(sx(s) * 0.6, -1, -0.2), 1);
     const lr = Number(q.get("lr") || 0), lp = Number(q.get("lp") || 0); // host poses: turn the reaching hand about the forearm (lr) and lift it at the wrist (lp), so the palm shows and the wrist does not droop
-    if (lr) sideOf(s).hand.rotateY(lr); if (lp) sideOf(s).hand.rotateZ(lp);
+    // A palm turn is mostly the FOREARM turning (as in a real arm); all of it at the wrist pinches the skin there ("broken wrist", founder 5 Dec 2026). lt = share taken by the forearm.
+    const lt = Number(q.get("lt") ?? 0.75);
+    if (lr) { sideOf(s).fore.rotateY(lr * lt); sideOf(s).hand.rotateY(lr * (1 - lt)); } if (lp) sideOf(s).hand.rotateZ(lp);
   }
   if (wave) {
     const s = waveSide, a = sh(s);

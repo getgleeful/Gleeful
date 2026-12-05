@@ -38,7 +38,7 @@ export const SPRITES = {
       300,
       600
     ],
-    "ratio": 1.493
+    "ratio": 1.7122
   },
   "leoSpace": {
     "base": "/assets/landing/trip/leoSpace",
@@ -54,7 +54,7 @@ export const SPRITES = {
       300,
       600
     ],
-    "ratio": 1.5289
+    "ratio": 1.7788
   },
   "miaTalk": {
     "base": "/assets/landing/trip/miaTalk",
