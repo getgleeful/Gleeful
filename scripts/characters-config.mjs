@@ -24,3 +24,17 @@ export const CLIPS = {
   clap: { start: 0, end: 5 },
   wave_goodbye_01: { start: 0, end: 5 },
 };
+
+/**
+ * Tripo "describe a motion" clips baked into leo.glb / mia.glb as animations (scripts/bake-motions.mjs). id -> which source clip (name prefix in the
+ * Tripo export) and which part of it, in source seconds. Prompts used in Tripo Studio (Animate > AI Animation, 5 s, "stay in place"), 6 Dec 2026:
+ * "thinking", "waving hello", "explaining with open hands", "cheering with both arms up", "laughing", "hops happily on the spot three times".
+ */
+export const MOTIONS = {
+  t_think: { src: "thinking.001", exact: true, start: 0.1, end: 3.9 },
+  t_wave: { src: "waving hello", start: 0.4, end: 3.2 },
+  t_explain: { src: "explaining with open hands", start: 0.1, end: 4.6 },
+  t_cheer: { src: "cheering with both arms up", start: 0.1, end: 4.8 },
+  t_laugh: { src: "laughing", start: 0.1, end: 4.9 },
+  t_hop: { src: "The character hops", start: 0.15, end: 2.0 },
+};

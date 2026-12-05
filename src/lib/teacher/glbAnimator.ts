@@ -95,7 +95,7 @@ export const IDLE_ARM_LIMIT = 0.3;
 export interface IdlePalm { x: number; y: number; z: number; w: number }
 export const IDLE_ARMS: Record<string, { L: IdleArm; R: IdleArm; shape: HandPose; palm: IdlePalm }> = {
   // Leo: the shared relaxed shape read as loose fists at his sides, so his idle fingers curl less.
-  leo: { L: { roll: -0.08, pitch: 0, yaw: 0 }, R: { roll: 0.19, pitch: 0, yaw: 0 }, shape: { curl: [0.1, 0.1, 0.14, 0.18, 0.24], spread: 0.12 }, palm: { x: -0.97, y: -0.12, z: 0.15, w: 1 } },
+  leo: { L: { roll: 0.13, pitch: -0.06, yaw: 0 }, R: { roll: 0.14, pitch: -0.06, yaw: 0 }, shape: { curl: [0.18, 0.2, 0.26, 0.32, 0.38], spread: 0.04 }, palm: { x: -0.97, y: -0.12, z: 0.15, w: 1 } },
   // Mia: her left arm (viewer's right) hung against the thigh and showed edge-on as a hook; swinging it out (+0.15 instead of -0.08) clears the leg. Right arm eased out a little for a gap too.
   mia: { L: { roll: 0.15, pitch: 0, yaw: 0 }, R: { roll: 0.14, pitch: 0, yaw: 0 }, shape: { curl: [0.22, 0.24, 0.3, 0.36, 0.42], spread: 0.04 }, palm: { x: -0.9, y: -0.1, z: 0.35, w: 0.7 } },
 };
@@ -116,6 +116,9 @@ export const HAND_POSES = {
 /** Largest bend of each finger's three joints (knuckle, middle, tip), radians; and the fan-out of each finger's knuckle. */
 const FLEX_MAX = [[0.35, 0.8, 0.9], [1.35, 1.6, 1.1], [1.4, 1.7, 1.15], [1.4, 1.7, 1.15], [1.35, 1.7, 1.1]];
 const SPREAD_MAX = [0, 0.22, 0, 0.2, 0.38];
+/** The 5 Dec 2026 (third) models rest with the fingers fanned wide (they were generated that way so the fingers would be separate).
+ *  A hand at rest holds its fingers together, so every pose first closes that fan by these angles (index, ring, pinky; the middle finger is the axis), then fans out by `spread`. */
+const REST_FAN = [0, 0.2, 0, 0.16, 0.34];
 interface HandWant { pose: HandPose; palm: THREE.Vector3 | null; w: number }
 const clonePose = (p: HandPose): HandPose => ({ curl: [...p.curl], spread: p.spread });
 
@@ -125,7 +128,7 @@ const clonePose = (p: HandPose): HandPose => ({ curl: [...p.curl], spread: p.spr
  * finger bones one by one tears that block into lumps, so the four fingers move as one, gently (never a fist), and do not fan out.
  * Set to false again when a model with separate fingers ships.
  */
-export const MITTEN_HANDS = true;
+export const MITTEN_HANDS = false;
 const MITTEN_MAX = 0.2, MITTEN_THUMB_MAX = 0.25;
 export function applyHandPose(h: HandRig, pose: HandPose) {
   const ok = (v: number) => clamp(Number.isFinite(v) ? v : 0, 0, 1);
@@ -135,7 +138,7 @@ export function applyHandPose(h: HandRig, pose: HandPose) {
     for (let j = 0; j < 3; j++) {
       const jt = h.fingers[i][j];
       jt.bone.quaternion.copy(jt.rest).premultiply(pq.setFromAxisAngle(jt.flex, c * FLEX_MAX[i][j]));
-      if (j === 0 && SPREAD_MAX[i] && !MITTEN_HANDS) jt.bone.quaternion.premultiply(pq.setFromAxisAngle(jt.spread, clamp(pose.spread, 0, 1) * SPREAD_MAX[i]));
+      if (j === 0 && SPREAD_MAX[i] && !MITTEN_HANDS) jt.bone.quaternion.premultiply(pq.setFromAxisAngle(jt.spread, clamp(pose.spread, 0, 1) * SPREAD_MAX[i] - REST_FAN[i]));
     }
   }
 }
@@ -427,6 +430,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
         const out = side === "L" ? 1 : -1;
         // Pointing: the elbow stays out to the side and low, so the raised arm never crosses the face. Everything else keeps the relaxed elbow.
         if (this.active?.kind === "point") pole.set(out * 1, -0.5, -0.1).applyQuaternion(rq);
+        else if (this.active?.kind === "gesture" && this.active.gesture === "wave") pole.set(out * 0.3, -1, 0.1).applyQuaternion(rq); // elbow down and a little out, not back
         else pole.set(out * 0.45, -1, -0.5).applyQuaternion(rq);
         solveArm(arms, this.armT[side], pole, this.armW[side]);
       }
@@ -459,6 +463,18 @@ export class GlbTeacherAnimator implements ActorAnimator {
       const ia = this.idleArm;
       this.addRot(b.left.arm, ia.L.pitch * iw * (1 - this.armW.L), ia.L.yaw * iw * (1 - this.armW.L), ia.L.roll * iw * (1 - this.armW.L));
       this.addRot(b.right.arm, ia.R.pitch * iw * (1 - this.armW.R), ia.R.yaw * iw * (1 - this.armW.R), ia.R.roll * iw * (1 - this.armW.R));
+      // Hanging hands continue the line of the forearm. The idle clip flexes the wrists forward and in, so the hands curled in front of the
+      // thighs (founder, 5 Dec 2026): turn each hand most of the way back onto the forearm's line. Static, so it holds under reduced motion.
+      rig.root.updateMatrixWorld(true);
+      for (const side of ["L", "R"] as const) {
+        const arm = side === "L" ? b.left : b.right, hr = side === "L" ? rig.hands.left : rig.hands.right;
+        const k2 = 0.75 * iw * (1 - this.armW[side]);
+        if (k2 < 0.01) continue;
+        const fore = t1.copy(arm.hand.getWorldPosition(t2)).sub(arm.fore.getWorldPosition(t3)).normalize();
+        const along = t4.copy(hr.along).applyQuaternion(arm.hand.getWorldQuaternion(pq)).normalize();
+        dq.setFromUnitVectors(along, fore); dq.slerp(pq.identity(), 1 - k2);
+        rotateWorld(arm.hand, dq);
+      }
       const sway = red ? 0 : 1;
       const shift = Math.sin(t * 0.45) * sway * (poise ? 0.6 : 1); // slow weight shift (a bit less when poised)
       const breath = Math.sin(t * 1.5) * sway;
@@ -578,19 +594,15 @@ export class GlbTeacherAnimator implements ActorAnimator {
       case "open_hands": forward("L", 0.1, 0.75, 0.65, e, HAND_POSES.soft); forward("R", 0.1, 0.75, 0.65, e, HAND_POSES.soft); break;
       case "shrug": forward("L", 0.3, 0.8, 0.5, e, HAND_POSES.soft); forward("R", 0.3, 0.8, 0.5, e, HAND_POSES.soft); break;
       case "think": want.R = { pose: HAND_POSES.curled, palm: null, w: 0 }; break;
-      case "thumbs_up": {
-        // The agree clip lifts one hand: the higher one makes the fist.
-        const b = this.rig.bones;
-        const s: ArmSide = b.left.hand.getWorldPosition(t1).y >= b.right.hand.getWorldPosition(t2).y ? "L" : "R";
-        want[s] = { pose: HAND_POSES.thumbsUp, palm: null, w: 0 };
-        break;
-      }
+      case "thumbs_up": want.R = { pose: HAND_POSES.thumbsUp, palm: new V(1, 0.1, 0.25).normalize(), w: e }; break; // fist in front of the chest, palm turned in so the thumb points up
     }
     return want;
   }
 
   private handsUpdate(f: FrameInput, dt: number, c: { gesture: Gesture | null; gestureT: number; act: Action | null; pointArm: ArmSide | null; level: number }) {
     const { rig } = this;
+    // A baked clip gesture carries its own finger tracks: nothing of ours may overwrite them.
+    if (c.gesture && !c.act && gesturePlan(c.gesture)?.kind === "clip") return;
     const want = this.handWants(f, c);
     rig.root.getWorldQuaternion(rq);
     for (const side of ["L", "R"] as const) {
@@ -702,14 +714,23 @@ export class GlbTeacherAnimator implements ActorAnimator {
     if (c.act || c.walking) return;
     if (c.gesture) {
       const gp = gesturePlan(c.gesture);
-      const e = smooth(Math.min(1, c.gestureT / 0.3)) * smooth(Math.min(1, (GESTURE_SEC[c.gesture] - c.gestureT) / 0.3));
+      const e0 = smooth(Math.min(1, c.gestureT / 0.4)) * smooth(Math.min(1, (GESTURE_SEC[c.gesture] - c.gestureT) / 0.45));
       if (gp?.kind === "ik") {
+        // The hand travels to and from its place along a line from where a hanging hand is (beside the hip), with the IK fully on for most of the
+        // way. Fading the IK weight alone swings the whole arm out sideways on the way down (a blend of "raised" and "hanging" rotations).
+        const e = smooth(Math.min(1, e0 * 2.2));
+        const path = e0;
+        const hang = (sd: ArmSide) => rel(sd, 0.05, -0.23, 0.035); // offsets are in model units (the arm reaches about 0.25)
+        const go = (sd: ArmSide, w: number, tgt: THREE.Vector3) => set(sd, w, hang(sd).lerp(tgt, path));
         switch (gp.pose) {
           // Hand beside and a little above the shoulder, clear of the head (was 0.07 out / 0.17 up: it sat against the ear like a salute), so the elbow shows and the swing reads as a wave.
-          case "wave": set("R", e, rel("R", 0.15 + Math.sin(c.gestureT * 11) * 0.05 * m, 0.13, 0.08)); break;
-          case "think": set("R", e, mouth().add(new V(0, -0.03 * k, 0.0).applyQuaternion(rq))); set("L", e * 0.7, rel("L", 0.04, -0.06, 0.16)); break;
-          case "open_hands": set("L", e, rel("L", 0.1, -0.03, 0.17)); set("R", e, rel("R", 0.1, -0.03, 0.17)); break;
-          case "shrug": set("L", e, rel("L", 0.17 * Math.max(m, 0.6), -0.07, 0.09)); set("R", e, rel("R", 0.17 * Math.max(m, 0.6), -0.07, 0.09)); break;
+          // A relaxed wave: the elbow stays low and a little out, the forearm comes up, the hand is beside the head and rocks side to side.
+          // (Hand 0.15 out / 0.13 up put the elbow out at shoulder height with the forearm straight up: a stiff L, founder 5 Dec 2026.)
+          case "wave": go("R", e, rel("R", 0.125 + Math.sin(c.gestureT * 9) * 0.04 * m, 0.085, 0.1)); break;
+          case "think": go("R", e, head.clone().add(new V(-0.035, -0.075, 0.12).multiplyScalar(k).applyQuaternion(rq))); go("L", e * 0.7, rel("L", 0.04, -0.06, 0.16)); break; // the wrist sits under the chin, the curled fingers touch it (not the eyes)
+          case "thumbs_up": go("R", e, rel("R", 0.1, -0.05, 0.24)); break;
+          case "open_hands": go("L", e, rel("L", 0.1, -0.03, 0.17)); go("R", e, rel("R", 0.1, -0.03, 0.17)); break;
+          case "shrug": go("L", e, rel("L", 0.17 * Math.max(m, 0.6), -0.07, 0.09)); go("R", e, rel("R", 0.17 * Math.max(m, 0.6), -0.07, 0.09)); break;
         }
       }
       return;

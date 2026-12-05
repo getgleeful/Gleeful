@@ -8,7 +8,7 @@ import { FIGURES } from "@/lib/assets/figures";
 import { frameToArgs, parseFrame, propIds, figureIds, SETTING_IDS, MAX_PROPS, PLACEMENTS, VIEWS, type StoryFrame } from "@/lib/scene/frame";
 import { isWorldId, WORLD_IDS, type CommandContext, type WorldId } from "@/lib/worlds/registry";
 
-export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands"] as const;
+export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands", "cheer", "laugh"] as const;
 export type Gesture = (typeof GESTURES)[number];
 
 /** Whole-body acting. An id only: the animator owns the motion; the brain never sends coordinates, code or URLs. */

@@ -59,7 +59,7 @@ describe("retarget: the maths", () => {
   it("Mia's longer legs scale the hips motion (hip height ratio), Leo's do not", () => {
     const hipY = (c: typeof leo) => c.scene.getObjectByName(HIPS)!.position.y;
     const ratio = hipY(mia) / hipY(leo);
-    expect(ratio).toBeGreaterThan(1.03);
+    expect(ratio).toBeGreaterThan(1.01); // 1.023 on the 5 Dec 2026 (third) models; it was 1.03+ on the earlier ones
     const swing = (c: typeof leo) => {
       const t = retargetClips(clips.scene, clips.animations, c.scene).clips.get("jump")!.full.tracks.find((x) => x.name === `${HIPS}.position`)!;
       const ys = Array.from(t.values).filter((_, i) => i % 3 === 1);
@@ -124,11 +124,21 @@ describe("state to clip mapping", () => {
     expect(chooseLayers({ ...base, act: "run", reducedMotion: true }).lower).toBe("walk");
     expect(chooseLayers({ ...base, act: "clap", reducedMotion: true }).timeScale).toBeLessThan(1);
   });
-  it("gestures: thumbs_up plays the agree clip on the upper body only; the rest are drawn by IK or head motion", () => {
-    expect(chooseLayers({ ...base, gesture: "thumbs_up" })).toMatchObject({ lower: "idle", upper: "agree" });
+  it("cheer and laugh are baked Tripo clips on the upper body", () => {
+    expect(gesturePlan("cheer")).toEqual({ kind: "clip", clip: "t_cheer", from: 0 });
+    expect(gesturePlan("laugh")).toEqual({ kind: "clip", clip: "t_laugh", from: 0 });
+    expect(chooseLayers({ ...base, gesture: "cheer" })).toMatchObject({ lower: "idle", upper: "t_cheer", loop: false });
+  });
+  it("gestures are drawn by IK or head motion on top of the idle clip (thumbs_up too since 5 Dec 2026: the agree clip showed no thumb)", () => {
+    expect(chooseLayers({ ...base, gesture: "thumbs_up" })).toMatchObject({ lower: "idle", upper: "idle" });
+    expect(gesturePlan("thumbs_up")).toEqual({ kind: "ik", pose: "thumbs_up" });
     for (const g of GESTURES) expect(gesturePlan(g), g).not.toBeNull();
-    for (const g of ["wave", "shrug", "think", "open_hands", "nod"] as const) expect(chooseLayers({ ...base, gesture: g }).upper, g).toBe("idle");
-    expect(gesturePlan("wave")).toEqual({ kind: "ik", pose: "wave" }); // wave_goodbye_01 is a SEATED wave: not used
+    for (const g of ["shrug", "nod"] as const) expect(chooseLayers({ ...base, gesture: g }).upper, g).toBe("idle");
+    // wave, think and open_hands play baked Tripo clips on the upper body (6 Dec 2026); wave_goodbye_01 is a SEATED wave: not used
+    expect(gesturePlan("wave")).toEqual({ kind: "clip", clip: "t_wave", from: 0 });
+    expect(chooseLayers({ ...base, gesture: "wave" })).toMatchObject({ lower: "idle", upper: "t_wave", loop: false });
+    expect(chooseLayers({ ...base, gesture: "think" }).upper).toBe("t_think");
+    expect(chooseLayers({ ...base, gesture: "open_hands" }).upper).toBe("t_explain");
   });
   it("priority: act beats walking beats gesture", () => {
     expect(chooseLayers({ ...base, act: "clap", walking: "walk", gesture: "thumbs_up" }).lower).toBe("clap");

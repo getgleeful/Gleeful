@@ -12,7 +12,7 @@ const JOBS = [
   { id: "sphinx", src: "/tmp/animals/sphinx2.png", widths: [220, 440] },
   { id: "basket", src: "/tmp/animals/basket2.png", widths: [160, 320] },
   { id: "mia", src: "/tmp/cutouts/mia-stand.png", widths: [260, 520] },
-  // Hosts: Leo and Mia talking in the scenes (render.mjs: lean=1&tilt=0&wave=0&lh=soft&w=1300&lr=0&lo=0.36&ld=0.3&lf=0.3 plus lp=0.3 (Leo) or lp=0 (Mia) = a relaxed arm lowered toward the scene, elbow a little bent, wrist straight. Do NOT turn the palm with lr on the 5 Dec 2026 models: the wrist skin pinches ("broken wrist"). Leo in space: lean=0&wave=1&helmet=1&wo=0.3&wu=0.3&wf=0.15&roll=0 = a plain wave.)
+  // Hosts (third models, real fingers, 5 Dec 2026). render.mjs queries: presenting = lean=1&tilt=0&wave=0&lh=soft&w=1300&lo=0.36&ld=0.3&lf=0.3 plus lr=1.2&lp=0.2 (Leo) or lr=-1.2&lp=-0.2 (Mia): a relaxed lowered arm, open palm toward the viewer. Leo in space = the animator's own wave: g=wave&gt=1.1&helmet=1&lean=0&wave=0. Mia talking = g=open_hands&gt=0.9&lean=0&wave=0. Mia standing = lean=0&wave=0.
   { id: "leoPoint", src: "/tmp/cutouts/leo-point.png", widths: [300, 600], keep: true },
   { id: "leoSpace", src: "/tmp/cutouts/leo-space.png", widths: [220, 440], keep: true },
   { id: "miaPoint", src: "/tmp/cutouts/mia-point.png", widths: [300, 600], keep: true },
@@ -27,7 +27,7 @@ for (const j of JOBS) {
   const box = { left, top, width: Math.min(meta.width - left, info.width + pad * 2), height: Math.min(meta.height - top, info.height + pad * 2) };
   for (const w of j.widths) {
     const r = sharp(j.src).extract(box).resize({ width: w });
-    await r.clone().webp({ quality: 80, alphaQuality: 88, effort: 6 }).toFile(`${OUT}${j.id}-${w}.webp`);
+    await r.clone().webp({ quality: 74, alphaQuality: 88, effort: 6 }).toFile(`${OUT}${j.id}-${w}.webp`);
     await r.clone().avif({ quality: 58, effort: 6 }).toFile(`${OUT}${j.id}-${w}.avif`);
   }
   cfg[j.id] = { base: `/assets/landing/trip/${j.id}`, widths: j.widths, ratio: Number((box.height / box.width).toFixed(4)) };

@@ -8,8 +8,11 @@ src,outf,who=args()[:3]
 # Landmarks in metres (Blender world: x right of the picture, z up, the face looks toward -y), measured from orthographic front renders with a grid.
 # eyes: centres of the two painted eyes; erx/erz: half width/height of the painted eye incl. its dark outline; mouth: (x, z of the lip seam); mrx: half width of the lips.
 # msel_off / msel_rz: where the mouth selection ellipse sits below the seam and how tall it is (the open mouth hangs below the seam). Defaults are the v1 values.
-P={'leo':dict(eyes=[(-0.0272,0.8900),(0.0274,0.8900)],erx=0.0175,erz=0.0110,mouth=(0.002,0.843),mrx=0.028,mrz=0.0120,msel_off=0.011,msel_rz=0.020),
-   'mia':dict(eyes=[(-0.0339,0.8765),(0.0338,0.8770)],erx=0.0185,erz=0.0145,mouth=(0.0027,0.827),mrx=0.0215,mrz=0.0110,msel_off=0.010,msel_rz=0.019),
+P={'leo':dict(eyes=[(-0.0287,0.8841),(0.0279,0.8841)],erx=0.0150,erz=0.0100,mouth=(-0.0004,0.831),mrx=0.022,mrz=0.0110,msel_off=0.010,msel_rz=0.018),
+   'mia':dict(eyes=[(-0.0393,0.8733),(0.0330,0.8743)],erx=0.0190,erz=0.0135,mouth=(0.0008,0.8225),mrx=0.021,mrz=0.0110,msel_off=0.010,msel_rz=0.019),
+   # the second Leo and Mia (mitten hands, 5 Dec 2026 afternoon), kept for reference
+   'leo_v2':dict(eyes=[(-0.0272,0.8900),(0.0274,0.8900)],erx=0.0175,erz=0.0110,mouth=(0.002,0.843),mrx=0.028,mrz=0.0120,msel_off=0.011,msel_rz=0.020),
+   'mia_v2':dict(eyes=[(-0.0339,0.8765),(0.0338,0.8770)],erx=0.0185,erz=0.0145,mouth=(0.0027,0.827),mrx=0.0215,mrz=0.0110,msel_off=0.010,msel_rz=0.019),
    # the first Leo and Mia (shipped until 2026-12-05), kept for reference
    'leo_v1':dict(eyes=[(-0.032,0.8565),(0.034,0.8565)],erx=0.024,erz=0.0185,mouth=(0.002,0.797),mrx=0.026,mrz=0.0150),
    'mia_v1':dict(eyes=[(-0.035,0.845),(0.042,0.845)],erx=0.021,erz=0.0175,mouth=(0.001,0.795),mrx=0.024,mrz=0.0140)}[who]

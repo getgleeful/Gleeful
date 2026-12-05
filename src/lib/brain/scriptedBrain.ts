@@ -354,12 +354,12 @@ export class ScriptedBrain implements Brain {
       ctx.record({ skill: q.skill, questionId, answerId: optionId, correct: true, hintsUsed: p.hints, context: "taught" });
       if (isShare)
         return { segments: [
-          S(p.hints ? "Yes, that's it! 4 in each basket." : "Yes! 4 in each basket. You figured that out yourself.", A("gesture", { gesture: "thumbs_up" })),
+          S(p.hints ? "Yes, that's it! 4 in each basket." : "Yes! 4 in each basket. You figured that out yourself.", A("gesture", { gesture: p.hints ? "thumbs_up" : "cheer" })),
           S("That's division: 12 divided by 3 is 4. And 3 groups of 4 make 12 again.", A("gesture", { gesture: "open_hands" })),
           S("What next?", choices(["back", "Back to class"], ["fractions", "Fraction bars"])),
         ] };
       return { segments: [
-        S(p.hints ? "Yes, that's it! Rusted iron makes Mars look red." : "Yes! Rusted iron. You figured that out yourself.", A("gesture", { gesture: "thumbs_up" })),
+        S(p.hints ? "Yes, that's it! Rusted iron makes Mars look red." : "Yes! Rusted iron. You figured that out yourself.", A("gesture", { gesture: p.hints ? "thumbs_up" : "cheer" })),
         S("Where should we explore next?", choices(["crater", "The crater"], ["mountain", "The giant volcano"])),
       ] };
     }

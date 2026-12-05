@@ -3,7 +3,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { SafeGLTFLoader } from "@/lib/three/safeGltfLoader";
 import { buildHelmet, LOOKS, type TeacherId, type TeacherLook } from "./rig";
 import { installFaceSwap, type FaceSink } from "./glbFace";
-import { bone, CLIP_IDS, HIPS, measureStride, REQUIRED_BONES, retargetClips, type ClipSet, type ClipId } from "./glbClips";
+import { bone, CLIP_IDS, HIPS, isClipId, isLowerBone, measureStride, REQUIRED_BONES, retargetClips, TRIPO_CLIP_IDS, type ClipSet, type ClipId } from "./glbClips";
 
 /**
  * Leo and Mia as rigged GLB characters (public/assets/characters, built by scripts/build-characters.mjs), behind a
@@ -19,7 +19,7 @@ export const GLB_HEIGHT: Record<TeacherId, number> = { leo: 1.9, mia: 1.9 * LOOK
 export const CHARACTER_FILES = { leo: "/assets/characters/leo.glb", mia: "/assets/characters/mia.glb", clips: "/assets/characters/clips.glb" } as const;
 
 /** Scale of each hand bone (a look tweak: the modelled hands are small for the heads). */
-export const HAND_SCALE = 1.12;
+export const HAND_SCALE = 0.85;
 
 export interface ArmBones { arm: THREE.Bone; fore: THREE.Bone; hand: THREE.Bone }
 
@@ -181,7 +181,7 @@ function buildHand(model: THREE.Object3D, root: THREE.Object3D, side: "Left" | "
 }
 
 /** Build a rig from parsed files (no network): used by loadGlbRig and by the tests. */
-export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene: THREE.Group, clipList: THREE.AnimationClip[]): GlbRig {
+export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene: THREE.Group, clipList: THREE.AnimationClip[], charClips: THREE.AnimationClip[] = []): GlbRig {
   const look = LOOKS[id];
   const model = cloneSkinned(charScene) as THREE.Group;
   let skinned: THREE.SkinnedMesh | null = null;
@@ -204,6 +204,14 @@ export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene
   // meshes (a clenched, twisted hand in every clip). Fingers are posed by the animator from the character's own rest pose instead.
   const clips = dropFingerTracks(retargeted.clips);
   for (const c of CLIP_IDS) if (!clips.has(c)) throw new Error(`clips.glb has no clip ${c}`);
+  // Clips baked into the character file (scripts/bake-motions.mjs): on this character's own rest pose, so no retarget and the finger tracks stay.
+  const splitName = (t: THREE.KeyframeTrack) => t.name.slice(0, t.name.lastIndexOf("."));
+  for (const c of charClips) {
+    if (!isClipId(c.name) || !(TRIPO_CLIP_IDS as readonly string[]).includes(c.name)) continue; // only the known ids are ever played
+    const mk = (suffix: string, keep: (n: string) => boolean) => new THREE.AnimationClip(`${c.name}${suffix}`, c.duration, c.tracks.filter((t) => keep(splitName(t))));
+    clips.set(c.name, { full: c, upper: mk(":upper", (n) => !isLowerBone(n)), lower: mk(":lower", (n) => isLowerBone(n)) });
+  }
+  for (const c of TRIPO_CLIP_IDS) if (!clips.has(c)) console.warn(`teacher ${id}: no baked clip ${c}`);
   if (resolvedTracks < totalTracks * 0.8) throw new Error("clips do not match this skeleton");
 
   // Scale to the teacher height. T-pose bounds of the skinned mesh (hair included).
@@ -299,7 +307,7 @@ export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene
 /** Fetch and assemble. Rejects on any problem (network, bad file, missing bone): the caller falls back to the procedural rig. */
 export async function loadGlbRig(id: TeacherId): Promise<GlbRig> {
   const [c, k] = await Promise.all([load(CHARACTER_FILES[id]), load(CHARACTER_FILES.clips)]);
-  return assembleGlbRig(id, c.scene, k.scene, k.animations);
+  return assembleGlbRig(id, c.scene, k.scene, k.animations, c.animations);
 }
 
 export { HIPS };

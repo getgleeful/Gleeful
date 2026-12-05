@@ -121,9 +121,9 @@ def paint_mouth(x,z,base,state,fillc,lipc):
     d=(ro-1)*math.sqrt(a_*b_)       # approx metres from the opening edge
     ring=sm(MS*0.0042,MS*0.0024,d)*sm(-MS*0.0004,MS*0.0003,d)
     inside=1-sm(-MS*0.0004,MS*0.0003,d)
-    interior=np.tile(np.array([52,12,16.]),(len(x),1))
+    interior=np.tile(np.array([112,40,48.]),(len(x),1))
     tongue=sm(-0.15*b_,-0.55*b_,z-cz)*(sm(0.95,0.5,ro))
-    interior=interior*(1-tongue[:,None]*0.9)+np.array([178,70,80.])*tongue[:,None]*0.9
+    interior=interior*(1-tongue[:,None]*0.9)+np.array([214,104,112.])*tongue[:,None]*0.9
     tz=cz+b_*(0.62-0.25*np.minimum(uu**2,1))
     teeth=sm(tz-MS*0.0005,tz+MS*0.0005,z)
     interior=interior*(1-teeth[:,None])+np.array([244,238,230.])*teeth[:,None]

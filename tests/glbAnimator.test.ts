@@ -14,7 +14,7 @@ beforeAll(async () => {
   // The node loader strips textures; the face shader hook needs a base-colour map to attach to, so give each character a blank one.
   for (const id of ["leo", "mia"] as const) files[id].scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && !Array.isArray(m) && !m.map) m.map = new THREE.Texture(); });
 });
-const rigOf = (id: TeacherId): GlbRig => assembleGlbRig(id, files[id].scene, files.clips.scene, files.clips.animations);
+const rigOf = (id: TeacherId): GlbRig => assembleGlbRig(id, files[id].scene, files.clips.scene, files.clips.animations, files[id].animations);
 
 const targets: Record<string, THREE.Vector3> = { mars_globe: new THREE.Vector3(1.75, 1.07, -1.25), board: new THREE.Vector3(0.25, 1.72, -2.94) };
 function harness(kind: "glb", id?: TeacherId): Harness<GlbTeacherAnimator, GlbRig>;
@@ -394,16 +394,19 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
     return worst;
   };
   for (const id of ["leo", "mia"] as const) {
-    it(`${id}: the clips carry no finger tracks (their finger rotations twist these hands)`, () => {
+    it(`${id}: the clips.glb clips carry no finger tracks (their finger rotations twist these hands); the baked Tripo clips do carry them`, () => {
       const rig = rigOf(id);
-      for (const c of rig.clips.values()) for (const t of [...c.full.tracks, ...c.upper.tracks]) expect(t.name).not.toMatch(/Hand(Thumb|Index|Middle|Ring|Pinky)\d/);
+      for (const [cid, c] of rig.clips) {
+        const n = [...c.full.tracks, ...c.upper.tracks].filter((t) => /Hand(Thumb|Index|Middle|Ring|Pinky)\d/.test(t.name)).length;
+        if (cid.startsWith("t_")) expect(n, cid).toBeGreaterThan(0); else expect(n, cid).toBe(0);
+      }
     });
     it(`${id}: a curl bends every finger toward the palm and a reset puts them back on the rest pose exactly`, async () => {
       const { rig, anim, step } = harness("glb", id); const g = rig as GlbRig;
       step({ state: "idle", turnId: 1 }, 5);
       anim.handOverride = { L: { curl: [0, 0, 0, 0, 0], spread: 0 }, R: { curl: [0, 0, 0, 0, 0], spread: 0 } };
       step({ state: "idle", turnId: 1 }, 120);
-      expect(angleToRest(g, "left")).toBeLessThan(0.01); // straight = the rest pose (an open T-pose hand)
+      expect(angleToRest(g, "left")).toBeLessThan(0.36); // straight fingers held together: the rest pose with its wide fan closed (REST_FAN, at most 0.34 rad at the pinky)
       const straight = tipOf(g, "right", 2);
       const base = g.bones.right.hand.getWorldPosition(new THREE.Vector3());
       anim.handOverride = { L: { curl: [1, 1, 1, 1, 1], spread: 0 }, R: { curl: [1, 1, 1, 1, 1], spread: 0 } };
@@ -418,7 +421,7 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
       step({ state: "idle", turnId: 1 }, 200);
       const a = g.hands.right.fingers.flat().map((j) => j.bone.quaternion.clone());
       step({ state: "idle", turnId: 1 }, 200);
-      g.hands.right.fingers.flat().forEach((j, i) => expect(j.bone.quaternion.angleTo(a[i])).toBeLessThan(1e-4));
+      g.hands.right.fingers.flat().forEach((j, i) => expect(j.bone.quaternion.angleTo(a[i])).toBeLessThan(3e-4));
       expect(angleToRest(g, "right")).toBeLessThan(0.9); // relaxed, not a fist
     });
     it(`${id}: many frames of the same pose never drift, and a bad curl value is clamped`, () => {
@@ -429,15 +432,15 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
       step({ state: "idle", turnId: 1 }, 1000);
       g.hands.left.fingers.flat().forEach((j, i) => { expect(j.bone.quaternion.angleTo(a[i])).toBeLessThan(1e-4); expect(Number.isFinite(j.bone.quaternion.x)).toBe(true); });
     });
-    it(`${id}: a wave opens the hand and turns the palm toward the child; pointAt keeps the index out and curls the rest`, () => {
-      const { rig, step, push } = harness("glb", id); const g = rig as GlbRig;
+    it(`${id}: a wave plays the baked Tripo clip (its own fingers, none of ours); pointAt keeps the index out and curls the rest`, () => {
+      const { rig, anim, step, push } = harness("glb", id); const g = rig as GlbRig;
       step({ state: "idle", turnId: 1 }, 10);
       push(1, { name: "gesture", gesture: "wave" });
       step({ state: "idle", turnId: 1 }, 55);
-      expect(angleToRest(g, "right")).toBeLessThan(0.45); // fingers near straight (open palm), not curled
-      const palm = palmWorld(g, "right");
-      expect(palm.z).toBeGreaterThan(0.5); // faces the child (+Z), not the ear or the floor
+      expect(anim.debug.upper).toBe("t_wave");
+      expect(g.bones.right.hand.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(g.bones.right.arm.getWorldPosition(new THREE.Vector3()).y - 0.2); // the hand is up near the shoulder or above, not hanging
       step({ state: "idle", turnId: 1 }, 200);
+      expect(anim.debug.upper).toBe("idle");
       push(2, { name: "pointAt", target: "board" });
       step({ state: "idle", turnId: 2 }, 70);
       const side = (g.bones.left.hand.getWorldPosition(new THREE.Vector3()).y > g.bones.right.hand.getWorldPosition(new THREE.Vector3()).y) ? "left" : "right";
@@ -456,8 +459,8 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
       step({ state: "idle", turnId: 1 }, 100);
       expect(angleToRest(g, "left")).toBeGreaterThan(MITTEN_HANDS ? 0.1 : 0.5);
       anim.dispose();
-      expect(angleToRest(g, "left")).toBeLessThan(1e-4);
-      expect(angleToRest(g, "right")).toBeLessThan(1e-4);
+      expect(angleToRest(g, "left")).toBeLessThan(3e-4); // float32 rest quaternions: 1.5e-4 measured on Mia
+      expect(angleToRest(g, "right")).toBeLessThan(3e-4);
     });
   }
 });
@@ -593,7 +596,7 @@ describe("GLB look pass: hands, contact shadow, face limits", () => {
     it(`${id}: hand bones are scaled a little (HAND_SCALE) and stay clean through a wave`, () => {
       const { rig, anim, step, push } = harness("glb", id); const g = rig as GlbRig;
       for (const s of ["left", "right"] as const) expect(g.bones[s].hand.scale.x).toBeCloseTo(HAND_SCALE, 5);
-      expect(HAND_SCALE).toBeGreaterThan(1); expect(HAND_SCALE).toBeLessThanOrEqual(1.15);
+      expect(HAND_SCALE).toBeGreaterThanOrEqual(0.8); expect(HAND_SCALE).toBeLessThanOrEqual(1.15); // 0.85 since the third models: they were generated with large hands so the fingers would separate
       push(1, { name: "gesture", gesture: "wave" } as SceneCommand);
       step({ state: "idle", turnId: 1 }, 90);
       expect(anim.debug.gesture).toBe("wave");

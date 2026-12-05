@@ -15,8 +15,13 @@ export const CLIP_IDS = [
   "idle", "walk", "run", "jump", "jump_down", "run_upstairs", "sit", "look_around", "bow", "swim",
   "laugh_01", "greet_01", "cheer", "agree", "climb", "clap", "wave_goodbye_01",
 ] as const;
-export type ClipId = (typeof CLIP_IDS)[number];
-const CLIP_SET: ReadonlySet<string> = new Set(CLIP_IDS);
+/**
+ * Clips baked into the character files themselves (scripts/bake-motions.mjs, source: Tripo Studio "describe a motion"). They are already
+ * on each character's own rest pose, so they are never retargeted at runtime; fingers keep their tracks (the clips.glb ones are dropped).
+ */
+export const TRIPO_CLIP_IDS = ["t_think", "t_wave", "t_explain", "t_cheer", "t_laugh", "t_hop"] as const;
+export type ClipId = (typeof CLIP_IDS)[number] | (typeof TRIPO_CLIP_IDS)[number];
+const CLIP_SET: ReadonlySet<string> = new Set<string>([...CLIP_IDS, ...TRIPO_CLIP_IDS]);
 /** Hostile or unknown ids (including "__proto__") are not clips. */
 export const isClipId = (id: unknown): id is ClipId => typeof id === "string" && CLIP_SET.has(id);
 
@@ -153,16 +158,18 @@ export const actPlan = (id: unknown): ActPlan | null => (typeof id === "string" 
  * SEATED wave, greet_01 is a salute); "head" is a small procedural nod; "clip" plays a part of a clip on the upper body.
  */
 export type GesturePlan =
-  | { kind: "ik"; pose: "wave" | "think" | "shrug" | "open_hands" }
+  | { kind: "ik"; pose: "wave" | "think" | "shrug" | "open_hands" | "thumbs_up" }
   | { kind: "head"; pose: "nod" }
   | { kind: "clip"; clip: ClipId; from: number };
 const GESTURE_PLANS: Readonly<Record<Gesture, GesturePlan>> = {
-  wave: { kind: "ik", pose: "wave" },
+  wave: { kind: "clip", clip: "t_wave", from: 0 },
   nod: { kind: "head", pose: "nod" },
-  thumbs_up: { kind: "clip", clip: "agree", from: 1.0 }, // the thumbs-up part of "agree"
+  thumbs_up: { kind: "ik", pose: "thumbs_up" }, // drawn by IK and the finger pose since 5 Dec 2026 (the "agree" clip twisted the body and showed no thumb on the third models)
   shrug: { kind: "ik", pose: "shrug" },
-  think: { kind: "ik", pose: "think" },
-  open_hands: { kind: "ik", pose: "open_hands" },
+  think: { kind: "clip", clip: "t_think", from: 0 },
+  open_hands: { kind: "clip", clip: "t_explain", from: 0 },
+  cheer: { kind: "clip", clip: "t_cheer", from: 0 },
+  laugh: { kind: "clip", clip: "t_laugh", from: 0 },
 };
 const GESTURE_MAP = new Map<string, GesturePlan>(Object.entries(GESTURE_PLANS));
 export const gesturePlan = (id: unknown): GesturePlan | null => (typeof id === "string" ? GESTURE_MAP.get(id) ?? null : null);

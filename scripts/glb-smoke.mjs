@@ -15,7 +15,7 @@ const W = Number(process.env.W || 1280), H = Number(process.env.H || 720), TAG =
 const WHO = process.env.TEACHER || "leo";
 const EXPECT = process.env.EXPECT || (process.env.FALLBACK ? "procedural" : "glb");
 const RM = !!process.env.RM;
-const CLIPS = new Set(["idle", "walk", "run", "jump", "jump_down", "run_upstairs", "sit", "look_around", "bow", "swim", "laugh_01", "greet_01", "cheer", "agree", "climb", "clap", "wave_goodbye_01"]);
+const CLIPS = new Set(["idle", "walk", "run", "jump", "jump_down", "run_upstairs", "sit", "look_around", "bow", "swim", "laugh_01", "greet_01", "cheer", "agree", "climb", "clap", "wave_goodbye_01", "t_think", "t_wave", "t_explain", "t_cheer", "t_laugh", "t_hop"]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
 const check = (n, ok, d = "") => { if (!ok) fails++; console.log(`${ok ? "PASS" : "FAIL"}  ${n} ${d}`); };

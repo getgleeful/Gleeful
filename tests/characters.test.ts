@@ -8,7 +8,7 @@ import { CLIP_IDS } from "@/lib/teacher/glbClips";
  * The pipeline's OUTPUT (public/assets/characters, built by scripts/build-characters.mjs): joints, weights, clips,
  * sizes, and no WebAssembly-compressed buffers (our CSP has no 'wasm-unsafe-eval').
  */
-const BUDGET_SOURCE = { leo: 18221, mia: 19278 } as const; // triangles of the Tripo low-poly exports (2026-12-05, retopologised in Tripo to ~10k quads): the build must not simplify
+const BUDGET_SOURCE = { leo: 18494, mia: 19063 } as const; // triangles of the Tripo low-poly exports (2026-12-05, retopologised in Tripo to ~10k quads): the build must not simplify
 const JOINTS = 65; // the same Mixamo skeleton with the 4th finger-tip joints; clips.glb drives 53 of them by name (the rest follow the hand)
 
 describe.each(["leo", "mia"] as const)("%s.glb", (id) => {

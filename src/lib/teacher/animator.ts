@@ -35,7 +35,7 @@ const BEATS: Pose[] = [
   {},
 ];
 
-export const GESTURE_SEC: Record<Gesture, number> = { wave: 1.9, nod: 1.2, thumbs_up: 1.6, shrug: 1.5, think: 1.8, open_hands: 1.7 };
+export const GESTURE_SEC: Record<Gesture, number> = { wave: 2.8, nod: 1.2, thumbs_up: 1.6, shrug: 1.5, think: 3.8, open_hands: 4.5, cheer: 4.6, laugh: 4.7 };
 
 /** Nominal seconds per action (halved with reduced motion). Pretend acting: nothing here moves the teacher across the floor. */
 export const ACTION_SEC: Record<Action, number> = { run: 2.6, jump: 1.3, eat: 3.4, sit: 3.4, clap: 2.2, swim: 3.6, climb: 3.6 };
@@ -315,6 +315,14 @@ export class TeacherAnimator {
         case "open_hands":
           pose.shoulderL = [-0.55, 0, 0.5]; pose.shoulderR = [-0.55, 0, -0.5];
           pose.elbowL = [-0.8, 0, 0.35]; pose.elbowR = [-0.8, 0, -0.35];
+          break;
+        case "cheer":
+          pose.shoulderL = [0, 0, 2.5]; pose.shoulderR = [0, 0, -2.5];
+          pose.elbowL = [0, 0, 0.3 + w * 0.15]; pose.elbowR = [0, 0, -0.3 - w * 0.15];
+          break;
+        case "laugh":
+          add("head", -0.12, 0, 0); add("chest", -0.05 + w * 0.03, 0, 0);
+          pose.shoulderL = [-0.3, 0, 0.35]; pose.shoulderR = [-0.3, 0, -0.35];
           break;
       }
       if (g.t > dur) this.active = null;
