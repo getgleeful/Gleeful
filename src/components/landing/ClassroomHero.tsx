@@ -30,7 +30,6 @@ import { storyDigest } from "./storyHistory";
 import ScenePoster from "./ScenePosters";
 import { Icon } from "./icons";
 import BounceText from "./BounceText";
-import { Backdrop } from "./Backdrop";
 import { BEAT_EVENT, emitSpeaking } from "@/lib/sound/events";
 import { CHOOSE_LINE, HERO_H1, TRIAL_LINE } from "./scenes";
 import { FINALE_COPY, HERO_COPY } from "./trip/copy";
@@ -638,7 +637,6 @@ export default function ClassroomHero() {
         )}
         <div ref={flash} className="flash" aria-hidden />
       </div>
-      <Backdrop beat="hello" />
     </div>
     <section id="beat-hello" data-beat-n="1" className={eraOn || eraUsed ? "lp-class lp-sec lp-class-era" : "lp-class lp-sec"} aria-labelledby="class-h">
       {perfOn && (
