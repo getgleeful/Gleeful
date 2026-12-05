@@ -14,13 +14,13 @@ class FakeCtx implements ContextLike {
   async resume() { this.resumes++; this.state = "running"; }
   async suspend() { this.suspends++; this.state = "suspended"; }
 }
-function make(opts: { stored?: string; saveData?: boolean; rm?: boolean; ogg?: boolean; ctx?: FakeCtx | null } = {}) {
+function make(opts: { stored?: string; saveData?: boolean; rm?: boolean; ogg?: boolean; ctx?: FakeCtx | null; fail?: (u: string) => boolean } = {}) {
   const ctx = opts.ctx === null ? null : opts.ctx ?? new FakeCtx();
   const store = new Map<string, string>(); if (opts.stored) store.set(STORAGE_KEY, opts.stored);
   const fetched: string[] = []; const timers: { fn: () => void; ms: number }[] = []; let now = 1000;
   const deps: Deps = {
     createContext: () => ctx,
-    fetchBuffer: async (u) => { fetched.push(u); return new ArrayBuffer(8); },
+    fetchBuffer: async (u) => { fetched.push(u); if (opts.fail?.(u)) throw new Error("404"); return new ArrayBuffer(8); },
     storage: { get: (k) => store.get(k) ?? null, set: (k, v) => { store.set(k, v); } },
     canPlayOgg: () => opts.ogg ?? true, reducedMotion: () => !!opts.rm, saveData: () => !!opts.saveData,
     schedule: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, now: () => now,
@@ -253,5 +253,94 @@ describe("warm-up: the files are downloaded before the first tap, nothing plays 
   it("no warm-up with Save-Data or with sound switched off", () => {
     const a = make({ saveData: true }); a.eng.warm(["music-classroom"]); expect(a.fetched).toEqual([]);
     const b = make({ stored: "off" }); b.eng.warm(["music-classroom"]); expect(b.fetched).toEqual([]);
+  });
+});
+
+describe("sound engine: recorded tutor lines", () => {
+  const started = async (o: Parameters<typeof make>[0] = {}) => { const t = make(o); t.eng.setBeat(1); t.eng.gesture(); await t.flush(); await t.run(); t.fetched.length = 0; return t; };
+  it("does nothing before the first tap, with sound off, or while the tab is hidden", async () => {
+    const a = make(); a.eng.speak("leo-egypt-line"); await a.run();
+    expect(a.fetched).toEqual([]); expect(a.eng.getSnapshot().voice).toBeNull();
+    const b = await started({ stored: "off" }); b.eng.speak("leo-egypt-line"); await b.run();
+    expect(b.fetched).toEqual([]);
+    const c = await started(); c.eng.setHidden(true); c.eng.speak("leo-egypt-line"); await c.run();
+    expect(c.fetched).toEqual([]);
+  });
+  it("a line the page wanted before the first tap is spoken by that tap, unless the scene changed first", async () => {
+    const a = make(); a.eng.setBeat(2); a.eng.speak("leo-egypt-line"); a.eng.gesture(); await a.flush(); await a.run();
+    expect(a.eng.getSnapshot().voice).toBe("leo-egypt-line");
+    const b = make(); b.eng.setBeat(2); b.eng.speak("leo-egypt-line"); b.eng.setBeat(3); b.eng.gesture(); await b.flush(); await b.run();
+    expect(b.eng.getSnapshot().voice).toBeNull();
+    const c = make({ stored: "off" }); c.eng.setBeat(2); c.eng.speak("leo-egypt-line"); await c.run();
+    expect(c.fetched).toEqual([]); // sound off: nothing, even though a line is waiting
+  });
+  it("waits a moment, fetches the clip once, plays it straight to the output (not through the master) and ducks the music while it speaks", async () => {
+    const t = await started();
+    const gainsBefore = t.ctx!.gains.length;
+    t.eng.speak("leo-egypt-line");
+    expect(t.fetched).toEqual([]); // settling: nothing yet
+    await t.run();
+    expect(t.fetched).toEqual(["/assets/audio/landing/voice/leo-egypt-line.ogg"]);
+    const s = t.eng.getSnapshot();
+    expect(s.voice).toBe("leo-egypt-line");
+    expect(s.master).toBeCloseTo(DUCK_LEVEL, 5);
+    const g = t.ctx!.gains[gainsBefore];
+    expect(g.connected).toBe(t.ctx!.destination);
+    expect(g.gain.value).toBeCloseTo(0.9, 5);
+    const src = t.ctx!.sources.at(-1)!; expect(src.started).toBe(1); expect(src.loop).toBe(false);
+    src.onended!(); await t.flush();
+    expect(t.eng.getSnapshot().voice).toBeNull();
+    expect(t.eng.getSnapshot().master).toBe(1); // the music comes back
+  });
+  it("uses mp3 when ogg cannot play, and the live tutor's ducking is separate (it stays ducked after a clip ends)", async () => {
+    const t = await started({ ogg: false });
+    t.eng.setDucked(true);
+    t.eng.speak("mia-market-line"); await t.run();
+    expect(t.fetched).toEqual(["/assets/audio/landing/voice/mia-market-line.mp3"]);
+    t.ctx!.sources.at(-1)!.onended!(); await t.flush();
+    expect(t.eng.getSnapshot().master).toBeCloseTo(DUCK_LEVEL, 5);
+  });
+  it("one voice at a time: a new line cuts the old one off, and a line replaced while settling never plays", async () => {
+    const t = await started();
+    t.eng.speak("leo-phase-full-moon"); t.eng.speak("leo-phase-new-moon"); await t.run();
+    expect(t.fetched).toEqual(["/assets/audio/landing/voice/leo-phase-new-moon.ogg"]);
+    const first = t.ctx!.sources.at(-1)!;
+    t.eng.speak("leo-phase-last-quarter"); await t.run();
+    expect(t.eng.getSnapshot().voice).toBe("leo-phase-last-quarter");
+    await t.run(); expect(first.stopped).toBeGreaterThan(0);
+  });
+  it("the same line twice within seconds stays quiet (a scroll hovering on a boundary), and plays again later", async () => {
+    const t = await started();
+    t.eng.speak("leo-egypt-say2"); await t.run(); t.ctx!.sources.at(-1)!.onended!(); await t.flush();
+    const n = t.ctx!.sources.length;
+    t.tick(2000); t.eng.speak("leo-egypt-say2"); await t.run();
+    expect(t.ctx!.sources.length).toBe(n);
+    t.tick(9000); t.eng.speak("leo-egypt-say2"); await t.run();
+    expect(t.ctx!.sources.length).toBe(n + 1);
+  });
+  it("turning sound off, or hiding the tab, stops the line and brings the music back up", async () => {
+    const t = await started();
+    t.eng.speak("leo-space-line"); await t.run();
+    const src = t.ctx!.sources.at(-1)!;
+    t.eng.setEnabled(false); await t.run();
+    expect(t.eng.getSnapshot().voice).toBeNull(); expect(src.stopped).toBeGreaterThan(0);
+    const u = await started();
+    u.eng.speak("leo-space-line"); await u.run();
+    u.eng.setHidden(true); await u.run();
+    expect(u.eng.getSnapshot().voice).toBeNull();
+  });
+  it("a clip that fails to load is silence, not an error, and the next line still works", async () => {
+    const t = await started({ fail: (u) => u.includes("leo-egypt-line") });
+    t.eng.speak("leo-egypt-line"); await t.run();
+    expect(t.eng.getSnapshot().voice).toBeNull(); expect(t.eng.getSnapshot().master).toBe(1);
+    t.eng.speak("leo-egypt-say2"); await t.run();
+    expect(t.eng.getSnapshot().voice).toBe("leo-egypt-say2");
+  });
+  it("warmVoice fetches the bytes without a context and never plays; Save-Data and sound-off skip it", async () => {
+    const t = make(); t.eng.warmVoice(["leo-egypt-line", "mia-story-say"]); await t.flush();
+    expect(t.fetched).toEqual(["/assets/audio/landing/voice/leo-egypt-line.ogg", "/assets/audio/landing/voice/mia-story-say.ogg"]);
+    expect(t.ctx!.gains).toHaveLength(0);
+    const sd = make({ saveData: true }); sd.eng.warmVoice(["leo-egypt-line"]); await sd.flush(); expect(sd.fetched).toEqual([]);
+    const off = make({ stored: "off" }); off.eng.warmVoice(["leo-egypt-line"]); await off.flush(); expect(off.fetched).toEqual([]);
   });
 });

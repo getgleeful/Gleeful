@@ -3,7 +3,7 @@
  * Kiko's A/B pick is a one-line swap: change the file stem in SOUNDS (for example "sfx-chime-a" to "sfx-chime-b"). Both variants of every
  * sound are in public/assets/audio/landing/ (.ogg and .mp3); tests/soundConfig.test.ts checks every id and file exists on disk and has a licence row.
  * Nothing here is fetched until the engine is running (first click, tap or Enter/Space press), and beds are fetched per beat.
- * Honesty: this is music and effects, never the tutor's voice.
+ * Honesty: the beds and effects are music and sound; the voice is a handful of fixed recordings of the speech-bubble lines (voice.ts), not a live voice.
  */
 export const AUDIO_BASE = "/assets/audio/landing/";
 
@@ -72,5 +72,15 @@ export const SFX_GAP_MS: Readonly<Record<SoundId, number>> = {
 };
 /** Effects that stay silent when the visitor asked for reduced motion (sound itself stays on). */
 export const RM_SILENT: readonly SoundId[] = ["sfx-whoosh", "sfx-sparkle"];
+
+/** The tutors' recorded lines (see voice.ts). They play after the first tap like everything else, bypass the master that ducks, and duck the music while they speak. */
+export const VOICE_BASE = "/assets/audio/landing/voice/";
+export const VOICE_VOLUME = 0.9;
+/** A new line waits this long before it speaks, so a quick flick through a scene does not chatter, ms. */
+export const VOICE_SETTLE_MS = 380;
+/** The previous clip fades out over this long when a new one starts, seconds. */
+export const VOICE_CUT_S = 0.08;
+/** The same line does not start again within this long, ms (a scroll hovering on a boundary must not repeat it). */
+export const VOICE_REPEAT_MS = 8000;
 
 export const STORAGE_KEY = "gleeful.sound";

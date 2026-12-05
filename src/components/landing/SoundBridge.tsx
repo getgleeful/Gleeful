@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
-import { getSoundEngine } from "@/lib/sound";
+import { getSoundEngine, voiceStems } from "@/lib/sound";
 import { BEAT_EVENT, SPEAK_EVENT } from "@/lib/sound/events";
 import { LOOP_IDS, SFX_IDS } from "@/lib/sound/config";
 import type { Snapshot } from "@/lib/sound/engine";
@@ -20,8 +20,9 @@ export default function SoundBridge() {
     // as the page has loaded, the other scenes' music a little later. Nothing plays until a click, tap or Enter/Space (a browser rule).
     const first = () => eng.warm(["music-classroom", ...SFX_IDS]);
     const rest = () => eng.warm(LOOP_IDS);
-    let t1 = 0, t2 = 0;
-    const go = () => { t1 = window.setTimeout(first, 300); t2 = window.setTimeout(rest, 3500); };
+    const voices = () => eng.warmVoice(voiceStems); // the tutors' recorded lines (about 450 KB), after everything else
+    let t1 = 0, t2 = 0, t3 = 0;
+    const go = () => { t1 = window.setTimeout(first, 300); t2 = window.setTimeout(rest, 3500); t3 = window.setTimeout(voices, 7000); };
     if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
     const onBeat = (e: Event) => { const b = Number((e as CustomEvent<{ beat: number }>).detail?.beat); if (Number.isInteger(b) && b >= 1 && b <= BEATS.length) eng.setBeat(b); };
     const onSpeak = (e: Event) => eng.setDucked(!!(e as CustomEvent<{ speaking: boolean }>).detail?.speaking);
@@ -29,7 +30,7 @@ export default function SoundBridge() {
     window.addEventListener(SPEAK_EVENT, onSpeak);
     if (process.env.NEXT_PUBLIC_TEST_HOOKS === "1") (window as unknown as { __sound?: unknown }).__sound = { state: () => eng.getSnapshot(), toggle: () => eng.toggle() };
     return () => {
-      detach(); window.clearTimeout(t1); window.clearTimeout(t2); window.removeEventListener("load", go);
+      detach(); window.clearTimeout(t1); window.clearTimeout(t2); window.clearTimeout(t3); window.removeEventListener("load", go);
       window.removeEventListener(BEAT_EVENT, onBeat);
       window.removeEventListener(SPEAK_EVENT, onSpeak);
       eng.setDucked(false);

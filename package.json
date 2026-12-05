@@ -9,6 +9,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/journey.mjs",
+    "smoke:voice": "node scripts/voice-smoke.mjs",
     "smoke:landing": "node scripts/landing-smoke.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "audit": "npm audit --audit-level=high",

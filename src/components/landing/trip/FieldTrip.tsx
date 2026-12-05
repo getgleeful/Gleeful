@@ -10,7 +10,7 @@ import { beatOf, MATH, orangesAt, sceneAt, STORY_END, T, tweens, type SceneId } 
 import { ASK_NOTE, EGYPT_COPY, FINALE_COPY, MARKET_COPY, marketSay, SPACE_COPY, STORY_COPY } from "./copy";
 import { SPRITES, type SpriteId } from "./sprites";
 import BounceText from "../BounceText";
-import { playSfx } from "@/lib/sound";
+import { playSfx, speakLine } from "@/lib/sound";
 
 /**
  * The field trip (founder brief, 5 Dec 2026): ONE full-screen sticky stage inside ONE native scroll track. The classroom canvas, the
@@ -67,6 +67,7 @@ export default function FieldTrip() {
     const say = (el: HTMLElement | null, text: string) => {
       if (!el || el.textContent === text) return;
       el.textContent = text;
+      if (pinned) speakLine(text); // the recorded line, if there is one (after the first tap, sound on)
       if (rm?.matches || !pinned) return;
       el.closest(".tr-bubble")?.animate([{ translate: "0 5px" }, { translate: "0 0" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" });
       el.closest(".tr-host")?.querySelector(".tr-host-pic")?.animate([{ translate: "0 0" }, { translate: "0 -6px" }, { translate: "0 0" }], { duration: 240, easing: "ease-out" });
@@ -196,6 +197,11 @@ export default function FieldTrip() {
         scene = sc;
         track.dataset.scene = sc;
         emitBeat(beatOf(sc)); // the sound engine crossfades; the 3D canvas rests while the classroom is out of view
+        { // a tutor opens each scene with the line already in the bubble (say() only speaks a CHANGE, so the first line is spoken here)
+          const sel = sc === "egypt" ? "[data-trip=say-egypt]" : sc === "market" ? "[data-trip=say-market]" : sc === "space" ? "[data-trip=say-space]" : "";
+          const line = sel && pinned ? st.querySelector(sel)?.textContent : "";
+          if (line) speakLine(line);
+        }
         closeNote.current();
       }
     };

@@ -1,5 +1,6 @@
 import { fx } from "@/components/scene/shared";
 import { ART, bigMoon, BOOK, bookSim, bookWidth, css, marketSpots, orangePos, orbitPoint, phasePath, readerSim, spaceLabels, spaceLayer, spaceSpots, spaceSystem, storySpots, type Sim, type View } from "./layout";
+import { speakLine } from "@/lib/sound";
 import { PHASE_SAY } from "./copy";
 import { classroomShown, foxAt, lerp, MATH, moonAt, seg, smooth, T, type SceneId, type Tweens } from "./timeline";
 
@@ -25,10 +26,10 @@ export function makeLater(st: HTMLElement, getV: () => View) {
   const keys = qa<SVGTextElement>("[data-trip=key]"), rays = qa<SVGGElement>("[data-ray]"), sunLabel = q<SVGTextElement>("[data-trip=sunlabel]")!, ring = q<SVGCircleElement>("[data-trip=ring]")!, earth = q<SVGGElement>("[data-trip=earth]")!, scale = q<SVGTextElement>("[data-trip=scale]")!, stillMoon = space.querySelector<SVGGElement>(".tr-still")!;
   const bCap = book.querySelector<HTMLElement>(".tr-cap")!, read = q(".tr-read")!, clue = q(".tr-clue")!;
   const sHost = space.querySelector<HTMLElement>("[data-trip=host]")!, bHost = book.querySelector<HTMLElement>("[data-trip=host]")!, say0 = q(".tr-say0")!;
-  const speak = (el: HTMLElement | null, text: string) => { if (el && el.textContent !== text) { el.textContent = text; el.closest(".tr-bubble")?.animate([{ translate: "0 5px" }, { translate: "0 0" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" }); el.closest(".tr-host")?.querySelector(".tr-host-pic")?.animate([{ translate: "0 0" }, { translate: "0 -6px" }, { translate: "0 0" }], { duration: 240, easing: "ease-out" }); } };
+  const speak = (el: HTMLElement | null, text: string) => { if (el && el.textContent !== text) { el.textContent = text; speakLine(text); el.closest(".tr-bubble")?.animate([{ translate: "0 5px" }, { translate: "0 0" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" }); el.closest(".tr-host")?.querySelector(".tr-host-pic")?.animate([{ translate: "0 0" }, { translate: "0 -6px" }, { translate: "0 0" }], { duration: 240, easing: "ease-out" }); } };
   const fox = q<SVGGElement>("[data-trip=fox]")!, foxA = q<SVGGElement>("[data-trip=fox-a]")!, foxB = q<SVGGElement>("[data-trip=fox-b]")!, dog = q<SVGGElement>("[data-trip=dog]")!, ground = q<SVGGElement>("[data-trip=b-ground]")!;
   const pageMoon = q<SVGGElement>("[data-trip=page-moon]")!, light = q<SVGCircleElement>("[data-trip=b-light]")!, spot = q<SVGEllipseElement>("[data-trip=b-spot]")!, reader = q<SVGGElement>("[data-trip=reader]")!, bStars = q<SVGGElement>("[data-trip=b-stars]")!;
-  let shown3d: boolean | null = null, finale: boolean | null = null;
+  let shown3d: boolean | null = null, finale: boolean | null = null, storyLine = "";
 
   /** Tell the classroom canvas whether it is on screen (it rests when it is not). */
   const canvas = (on: boolean) => { if (on !== shown3d) { shown3d = on; fx.canvasShown = on; window.dispatchEvent(new CustomEvent("gleeful:stage3d", { detail: { on } })); } };
@@ -146,9 +147,13 @@ export function makeLater(st: HTMLElement, getV: () => View) {
       const asked = tw.ask > 0.5;
       say0.style.display = asked ? "none" : ""; read.style.display = asked ? "" : "none"; clue.style.display = tw.clue > 0.02 ? "" : "none";
       read.style.opacity = asked ? Math.min(1, (tw.ask - 0.5) * 2).toFixed(3) : "0"; clue.style.opacity = tw.clue.toFixed(3);
+      { // her recorded line follows the bubble: the hint first, then the clue (the reading question has no recording)
+        const want = tw.clue > 0.5 ? clue.textContent ?? "" : !asked && tw.storyCap > 0.5 ? say0.textContent ?? "" : "";
+        if (want !== storyLine) { storyLine = want; if (want) speakLine(want); }
+      }
       bHost.style.opacity = tw.storyCap.toFixed(3);
       bHost.style.transform = `translate3d(${(60 * (1 - tw.storyCap)).toFixed(1)}px,${(40 * (1 - tw.storyCap)).toFixed(1)}px,0)`; // opacity only: a child set to visibility:visible would show through its hidden scene
-    } else bCap.style.visibility = "hidden";
+    } else { bCap.style.visibility = "hidden"; storyLine = ""; }
 
     // ---- the 3D classroom: wake its canvas before it shows, and put its camera on the book
     fx.tripBook.on = p >= T.storyOut[0];

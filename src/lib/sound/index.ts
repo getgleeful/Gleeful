@@ -1,5 +1,6 @@
 import { SoundEngine, type Deps } from "./engine";
 import type { SoundId } from "./config";
+import { voiceStemFor, VOICE_STEMS } from "./voice";
 
 /** The real browser wiring. The engine is created on first use in the browser (never on the server, never on /learn). */
 function browserDeps(): Deps {
@@ -34,3 +35,11 @@ export function getSoundEngine(): SoundEngine {
 /** An effect from anywhere on the landing (no-op on the server or before the first click). */
 export function playSfx(id: SoundId) { if (typeof window !== "undefined") getSoundEngine().play(id); }
 export { SoundEngine } from "./engine";
+/** A tutor's speech bubble now shows this line: if there is a recording of it, play it (no-op on the server, before the first tap, with sound off, or for a line with no clip). */
+export function speakLine(text: string) {
+  if (typeof window === "undefined") return;
+  const stem = voiceStemFor(text);
+  if (stem) getSoundEngine().speak(stem);
+}
+/** The recorded lines' file names, for the landing's pre-download. */
+export const voiceStems = VOICE_STEMS;

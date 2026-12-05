@@ -1,6 +1,6 @@
 import {
   AUDIO_BASE, BEAT_MIX, CROSSFADE_S, DUCK_LEVEL, DUCK_S, FADE_IN_S, LOOP_IDS, MUSIC_VOLUME, RM_SILENT, SFX_GAP_MS, SFX_IDS, SFX_VOLUME,
-  SOUNDS, STORAGE_KEY, type SoundId,
+  SOUNDS, STORAGE_KEY, VOICE_BASE, VOICE_CUT_S, VOICE_REPEAT_MS, VOICE_SETTLE_MS, VOICE_VOLUME, type SoundId,
 } from "./config";
 
 /**
@@ -9,9 +9,12 @@ import {
  *     (scrolling does not count), so the engine ARMS itself and starts at the first click / tap / key anywhere. Nothing is fetched before that.
  *   - Per beat: a bed (music, ambience) crossfades in, beds are fetched lazily the first time their beat comes; the last beat dies down to
  *     a very quiet river-at-night only. Effects are fetched after the engine has started and are rate limited.
- *   - The tutor's voice ducks the master to DUCK_LEVEL and it comes back after. A hidden tab or a page hide suspends the context.
+ *   - The live tutor's voice ducks the master to DUCK_LEVEL and it comes back after. A hidden tab or a page hide suspends the context.
+ *   - The field trip's recorded lines (`speak`, voice.ts): fixed clips of the speech-bubble words, played after the first tap through their own gain
+ *     (so the music ducking never mutes them), one at a time (a new line cuts the old one off), settled for a moment so a flick through a scene is quiet,
+ *     and silent whenever sound is off, the tab is hidden or the context is not running.
  *   - The choice is remembered (localStorage, in try/catch; in memory when storage is blocked).
- * Honesty: this is music and effects, not the tutor's live voice.
+ * Honesty: music, effects and fixed recordings. Nothing here is a live voice and nothing here listens.
  */
 export interface ParamLike { value: number; cancelScheduledValues(t: number): unknown; setValueAtTime(v: number, t: number): unknown; linearRampToValueAtTime(v: number, t: number): unknown }
 export interface GainLike { gain: ParamLike; connect(n: unknown): unknown; disconnect(): unknown }
@@ -35,6 +38,8 @@ export interface Deps {
 
 export interface Snapshot {
   enabled: boolean; started: boolean; hidden: boolean; ducked: boolean; unsupported: boolean;
+  /** The stem of the recorded line that is playing right now (null: none). */
+  voice: string | null;
   beat: number | null; master: number; ctxState: string;
   /** Target gain of every sound id right now (beds: music volume x the beat's share; effects: 0 until played). */
   targets: Record<SoundId, number>;
@@ -64,6 +69,13 @@ export class SoundEngine {
   private listeners = new Set<() => void>();
   private snap: Snapshot;
   private suspendToken = 0;
+  private voiceToken = 0;
+  private voiceLast = new Map<string, number>();
+  /** The line the page wanted spoken before the first tap (the newest one; a scene change forgets it): the tap that starts the engine speaks it. */
+  private pendingStem: string | null = null;
+  private voiceStem: string | null = null;
+  private voiceSrc: SourceLike | null = null;
+  private voiceGain: GainLike | null = null;
 
   constructor(private d: Deps) {
     let saved: string | null = null;
@@ -78,11 +90,11 @@ export class SoundEngine {
   private build(): Snapshot {
     const targets = blank();
     for (const [id, l] of this.layers) targets[id] = l.target;
-    return { enabled: this.enabled, started: this.started, hidden: this.hidden, ducked: this.ducked, unsupported: this.unsupported, beat: this.beat,
+    return { enabled: this.enabled, started: this.started, hidden: this.hidden, ducked: this.ducked, unsupported: this.unsupported, voice: this.voiceStem, beat: this.beat,
       master: this.masterTarget(), ctxState: this.ctx?.state ?? "none", targets, requested: [...this.requested] };
   }
   private emit() { this.snap = this.build(); this.listeners.forEach((f) => f()); }
-  private masterTarget() { return this.enabled ? (this.ducked ? DUCK_LEVEL : 1) : 0; }
+  private masterTarget() { return this.enabled ? (this.ducked || this.voiceStem !== null ? DUCK_LEVEL : 1) : 0; }
 
   /* ---------- the visitor's choices ---------- */
   /** An activation happened anywhere (click, tap, Enter or Space: the browser now allows audio). `onToggle`: it was the sound button itself, which decides on its own.
@@ -100,6 +112,7 @@ export class SoundEngine {
       if (!this.started) this.start(); // the toggle click is itself a gesture
       else { this.suspendToken++; void this.resumeCtx(); this.rampMaster(); this.applyMix(); }
     } else if (this.started) {
+      this.stopVoice();
       this.rampMaster();
       const t = ++this.suspendToken;
       this.d.schedule(() => { if (t === this.suspendToken && !this.enabled) this.suspendCtx(); }, 400);
@@ -113,6 +126,7 @@ export class SoundEngine {
     if (n === this.beat) return;
     const first = this.beat === null;
     this.beat = n;
+    this.pendingStem = null; // a new scene: whatever was waiting belonged to the old one
     if (!first) {
       this.play("sfx-whoosh"); // the scene changed: a whoosh, then a soft chime a moment after
       this.d.schedule(() => this.play("sfx-chime"), 220);
@@ -132,7 +146,7 @@ export class SoundEngine {
     if (h === this.hidden) return;
     this.hidden = h;
     if (this.started) {
-      if (h) { this.suspendToken++; this.suspendCtx(); }
+      if (h) { this.stopVoice(); this.suspendToken++; this.suspendCtx(); }
       else if (this.enabled) void this.resumeCtx();
     }
     this.emit();
@@ -155,6 +169,54 @@ export class SoundEngine {
     src.start();
   }
 
+  /**
+   * A tutor says one of the recorded lines (stem from voice.ts). No-op until the engine runs, and while sound is off or the tab is hidden.
+   * It waits VOICE_SETTLE_MS (a newer line replaces it, so flicking through the phases stays quiet), then fetches (once) and plays.
+   */
+  speak(stem: string) {
+    if (!this.started && !this.unsupported) { this.pendingStem = stem; return; }
+    if (!this.started || !this.enabled || this.hidden || !this.ctx || !this.master) return;
+    if (this.voiceStem === stem && this.voiceSrc) return; // this very line is already playing
+    const last = this.voiceLast.get(stem);
+    if (last !== undefined && this.d.now() - last < VOICE_REPEAT_MS) return; // the same line again within seconds (a hovering scroll) stays quiet
+    const token = ++this.voiceToken;
+    this.d.schedule(() => { if (token === this.voiceToken) void this.playVoice(stem, token); }, VOICE_SETTLE_MS);
+  }
+  /** Stops the recorded line now (a short fade) and forgets any line that was waiting. */
+  stopVoice() {
+    this.voiceToken++;
+    const src = this.voiceSrc, g = this.voiceGain;
+    if (!src) return;
+    this.voiceSrc = null; this.voiceGain = null;
+    const had = this.voiceStem !== null;
+    this.voiceStem = null;
+    try {
+      if (this.ctx && g) { this.ramp(g.gain, 0, VOICE_CUT_S); this.d.schedule(() => { try { src.stop(); src.disconnect(); g.disconnect(); } catch { /* ended */ } }, VOICE_CUT_S * 1000 + 40); }
+      else { src.stop(); src.disconnect(); }
+    } catch { /* ended */ }
+    if (had) { this.rampMaster(DUCK_S); this.emit(); }
+  }
+  private voiceUrl(stem: string) { return `${VOICE_BASE}${stem}.${this.d.canPlayOgg() ? "ogg" : "mp3"}`; }
+  private async playVoice(stem: string, token: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.started || !this.enabled || this.hidden) return;
+    let buf: unknown;
+    try { buf = await this.load(this.voiceUrl(stem)); } catch { return; } // a missing file is silence, never an error on the page
+    if (token !== this.voiceToken || this.ctx !== ctx || !this.started || !this.enabled || this.hidden || ctx.state !== "running") return;
+    this.stopVoice(); // one voice at a time
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; g.gain.value = VOICE_VOLUME;
+    src.connect(g); g.connect(ctx.destination); // straight to the output: the master is what ducks while this speaks
+    this.voiceSrc = src; this.voiceGain = g; this.voiceStem = stem; this.voiceLast.set(stem, this.d.now());
+    src.onended = () => {
+      try { src.disconnect(); g.disconnect(); } catch { /* gone */ }
+      if (this.voiceSrc === src) { this.voiceSrc = null; this.voiceGain = null; this.voiceStem = null; this.rampMaster(0.4); this.emit(); }
+    };
+    src.start();
+    this.rampMaster(DUCK_S);
+    this.emit();
+  }
+
   /* ---------- inside ---------- */
   private url(id: SoundId) {
     return `${AUDIO_BASE}${SOUNDS[id]}.${this.d.canPlayOgg() ? "ogg" : "mp3"}`;
@@ -171,6 +233,8 @@ export class SoundEngine {
     void this.resumeCtx();
     this.rampMaster(FADE_IN_S); // fades in quietly
     this.applyMix();
+    const waiting = this.pendingStem; this.pendingStem = null;
+    if (waiting) this.speak(waiting); // the page was already on a line when the visitor first tapped
     // The few small effects come after the bed has begun (about 45 KB in all).
     this.d.schedule(() => { for (const id of SFX_IDS) { if (this.started) void this.load(this.url(id)).catch(() => {}); } }, this.raw.size ? 0 : 300);
     this.emit();
@@ -237,10 +301,12 @@ export class SoundEngine {
    * nothing was downloaded until then). No audio context is made and nothing plays: the browser still needs a click, tap or Enter/Space for that.
    * The first tap then only has to decode what is already here. Not with Save-Data, and not while sound is switched off.
    */
-  warm(ids: readonly SoundId[]) {
+  warm(ids: readonly SoundId[]) { this.warmUrls(ids.map((id) => this.url(id))); }
+  /** Same for the recorded lines (a few small files, about 450 KB in all): fetched ahead of the first tap, never played until a line is spoken. */
+  warmVoice(stems: readonly string[]) { this.warmUrls(stems.map((s) => this.voiceUrl(s))); }
+  private warmUrls(urls: readonly string[]) {
     if (this.unsupported || !this.enabled || this.d.saveData()) return;
-    for (const id of ids) {
-      const url = this.url(id);
+    for (const url of urls) {
       if (this.raw.has(url) || this.buffers.has(url) || this.pending.has(url)) continue;
       const p = this.d.fetchBuffer(url);
       p.catch(() => { this.raw.delete(url); }); // a failed warm-up is forgotten: the normal load tries again
