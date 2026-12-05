@@ -60,6 +60,7 @@ export class SoundEngine {
   private failed = new Set<string>();
   private lastPlay = new Map<SoundId, number>();
   private requested: string[] = [];
+  private raw = new Map<string, Promise<ArrayBuffer>>();
   private listeners = new Set<() => void>();
   private snap: Snapshot;
   private suspendToken = 0;
@@ -171,7 +172,7 @@ export class SoundEngine {
     this.rampMaster(FADE_IN_S); // fades in quietly
     this.applyMix();
     // The few small effects come after the bed has begun (about 45 KB in all).
-    this.d.schedule(() => { for (const id of SFX_IDS) { if (this.started) void this.load(this.url(id)).catch(() => {}); } }, 300);
+    this.d.schedule(() => { for (const id of SFX_IDS) { if (this.started) void this.load(this.url(id)).catch(() => {}); } }, this.raw.size ? 0 : 300);
     this.emit();
   }
   private async resumeCtx() { try { if (this.ctx && this.ctx.state !== "running") await this.ctx.resume(); } catch { /* blocked: the next gesture retries */ } this.emit(); }
@@ -231,6 +232,21 @@ export class SoundEngine {
     this.ramp(l.gain.gain, 0, CROSSFADE_S);
     if (src) this.d.schedule(() => { if (l.token === mine && l.target === 0 && l.src === src) { try { src.stop(); src.disconnect(); } catch { /* ended */ } l.src = null; } }, CROSSFADE_S * 1000 + 100);
   }
+  /**
+   * Fetch the sound files' bytes ahead of the first click (founder, 5 Dec 2026: the music took seconds to start after the first tap, because
+   * nothing was downloaded until then). No audio context is made and nothing plays: the browser still needs a click, tap or Enter/Space for that.
+   * The first tap then only has to decode what is already here. Not with Save-Data, and not while sound is switched off.
+   */
+  warm(ids: readonly SoundId[]) {
+    if (this.unsupported || !this.enabled || this.d.saveData()) return;
+    for (const id of ids) {
+      const url = this.url(id);
+      if (this.raw.has(url) || this.buffers.has(url) || this.pending.has(url)) continue;
+      const p = this.d.fetchBuffer(url);
+      p.catch(() => { this.raw.delete(url); }); // a failed warm-up is forgotten: the normal load tries again
+      this.raw.set(url, p);
+    }
+  }
   private load(url: string): Promise<unknown> {
     const have = this.buffers.get(url);
     if (have) return Promise.resolve(have);
@@ -241,7 +257,8 @@ export class SoundEngine {
     if (!ctx) return Promise.reject(new Error("no context"));
     this.requested.push(url);
     const p = (async () => {
-      const data = await this.d.fetchBuffer(url);
+      const warmed = this.raw.get(url); this.raw.delete(url); // decoding empties the bytes, so they are used once
+      const data = await (warmed ? warmed.catch(() => this.d.fetchBuffer(url)) : this.d.fetchBuffer(url));
       const buf = await new Promise<unknown>((ok, bad) => { const r = ctx.decodeAudioData(data, ok, bad); if (r && typeof (r as Promise<unknown>).then === "function") (r as Promise<unknown>).then(ok, bad); });
       this.buffers.set(url, buf);
       return buf;

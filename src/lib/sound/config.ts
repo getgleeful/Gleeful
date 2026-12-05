@@ -42,7 +42,7 @@ export const SFX_VOLUME = 0.35;
 /** The master drops to this share while the tutor speaks. */
 export const DUCK_LEVEL = 0.2;
 /** Fade times in seconds. */
-export const FADE_IN_S = 1.5;
+export const FADE_IN_S = 0.7;
 export const CROSSFADE_S = 1.2;
 export const DUCK_S = 0.18;
 

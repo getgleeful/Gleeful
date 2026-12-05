@@ -52,7 +52,7 @@ describe("sound engine: default and arming", () => {
     expect(t.fetched).toEqual(["/assets/audio/landing/music-classroom.ogg"]);
     expect(s.targets["music-classroom"]).toBeCloseTo(MUSIC_VOLUME, 5);
     const master = t.ctx!.gains[0].gain;
-    expect(master.ramps[0][0]).toBe(1); expect(master.ramps[0][1]).toBeGreaterThan(1); // a ramp up over more than a second, not a jump
+    expect(master.ramps[0][0]).toBe(1); expect(master.ramps[0][1]).toBeGreaterThanOrEqual(0.5); // a ramp up over at least half a second, not a jump
     expect(t.ctx!.sources.filter((x) => x.loop && x.started)).toHaveLength(1); // a gapless buffer loop
     await t.run();
     expect(t.fetched.length).toBe(6); // the bed plus the five small effects, fetched after the start
@@ -236,5 +236,22 @@ describe("sound engine: the button, the beats, ducking, hidden tabs", () => {
     const started = t.ctx!.sources.filter((x) => x.loop && x.started);
     expect(started).toHaveLength(1); // only the Nile at night
     expect(SFX_VOLUME).toBeGreaterThan(MUSIC_VOLUME);
+  });
+});
+
+describe("warm-up: the files are downloaded before the first tap, nothing plays before it (founder, 5 Dec 2026)", () => {
+  it("warm fetches bytes without making an audio context; the first gesture then decodes them without a second download", async () => {
+    const t = make();
+    t.eng.warm(["music-classroom", "sfx-pop"]);
+    expect(t.fetched).toHaveLength(2); expect(t.fetched[0]).toBe("/assets/audio/landing/music-classroom.ogg"); expect(t.fetched[1]).toMatch(/sfx-pop/);
+    expect(t.eng.getSnapshot().started).toBe(false); expect(t.eng.getSnapshot().ctxState).toBe("none"); // no context, no sound
+    t.eng.warm(["music-classroom"]); expect(t.fetched.length).toBe(2); // asked once
+    t.eng.setBeat(1); t.eng.gesture(); await t.flush();
+    expect(t.fetched.filter((u) => /music-classroom/.test(u))).toHaveLength(1); // the warm bytes were used
+    expect(t.eng.getSnapshot().started).toBe(true);
+  });
+  it("no warm-up with Save-Data or with sound switched off", () => {
+    const a = make({ saveData: true }); a.eng.warm(["music-classroom"]); expect(a.fetched).toEqual([]);
+    const b = make({ stored: "off" }); b.eng.warm(["music-classroom"]); expect(b.fetched).toEqual([]);
   });
 });
