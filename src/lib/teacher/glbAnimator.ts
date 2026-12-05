@@ -159,6 +159,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
   private mixer: THREE.AnimationMixer;
   private ch: { upper: Channel; lower: Channel };
   private modBones: THREE.Bone[];
+  private stanceW = 1;
   private base: THREE.Quaternion[];
   private armW = { L: 0, R: 0 };
   private idleW = 0;
@@ -199,7 +200,8 @@ export class GlbTeacherAnimator implements ActorAnimator {
     this.mixer = new THREE.AnimationMixer(rig.model);
     this.ch = { upper: new Channel(this.mixer, "upper"), lower: new Channel(this.mixer, "lower") };
     const b = rig.bones;
-    this.modBones = [b.hips, b.spine, b.spine1, b.spine2, b.neck, b.head, b.left.arm, b.left.fore, b.left.hand, b.right.arm, b.right.fore, b.right.hand];
+    this.modBones = [b.hips, b.spine, b.spine1, b.spine2, b.neck, b.head, b.left.arm, b.left.fore, b.left.hand, b.right.arm, b.right.fore, b.right.hand,
+      ...(b.legs ? [b.legs.L.up, b.legs.L.foot, b.legs.R.up, b.legs.R.foot] : [])];
     this.hipRestY = b.hips.position.y;
     this.applyLayers({ lower: "idle", upper: "idle", upperFrom: 0, lowerFrom: 0, loop: true, fade: 0, timeScale: 1 });
     this.mixer.update(0);
@@ -385,9 +387,9 @@ export class GlbTeacherAnimator implements ActorAnimator {
       const clip = rig.clips.get("jump")!.full;
       layer.timeScale *= fitTimeScale(clip.duration, ACTION_SEC.jump * (red ? 0.5 : 1));
     }
-    // Poise: standing and waiting, the idle clip only drifts (an eighth of its speed), so there is no constant sway.
+    // Poise: standing and waiting on the landing, the idle clip runs at about half speed (alive, not fidgety; a near-frozen 0.12 read as robotic, founder 5 Dec 2026).
     const poise = !!f.poise && !red;
-    if (poise && layer.lower === "idle" && layer.upper === "idle") layer.timeScale = 0.12;
+    if (poise && layer.lower === "idle" && layer.upper === "idle") layer.timeScale = 0.5;
     if (f.nudge !== undefined && f.nudge !== this.lastNudge) { if (this.lastNudge !== undefined && !red) this.react = Math.max(this.react, 0.22); this.lastNudge = f.nudge; }
     this.applyLayers(layer);
 
@@ -421,6 +423,24 @@ export class GlbTeacherAnimator implements ActorAnimator {
       }
     }
 
+    // Feet under the hips whenever the tutor stands (idle or gesturing), not while walking or doing an act.
+    this.stanceW += ((!act && !walking ? 1 : 0) - this.stanceW) * damp(6, dt);
+    const sw = this.stanceW;
+    // Stance: the idle clip brings both feet to the middle (one in front of the other, it reads as crossed legs). A teacher stands with
+    // the feet under the hips and the toes a little out: swing each thigh out about the forward axis, then keep the sole flat.
+    if (b.legs && sw > 0.003) {
+      rig.root.updateMatrixWorld(true);
+      for (const side of ["L", "R"] as const) {
+        const leg = b.legs[side];
+        const hip = rig.root.worldToLocal(leg.up.getWorldPosition(t1)), foot = rig.root.worldToLocal(leg.foot.getWorldPosition(t2));
+        const drop = Math.max(0.2, hip.y - foot.y);
+        const ang = Math.max(-0.3, Math.min(0.3, Math.atan2(hip.x * 1.05 - foot.x, drop)));
+        const out = side === "L" ? 1 : -1;
+        this.addRot(leg.up, 0, 0, ang * sw);
+        this.addRot(leg.foot, 0, 0.12 * out * sw, -ang * sw);
+      }
+    }
+
     // Idle stance (arms hang at the sides, slow weight shift and breathing sway). Only while nothing else owns the body; blended in and out.
     const calm = !act && !gesture && !walking;
     this.idleW += ((calm ? 1 : 0) - this.idleW) * damp(6, dt);
@@ -431,7 +451,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
       this.addRot(b.left.arm, ia.L.pitch * iw * (1 - this.armW.L), ia.L.yaw * iw * (1 - this.armW.L), ia.L.roll * iw * (1 - this.armW.L));
       this.addRot(b.right.arm, ia.R.pitch * iw * (1 - this.armW.R), ia.R.yaw * iw * (1 - this.armW.R), ia.R.roll * iw * (1 - this.armW.R));
       const sway = red ? 0 : 1;
-      const shift = Math.sin(t * 0.45) * sway * (poise ? 0.25 : 1); // slow weight shift (a quarter of it when poised)
+      const shift = Math.sin(t * 0.45) * sway * (poise ? 0.6 : 1); // slow weight shift (a bit less when poised)
       const breath = Math.sin(t * 1.5) * sway;
       this.addRot(b.hips, 0, 0, (0.018 * shift + 0.01) * iw);
       this.addRot(b.spine, 0.006 * breath * iw, 0, (-0.014 * shift - 0.006) * iw);

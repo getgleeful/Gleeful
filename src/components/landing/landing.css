@@ -1269,3 +1269,9 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
   .lp-v2 .lp-intro-card .lp-class-h { font-size: clamp(3.5rem, 3.3vw, 4.4rem); }
   .lp-v2 .lp-intro-card .lp-class-sub { font-size: clamp(1.15rem, 1.15vw, 1.4rem); max-width: 34ch; }
 }
+
+/* A still of the real 3D room, shown until both tutors are drawn; then it fades away. */
+.lp-class-shot { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity .45s ease, visibility 0s .45s; }
+.lp-class-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
+.lp-class-shot.is-gone { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .lp-class-shot { transition: none; } }

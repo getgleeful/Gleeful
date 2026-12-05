@@ -112,6 +112,8 @@ export default function ClassroomHero() {
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState(false);
   const [webgl, setWebgl] = useState(false);
+  const [glChecked, setGlChecked] = useState(false); // false until the browser has been asked about WebGL
+  const [stageUp, setStageUp] = useState(false); // true once the 3D room has both tutors on screen
   const [over, setOver] = useState(false);
   const id = useRef(randomId());
   const voice = useRef<TasteVoice | null>(null);
@@ -225,7 +227,7 @@ export default function ClassroomHero() {
       const q = /[?&]storyms=(0?\.\d+)/.exec(window.location.search);
       if (q) setTimeScale(Number(q[1]));
     }
-    setWebgl(hasWebgl());
+    setWebgl(hasWebgl()); setGlChecked(true);
     const mq = window.matchMedia?.("(max-width: 899px)");
     const onMq = () => setNarrow(!!mq?.matches);
     onMq(); mq?.addEventListener?.("change", onMq);
@@ -618,7 +620,14 @@ export default function ClassroomHero() {
      *  is pinned (.lp-pin); the scroll position moves its camera to the chalkboard (fx.tripDolly). Decorative: the words are in the section below. */}
     <div className="lp-onestage" aria-hidden data-testid="stage-layer">
       <div className="lp-class-stage">
-        {webgl ? <Stage flash={flash} /> : <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
+        {webgl ? <Stage flash={flash} /> : glChecked && <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
+        {/* Until the 3D room has both tutors drawn, a still of that very room (not the cartoon poster), so the page does not flash a different picture first. */}
+        {(!glChecked || webgl) && (
+          <picture className={stageUp ? "lp-class-shot is-gone" : "lp-class-shot"}>
+            <source media="(max-aspect-ratio: 1/1)" srcSet="/assets/landing/classroom-m.webp" />
+            <img src="/assets/landing/classroom-d.webp" alt="" width={1440} height={900} fetchPriority="high" decoding="async" data-testid="class-shot" />
+          </picture>
+        )}
         <div ref={flash} className="flash" aria-hidden />
       </div>
       <Backdrop beat="hello" />

@@ -70,8 +70,9 @@ describe("one continuous field trip, server-rendered (works with no JavaScript, 
     expect(text(grown)).not.toMatch(/not switched on|nothing is charged|payments (are )?(off|not)|at launch|coming soon/i);
     expect(FAQ.map((f) => f.a).join(" ")).not.toMatch(/not switched on|nothing is charged|at launch/i);
   });
-  it("the classroom still is a poster of our own, not a blank box, before the 3D stage is ready", () => {
-    expect(grown).toMatch(/class="lp-class-still"><svg class="lp-class-poster" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"/);
+  it("before the 3D stage is ready the page shows a still of that same room (not a blank box, not a different cartoon)", () => {
+    expect(grown).toMatch(/<picture class="lp-class-shot"><source media="\(max-aspect-ratio: 1\/1\)" srcSet="\/assets\/landing\/classroom-m\.webp"\/><img src="\/assets\/landing\/classroom-d\.webp"/);
+    for (const f of ["classroom-d", "classroom-m"]) expect(fs.statSync(`public/assets/landing/${f}.webp`).size).toBeLessThan(60_000);
     expect(grown).toMatch(/<noscript>[\s\S]*Asking needs JavaScript[\s\S]*<\/noscript>/);
   });
   it("the stage never hijacks scrolling: no wheel/touch/key listeners, no preventDefault on scroll, a passive scroll listener only", () => {

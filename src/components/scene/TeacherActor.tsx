@@ -67,6 +67,10 @@ function Body({ id, reducedMotion, glb }: { id: TeacherId; reducedMotion: boolea
   }, [id, glb]);
   useEffect(() => {
     actors[id] = { animator, rig };
+    // Landing: both tutors are in the scene; two frames later the page may drop its still of the room (ClassroomHero).
+    if (fx.startFrame === "landing" && actors.leo && actors.mia) {
+      requestAnimationFrame(() => requestAnimationFrame(() => { (window as unknown as { __gleefulStageReady?: boolean }).__gleefulStageReady = true; window.dispatchEvent(new Event("gleeful:stage-ready")); }));
+    }
     const [x, z] = ONBOARD_POS[id];
     animator.place(x, z);
     if (TEST_HOOKS) (window as any).__teachers = actors;
@@ -86,6 +90,8 @@ function Body({ id, reducedMotion, glb }: { id: TeacherId; reducedMotion: boolea
   }), [id, animator]);
 
   const gazeV = useMemo(() => new THREE.Vector3(), []);
+  // Landing: each tutor waves hello once, soon after the stage appears (Leo first, then Mia), so the opening is not a static pose.
+  const intro = useRef<{ t: number; done: boolean }>({ t: 0, done: false });
   useFrame(({ camera }, dt) => {
     const s = useSession.getState();
     // Landing: stand still like a person, and follow the cursor or the last touch with the head for a few seconds (then back to the visitor).
@@ -96,6 +102,10 @@ function Body({ id, reducedMotion, glb }: { id: TeacherId; reducedMotion: boolea
       gaze = gazeV.set(fx.pointer.x, fx.pointer.y, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(d).add(camera.position);
     }
     const human = landing ? { poise: true, gaze, nudge: fx.nudge } : {};
+    if (landing && !reducedMotion && !intro.current.done && s.status === "disconnected" && fx.tripDolly < 0.02) {
+      intro.current.t += dt;
+      if (intro.current.t > (id === "leo" ? 0.8 : 1.7)) { intro.current.done = true; animator.gestureNow("wave"); }
+    }
     const inLesson = s.status !== "disconnected" && s.teacher !== null;
     const isMe = s.teacher === id;
     rig.root.visible = inLesson ? isMe : true;

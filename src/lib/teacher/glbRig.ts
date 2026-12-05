@@ -64,6 +64,8 @@ export interface GlbRig {
     /** The arm on the character's +X side (the animator's "L"), and the one on -X ("R"). */
     left: ArmBones; right: ArmBones;
     feet: THREE.Bone[];
+    /** Thigh and foot on the character's +X side ("L") and -X side ("R"), for the idle stance (feet under the hips, not crossed). */
+    legs?: { L: { up: THREE.Bone; foot: THREE.Bone }; R: { up: THREE.Bone; foot: THREE.Bone } };
   };
   /** Finger bones and their hinge axes, for the +X hand (bones.left) and the -X hand (bones.right). */
   hands: { left: HandRig; right: HandRig };
@@ -278,6 +280,14 @@ export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene
     bones: {
       hips: find(model, "Hips"), spine: find(model, "Spine"), spine1: find(model, "Spine1"), spine2: find(model, "Spine2"),
       neck: find(model, "Neck"), head, left: plusX, right: minusX,
+      legs: (() => {
+        const side = (n: "Left" | "Right") => ({ up: model.getObjectByName(bone(`${n}UpLeg`)), foot: model.getObjectByName(bone(`${n}Foot`)) });
+        const l = side("Left"), r = side("Right");
+        if (!(l.up instanceof THREE.Bone && l.foot instanceof THREE.Bone && r.up instanceof THREE.Bone && r.foot instanceof THREE.Bone)) return undefined;
+        const lPlus = plusX.arm === lA;
+        const L = { up: l.up, foot: l.foot }, R = { up: r.up, foot: r.foot };
+        return lPlus ? { L, R } : { L: R, R: L };
+      })(),
       feet: ["LeftFoot", "LeftToeBase", "LeftToe_End", "RightFoot", "RightToeBase", "RightToe_End"].map((n) => model.getObjectByName(bone(n))).filter((o): o is THREE.Bone => !!o),
     },
     hands, scale: k, stride, glb: true,
