@@ -89,6 +89,7 @@
   text-shadow: 0 2px 0 var(--tr-cream), 0 -2px 0 var(--tr-cream), 2px 0 0 var(--tr-cream), -2px 0 0 var(--tr-cream), 0 6px 18px rgba(253, 238, 206, .9); }
 .lp-pin .tr-eq { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
 @media (max-width: 899px) { .tr-eq { font-size: clamp(2rem, 9.4vw, 2.4rem); } } /* phones: small enough to sit above the bottom edge and the home bar */
+@media (max-height: 520px) and (min-aspect-ratio: 9/10) { .tr-eq { font-size: clamp(1.6rem, 7vh, 2.4rem); } } /* short wide screens (200% zoom): the sum stays clear of the question */
 
 /* Field trip, not pinned (no JavaScript, reduced motion): each scene is a finished still. The picture is always the wide one the server draws.
    Wide screens: it fills the screen with the words on top, as in the moving version. Tall screens: the whole picture, then the words under it. */
@@ -228,6 +229,10 @@
   .tr-bubble { margin: 0 0 3vh; max-width: none; flex: 1 1 auto; padding: 10px 14px; }
   .tr-bubble p { font-size: .98rem; line-height: 1.4; }
   .tr-bubble-market { max-width: 46vw; padding: 8px 12px; }
+  /* the open stone note sits above Leo, between the question and the stone, so the stone it explains stays in view (6 Dec) */
+  @media (max-aspect-ratio: 9/10) { .lp-pin .tr-host-egypt .tr-bubble-note { position: absolute; left: 8px; right: 0; bottom: calc(100% + 15svh); margin: 0; } }
+  /* short phones (667-760px tall) have no room for the question, its Ask button, the note and the stone at once: Ask steps back while the note is open */
+  @media (max-aspect-ratio: 9/10) and (max-height: 760px) { .tr-egypt:has(.tr-bubble-note) .tr-ask { visibility: hidden; } .lp-pin .tr-host-egypt .tr-bubble-note { padding: 10px 14px 4px; } }
   /* phones, the story: Mia and her words sit at the top, under the bar; the story itself is at the bottom */
   .lp-pin .tr-host-story { bottom: auto; top: 70px; left: 10px; right: 150px; flex-direction: row; align-items: flex-start; }
   .lp-pin .tr-host-story .tr-host-pic { height: 16vh; height: 16svh; margin: 0; }
