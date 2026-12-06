@@ -343,4 +343,11 @@ describe("sound engine: recorded tutor lines", () => {
     const sd = make({ saveData: true }); sd.eng.warmVoice(["leo-egypt-line"]); await sd.flush(); expect(sd.fetched).toEqual([]);
     const off = make({ stored: "off" }); off.eng.warmVoice(["leo-egypt-line"]); await off.flush(); expect(off.fetched).toEqual([]);
   });
+  it("begin(): the sound button pressed before anything played starts the engine and keeps sound on", () => {
+    const t = make();
+    expect(t.eng.getSnapshot().started).toBe(false);
+    t.eng.begin();
+    const s = t.eng.getSnapshot();
+    expect(s.started).toBe(true); expect(s.enabled).toBe(true);
+  });
 });

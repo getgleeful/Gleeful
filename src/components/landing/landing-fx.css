@@ -14,6 +14,12 @@
 .lp-sound:focus-visible { outline: 3px solid var(--night); outline-offset: 2px; }
 .lp-sound[aria-pressed="false"] .lp-icon { opacity: .75; }
 .lp-sound[aria-pressed="true"] .lp-icon { color: var(--clay-teal, #2A8F80); }
+/* Before the first tap the browser plays nothing: the button asks for it and pulses gently (stays still for reduced motion). */
+.lp-sound[data-sound-waiting] { background: var(--sun, #FFB627); color: var(--night, #14213D); box-shadow: 0 3px 0 rgba(20, 33, 61, .35); padding: 0 14px; animation: lp-sound-nudge 1.8s ease-in-out infinite; }
+.lp-sound[data-sound-waiting] .lp-icon { opacity: 1; }
+@keyframes lp-sound-nudge { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .lp-sound[data-sound-waiting] { animation: none; } }
+@media (max-width: 560px) { .lp-sound[data-sound-waiting] .lp-sound-t { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-size: .78rem; } }
 @media (max-width: 560px) { .lp-sound-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .lp-sound { padding: 0 8px; } }
 
 /* ---------- Bouncing letters ---------- */

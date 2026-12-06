@@ -40,7 +40,7 @@ export default function SoundBridge() {
   return null;
 }
 
-const SERVER: Pick<Snapshot, "enabled"> = { enabled: true };
+const SERVER: Pick<Snapshot, "enabled" | "started" | "unsupported"> = { enabled: true, started: true, unsupported: false };
 
 /**
  * The speaker button in the top bar: icon plus the word "Sound" (the word is hidden on very small phones but stays in the accessible name).
@@ -54,10 +54,14 @@ export function SoundButton() {
     () => SERVER as Snapshot,
   );
   const on = snap.enabled;
+  // Browsers play nothing until the first click, tap or Enter/Space (scrolling does not count). Until then the button says so and pulses
+  // (founder, 6 Dec 2026: he scrolled for minutes in silence). Pressing it then starts the sound instead of switching it off.
+  const waiting = on && !snap.started && !snap.unsupported;
   return (
-    <button type="button" className="lp-sound" data-sound-toggle data-testid="sound-toggle" aria-pressed={on} onClick={() => getSoundEngine().toggle()}>
-      <Icon name={on ? "soundOn" : "soundOff"} size={18} />
-      <span className="lp-sound-t">Sound</span>
+    <button type="button" className="lp-sound" data-sound-toggle data-testid="sound-toggle" aria-pressed={on && !waiting} data-sound-waiting={waiting ? "" : undefined}
+      onClick={() => { const e = getSoundEngine(); if (waiting) e.begin(); else e.toggle(); }}>
+      <Icon name={on && !waiting ? "soundOn" : "soundOff"} size={18} />
+      <span className="lp-sound-t">{waiting ? "Tap for sound" : "Sound"}</span>
     </button>
   );
 }

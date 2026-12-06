@@ -196,7 +196,8 @@ describe("assets and licences", () => {
   it("sprites are small, and every new asset has its ASSET_LICENSES row", () => {
     const rows = fs.readFileSync("ASSET_LICENSES.md", "utf8");
     for (const need of ["Field-trip sprites", "Field-trip scenery", "Cinzel Decorative"]) expect(rows, need).toContain(need);
-    for (const f of fs.readdirSync("public/assets/landing/trip")) expect(fs.statSync(`public/assets/landing/trip/${f}`).size, f).toBeLessThanOrEqual(45 * 1024);
+    // 60 KB each (was 45): founder asked for sharper tutor pictures, 6 Dec 2026.
+    for (const f of fs.readdirSync("public/assets/landing/trip")) expect(fs.statSync(`public/assets/landing/trip/${f}`).size, f).toBeLessThanOrEqual(60 * 1024);
     const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as { dependencies: Record<string, string> };
     expect(pkg.dependencies["@fontsource/cinzel-decorative"]).toMatch(/^\d+\.\d+\.\d+$/); // pinned exactly
   });

@@ -120,6 +120,8 @@ export class SoundEngine {
     this.emit();
   }
   toggle() { this.setEnabled(!this.enabled); }
+  /** The sound button pressed before anything has played: that press is the gesture, so start (sound stays on). */
+  begin() { if (this.enabled && !this.started) { this.start(); } }
 
   /* ---------- what the page tells us ---------- */
   setBeat(n: number) {

@@ -11,8 +11,12 @@ const JOBS = [
   { id: "palm", src: "/tmp/animals/palm.png", widths: [260, 520] },
   { id: "sphinx", src: "/tmp/animals/sphinx2.png", widths: [220, 440] },
   { id: "basket", src: "/tmp/animals/basket2.png", widths: [160, 320] },
-  { id: "mia", src: "/tmp/cutouts/mia-stand.png", widths: [260, 520] },
-  // Hosts (third models, real fingers, 5 Dec 2026). render.mjs queries: presenting = lean=1&tilt=0&wave=0&lh=soft&w=1300&lo=0.36&ld=0.3&lf=0.3 plus lr=1.2&lp=0.2 (Leo) or lr=-1.2&lp=-0.2 (Mia): a relaxed lowered arm, open palm toward the viewer. Leo in space = the animator's own wave: g=wave&gt=1.1&helmet=1&lean=0&wave=0. Mia talking = g=open_hands&gt=0.9&lean=0&wave=0. Mia standing = lean=0&wave=0.
+  { id: "mia", src: "/tmp/cutouts/mia-stand.png", widths: [260, 520], keep: true },
+  // Hosts (6 Dec 2026, founder: no hand-posed arms or fingers). Every pose is ONE FRAME OF A TRIPO MOTION on the shipped five-finger models:
+  // bake the Tripo clip into a scratch copy (`ONLY=t_think SRC="<clip name prefix>" node scripts/bake-motions.mjs <all-animations export> <shipped glb> /tmp/x.glb`),
+  // put it at public/assets/characters/<who>.glb for the render only, then `render.mjs "who=..&c=t_think&ct=<s>&lean=0&wave=0&w=1300&h=2100&fov=24&ly=1.0"`.
+  // leo-point = "presenting ... left hand open" ct=2.6, MIRRORED (sharp .flop()) so he turns toward the scene; leo-space = shipped t_wave ct=1.7 + helmet=1; mia-point = "presenting ... right hand open" ct=0.5;
+  // mia-stand (market) = "talking calmly to a child" ct=1.0; mia-talk = the same clip ct=3.4.
   { id: "leoPoint", src: "/tmp/cutouts/leo-point.png", widths: [300, 600], keep: true },
   { id: "leoSpace", src: "/tmp/cutouts/leo-space.png", widths: [220, 440], keep: true },
   { id: "miaPoint", src: "/tmp/cutouts/mia-point.png", widths: [300, 600], keep: true },
@@ -27,8 +31,8 @@ for (const j of JOBS) {
   const box = { left, top, width: Math.min(meta.width - left, info.width + pad * 2), height: Math.min(meta.height - top, info.height + pad * 2) };
   for (const w of j.widths) {
     const r = sharp(j.src).extract(box).resize({ width: w });
-    await r.clone().webp({ quality: 74, alphaQuality: 88, effort: 6 }).toFile(`${OUT}${j.id}-${w}.webp`);
-    await r.clone().avif({ quality: 58, effort: 6 }).toFile(`${OUT}${j.id}-${w}.avif`);
+    await r.clone().webp({ quality: 86, alphaQuality: 92, effort: 6 }).toFile(`${OUT}${j.id}-${w}.webp`);
+    await r.clone().avif({ quality: 66, effort: 6 }).toFile(`${OUT}${j.id}-${w}.avif`);
   }
   cfg[j.id] = { base: `/assets/landing/trip/${j.id}`, widths: j.widths, ratio: Number((box.height / box.width).toFixed(4)) };
 }

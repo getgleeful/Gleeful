@@ -206,10 +206,11 @@
 .tr-host-story { left: auto; right: 1.5vw; flex-direction: row-reverse; }
 .tr-host-pic { display: block; flex: none; height: 50vh; height: 50svh; margin-bottom: -5vh; transform-origin: 50% 100%; transform: rotate(calc(var(--lx, 0) * 2.2deg)) translateX(calc(var(--lx, 0) * 5px)); transition: transform 220ms cubic-bezier(.2, .8, .2, 1); animation: tr-breathe 4.6s ease-in-out infinite; }
 .tr-host-pic img { display: block; height: 100%; width: auto; }
-.tr-host-space .tr-host-pic { height: 44vh; height: 44svh; margin-bottom: 3vh; animation: tr-float 6s ease-in-out infinite; }
+/* Space: Leo only drifts, slowly. No scroll lean here (founder, 6 Dec 2026: he bounced on every scroll). */
+.tr-host-space .tr-host-pic { height: 44vh; height: 44svh; margin-bottom: 3vh; transform: none; transition: none; animation: tr-float 9s ease-in-out infinite; }
 .tr-host-story .tr-host-pic { height: 54vh; height: 54svh; }
 @keyframes tr-breathe { 50% { scale: 1 1.012; } }
-@keyframes tr-float { 50% { translate: 0 -10px; rotate: -2deg; } }
+@keyframes tr-float { 50% { translate: 0 -12px; rotate: -1.5deg; } }
 @media (prefers-reduced-motion: reduce) { .tr-host-pic { animation: none !important; transition: none; transform: none; } }
 .tr-bubble { position: relative; margin: 7vh 0 0; max-width: min(34ch, 30vw); padding: 14px 18px 14px; background: var(--tr-cream); color: var(--tr-navy); border: 2px solid var(--tr-navy); border-radius: 16px 16px 16px 4px; box-shadow: 0 5px 0 rgba(20, 33, 61, .9); pointer-events: auto; transform-origin: 0 100%; }
 .tr-host-story .tr-bubble { border-radius: 16px 16px 4px 16px; transform-origin: 100% 100%; }
