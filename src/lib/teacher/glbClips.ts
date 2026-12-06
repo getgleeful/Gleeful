@@ -142,6 +142,7 @@ export interface ActPlan {
 const ACT_PLANS: Readonly<Record<Action, ActPlan>> = {
   run: { clip: "run", from: 0, loop: true, fade: 0.25, calmClip: "walk" },
   jump: { clip: "jump", from: 0, loop: false, fade: 0.12 },
+  hop: { clip: "t_hop", from: 0, loop: false, fade: 0.15 },
   // TODO(eat): there is no eating clip yet. The body stays idle and the right hand goes to the mouth by IK (glbAnimator.ts).
   eat: { clip: null, from: 0, loop: true, fade: 0.3 },
   sit: { clip: "sit", from: 0.2, loop: true, fade: 0.5 },

@@ -74,13 +74,17 @@ const restS = fk(S, null, null), restD = fk(D, null, null);
 const anims = new Map(src.getRoot().listAnimations().map((a) => [a.getName(), a]));
 const outDoc = chr;
 const buf = outDoc.getRoot().listBuffers()[0];
-for (const old of outDoc.getRoot().listAnimations()) old.dispose();
+// ONLY=t_wave[,t_x]: re-bake just those motions into a character that already carries the others (their old versions are replaced).
+// With ONLY set and a source export holding exactly one clip, that clip is the source (Tripo names a fresh custom motion unpredictably).
+const only = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+for (const old of outDoc.getRoot().listAnimations()) if (!only || only.has(old.getName())) old.dispose();
 
 const swing = (a, b) => new Q().setFromUnitVectors(a, b);
 const dirOf = (W, a, b) => W.get(b).p.clone().sub(W.get(a).p).normalize();
 let totalKeys = 0;
 for (const [id, cfg] of Object.entries(MOTIONS)) {
-  const key = [...anims.keys()].find((k) => (cfg.exact ? k === cfg.src : k.toLowerCase().startsWith(cfg.src.toLowerCase())));
+  if (only && !only.has(id)) continue;
+  const key = only && anims.size === 1 ? [...anims.keys()][0] : [...anims.keys()].find((k) => (cfg.exact ? k === cfg.src : k.toLowerCase().startsWith(cfg.src.toLowerCase())));
   if (!key) { console.warn(`skip ${id}: no source clip starting with "${cfg.src}" (have: ${[...anims.keys()].join(" | ")})`); continue; }
   const anim = anims.get(key);
   // Sample every channel on the shared time base of the first rotation channel.

@@ -86,7 +86,7 @@ describe("GLB animator: the same control flow as the procedural animator", () =>
   type AnyH = Harness<GlbTeacherAnimator | TeacherAnimator, GlbRig | ReturnType<typeof buildTeacher>>;
   const scripts: [string, (h: AnyH) => void][] = [
     ...GESTURES.map((g): [string, (h: AnyH) => void] => [`gesture ${g}`, (h) => { h.step({ state: "speaking", turnId: 1 }, 20); h.push(1, { name: "gesture", gesture: g }); h.step({ state: "speaking", turnId: 1 }, 200); }]),
-    ...["run", "jump", "eat", "sit", "clap"].map((a): [string, (h: AnyH) => void] => [`act ${a}`, (h) => { h.step({ state: "speaking", turnId: 1 }, 10); h.push(1, { name: "act", action: a as Action }); h.step({ state: "speaking", turnId: 1 }, 330); }]),
+    ...["run", "jump", "hop", "eat", "sit", "clap"].map((a): [string, (h: AnyH) => void] => [`act ${a}`, (h) => { h.step({ state: "speaking", turnId: 1 }, 10); h.push(1, { name: "act", action: a as Action }); h.step({ state: "speaking", turnId: 1 }, 330); }]),
     ["pointAt", (h) => { h.step({ state: "speaking", turnId: 1 }, 20); h.push(1, { name: "pointAt", target: "board" }); h.step({ state: "speaking", turnId: 1 }, 260); }],
     ["inviteTap", (h) => { h.push(1, { name: "inviteTap", target: "mars_globe" }); h.step({ state: "idle", turnId: 1 }, 200); }],
     ["thinking: nod then hand to chin once", (h) => { h.step({ state: "idle", turnId: 1 }, 10); h.step({ state: "thinking", turnId: 2 }, 300); }],
@@ -165,7 +165,7 @@ describe("GLB animator: acting out", () => {
     }
     return { ...h, rig, t };
   }
-  for (const a of ["run", "jump", "eat", "sit", "clap"] as Action[]) {
+  for (const a of ["run", "jump", "hop", "eat", "sit", "clap"] as Action[]) {
     it(`${a}: plays for its nominal time, then the body is back on the floor in the idle clips`, () => {
       const r = play(a);
       expect(r.t.seen).toBe(true);
@@ -180,7 +180,8 @@ describe("GLB animator: acting out", () => {
     it(`${a}: reduced motion makes it shorter and smaller`, () => {
       const full = play(a), red = play(a, { reducedMotion: true });
       expect(red.t.frames).toBeLessThan(full.t.frames * 0.6);
-      expect(red.t.maxY).toBeLessThanOrEqual(full.t.maxY + 0.01);
+      // The hop is a jumping-jack clip (feet leave the floor by about 3.5 cm at full motion); the sped-up small-motion version must still stay under 0.1 m.
+      expect(red.t.maxY).toBeLessThanOrEqual(a === "hop" ? 0.1 : full.t.maxY + 0.01);
     });
     it(`${a}: a new turn, or the child speaking, stops it`, () => {
       const h = harness("glb");

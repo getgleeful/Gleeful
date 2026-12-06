@@ -93,7 +93,7 @@ for (const g of ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands"]) {
   await sleep(500);
 }
 // ---------------------------------------------------------------- acts (the classroom allows run, jump, eat, sit, clap)
-const SEC = { run: 2.6, jump: 1.3, eat: 3.4, sit: 3.4, clap: 2.2 };
+const SEC = { run: 2.6, jump: 1.3, hop: 1.9, eat: 3.4, sit: 3.4, clap: 2.2 };
 for (const a of Object.keys(SEC)) {
   const r = await call("act", { action: a });
   check(`act ${a}: accepted`, r.rej === 0 && r.stale === 0, JSON.stringify(r));

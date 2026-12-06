@@ -35,10 +35,10 @@ const BEATS: Pose[] = [
   {},
 ];
 
-export const GESTURE_SEC: Record<Gesture, number> = { wave: 2.8, nod: 1.2, thumbs_up: 1.6, shrug: 1.5, think: 3.8, open_hands: 4.5, cheer: 4.6, laugh: 4.7 };
+export const GESTURE_SEC: Record<Gesture, number> = { wave: 3.6, nod: 1.2, thumbs_up: 1.6, shrug: 1.5, think: 3.8, open_hands: 4.5, cheer: 4.6, laugh: 4.7 };
 
 /** Nominal seconds per action (halved with reduced motion). Pretend acting: nothing here moves the teacher across the floor. */
-export const ACTION_SEC: Record<Action, number> = { run: 2.6, jump: 1.3, eat: 3.4, sit: 3.4, clap: 2.2, swim: 3.6, climb: 3.6 };
+export const ACTION_SEC: Record<Action, number> = { run: 2.6, jump: 1.3, hop: 1.9, eat: 3.4, sit: 3.4, clap: 2.2, swim: 3.6, climb: 3.6 };
 const smooth = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
 
 type Active =
@@ -360,6 +360,16 @@ export class TeacherAnimator {
           pose.elbowL = [-1.5 * e, 0, 0]; pose.elbowR = [-1.5 * e, 0, 0];
           add("spine", 0.22 * k2, 0, 0);
           liftTarget = Math.abs(s) * 0.06 * k2; liftK = 30;
+          break;
+        }
+        case "hop": {
+          // two small bounces on the spot (nominal 1.9 s), arms out a little for balance
+          const q = (u % 0.95) / 0.95;
+          liftTarget = (red ? 0.02 : 0.16) * 4 * q * (1 - q); liftK = 70;
+          const tuck = Math.sin(Math.PI * q);
+          pose.thighL = [-0.45 * tuck, 0, 0]; pose.thighR = [-0.45 * tuck, 0, 0]; pose.kneeL = [0.9 * tuck, 0, 0]; pose.kneeR = [0.9 * tuck, 0, 0];
+          pose.shoulderL = [-0.2, 0, 0.45 + 0.2 * tuck]; pose.shoulderR = [-0.2, 0, -0.45 - 0.2 * tuck];
+          pose.elbowL = [-0.4, 0, 0]; pose.elbowR = [-0.4, 0, 0];
           break;
         }
         case "jump": {

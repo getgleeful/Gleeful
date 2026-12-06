@@ -12,7 +12,7 @@ export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_han
 export type Gesture = (typeof GESTURES)[number];
 
 /** Whole-body acting. An id only: the animator owns the motion; the brain never sends coordinates, code or URLs. */
-export const ACTIONS = ["run", "jump", "eat", "sit", "swim", "climb", "clap"] as const;
+export const ACTIONS = ["run", "jump", "hop", "eat", "sit", "swim", "climb", "clap"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export interface Choice { id: string; label: string }

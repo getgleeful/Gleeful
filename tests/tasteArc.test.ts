@@ -91,7 +91,7 @@ describe("taste ACT line", () => {
     const j = await json(await handleTaste(http(body()), deps(reply("Gravity pulls you back down.\nACT: jump\nBOARD: Gravity"))));
     expect(j.reply).toBe("Gravity pulls you back down.");
     expect(j.act).toBe("jump");
-    expect(TASTE_ACTIONS).toEqual(["run", "jump", "eat", "sit", "clap"]);
+    expect(TASTE_ACTIONS).toEqual(["run", "jump", "hop", "eat", "sit", "clap"]);
   });
   it("drops actions the classroom does not allow (swim, climb) and hostile ids", () => {
     for (const a of ["swim", "climb", "fly", "__proto__", "constructor", "jump; rm", "https://evil.example/x.glb", "JUMP", "clap clap"]) {

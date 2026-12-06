@@ -395,9 +395,9 @@ export class GlbTeacherAnimator implements ActorAnimator {
 
     // --- clip layers --------------------------------------------------------------------------------------------
     const layer = chooseLayers({ walking, walkSpeedScale: walkScale, act, gesture, reducedMotion: red });
-    if (act === "jump") {
-      const clip = rig.clips.get("jump")!.full;
-      layer.timeScale *= fitTimeScale(clip.duration, ACTION_SEC.jump * (red ? 0.5 : 1));
+    if (act === "jump" || act === "hop") {
+      const clip = rig.clips.get(act === "hop" ? "t_hop" : "jump")!.full;
+      layer.timeScale *= fitTimeScale(clip.duration, ACTION_SEC[act] * (red ? 0.5 : 1));
     }
     // Poise: standing and waiting on the landing, the idle clip runs at about half speed (alive, not fidgety; a near-frozen 0.12 read as robotic, founder 5 Dec 2026).
     const poise = !!f.poise && !red;
@@ -412,7 +412,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
     this.modBones.forEach((o, i) => this.base[i].copy(o.quaternion));
     const hips = b.hips;
     // Small motion: the vertical travel of a jump or climb shrinks to a tenth (the legs still tuck, so the feet peak about 0.14 m off the floor in a small-motion jump vs about 0.3-0.4 normally; a sit must keep its full drop or the legs would hang in the air).
-    if (red && (act === "jump" || act === "climb")) hips.position.y = this.hipRestY + (hips.position.y - this.hipRestY) * 0.1;
+    if (red && (act === "jump" || act === "hop" || act === "climb")) hips.position.y = this.hipRestY + (hips.position.y - this.hipRestY) * 0.1;
     rig.root.updateMatrixWorld(true);
 
     // Arms by IK.
@@ -522,7 +522,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
     // a flight phase in every stride, a walk has a lifted foot, and both are just the animation; they must not make the reported height
     // jump around (or hold a 0.1 m "height" while the clip fades back to idle). The body itself looks the same either way, because the
     // root rises by exactly what the holder drops. Feet below the floor are always lifted back up.
-    const airborne = act === "jump" || act === "climb" || act === "swim";
+    const airborne = act === "jump" || act === "hop" || act === "climb" || act === "swim";
     rig.root.position.y = ground + (airborne ? Math.max(0, air) : 0);
     rig.holderOffset(airborne ? -air : -Math.min(0, air));
     // Contact shadow stays on the floor and fades as the body lifts off it.

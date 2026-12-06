@@ -71,7 +71,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     transit: "fade",
     helmet: false,
     arrivalSpot: "center",
-    actions: ["run", "jump", "eat", "sit", "clap"],
+    actions: ["run", "jump", "hop", "eat", "sit", "clap"],
     spots: { center: [-0.15, -0.7], board_side: [-1.35, -1.75], desk_side: [0.95, -0.9] },
     targets: { board: "the classroom board", mars_globe: "a small globe of planet Earth on the desk (our home planet, not Mars)", bookshelf: "the bookshelf", window: "the window" },
     interactive: {},
@@ -115,7 +115,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     transit: "space_flight",
     helmet: true,
     arrivalSpot: "landing",
-    actions: ["run", "jump", "sit", "clap"],
+    actions: ["run", "jump", "hop", "sit", "clap"],
     spots: { landing: [0, 0], rock_side: [0.55, -0.55], crater_edge: [-2.9, -4.9], mountain_view: [3.0, -4.2] },
     targets: { rock_1: "a reddish rock near you", crater: "a crater", mountain: "Olympus Mons, a giant volcano far away", ground: "the red dusty ground", sky: "the Martian sky" },
     interactive: {
@@ -165,7 +165,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     transit: "fade",
     helmet: false,
     arrivalSpot: "center",
-    actions: ["run", "jump", "eat", "sit", "clap"],
+    actions: ["run", "jump", "hop", "eat", "sit", "clap"],
     spots: { center: [-0.15, -0.7], stall_side: [-0.35, -0.9], basket_side: [2.25, -0.9] },
     targets: { crate: "a crate of 12 oranges", basket_1: "the first basket", basket_2: "the second basket", basket_3: "the third basket", stall: "the market stall" },
     interactive: {

@@ -117,7 +117,7 @@ describe("state to clip mapping", () => {
     expect(chooseLayers({ ...base, walking: "run", reducedMotion: true })).toMatchObject({ lower: "walk", upper: "walk" });
   });
   it("each act plays its clip: run, jump, clap, sit, climb, swim; eat has no clip yet (idle body, hand to the mouth by IK)", () => {
-    const want: Record<string, string> = { run: "run", jump: "jump", clap: "clap", sit: "sit", climb: "climb", swim: "swim", eat: "idle" };
+    const want: Record<string, string> = { run: "run", jump: "jump", hop: "t_hop", clap: "clap", sit: "sit", climb: "climb", swim: "swim", eat: "idle" };
     expect(Object.keys(want).sort()).toEqual([...ACTIONS].sort());
     for (const a of ACTIONS) expect(chooseLayers({ ...base, act: a }).lower, a).toBe(want[a]);
     expect(chooseLayers({ ...base, act: "jump" }).loop).toBe(false);

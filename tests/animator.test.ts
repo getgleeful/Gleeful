@@ -253,7 +253,7 @@ describe("teacher animator: acting things out", () => {
     step({ state: "speaking", turnId: 1 }, 10);
     expect(anim.debug.gesture).toBe("wave");
     expect(anim.debug.action).toBeNull();
-    step({ state: "speaking", turnId: 1 }, 200);
+    step({ state: "speaking", turnId: 1 }, 240);
     expect(anim.debug.action).toBe("clap");
   });
   it("jump: leaves the ground in an arc (small with reduced motion) and the feet bend on take-off", () => {

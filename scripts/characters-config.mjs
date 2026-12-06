@@ -32,7 +32,7 @@ export const CLIPS = {
  */
 export const MOTIONS = {
   t_think: { src: "thinking.001", exact: true, start: 0.1, end: 3.9 },
-  t_wave: { src: "waving hello", start: 0.4, end: 3.2 },
+  t_wave: { src: "Raising right hand high", start: 0.2, end: 3.8 },
   t_explain: { src: "explaining with open hands", start: 0.1, end: 4.6 },
   t_cheer: { src: "cheering with both arms up", start: 0.1, end: 4.8 },
   t_laugh: { src: "laughing", start: 0.1, end: 4.9 },

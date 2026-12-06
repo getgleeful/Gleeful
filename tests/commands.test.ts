@@ -102,8 +102,8 @@ describe("act: whole-body actions are an id from a fixed list, allowed per world
   });
   it("the tool schema lists only this world's actions", () => {
     const enumOf = (c: CommandContext) => (toolsFor(c).find((t) => t.name === "act")!.input_schema.properties as { action: { enum: string[] } }).action.enum;
-    expect(enumOf(room)).toEqual(["run", "jump", "eat", "sit", "clap"]);
-    expect(enumOf(mars)).toEqual(["run", "jump", "sit", "clap"]);
+    expect(enumOf(room)).toEqual(["run", "jump", "hop", "eat", "sit", "clap"]);
+    expect(enumOf(mars)).toEqual(["run", "jump", "hop", "sit", "clap"]);
     expect(enumOf(lake)).toEqual([...ACTIONS]);
     expect(toolsFor({ ...room, actions: [] }).some((t) => t.name === "act")).toBe(false);
   });
