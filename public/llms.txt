@@ -34,7 +34,7 @@
 - [Refund policy](/refunds): free trial, cancelling and refunds.
 
 ## Not for crawlers
-- /parent, /feedback, /sign-in, /auth, /tester, /voice-lab and /api are private and must not be indexed or fetched.
+- /parent, /feedback, /sign-in, /start, /auth, /tester, /voice-lab and /api are private and must not be indexed or fetched.
 
 ## Contact
 - Privacy contact: privacy@getgleeful.com (also on the privacy notice).

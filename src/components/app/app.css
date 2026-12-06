@@ -53,3 +53,10 @@
 
 .ap-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: #FFF1D6; color: var(--ink); }
 .ap-note[data-bad="true"] { background: #FDE3DF; }
+
+/* Consent: the recorded wording as a plain list, one box. No cards inside cards. */
+.ap-points { margin: 0; padding: 0 0 0 1.2em; display: flex; flex-direction: column; gap: 10px; font-size: 1rem; line-height: 1.5; color: var(--ink); }
+.ap-check { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; cursor: pointer; font-weight: 700; line-height: 1.4; }
+.ap-check input { width: 28px; height: 28px; flex: 0 0 auto; margin: 0; accent-color: var(--night); }
+.ap-check input:focus-visible { outline: 3px solid var(--night); outline-offset: 3px; }
+select.ap-input { appearance: auto; }

@@ -36,7 +36,7 @@ Note: `sandbox` on the production site also gates real parents (they need a tria
 
 ### 1a. Search indexing (founder, 4 Dec 2026: every public page indexable)
 - Set `SITE_INDEXING=on` (and `NEXT_PUBLIC_SITE_URL=https://<the real domain>`) in the Vercel Production env BEFORE the production build or redeploy. It is read at BUILD time (meta robots, robots.txt and the noindex headers are baked in); setting it only at runtime gives a header/meta mismatch.
-- Public and indexable: `/`, `/pricing`, `/faq`, `/about`, `/privacy`, `/terms`, `/refunds`, `/learn`. Private and noindex: `/admin`, `/api`, `/auth`, `/feedback`, `/parent`, `/sign-in`, `/tester`, `/voice-lab`. After the deploy: open `/robots.txt` and `/sitemap.xml` and check them.
+- Public and indexable: `/`, `/pricing`, `/faq`, `/about`, `/privacy`, `/terms`, `/refunds`, `/learn`. Private and noindex: `/admin`, `/api`, `/auth`, `/feedback`, `/parent`, `/sign-in`, `/start`, `/tester`, `/voice-lab`. After the deploy: open `/robots.txt` and `/sitemap.xml` and check them.
 
 ### 1c. Public promises (what the site says, and what has to be true first)
 The public pages already say all of this. While any row is not true, a visitor can click a promise that does not work yet. **Do not promote the site (ads, posts, links, SITE_INDEXING=on) until every row is true.** The words on the page are generated from the same constants the server enforces (`src/lib/billing/plans.ts`: PLANS, TRIAL_DAYS, TRIAL_MINUTES, TOPUP_PACKS); change a number there, never in a page.

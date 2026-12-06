@@ -33,7 +33,7 @@ export function indexingEnabled(env: Record<string, string | undefined> = proces
 export const PUBLIC_PATHS: readonly string[] = ["/", "/pricing", "/faq", "/about", "/privacy", "/terms", "/refunds", "/learn"];
 
 /** Never indexed, always disallowed. Keep in sync with next.config.mjs (tested). */
-export const PRIVATE_PREFIXES: readonly string[] = ["/admin", "/api", "/auth", "/feedback", "/parent", "/sign-in", "/tester", "/voice-lab"];
+export const PRIVATE_PREFIXES: readonly string[] = ["/admin", "/api", "/auth", "/feedback", "/parent", "/sign-in", "/start", "/tester", "/voice-lab"];
 
 export function isPrivatePath(pathname: string): boolean {
   const p = pathname.toLowerCase().replace(/\/+$/, "") || "/";

@@ -23,7 +23,8 @@ export const dynamic = "force-dynamic";
 export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const next = safeNext(first(sp.next));
+  // A parent who just signed in or signed up goes to the set-up router, which sends finished parents on to the parent area.
+  const next = safeNext(first(sp.next), "/start");
   const linkProblem = first(sp.error) === "link";
   const googleProblem = first(sp.error) === "google";
 

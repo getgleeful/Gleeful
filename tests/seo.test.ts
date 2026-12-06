@@ -38,11 +38,11 @@ describe("robots.txt when indexing is on", () => {
 });
 
 describe("private paths", () => {
-  it.each(["/api", "/api/brain", "/admin", "/auth/callback", "/feedback", "/parent", "/parent/", "/PARENT", "/sign-in", "/tester", "/tester/x", "/voice-lab"])("%s is private", (p) => expect(isPrivatePath(p)).toBe(true));
+  it.each(["/api", "/api/brain", "/admin", "/auth/callback", "/feedback", "/parent", "/parent/", "/PARENT", "/sign-in", "/start", "/tester", "/tester/x", "/voice-lab"])("%s is private", (p) => expect(isPrivatePath(p)).toBe(true));
   it.each(["/", "/pricing", "/faq", "/about", "/privacy", "/terms", "/refunds", "/learn", "/learn/", "/parents-guide", "/apiary", "/testers"])("%s is not private", (p) => expect(isPrivatePath(p)).toBe(false));
-  it("the public set is exactly the eight pages the founder named (4 Dec 2026: all public pages indexable), and the private set the eight technical ones", () => {
+  it("the public set is exactly the eight pages the founder named (4 Dec 2026: all public pages indexable), and the private set the nine technical ones", () => {
     expect([...PUBLIC_PATHS]).toEqual(["/", "/pricing", "/faq", "/about", "/privacy", "/terms", "/refunds", "/learn"]);
-    expect([...PRIVATE_PREFIXES]).toEqual(["/admin", "/api", "/auth", "/feedback", "/parent", "/sign-in", "/tester", "/voice-lab"]);
+    expect([...PRIVATE_PREFIXES]).toEqual(["/admin", "/api", "/auth", "/feedback", "/parent", "/sign-in", "/start", "/tester", "/voice-lab"]);
   });
   it("the sitemap lists exactly the public pages, absolute https URLs, no private ones", () => {
     const urls = sitemapEntries(SITE).map((e) => e.url);

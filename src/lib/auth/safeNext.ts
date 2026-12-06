@@ -3,7 +3,7 @@
  * is untrusted: only a short list of our own pages is ever returned, as a plain
  * path (never a full URL, never a query string), so it cannot become an open redirect.
  */
-export const NEXT_ALLOWED = ["/parent", "/learn"] as const;
+export const NEXT_ALLOWED = ["/parent", "/learn", "/start"] as const;
 export const NEXT_DEFAULT = "/parent";
 
 export function safeNext(raw: unknown, fallback: string = NEXT_DEFAULT): string {

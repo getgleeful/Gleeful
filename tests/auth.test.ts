@@ -13,6 +13,7 @@ describe("safeNext: never an open redirect", () => {
     expect(safeNext("/parent")).toBe("/parent");
     expect(safeNext("/learn")).toBe("/learn");
     expect(safeNext("/learn/")).toBe("/learn");
+    expect(safeNext("/start")).toBe("/start");
     expect(safeNext("/parent?x=1#y")).toBe("/parent"); // query and fragment are dropped
   });
   it("falls back for everything else", () => {
