@@ -39,7 +39,7 @@
 
 /* ---------- Star cursor (mouse only; the element exists only on (pointer: fine) and (hover: hover)) ---------- */
 .lp-starwrap { position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; }
-.lp-star { position: absolute; left: 0; top: 0; width: 36px; height: 36px; margin: -18px 0 0 -18px; opacity: 0; pointer-events: none; transition: opacity 120ms linear; will-change: transform; }
+.lp-star { position: absolute; left: 0; top: 0; width: 36px; height: 36px; margin: -18px 0 0 -18px; opacity: 0; pointer-events: none; transition: opacity 80ms linear; will-change: transform; contain: layout style; }
 .lp-star[data-show="1"] { opacity: 1; }
 .lp-star svg { display: block; overflow: visible; transition: transform 160ms cubic-bezier(.2, .8, .3, 1); transform-origin: 50% 54%; filter: drop-shadow(0 2px 0 rgba(20, 33, 61, .35)); }
 .lp-star[data-mode="link"] svg { transform: scale(1.5) rotate(14deg); }

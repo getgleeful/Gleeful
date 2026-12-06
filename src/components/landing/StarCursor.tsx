@@ -9,7 +9,8 @@ import { playSfx } from "@/lib/sound";
  * - It grows over links and buttons (and plays a rate-limited sparkle), and over text fields, text areas and editable text it steps aside:
  *   the native text cursor shows instead. The native arrow is hidden only while the star is up (`data-star="on"` on .lp), so if JavaScript fails
  *   or the pointer has not moved yet, the normal cursor is there. When the pointer leaves the window the star is hidden.
- * - A short sparkle trail: at most TRAIL elements, created once and reused (pooled). Reduced motion: no trail, no easing, the star sits exactly at the pointer.
+ * - The star sits EXACTLY at the pointer, written in the pointermove handler itself (no easing, no extra frame; founder, 7 Dec 2026: it dragged behind
+ *   the mouse while the 3D room was busy). A short sparkle trail: at most TRAIL elements, created once and reused (pooled). Reduced motion: no trail.
  * - pointer-events: none and aria-hidden, so it can never block a click or be read out.
  */
 export const STAR_QUERY = "(pointer: fine) and (hover: hover)";
@@ -49,16 +50,9 @@ export default function StarCursor() {
     const el = star.current;
     if (!root || !el) return;
     const rmq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let tx = -100, ty = -100, x = -100, y = -100, raf = 0, shown = false, mode: "text" | "link" | "plain" = "plain", sparkleAt = 0, trailAt = 0, tIdx = 0, lx = 0, ly = 0;
+    let tx = -100, ty = -100, shown = false, mode: "text" | "link" | "plain" = "plain", sparkleAt = 0, trailAt = 0, tIdx = 0, lx = 0, ly = 0;
     const set = (m: string | null) => { if (m) root.dataset.star = m; else delete root.dataset.star; };
-    const frame = () => {
-      raf = 0;
-      const rm = rmq.matches;
-      x = rm ? tx : x + (tx - x) * 0.32; y = rm ? ty : y + (ty - y) * 0.32;
-      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      if (!rm && (Math.abs(tx - x) > 0.4 || Math.abs(ty - y) > 0.4)) raf = requestAnimationFrame(frame);
-    };
-    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    const place = () => { el.style.transform = `translate3d(${tx}px, ${ty}px, 0)`; };
     const sparkle = (px: number, py: number) => {
       if (rmq.matches) return;
       const t = trail.current[tIdx++ % TRAIL];
@@ -76,13 +70,12 @@ export default function StarCursor() {
         mode = m; el.dataset.mode = m;
         if (m === "text") { set("text"); el.dataset.show = "0"; shown = true; return; }
         set("on"); el.dataset.show = "1";
-        if (!shown) { x = tx; y = ty; }
         shown = true;
       }
       if (m !== "text") {
         const n = performance.now();
         if (!rmq.matches && n - trailAt > 55 && Math.hypot(tx - lx, ty - ly) > 16) { trailAt = n; lx = tx; ly = ty; sparkle(tx, ty); }
-        kick();
+        place();
       }
     };
     const leave = (e: MouseEvent) => { if (!e.relatedTarget) { shown = false; set(null); el.dataset.show = "0"; } };
@@ -99,7 +92,6 @@ export default function StarCursor() {
     return () => {
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerdown", down); window.removeEventListener("pointerup", up);
       document.documentElement.removeEventListener("mouseleave", leave);
-      if (raf) cancelAnimationFrame(raf);
       set(null);
     };
   }, [on]);
