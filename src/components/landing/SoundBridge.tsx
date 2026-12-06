@@ -44,7 +44,7 @@ const SERVER: Pick<Snapshot, "enabled" | "started" | "unsupported"> = { enabled:
 
 /**
  * The speaker button in the top bar: icon plus the word "Sound" (the word is hidden on very small phones but stays in the accessible name).
- * One `aria-pressed` toggle with a constant label ("Sound"): pressed = sound on. The saved choice is read after hydration, so the first paint matches the server.
+ * A toggle (`aria-pressed`, label "Sound") once sound has started. Before the first tap it is a plain button that reads "Tap for sound" and starts it.
  * Not a pill: a type-led control with a clay edge, 44 px tall (landing-fx.css).
  */
 export function SoundButton() {
@@ -56,9 +56,10 @@ export function SoundButton() {
   const on = snap.enabled;
   // Browsers play nothing until the first click, tap or Enter/Space (scrolling does not count). Until then the button says so and pulses
   // (founder, 6 Dec 2026: he scrolled for minutes in silence). Pressing it then starts the sound instead of switching it off.
+  // While waiting it is a plain button (no aria-pressed): a changing label plus aria-pressed reads twice (docs/AGENT_LESSONS.md).
   const waiting = on && !snap.started && !snap.unsupported;
   return (
-    <button type="button" className="lp-sound" data-sound-toggle data-testid="sound-toggle" aria-pressed={on && !waiting} data-sound-waiting={waiting ? "" : undefined}
+    <button type="button" className="lp-sound" data-sound-toggle data-testid="sound-toggle" aria-pressed={waiting ? undefined : on} data-sound-waiting={waiting ? "" : undefined}
       onClick={() => { const e = getSoundEngine(); if (waiting) e.begin(); else e.toggle(); }}>
       <Icon name={on && !waiting ? "soundOn" : "soundOff"} size={18} />
       <span className="lp-sound-t">{waiting ? "Tap for sound" : "Sound"}</span>
