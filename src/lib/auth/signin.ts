@@ -5,6 +5,7 @@ import "server-only";
  *   mode "password"  email + password sign-in
  *   mode "magic"     emails a one-time sign-in link (creates the account on first use)
  *   mode "signup"    email + password sign-up (the confirmation email finishes it)
+ *   mode "verify"    email + the 6-digit code from the same email as the link (works for new and returning parents)
  *
  * Rules:
  *  - No account enumeration. The magic-link and sign-up answers are identical whether or not the
@@ -19,13 +20,15 @@ import { createHash } from "node:crypto";
 import { RateLimiter } from "@/lib/brain/server/limits";
 import { clientIp, crossOrigin, readBody } from "@/lib/http/request";
 import { safeNext } from "./safeNext";
-import { cleanEmail, isMode, passwordProblem } from "./validate";
+import { cleanCode, cleanEmail, isMode, passwordProblem } from "./validate";
 
 export interface AuthPort {
   /** true = signed in (the session cookie has been set). */
   signInWithPassword(email: string, password: string): Promise<boolean>;
   signInWithOtp(email: string, redirectTo: string): Promise<void>;
   signUp(email: string, password: string, redirectTo: string): Promise<void>;
+  /** true = the code was right (the session cookie has been set). */
+  verifyCode(email: string, code: string): Promise<boolean>;
 }
 
 export interface SignInDeps {
@@ -35,16 +38,19 @@ export interface SignInDeps {
   siteUrl: string;
   ipLimiter: RateLimiter;
   emailLimiter: RateLimiter;
+  /** Wrong-code guesses, per email address. Kept apart from the send brake so "send a new code" is never blocked by typos. */
+  verifyLimiter: RateLimiter;
   now: () => number;
   log: (event: string, fields: Record<string, string | number>) => void;
 }
 
-export const SIGNIN_LIMITS = { perIp: 12, perEmail: 5, windowMs: 10 * 60_000, maxBody: 2048, bodyTimeoutMs: 4000 } as const;
+export const SIGNIN_LIMITS = { perIp: 12, perEmail: 5, perEmailVerify: 6, windowMs: 10 * 60_000, maxBody: 2048, bodyTimeoutMs: 4000 } as const;
 
 export function makeSignInDeps(partial: Pick<SignInDeps, "port" | "siteUrl"> & Partial<SignInDeps>): SignInDeps {
   return {
     ipLimiter: new RateLimiter(SIGNIN_LIMITS.perIp, SIGNIN_LIMITS.windowMs),
     emailLimiter: new RateLimiter(SIGNIN_LIMITS.perEmail, SIGNIN_LIMITS.windowMs),
+    verifyLimiter: new RateLimiter(SIGNIN_LIMITS.perEmailVerify, SIGNIN_LIMITS.windowMs),
     now: () => Date.now(),
     log: (event, fields) => console.warn(`[auth] ${event}`, fields),
     ...partial,
@@ -55,6 +61,7 @@ export const MESSAGES = {
   unavailable: "Sign-in is taking a short break. Please try again in a little while. The classroom demo works without an account.",
   magic: "If that address can receive email, a sign-in link is on its way. It works once and expires soon. Open it in this same browser.",
   signup: "Check your email to finish creating your account. If you already have an account, sign in instead.",
+  badCode: "That code didn't work. Check it, or ask for a new one.",
   badLogin: "That email and password don't match, or the email hasn't been confirmed yet.",
   badEmail: "Enter a valid email address.",
   badRequest: "Something was wrong with that request. Please try again.",
@@ -92,6 +99,20 @@ export async function handleSignIn(req: Request, d: SignInDeps): Promise<Respons
   const email = cleanEmail(body.email);
   if (!email) return reply(400, { ok: false, message: MESSAGES.badEmail });
   const next = safeNext(body.next);
+
+  if (body.mode === "verify") {
+    // Six digits are guessable by brute force, so every try counts against the address, right or wrong. Same answer for every failure.
+    const code = cleanCode(body.code);
+    const vWait = d.verifyLimiter.take(emailKey(email), now);
+    if (vWait) return reply(429, { ok: false, message: MESSAGES.slow }, { "retry-after": String(vWait) });
+    if (!code) return reply(401, { ok: false, message: MESSAGES.badCode });
+    try {
+      return (await d.port.verifyCode(email, code)) ? reply(200, { ok: true, next }) : reply(401, { ok: false, message: MESSAGES.badCode });
+    } catch {
+      d.log("signin_error", { mode: "verify" });
+      return reply(401, { ok: false, message: MESSAGES.badCode });
+    }
+  }
 
   const eWait = d.emailLimiter.take(emailKey(email), now);
   if (eWait) return reply(429, { ok: false, message: MESSAGES.slow }, { "retry-after": String(eWait) });

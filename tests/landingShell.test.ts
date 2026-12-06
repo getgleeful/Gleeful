@@ -291,11 +291,11 @@ describe("launch copy on every public page source (founder, 4 Dec 2026): no stag
   const files = ["pricing", "privacy", "refunds", "terms", "faq", "about"].map((d) => `src/app/(marketing)/${d}/page.tsx`)
     .concat(["public/llms.txt", "src/components/landing/aboutCopy.ts", "src/components/landing/tasteCopy.ts", // scenes.ts and content.ts are checked as rendered text above (their comments name the banned words)
      
-      "src/app/sign-in/page.tsx", "src/app/sign-in/SignInForm.tsx", "src/lib/auth/signin.ts"]);
+      "src/app/sign-in/page.tsx", "src/app/sign-in/SignUpFlow.tsx", "src/lib/auth/signin.ts"]);
   it.each(files)("%s has no 'switched on', 'nothing is charged', 'at launch' or 'coming soon'", (f) => {
     expect(fs.readFileSync(f, "utf8")).not.toMatch(/switched on|nothing is charged|at launch|coming soon/i);
   });
-  it.each(["src/app/sign-in/page.tsx", "src/app/sign-in/SignInForm.tsx", "src/lib/auth/signin.ts"])("%s says nothing about versions or what is switched on (a click-time fallback is neutral)", (f) => {
+  it.each(["src/app/sign-in/page.tsx", "src/app/sign-in/SignUpFlow.tsx", "src/lib/auth/signin.ts"])("%s says nothing about versions or what is switched on (a click-time fallback is neutral)", (f) => {
     expect(fs.readFileSync(f, "utf8")).not.toMatch(/in this version|not (yet )?(available|built|ready)|isn't (connected|available) yet/i);
   });
   it("the pricing page does not promise yearly plans (an annual product may not be configured)", () => {

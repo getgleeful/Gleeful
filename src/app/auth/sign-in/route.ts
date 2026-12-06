@@ -2,6 +2,11 @@ import "server-only";
 import { handleSignIn, makeSignInDeps, type AuthPort } from "@/lib/auth/signin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { normaliseSiteUrl } from "@/lib/seo/site";
+import { cookies } from "next/headers";
+import { CAMPAIGN_COOKIE, decodeCampaign } from "@/lib/events/campaign";
+import { isFreshAccount } from "@/lib/events/signup";
+import { recordEvent } from "@/lib/events/record";
+import { later } from "@/lib/events/later";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,6 +27,18 @@ export async function POST(req: Request) {
     },
     async signUp(email, password, redirectTo) {
       await supabase.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } });
+    },
+    async verifyCode(email, code) {
+      // type "email" covers both a first sign-in (creates the account) and a returning one.
+      const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
+      if (error || !data?.user) return false;
+      const u = data.user;
+      // Same "new account" count the emailed link records in /auth/callback: the id and where they came from, nothing else.
+      if (!u.is_anonymous && isFreshAccount(u.created_at, Date.now())) {
+        const c = decodeCampaign((await cookies()).get(CAMPAIGN_COOKIE)?.value);
+        later(() => recordEvent("signup", { parentId: u.id, utmSource: c.source, utmMedium: c.medium, utmCampaign: c.campaign, referrerHost: c.refHost }));
+      }
+      return true;
     },
   };
   // The link in the email points at our own site and is NEVER built from the request (a forged Host header must not steer it):

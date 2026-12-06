@@ -29,8 +29,16 @@ export function passwordProblem(raw: unknown): string | null {
   return null;
 }
 
-export type SignInMode = "password" | "magic" | "signup";
-export const isMode = (m: unknown): m is SignInMode => m === "password" || m === "magic" || m === "signup";
+export type SignInMode = "password" | "magic" | "signup" | "verify";
+export const isMode = (m: unknown): m is SignInMode => m === "password" || m === "magic" || m === "signup" || m === "verify";
+
+/** The emailed sign-in code: exactly 6 digits (Supabase's default length). Spaces and dashes people type or paste are ignored. */
+export const CODE_LENGTH = 6;
+export function cleanCode(v: unknown): string | null {
+  if (typeof v !== "string" || v.length > 24) return null;
+  const digits = v.replace(/[\s-]/g, "");
+  return new RegExp(`^\\d{${CODE_LENGTH}}$`).test(digits) ? digits : null;
+}
 
 export const NICKNAME_MAX = 40;
 export const MAX_LEARNERS_PER_PARENT = 8;

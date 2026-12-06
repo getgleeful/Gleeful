@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { safeNext } from "@/lib/auth/safeNext";
-import { cleanEmail, cleanNickname, parseLearnerInput, passwordProblem, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth/validate";
+import { cleanCode, cleanEmail, cleanNickname, parseLearnerInput, passwordProblem, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth/validate";
 import { handleSignIn, makeSignInDeps, MESSAGES, SIGNIN_LIMITS, type AuthPort } from "@/lib/auth/signin";
 import { claimsToParentId } from "@/lib/auth/parent";
 import { looksLikeSecretKey, readSupabasePublicEnv } from "@/lib/supabase/env";
@@ -55,6 +55,15 @@ describe("input rules", () => {
   });
 });
 
+describe("sign-in code", () => {
+  it("six digits only; spaces and dashes from pasting are ignored", () => {
+    expect(cleanCode("123456")).toBe("123456");
+    expect(cleanCode(" 123 456 ")).toBe("123456");
+    expect(cleanCode("123-456")).toBe("123456");
+    for (const bad of ["", "12345", "1234567", "12345a", "١٢٣٤٥٦", "123456\n7", 123456, null, undefined, "1".repeat(30)]) expect(cleanCode(bad), String(bad)).toBeNull();
+  });
+});
+
 describe("sign-in route logic", () => {
   const http = (body: unknown, headers: Record<string, string> = {}) =>
     new Request("https://gleeful.test/auth/sign-in", { method: "POST", headers: { "content-type": "application/json", host: "gleeful.test", "x-forwarded-for": "203.0.113.5", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
@@ -65,6 +74,7 @@ describe("sign-in route logic", () => {
       signInWithPassword: vi.fn(async (e: string) => { calls.push(`pw:${e}`); return e === "known@example.com"; }),
       signInWithOtp: vi.fn(async (e: string, r: string) => { calls.push(`otp:${e}|${r}`); }),
       signUp: vi.fn(async (e: string, _p: string, r: string) => { calls.push(`up:${e}|${r}`); }),
+      verifyCode: vi.fn(async (e: string, c: string) => { calls.push(`vc:${e}|${c}`); return c === "123456"; }),
       ...over,
     };
   };
@@ -109,6 +119,45 @@ describe("sign-in route logic", () => {
     const m1 = await j(bad1);
     expect(m1).toEqual(await j(bad2));
     expect(m1.message).toBe(MESSAGES.badLogin);
+  });
+  it("code sign-in: the right code signs in with a safe next; every wrong one is the same answer and never says why", async () => {
+    const p = port();
+    const good = await handleSignIn(http({ mode: "verify", email: "new@example.com", code: "123 456", next: "/learn" }), deps(p));
+    expect(good.status).toBe(200);
+    expect(await j(good)).toEqual({ ok: true, next: "/learn" });
+    expect(p.calls).toContain("vc:new@example.com|123456"); // spaces people paste are dropped
+    const hostile = await handleSignIn(http({ mode: "verify", email: "a@example.com", code: "123456", next: "https://evil.example" }), deps(port()));
+    expect((await j(hostile)).next).toBe("/parent");
+    const p2 = port();
+    const wrong = await handleSignIn(http({ mode: "verify", email: "a@example.com", code: "654321" }), deps(p2));
+    const junk = await handleSignIn(http({ mode: "verify", email: "b@example.com", code: "12ab56" }), deps(p2));
+    const missing = await handleSignIn(http({ mode: "verify", email: "c@example.com" }), deps(p2));
+    for (const r of [wrong, junk, missing]) expect(r.status).toBe(401);
+    const [mw, mj, mm] = [await j(wrong), await j(junk), await j(missing)];
+    expect(mw).toEqual(mj);
+    expect(mw).toEqual(mm);
+    expect(mw.message).toBe(MESSAGES.badCode);
+    expect(p2.calls).toEqual(["vc:a@example.com|654321"]); // junk never reaches the provider
+  });
+  it("code sign-in brake: six guesses per address, wrong or right, then it stops; sending a new code is a separate brake", async () => {
+    const p = port();
+    const d = deps(p);
+    const codes: number[] = [];
+    for (let i = 0; i < SIGNIN_LIMITS.perEmailVerify + 2; i++) codes.push((await handleSignIn(http({ mode: "verify", email: "victim@example.com", code: String(100000 + i) }), d)).status);
+    expect(codes.slice(0, SIGNIN_LIMITS.perEmailVerify).every((c) => c === 401)).toBe(true);
+    expect(codes.slice(SIGNIN_LIMITS.perEmailVerify)).toEqual([429, 429]);
+    // even the correct code is refused once the brake is on: a guesser cannot win by luck on try seven
+    expect((await handleSignIn(http({ mode: "verify", email: "victim@example.com", code: "123456" }), d)).status).toBe(429);
+    // the person can still ask for a fresh code (separate table)
+    expect((await handleSignIn(http({ mode: "magic", email: "victim@example.com" }), d)).status).toBe(200);
+  });
+  it("code sign-in: a provider error is the same answer as a wrong code (and logs nothing personal)", async () => {
+    const log = vi.fn();
+    const d = { ...deps(port({ verifyCode: async () => { throw new Error("db down for secret@example.com"); } })), log };
+    const r = await handleSignIn(http({ mode: "verify", email: "secret@example.com", code: "123456" }), d);
+    expect(r.status).toBe(401);
+    expect((await j(r)).message).toBe(MESSAGES.badCode);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret@example.com");
   });
   it("a provider error never becomes a different answer or a 500 (and nothing personal is logged)", async () => {
     const log = vi.fn();
