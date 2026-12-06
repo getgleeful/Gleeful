@@ -10,6 +10,14 @@ import { isWorldId, WORLD_IDS, type CommandContext, type WorldId } from "@/lib/w
 
 export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands", "cheer", "laugh"] as const;
 export type Gesture = (typeof GESTURES)[number];
+/**
+ * The gestures a MODEL may pick (tool enum, taste prompt, parsing of model output). "laugh" is left out on purpose: a model could
+ * laugh right after a child's wrong answer (review, 6 Dec 2026). Scripted code may still use it. Adding a gesture here is a change
+ * to what the model is told: tests/commands.test.ts pins this list.
+ */
+export const MODEL_GESTURES = GESTURES.filter((g) => g !== "laugh") as readonly Gesture[];
+/** Said wherever the model sees the gesture list. */
+export const GESTURE_RULE = "cheer only right after the child gets something right";
 
 /** Whole-body acting. An id only: the animator owns the motion; the brain never sends coordinates, code or URLs. */
 export const ACTIONS = ["run", "jump", "hop", "eat", "sit", "swim", "climb", "clap"] as const;
@@ -52,9 +60,9 @@ export function parseSceneCommand(name: unknown, args: unknown, ctx: CommandCont
   const list = (l: string[]) => (l.length ? l.join(", ") : "none here");
   switch (name) {
     case "gesture":
-      return oneOf(GESTURES, args.gesture)
+      return oneOf(MODEL_GESTURES, args.gesture)
         ? { ok: true, command: { name, gesture: args.gesture } }
-        : { ok: false, error: `gesture must be one of ${GESTURES.join(", ")}` };
+        : { ok: false, error: `gesture must be one of ${MODEL_GESTURES.join(", ")}` };
     case "act":
       return oneOf(ACTIONS, args.action) && ctx.actions.includes(args.action)
         ? { ok: true, command: { name, action: args.action } }
@@ -133,7 +141,7 @@ export function toolsFor(ctx: CommandContext) {
     name, description, input_schema: { type: "object", properties, required },
   });
   const tools = [
-    tool("gesture", "Make a body gesture that fits what you are saying.", { gesture: { type: "string", enum: [...GESTURES] } }, ["gesture"]),
+    tool("gesture", `Make a body gesture that fits what you are saying (${GESTURE_RULE}).`, { gesture: { type: "string", enum: [...MODEL_GESTURES] } }, ["gesture"]),
     tool("offerChoices", "Show the child 1-4 tappable reply options.", { choices: { type: "array", items: { type: "object", properties: { id: { type: "string" }, label: { type: "string" } }, required: ["id", "label"] } } }, ["choices"]),
   ];
   if (ctx.actions.length) tools.push(tool("act", "Act something out with your whole body, like a pretend demonstration (one action at a time, never two in a reply). Say the key facts in words too.", { action: { type: "string", enum: ctx.actions } }, ["action"]));

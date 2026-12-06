@@ -341,6 +341,10 @@ describe("flag and fallback", () => {
     broken.getObjectByName("mixamorigLeftHand")!.name = "renamed";
     expect(() => assembleGlbRig("leo", broken, files.clips.scene, files.clips.animations)).toThrow(/no bone/);
   });
+  it("a character file without the baked Tripo clips is refused, so the procedural teacher takes over (stale cached leo.glb)", () => {
+    expect(() => assembleGlbRig("leo", files.leo.scene, files.clips.scene, files.clips.animations)).toThrow(/no baked clip t_/);
+    expect(() => assembleGlbRig("mia", files.mia.scene, files.clips.scene, files.clips.animations, files.mia.animations.filter((a) => a.name !== "t_hop"))).toThrow(/no baked clip t_hop/);
+  });
   it("clips that miss a shipped clip are refused", () => {
     expect(() => assembleGlbRig("leo", files.leo.scene, files.clips.scene, files.clips.animations.filter((a) => a.name !== "jump"))).toThrow(/no clip jump/);
   });

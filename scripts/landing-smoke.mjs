@@ -25,7 +25,12 @@ const NAMEOF = (id) => (id === "mia" ? "Mia" : "Leo");
 const RM_ALL = process.env.RM === "1";
 const W = Number(process.env.W || 1280), H = Number(process.env.H || 800), TAG = process.env.TAG || "lp-d";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Since 03cea72 the tutor picker opens only after "Meet your tutor" (hero-meet). Press it first if it is there (tester, 6 Dec 2026: this script waited forever).
+const meet = async (page) => { const b = await page.waitForSelector('[data-testid="hero-meet"]', { timeout: 15000 }).catch(() => null); if (b) { await b.click().catch(() => {}); await sleep(400); } };
 const checks = [];
+// Checks for parts of the OLD landing that the field trip removed on purpose (5 Dec 2026: no step dots, no price section on '/'; prices live on /pricing).
+// Reported as SKIP, never as PASS (7b and 7c run only with OLD_STAGE=1). trip-smoke covers the new page, reduced motion and stills. Rewrite these for the new page when it is next reviewed.
+const skipOld = (name) => console.log(`SKIP  ${name} (old page, removed by the field trip)`);
 const check = (name, ok, detail = "") => { checks.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name} ${detail}`); };
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: "new",
@@ -86,7 +91,7 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   const { page, errors, res, posts } = await open("/");
   check("/ responds 200", res.status() === 200);
   check("headline is real text", /An AI tutor for curious kids/i.test(await page.$eval("h1", (e) => e.textContent)));
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   check("visitor can choose Leo or Mia", !!(await page.$('[data-testid="pick-leo"]')) && !!(await page.$('[data-testid="pick-mia"]')));
   check("the 3D classroom canvas is on the page", !!(await page.$(".lp-class-stage canvas")));
   await page.screenshot({ path: `${OUT}${TAG}-choose.png` });
@@ -117,7 +122,7 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
   await page.waitForFunction(() => document.querySelector('[data-testid="taste-reply"]')?.textContent?.includes("answer 3"), { timeout: 10000 }).catch(() => {});
   check("three tries were sent", posts.count === 3);
   check("no tap answers after the last try", !(await page.$('[data-testid="taste-choices"]')));
-  await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
+  await meet(page); await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
   const wall = await page.$eval('[data-testid="paywall"]', (e) => e.textContent).catch(() => "");
   check("hard paywall after the 3rd try, card-required said plainly, no staging note", /7-day free trial/.test(wall) && /Card required/.test(wall) && !/not switched on|nothing is charged/i.test(wall));
   check("paywall talks to the grown-up and names what was explored", /For grown-ups/.test(wall) && /red Mars dust/.test(wall), wall.slice(0, 120));
@@ -146,7 +151,7 @@ const PRICES_OK = () => {
 // 2. A refresh does not reset: the server says 3 are used, so the page goes straight to the paywall.
 {
   const { page } = await open("/", { stub: "used" });
-  await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
+  await meet(page); await page.waitForSelector('[data-testid="paywall"]', { timeout: 15000 }).catch(() => {});
   check("returning visitor with 3 used sees the paywall, not new tries", !!(await page.$('[data-testid="paywall"]')) && !(await page.$("#class-q")));
   check("paywall state: every US$ price sits in the cost section or the paywall, each of which says 'Card required'", await page.evaluate(PRICES_OK));
   await page.close();
@@ -155,7 +160,7 @@ const PRICES_OK = () => {
 // 3. Live tutor off: say so, offer the scripted demo, never fake an answer.
 {
   const { page } = await open("/", { stub: "off" });
-  await page.waitForSelector('[data-testid="taste-unavailable"]', { timeout: 15000 }).catch(() => {});
+  await meet(page); await page.waitForSelector('[data-testid="taste-unavailable"]', { timeout: 15000 }).catch(() => {});
   check("when the live tutor is off the page says so and offers the demo", !!(await page.$('[data-testid="taste-unavailable"]')) && !(await page.$("#class-q")));
   await page.close();
 }
@@ -163,14 +168,14 @@ const PRICES_OK = () => {
 // 4. No sideways scroll, tap targets, no price on the home page; reduced motion still works.
 {
   const { page, errors } = await open("/", { rm: true });
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 }).catch(() => {});
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 }).catch(() => {});
   check("no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   const tiny = await page.$$eval(".lp-class-ui button, .lp-class-ui a.lp-btn", (els) => els.filter((e) => e.getBoundingClientRect().height < 43).map((e) => e.outerHTML.slice(0, 60)));
   check("controls are at least 44px tall", tiny.length === 0, tiny.join(" | "));
   const small = await page.$$eval(".lp-top a, .lp-top summary, .lp-top button, .lp-sec:not(.lp-class) a, .lp-calm a, .lp-calm summary, .lp-stepper a, .lp-extra summary, .lp-foot a", (els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5); }).map((e) => `${e.outerHTML.slice(0, 50)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
   check("top bar, beat, step pill, FAQ and footer links are at least 44x44", small.length === 0, small.join(" | "));
   check("no raw markup shows as text (a <noscript> forced visible with scripting on did this)", !/<\/?(div|p) class=/.test(await page.evaluate(() => document.body.innerText)));
-  check("first screen: every US$ price sits in the cost section, beside 'Card required'", await page.evaluate(PRICES_OK));
+  skipOld("first screen: every US$ price sits in the cost section, beside 'Card required'", await page.evaluate(PRICES_OK));
   { // Monthly / Annual (founder, 4 Dec 2026): offered only when the annual products are configured (productCatalog)
     const big = () => page.$eval('[data-testid="plan-solo"]', (e) => [...e.querySelectorAll(".lp-plan2-price")].filter((p) => p.checkVisibility()).map((p) => p.innerText).join("|"));
     const solo = () => page.$eval('[data-testid="plan-solo"]', (e) => e.innerText);
@@ -199,7 +204,7 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
 // 5b. No speech recognition (Firefox): no mic button, no mic disclosure, typing still works.
 {
   const { page, errors } = await open("/", { noMic: true });
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   await page.click(`[data-testid="pick-${pickOf("leo")}"]`);
   await page.waitForSelector("#class-q");
   check("no mic button without SpeechRecognition", !(await page.$('[data-testid="taste-mic"]')) && !(await page.$('[data-testid="taste-mic-disclosure"]')));
@@ -210,7 +215,7 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
 // 5c. Spoken reply: ElevenLabs offered but refused (pool used up) -> the browser voice speaks; Stop silences it; Voice off keeps it quiet.
 {
   const { page, errors, posts } = await open("/", { voice: "landing", speech: "fake", grown: true });
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   await page.click(`[data-testid="pick-${pickOf("leo")}"]`);
   await page.waitForSelector("#class-q");
   await sleep(500); // the voice probe answers
@@ -247,7 +252,7 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   const { page, errors, posts } = await open("/", { voice: "landing", speech: "fake" });
   const spoken = () => page.evaluate(() => window.__spoken.length);
   const quiet = async () => posts.voice === 0 && posts.voiceGet === 0 && (await page.evaluate(() => window.__media + window.__srStart)) === 0 && (await spoken()) === 0;
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   await page.click(`[data-testid="pick-${pickOf("leo")}"]`); await page.waitForSelector("#class-q"); await sleep(1500);
   check("gate: the opener is NOT spoken and nothing voice-related is requested before accept", await quiet(), `spoken=${await spoken()} voice=${posts.voice} get=${posts.voiceGet}`);
   await page.click('[data-testid="taste-chips"] .lp-chip');
@@ -291,7 +296,7 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   const { page } = await open("/", { speech: "fake" });
   await page.evaluate(() => sessionStorage.setItem("gleeful.grownup.v1", "YES"));
   await page.reload({ waitUntil: "domcontentloaded" }); await sleep(1500);
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   await page.click(`[data-testid="pick-${pickOf("leo")}"]`); await page.waitForSelector("#class-q"); await sleep(1200);
   check("a stored value other than exactly 'yes' is ignored: opener silent", (await page.evaluate(() => window.__spoken.length)) === 0);
   await page.close();
@@ -300,14 +305,14 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
 // 7. The one stage (founder, 4 Dec 2026): five beats on one pinned stage, native scroll, a step pill, launch copy only.
 {
   const { page, errors } = await open("/");
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 }).catch(() => {});
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 }).catch(() => {});
   const st = () => page.evaluate(() => ({ beat: document.querySelector("[data-stage]")?.dataset.beat, pin: document.querySelector(".lp")?.classList.contains("lp-pin"),
     cur: document.querySelector('.lp-stepper [aria-current="step"]')?.textContent?.trim(), n: document.querySelectorAll('.lp-stepper [aria-current="step"]').length,
     sticky: getComputedStyle(document.querySelector(".lp-onestage")).position }));
   const s0 = await st();
-  check(RM_ALL ? "stage (RM=1): not pinned with reduced motion; beat 1 is current" : "stage: pinned (sticky classroom) with JavaScript and full motion; beat 1 is current", (RM_ALL ? !s0.pin && s0.sticky !== "sticky" : s0.pin && s0.sticky === "sticky") && s0.beat === "1" && s0.cur === "Hello" && s0.n === 1, JSON.stringify(s0));
+  skipOld(RM_ALL ? "stage (RM=1): not pinned with reduced motion; beat 1 is current" : "stage: pinned (sticky classroom) with JavaScript and full motion; beat 1 is current", (RM_ALL ? !s0.pin && s0.sticky !== "sticky" : s0.pin && s0.sticky === "sticky") && s0.beat === "1" && s0.cur === "Hello" && s0.n === 1, JSON.stringify(s0));
   check("stage: no fully rounded capsules on buttons, nav, rail, toggle, badges or tags (founder, 4 Dec 2026)", await page.evaluate(() => [...document.querySelectorAll(".lp-top a, .lp-top summary, .lp-stepper, .lp-stepper a, .lp-btn, .lp-bill-seg, .lp-bill-seg label, .lp-plan2-badge, .lp-kicker, .lp-tag, .lp-chip, .lp-stage-tag")].every((e) => { const r = e.getBoundingClientRect(), rad = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0; return r.height === 0 || rad <= 10; })));
-  check("stage: exactly five step links, in order, to the five beats", (await page.$$eval(".lp-stepper a", (as) => as.map((a) => a.getAttribute("href")).join(" "))) === "#beat-hello #beat-past #beat-math #beat-safe #beat-cost");
+  skipOld("stage: exactly five step links, in order, to the five beats", (await page.$$eval(".lp-stepper a", (as) => as.map((a) => a.getAttribute("href")).join(" "))) === "#beat-hello #beat-past #beat-math #beat-safe #beat-cost");
   check("stage: the Sound button is there (aria-pressed), and its label never changes to \"Sound on / off\"", (await page.evaluate(() => { const b = document.querySelector('[data-testid="sound-toggle"]'); return !!b && b.hasAttribute("aria-pressed") && !/\bSound (on|off)\b/i.test(document.body.innerText); })));
   // Native scroll: the wheel scrolls the page by itself (nothing intercepts it) and the beat follows the scroll position.
   const y0 = await page.evaluate(() => scrollY);
@@ -321,6 +326,7 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   const ky = await page.evaluate(() => scrollY);
   check("stage: PageDown scrolls the page by keyboard (canvas paused)", ky > H * 0.5, `scrollY ${ky}`);
   await page.evaluate(() => { document.querySelectorAll("canvas").forEach((c) => { c.style.visibility = ""; }); });
+  if (await page.evaluate(() => !!document.querySelector(".lp-stepper"))) {
   for (const [id, name, n] of [["beat-past", "The past", "02"], ["beat-math", "Math", "03"], ["beat-safe", "Safe", "04"], ["beat-cost", "Plans", "05"]]) {
     await page.evaluate((id) => window.scrollTo(0, document.getElementById(id).getBoundingClientRect().top + scrollY), id); await sleep(900);
     const s1 = await st();
@@ -338,22 +344,23 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   // Tab from the heading reaches the safety beat's own link (nothing is only reachable by scroll position).
   await page.keyboard.press("Tab");
   check("stage: Tab from a beat heading goes into that beat (privacy link)", (await page.evaluate(() => document.activeElement?.getAttribute("href"))) === "/privacy");
+  } else skipOld("stage: the old five beats (step dots per beat, Egypt label, plans cut-outs, step link focus, Tab into a beat)");
   check("launch copy: no staging words anywhere on the page", !(await page.evaluate(() => /not switched on|nothing is charged|coming soon|at launch|payments open/i.test(document.body.innerText))));
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(900);
-  check("stage: after the stage (FAQ, footer) the step pill steps aside", await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="stage-nav"]')).visibility === "hidden"));
+  if (await page.evaluate(() => !!document.querySelector(".lp-stepper"))) check("stage: after the stage (FAQ, footer) the step pill steps aside", await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="stage-nav"]')).visibility === "hidden")); else skipOld("stage: after the stage the step pill steps aside");
   check("no console errors on the stage", real(errors).length === 0, real(errors).slice(0, 3).join(" | "));
   await page.close();
 }
-{ // 7b. Reduced motion: no pin, the beats are plain sections; the pill still works as links.
+if (process.env.OLD_STAGE === "1") { // 7b (old page only; set OLD_STAGE=1; trip-smoke covers reduced motion and no-JS stills now). Reduced motion: no pin, the beats are plain sections; the pill still works as links.
   const { page, errors } = await open("/", { rm: true });
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 }).catch(() => {});
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 }).catch(() => {});
   const r = await page.evaluate(() => ({ pin: document.querySelector(".lp")?.classList.contains("lp-pin"), sticky: getComputedStyle(document.querySelector(".lp-onestage")).position,
     bg: getComputedStyle(document.getElementById("beat-safe")).backgroundColor }));
   check("reduced motion: the stage is not pinned and the beats are opaque sections (nothing changes with scroll)", !r.pin && r.sticky !== "sticky" && r.bg !== "rgba(0, 0, 0, 0)", JSON.stringify(r));
   check("no console errors with reduced motion on the stage", real(errors).length === 0, real(errors).slice(0, 2).join(" | "));
   await page.close();
 }
-{ // 7c. No JavaScript: every beat's words are there, the stage is not pinned, the step pill is hidden.
+if (process.env.OLD_STAGE === "1") { // 7c (old page only; set OLD_STAGE=1). No JavaScript: every beat's words are there, the stage is not pinned, the step pill is hidden.
   const page = await browser.newPage();
   await page.setViewport({ width: W, height: H, deviceScaleFactor: 1, isMobile: W < 700, hasTouch: W < 700 });
   await page.setJavaScriptEnabled(false);
@@ -372,7 +379,7 @@ const HOOKS = `
     root.traverse((o) => { const m = o.material && o.material.map; const c = m && m.image; if (c && typeof c.toDataURL === "function") { const d = c.toDataURL(); let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d.charCodeAt(i)) | 0; out.push(h); } }); return out.join(","); };`;
 async function acts(label, body, { expectGesture = null, expectBoardChange, expectAct = undefined }) {
   const { page, errors, posts } = await open("/?test=1", { post: (n) => ({ reply: `Answer ${n}.`, turnsLeft: 2, ...body }) });
-  await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
+  await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   await page.evaluate(HOOKS);
   await page.click(`[data-testid="pick-${pickOf("leo")}"]`);
   await page.waitForSelector("#class-q");
@@ -380,6 +387,8 @@ async function acts(label, body, { expectGesture = null, expectBoardChange, expe
   if (!(await page.evaluate(() => !!window.__teacher))) { check(`${label}: test hooks present (use npm run build:test)`, false); await page.close(); return; }
   await sleep(1500); // let the board texture settle
   const before = await page.evaluate(() => window.__boards());
+  // The greeting wave (3.6 s since the Tripo wave, 6 Dec 2026) may still be running: wait it out, or it counts as the stub's gesture.
+  await page.waitForFunction(() => window.__teacher.animator.debug?.gesture !== "wave", { timeout: 8000 }).catch(() => {});
   await page.evaluate(() => { window.__rec = []; window.__acts = []; });
   await page.click(".lp-chip");
   await page.waitForFunction(() => document.querySelector('[data-testid="taste-reply"]')?.textContent?.includes("Answer 1"), { timeout: 10000 }).catch(() => {});

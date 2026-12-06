@@ -2,7 +2,8 @@
  * The landing's sound table: ONE place that says which file plays for every sound id, and how loud each beat is.
  * Kiko's A/B pick is a one-line swap: change the file stem in SOUNDS (for example "sfx-chime-a" to "sfx-chime-b"). Both variants of every
  * sound are in public/assets/audio/landing/ (.ogg and .mp3); tests/soundConfig.test.ts checks every id and file exists on disk and has a licence row.
- * Nothing here is fetched until the engine is running (first click, tap or Enter/Space press), and beds are fetched per beat.
+ * Nothing PLAYS until the engine is running (first click, tap or Enter/Space press). Files are downloaded ahead after page load (SoundBridge `warm`,
+ * founder 5 Dec 2026, so the music starts at once on the first tap; not with Save-Data or with sound switched off); decoding happens per beat.
  * Honesty: the beds and effects are music and sound; the voice is a handful of fixed recordings of the speech-bubble lines (voice.ts), not a live voice.
  */
 export const AUDIO_BASE = "/assets/audio/landing/";

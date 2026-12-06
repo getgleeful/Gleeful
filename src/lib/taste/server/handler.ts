@@ -21,7 +21,7 @@ import { callAnthropic, UpstreamError } from "@/lib/brain/server/anthropic";
 import { MemoryUsageStore, RateLimiter, SessionCounter, type UsageStore } from "@/lib/brain/server/limits";
 import { looksLikeNarration, sanitizeSay, unsafeOutput } from "@/lib/brain/server/sanitize";
 import { clientIp, crossOrigin, readBody } from "@/lib/http/request";
-import { cleanText, GESTURES, parseSceneCommand } from "@/lib/scene/commands";
+import { cleanText, MODEL_GESTURES, parseSceneCommand } from "@/lib/scene/commands";
 import { contextFor } from "@/lib/worlds/registry";
 import { parseFrame, frameToArgs } from "@/lib/scene/frame";
 import { BOARD_MAX, CHOICE_MAX, TASTE_MAX_TURNS, TOPIC_MAX, type TasteErrorCode, type TasteResponse, type TasteStatus } from "../protocol";
@@ -236,7 +236,7 @@ export function extractActs(blocks: unknown, truncated = false): TasteActs {
     const t = (b as { text?: unknown }).text;
     if (typeof t !== "string" || t.length >= 2000) continue;
     const g = GESTURE_RE.exec(t)?.[1];
-    if (g && !out.gesture && (GESTURES as readonly string[]).includes(g)) out.gesture = g;
+    if (g && !out.gesture && (MODEL_GESTURES as readonly string[]).includes(g)) out.gesture = g;
     const a = ACT_RE.exec(t)?.[1];
     if (a && !out.act) {
       const r = parseSceneCommand("act", { action: a }, contextFor(TASTE_WORLD));

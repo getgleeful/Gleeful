@@ -4,7 +4,7 @@ import { storyExpected } from "@/lib/safety/storyTopic";
 import { TASTE_LIMITS } from "./config";
 import type { TasteRequest } from "../protocol";
 import { SETTING_IDS } from "@/lib/scene/frame";
-import { GESTURES } from "@/lib/scene/commands";
+import { GESTURE_RULE, MODEL_GESTURES } from "@/lib/scene/commands";
 import { BOARD_MAX, CHOICE_MAX, TASTE_MAX_TURNS, TOPIC_MAX } from "../protocol";
 import { ALL_PROPS } from "@/lib/assets/manifest";
 import { WORLDS } from "@/lib/worlds/registry";
@@ -63,7 +63,7 @@ PAUSE: Would you like to know what happened next in Cleopatra's story? | Cleopat
 BOARD: Cleopatra VII, 30 BC
 CHOICES: What was the library like? | Who built the pyramids?
 TOPIC: last pharaoh of Egypt
-- After your spoken sentences you may add these lines, all last, in this order, each exactly in this form: GESTURE: <one of ${GESTURES.join(", ")}>; ACT: <one of ${TASTE_ACTIONS.join(", ")}> (act it out with your whole body, only when it really fits, e.g. jump for gravity, clap for a right answer; at most one); BOARD: <a key word or short phrase, at most ${BOARD_MAX} characters, plain text, for the chalkboard>; CHOICES: <answer 1> | <answer 2> (exactly 2 short plain-text answers to your question, at most ${CHOICE_MAX} characters each, no links); TOPIC: <2 to 4 plain words naming the subject, at most ${TOPIC_MAX} characters, e.g. dividing by 3, how frogs grow, the Philippine flag>. Use BOARD, CHOICES and TOPIC on most replies. Never put anything else on those lines. Your spoken sentences must still make sense without them.`;
+- After your spoken sentences you may add these lines, all last, in this order, each exactly in this form: GESTURE: <one of ${MODEL_GESTURES.join(", ")}> (${GESTURE_RULE}); ACT: <one of ${TASTE_ACTIONS.join(", ")}> (act it out with your whole body, only when it really fits, e.g. jump for gravity, clap for a right answer; at most one); BOARD: <a key word or short phrase, at most ${BOARD_MAX} characters, plain text, for the chalkboard>; CHOICES: <answer 1> | <answer 2> (exactly 2 short plain-text answers to your question, at most ${CHOICE_MAX} characters each, no links); TOPIC: <2 to 4 plain words naming the subject, at most ${TOPIC_MAX} characters, e.g. dividing by 3, how frogs grow, the Philippine flag>. Use BOARD, CHOICES and TOPIC on most replies. Never put anything else on those lines. Your spoken sentences must still make sense without them.`;
 }
 
 /** The generic prompt (no teacher chosen). Kept as a constant for tests and docs. */

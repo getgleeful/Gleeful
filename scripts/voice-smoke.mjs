@@ -39,7 +39,8 @@ try {
   const { page, posts, errors, voiceReq } = await open();
   ok("test hooks present (this must be a test build)", !!(await page.evaluate(() => window.__sound)));
   await go(page, 0.2); await sleep(900);
-  ok("before the first tap: no voice file requested, nothing speaking", voiceReq.length === 0 && (await snd(page)).voice === null && !(await snd(page)).started);
+  // Voice files may be downloaded ahead (7 s after load, founder 5 Dec 2026); before the first tap nothing may play.
+  ok("before the first tap: nothing speaking, engine not started", (await snd(page)).voice === null && !(await snd(page)).started && (await snd(page)).ctxState === "none");
   await go(page, 0.145); await sleep(300);
   const bubble = await page.$eval("[data-trip=say-egypt]", (e) => e.textContent);
   const firstStem = bubble.startsWith("One huge stone") ? "leo-egypt-line" : "leo-egypt-say2";

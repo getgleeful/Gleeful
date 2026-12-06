@@ -55,16 +55,19 @@ if (PROD) {
   await sleep(3500);
   let s = await state(page);
   check("hooks (test build): __sound is installed", !!s);
-  check("default: sound is ON (aria-pressed=true) and armed, nothing started", s.enabled && !s.started && (await page.$eval('[data-testid="sound-toggle"]', (b) => b.getAttribute("aria-pressed"))) === "true", JSON.stringify({ en: s.enabled, st: s.started }));
+  // Before the first tap the button asks for it ("Tap for sound", a plain button with no aria-pressed), 6 Dec 2026.
+  const btn0 = await page.$eval('[data-testid="sound-toggle"]', (b) => ({ p: b.getAttribute("aria-pressed"), t: b.textContent.trim() }));
+  check("default: sound is ON and armed, nothing started; the button says Tap for sound with no aria-pressed", s.enabled && !s.started && btn0.p === null && /tap for sound/i.test(btn0.t), JSON.stringify({ en: s.enabled, st: s.started, btn0 }));
   // scrolling alone never starts audio
   for (const id of ["beat-past", "beat-math", "beat-safe", "beat-cost"]) await goto(page, id);
   await page.evaluate(() => scrollTo(0, 0)); await sleep(800);
   s = await state(page);
-  check("no audio request before the first gesture, even after scrolling through every beat", audio.length === 0 && !s.started && s.requested.length === 0, JSON.stringify(audio));
+  // Files MAY be downloaded ahead (founder, 5 Dec 2026: the music must start at once on the first tap); nothing may be decoded or PLAY.
+  check("nothing plays before the first gesture, even after scrolling through every beat (no audio context, nothing decoded)", !s.started && s.ctxState === "none" && s.requested.length === 0, JSON.stringify({ st: s.started, ctx: s.ctxState, req: s.requested }));
   // one click anywhere (an empty spot) starts the first loop
   await page.mouse.click(Math.round(W * 0.92), Math.round(H * 0.8)); await sleep(2500);
   s = await state(page);
-  check("one gesture starts the engine and fetches the first beat's loop (classroom music) and no other bed", s.started && audio.some((f) => /^music-classroom\.(ogg|mp3)$/.test(f)) && !audio.some((f) => /egypt|night|desert|nile/.test(f)), JSON.stringify(audio));
+  check("one gesture starts the engine and loads the first beat's loop (classroom music) and no other bed", s.started && s.requested.some((f) => /music-classroom\.(ogg|mp3)$/.test(f)) && !s.requested.some((f) => /egypt|night|desert|nile/.test(f)), JSON.stringify(s.requested));
   check("the context is running and the master fades in", s.ctxState === "running" && s.master === 1, JSON.stringify({ ctx: s.ctxState, m: s.master }));
   // beats
   await goto(page, "beat-past"); await sleep(1500); s = await state(page);

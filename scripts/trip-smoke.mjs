@@ -133,6 +133,15 @@ try {
   ok("Ask Leo: back in the classroom with Leo's chat open and exactly one question sent to the live tutor", s.scene === "classroom" && (await page.$("[data-testid=taste-live]")) !== null && posts.filter((x) => x === "/api/taste").length === 1, posts.join(","));
   const snd = await page.evaluate(() => window.__sound?.state?.());
   ok("sound engine carried over: armed, on by default, on the classroom beat", !snd || (snd.enabled === true && snd.beat === 1), JSON.stringify(snd));
+  ok("no recorded line keeps talking over the live chat after Ask Leo", !snd || snd.voice === null, JSON.stringify(snd?.voice));
+  if (snd) { // tester, 6 Dec 2026: the stone note's voice kept playing after scrolling away
+    await go(page, 0.2); await sleep(900);
+    await page.evaluate(() => document.querySelector("[data-testid=trip-stone]").click()); await sleep(1500);
+    const v1 = (await page.evaluate(() => window.__sound.state())).voice;
+    await go(page, 0.42); await sleep(600);
+    const v2 = (await page.evaluate(() => window.__sound.state())).voice;
+    ok("tapping the stone speaks Leo's note; scrolling to another scene stops it", v1 === "leo-egypt-note" && v2 === null, JSON.stringify({ v1, v2 }));
+  }
   ok("star cursor and bouncing letters carried over", await page.evaluate((mouse) => (!matchMedia("(pointer: fine) and (hover: hover)").matches || !!document.querySelector(".lp-star")) && document.querySelectorAll("h1[data-bounce], h2[data-bounce]").length === 6));
   ok("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
   await page.close();

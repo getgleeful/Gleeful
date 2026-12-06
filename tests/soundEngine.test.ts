@@ -309,6 +309,20 @@ describe("sound engine: recorded tutor lines", () => {
     expect(t.eng.getSnapshot().voice).toBe("leo-phase-last-quarter");
     await t.run(); expect(first.stopped).toBeGreaterThan(0);
   });
+  it("a deliberate tap (opening a note) speaks again even right after the last time (review, 6 Dec 2026)", async () => {
+    const t = await started();
+    t.eng.speak("leo-egypt-note", true); await t.run(); t.eng.stopVoice(); await t.flush();
+    const n = t.ctx!.sources.length;
+    t.tick(1500); t.eng.speak("leo-egypt-note", true); await t.run();
+    expect(t.ctx!.sources.length).toBe(n + 1);
+    expect(t.eng.getSnapshot().voice).toBe("leo-egypt-note");
+  });
+  it("a stopped or switched-off line never plays later on the first tap (pending line is forgotten)", async () => {
+    const a = make(); a.eng.setBeat(2); a.eng.speak("leo-egypt-note", true); a.eng.stopVoice(); a.eng.gesture(); await a.flush(); await a.run();
+    expect(a.eng.getSnapshot().voice).toBeNull();
+    const b = make({ stored: "off" }); b.eng.setBeat(2); b.eng.speak("leo-egypt-note", true); b.eng.setEnabled(true); await b.flush(); await b.run();
+    expect(b.eng.getSnapshot().voice).toBeNull();
+  });
   it("the same line twice within seconds stays quiet (a scroll hovering on a boundary), and plays again later", async () => {
     const t = await started();
     t.eng.speak("leo-egypt-say2"); await t.run(); t.ctx!.sources.at(-1)!.onended!(); await t.flush();

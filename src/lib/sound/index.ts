@@ -36,10 +36,10 @@ export function getSoundEngine(): SoundEngine {
 export function playSfx(id: SoundId) { if (typeof window !== "undefined") getSoundEngine().play(id); }
 export { SoundEngine } from "./engine";
 /** A tutor's speech bubble now shows this line: if there is a recording of it, play it (no-op on the server, before the first tap, with sound off, or for a line with no clip). */
-export function speakLine(text: string) {
+export function speakLine(text: string, deliberate = false) {
   if (typeof window === "undefined") return;
   const stem = voiceStemFor(text);
-  if (stem) getSoundEngine().speak(stem);
+  if (stem) getSoundEngine().speak(stem, deliberate);
 }
 /** Stop the recorded line that is playing (a note was closed). */
 export function stopLine() { if (typeof window !== "undefined") getSoundEngine().stopVoice(); }

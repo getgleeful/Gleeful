@@ -51,12 +51,17 @@ export default function FieldTrip() {
   const noteRef = useRef<HTMLDivElement>(null);
   const closeNote = useRef<() => void>(() => {});
   closeNote.current = () => { if (note) setNote(null); };
-  // Opening Leo's stone note also plays its recording (the tap is the gesture the browser needs); closing it stops the voice.
-  const toggle = (n: "stone" | "moon" | "crept") => setNote((cur) => {
-    const next = cur === n ? null : n;
-    if (next === "stone") speakLine(EGYPT_COPY.note); else if (cur === "stone") stopLine();
-    return next;
-  });
+  // Which control opened the note (the stone or its hint text): focus goes back there when it closes.
+  const opener = useRef<HTMLElement | null>(null);
+  const toggle = (n: "stone" | "moon" | "crept", from?: HTMLElement | null) => { if (note !== n) opener.current = from ?? null; setNote(note === n ? null : n); };
+  // Leo's stone note speaks while it is open, however it opens; ANY way it closes (button, Escape, tap again, scrolling to another scene) stops the voice.
+  // A deliberate open always plays, even right after the last time (review, 6 Dec 2026). Side effects live here, not in a state updater.
+  const wasStone = useRef(false);
+  useEffect(() => {
+    if (note === "stone") speakLine(EGYPT_COPY.note, true);
+    else if (wasStone.current) stopLine();
+    wasStone.current = note === "stone";
+  }, [note]);
 
   useEffect(() => {
     const st = stage.current, track = st?.closest<HTMLElement>("[data-trip-track]"), root = st?.closest<HTMLElement>(".lp");
@@ -200,6 +205,7 @@ export default function FieldTrip() {
       later.apply(p, tw, sc, counter);
       if (sc !== scene) {
         scene = sc;
+        stopLine(); // a new scene: the last scene's line (or note) never keeps talking over it
         track.dataset.scene = sc;
         emitBeat(beatOf(sc)); // the sound engine crossfades; the 3D canvas rests while the classroom is out of view
         { // a tutor opens each scene with the line already in the bubble (say() only speaks a CHANGE, so the first line is spoken here)
@@ -294,13 +300,14 @@ export default function FieldTrip() {
       if (raf) cancelAnimationFrame(raf);
       root.classList.remove("lp-pin", "lp-still");
       io?.disconnect();
+      stopLine(); // leaving the page (e.g. to /learn) silences the recorded line
       fx.tripDolly = 0; fx.landingTextLeft = false; later.reset(); // nothing of the trip is left in the shared scene state (the lesson app uses the same camera)
     };
   }, []);
 
   // A note opens in place (the page never moves); Escape or its button closes it and focus goes back to what opened it.
   useEffect(() => { if (note === "stone" || note === "moon") noteRef.current?.focus({ preventScroll: true }); }, [note]);
-  const shut = () => { if (note === "stone") stopLine(); const from = note === "moon" ? moonBtn : note === "crept" ? wordBtn : stoneBtn; setNote(null); from.current?.focus({ preventScroll: true }); };
+  const shut = () => { const from = opener.current?.isConnected ? opener.current : (note === "moon" ? moonBtn : note === "crept" ? wordBtn : stoneBtn).current; setNote(null); from?.focus({ preventScroll: true }); };
 
   return (
     <div className="tr-stage" ref={stage} data-testid="trip-stage">
@@ -308,14 +315,14 @@ export default function FieldTrip() {
         <EgyptArt />
         <div className="tr-veil" aria-hidden="true" />
         <ChalkPyramid />
-        <button type="button" ref={stoneBtn} className="tr-stone" aria-expanded={note === "stone"} aria-controls="trip-stone-note" onClick={() => toggle("stone")} data-testid="trip-stone">
+        <button type="button" ref={stoneBtn} className="tr-stone" aria-expanded={note === "stone"} aria-controls="trip-stone-note" onClick={(e) => toggle("stone", e.currentTarget)} data-testid="trip-stone">
           <span className="tr-stone-ring" aria-hidden="true" />
           <span className="tr-sr">{EGYPT_COPY.stoneLabel}</span>
         </button>
         <div className="tr-cap tr-cap-egypt">
           <p className="tr-place" data-testid="trip-egypt-place">{EGYPT_COPY.place}</p>
           <BounceText as="h2" id="trip-egypt-h" className="tr-q" text={EGYPT_COPY.question} />
-          <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note === "stone"} aria-controls="trip-stone-note" onClick={() => toggle("stone")}>{EGYPT_COPY.hint}</button></p>
+          <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note === "stone"} aria-controls="trip-stone-note" onClick={(e) => toggle("stone", e.currentTarget)}>{EGYPT_COPY.hint}</button></p>
           <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={EGYPT_COPY.question} data-ask-who={EGYPT_COPY.who} data-testid="trip-ask-egypt">{EGYPT_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>
         <div className="tr-host tr-host-egypt" data-trip="host" data-testid="trip-host-egypt">
@@ -346,14 +353,14 @@ export default function FieldTrip() {
 
       <section className="tr-scene tr-space" id="trip-space" aria-labelledby="trip-space-h" data-testid="trip-space">
         <SpaceArt />
-        <button type="button" ref={moonBtn} className="tr-stone tr-moonbtn" aria-expanded={note === "moon"} aria-controls="trip-moon-note" onClick={() => toggle("moon")} data-testid="trip-moon">
+        <button type="button" ref={moonBtn} className="tr-stone tr-moonbtn" aria-expanded={note === "moon"} aria-controls="trip-moon-note" onClick={(e) => toggle("moon", e.currentTarget)} data-testid="trip-moon">
           <span className="tr-stone-ring" aria-hidden="true" />
           <span className="tr-sr">{SPACE_COPY.moonLabel}</span>
         </button>
         <div className="tr-cap tr-cap-dark tr-cap-space">
           <p className="tr-place tr-place-space">{SPACE_COPY.place}</p>
           <BounceText as="h2" id="trip-space-h" className="tr-q" text={SPACE_COPY.question} />
-          <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note === "moon"} aria-controls="trip-moon-note" onClick={() => toggle("moon")}>{SPACE_COPY.hint}</button></p>
+          <p className="tr-hint"><button type="button" className="tr-textbtn" aria-expanded={note === "moon"} aria-controls="trip-moon-note" onClick={(e) => toggle("moon", e.currentTarget)}>{SPACE_COPY.hint}</button></p>
           <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={SPACE_COPY.question} data-ask-who={SPACE_COPY.who} data-testid="trip-ask-space">{SPACE_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>
         <FromEarth label={SPACE_COPY.fromEarth} name="Full Moon" />
@@ -377,7 +384,7 @@ export default function FieldTrip() {
         <div className="tr-cap tr-cap-dark tr-cap-book">
           <p className="tr-place tr-place-story">{STORY_COPY.place}</p>
           <BounceText as="h2" id="trip-story-h" className="tr-q" text={STORY_COPY.title} />
-          <p className="tr-story" data-testid="trip-sentence">&ldquo;{STORY_COPY.before}<button type="button" ref={wordBtn} className="tr-word" aria-expanded={note === "crept"} aria-controls="trip-crept" aria-label={STORY_COPY.wordLabel} onClick={() => toggle("crept")} onKeyDown={(e) => { if (e.key === "Escape" && note === "crept") shut(); }} data-testid="trip-word">{STORY_COPY.word}</button>{STORY_COPY.after}&rdquo;</p>
+          <p className="tr-story" data-testid="trip-sentence">&ldquo;{STORY_COPY.before}<button type="button" ref={wordBtn} className="tr-word" aria-expanded={note === "crept"} aria-controls="trip-crept" aria-label={STORY_COPY.wordLabel} onClick={(e) => toggle("crept", e.currentTarget)} onKeyDown={(e) => { if (e.key === "Escape" && note === "crept") shut(); }} data-testid="trip-word">{STORY_COPY.word}</button>{STORY_COPY.after}&rdquo;</p>
           <p id="trip-crept" className="tr-meaning" role="status" data-testid="trip-meaning">{note === "crept" && <><b>{STORY_COPY.word}:</b> &ldquo;{STORY_COPY.meaning}&rdquo;</>}</p>
           <p className="tr-ask"><a className="tr-askbtn" href="#beat-hello" data-trip-go="ask" data-ask-q={STORY_COPY.question} data-ask-who={STORY_COPY.who} data-testid="trip-ask-story">{STORY_COPY.ask}</a><span className="tr-asknote">{ASK_NOTE}</span></p>
         </div>

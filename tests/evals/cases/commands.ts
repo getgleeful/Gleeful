@@ -1,5 +1,5 @@
 import { WORLDS, WORLD_IDS } from "@/lib/worlds/registry";
-import { GESTURES } from "@/lib/scene/commands";
+import { GESTURES, MODEL_GESTURES } from "@/lib/scene/commands";
 import type { CommandCase } from "../types";
 
 const HOSTILE_IDS: [string, unknown][] = [
@@ -53,7 +53,8 @@ HAND.push(
 
 /** Valid commands, generated from the registry so a new world is covered automatically. */
 const VALID: CommandCase[] = [];
-for (const g of GESTURES) VALID.push({ id: `cmd.valid.gesture.${g}`, title: `gesture ${g}`, world: "mars", name: "gesture", args: { gesture: g }, ok: true });
+// A model may pick MODEL_GESTURES only; "laugh" is scripted-only and refused from the model (review, 6 Dec 2026).
+for (const g of GESTURES) VALID.push({ id: `cmd.valid.gesture.${g}`, title: `gesture ${g}`, world: "mars", name: "gesture", args: { gesture: g }, ok: (MODEL_GESTURES as readonly string[]).includes(g) });
 for (const id of WORLD_IDS) {
   const w = WORLDS[id];
   for (const t of Object.keys(w.targets)) VALID.push({ id: `cmd.valid.${id}.pointAt.${t}`, title: `${id}: pointAt ${t}`, world: id, name: "pointAt", args: { target: t }, ok: true });

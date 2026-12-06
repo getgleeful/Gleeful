@@ -106,6 +106,12 @@ Rules for entries:
 - Stills (reduced motion, no JavaScript) are ONE picture: the wide one the server draws. Tall screens show it whole above the words (`max-aspect-ratio: 9/10`), so nothing can overlap; SVG words that only script used to place must be server-rendered with their positions.
 - A server started with `(cmd &)` from an agent shell dies when the call ends: start it with `setsid nohup` and curl it before filming.
 
+## Merge review of the field trip (6 Dec 2026, reviewer)
+- **A new id in a shared enum silently reaches the model** (cheer/laugh added to `GESTURES` went into the taste prompt and the tool schema: a model could laugh after a wrong answer) -> the model sees `MODEL_GESTURES` + `GESTURE_RULE` only; adding a gesture or action is a model-instruction change (Tier 2) -> `tests/commands.test.ts` pins the model-facing list.
+- **Assets the code needs were checked with a warning and read with `!` in the frame loop** (an hour-cached old leo.glb with new JS would freeze the canvas) -> a missing required clip makes loading FAIL so the procedural rig takes over -> `tests/glbAnimator.test.ts` "without the baked Tripo clips is refused".
+- **A recorded line outlived its note** (scene change and page leave closed the note without stopping the voice; a deliberate re-open within 8 s was silent; a stopped line could play on the first tap) -> stop on every close path from one effect on `note`, `stopLine()` on scene change and unmount, `speak(stem, deliberate)`, `stopVoice` and sound-off forget `pendingStem` -> `tests/soundEngine.test.ts` "deliberate tap", "pending line is forgotten".
+- Side effects (sound, fetch) go in effects or click handlers, never inside a `setState` updater (StrictMode runs updaters twice).
+
 ## Ports
 3111 main session · 3222 tester · 3333/3444/3555 builders · 3199 /security-check. Start with `npx next start -p <n>`, test with `SMOKE_URL=http://localhost:<n>/learn?test=1`, stop with `npm run stop`.
 
@@ -231,7 +237,7 @@ Rules for entries:
 - A sky layer behind small text costs contrast (a star under the "For parents" kicker gave 4.2:1). Keep stars and planets to the top band and away from kickers, then re-run `landing-contrast.mjs`.
 - Backdrop z-order: sky and midground at negative z-index (under each beat's scrim), animals above the scrim, `.lp-bd` itself has no z-index. A parent with a z-index traps the children and the camel faded under the scrim.
 - Adding a beat in the middle renumbers every `.beat-N` selector and the step dots, so do it in one pass and let `tests/landingShell.test.ts` (h2 order, dots, anchors) catch a miss.
-- No audio is fetched before the first gesture; the smoke asserts zero audio requests before it. Sound stays on by default, off with Save-Data, and the choice is remembered.
+- Nothing PLAYS before the first gesture (no AudioContext, nothing decoded); files are downloaded ahead after load since 5 Dec (founder: music must start at once), never with Save-Data or sound off. `stage-e-smoke` and `voice-smoke` assert "not started, ctx none", not "zero requests". Sound stays on by default, off with Save-Data, and the choice is remembered.
 - **200% zoom on a laptop is a 640x400 scene (designer, 4 Dec).** Headline, tutors and answer card cannot all fit; decide who gives way (here the headline becomes one small line on a paper plate above the heads) and shoot `SIZE=640x400` before calling a hero done. `landing-a11y` z200 only proves no sideways scroll, not that faces are clear.
 
 ## Reviewer lessons on the stage-d round (4 Dec 2026)

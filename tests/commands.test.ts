@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseToolCall, parseSceneCommand, toolsFor } from "@/lib/scene/commands";
+import { GESTURE_RULE, MODEL_GESTURES, parseToolCall, parseSceneCommand, toolsFor } from "@/lib/scene/commands";
+import { TASTE_SYSTEM } from "@/lib/taste/server/prompt";
 import { contextFor } from "@/lib/worlds/registry";
 
 const room = contextFor("classroom");
@@ -44,6 +45,15 @@ describe("scene command validation is world-aware", () => {
     expect(parseToolCall("pointAt", "[]", room).ok).toBe(false);
     expect(parseToolCall("gesture", '{"gesture":"__proto__"}', room).ok).toBe(false);
     expect(parseSceneCommand(42, {}, room).ok).toBe(false);
+  });
+  it("the gestures a MODEL may pick are pinned: no 'laugh' (it could laugh at a wrong answer), and cheer comes with its rule (review, 6 Dec 2026)", () => {
+    // Growing this list changes what the model is told: update it on purpose, with usage guidance in GESTURE_RULE.
+    expect([...MODEL_GESTURES]).toEqual(["wave", "nod", "thumbs_up", "shrug", "think", "open_hands", "cheer"]);
+    expect(parseToolCall("gesture", '{"gesture":"laugh"}', room).ok).toBe(false);
+    expect(parseToolCall("gesture", '{"gesture":"cheer"}', room).ok).toBe(true);
+    const tool = JSON.stringify(toolsFor(room).find((t) => JSON.stringify(t).includes('"gesture"')));
+    expect(tool).not.toContain("laugh"); expect(tool).toContain(GESTURE_RULE);
+    expect(TASTE_SYSTEM).toContain(GESTURE_RULE); expect(TASTE_SYSTEM).not.toMatch(/GESTURE: <one of [^>]*laugh/);
   });
   it("board text is plain, trimmed and capped", () => {
     const r = parseToolCall("writeOnBoard", JSON.stringify({ text: "  <img src=x onerror=1>\n" + "a".repeat(200) }), room);

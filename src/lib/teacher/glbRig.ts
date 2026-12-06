@@ -211,7 +211,8 @@ export function assembleGlbRig(id: TeacherId, charScene: THREE.Group, clipsScene
     const mk = (suffix: string, keep: (n: string) => boolean) => new THREE.AnimationClip(`${c.name}${suffix}`, c.duration, c.tracks.filter((t) => keep(splitName(t))));
     clips.set(c.name, { full: c, upper: mk(":upper", (n) => !isLowerBone(n)), lower: mk(":lower", (n) => isLowerBone(n)) });
   }
-  for (const c of TRIPO_CLIP_IDS) if (!clips.has(c)) console.warn(`teacher ${id}: no baked clip ${c}`);
+  // The baked Tripo clips are required: a character file from before them (an hour-cached old leo.glb with new code) must fail here so the procedural rig takes over, never freeze the frame loop (review, 6 Dec 2026).
+  for (const c of TRIPO_CLIP_IDS) if (!clips.has(c)) throw new Error(`teacher ${id}: no baked clip ${c}`);
   if (resolvedTracks < totalTracks * 0.8) throw new Error("clips do not match this skeleton");
 
   // Scale to the teacher height. T-pose bounds of the skinned mesh (hair included).

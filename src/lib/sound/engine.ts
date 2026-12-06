@@ -175,18 +175,20 @@ export class SoundEngine {
    * A tutor says one of the recorded lines (stem from voice.ts). No-op until the engine runs, and while sound is off or the tab is hidden.
    * It waits VOICE_SETTLE_MS (a newer line replaces it, so flicking through the phases stays quiet), then fetches (once) and plays.
    */
-  speak(stem: string) {
+  speak(stem: string, deliberate = false) {
+    if (!this.enabled) { this.pendingStem = null; return; } // sound off: nothing waits to be spoken later
     if (!this.started && !this.unsupported) { this.pendingStem = stem; return; }
     if (!this.started || !this.enabled || this.hidden || !this.ctx || !this.master) return;
     if (this.voiceStem === stem && this.voiceSrc) return; // this very line is already playing
     const last = this.voiceLast.get(stem);
-    if (last !== undefined && this.d.now() - last < VOICE_REPEAT_MS) return; // the same line again within seconds (a hovering scroll) stays quiet
+    if (!deliberate && last !== undefined && this.d.now() - last < VOICE_REPEAT_MS) return; // the same line again within seconds (a hovering scroll) stays quiet; a tap that opens a note is deliberate and always speaks
     const token = ++this.voiceToken;
     this.d.schedule(() => { if (token === this.voiceToken) void this.playVoice(stem, token); }, VOICE_SETTLE_MS);
   }
   /** Stops the recorded line now (a short fade) and forgets any line that was waiting. */
   stopVoice() {
     this.voiceToken++;
+    this.pendingStem = null; // a stopped line never plays later on the first tap
     const src = this.voiceSrc, g = this.voiceGain;
     if (!src) return;
     this.voiceSrc = null; this.voiceGain = null;
