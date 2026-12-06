@@ -421,13 +421,13 @@ describe("GLB hands: finger poses are drawn by the animator, from the rest pose"
       // Mitten hands (fused fingers, MITTEN_HANDS): the block only cups a little toward the palm and never makes a fist. Separate fingers: a real curl.
       if (MITTEN_HANDS) { expect(fist.distanceTo(base)).toBeLessThan(straight.distanceTo(base)); expect(angleToRest(g, "right")).toBeLessThan(0.5); expect(fist.clone().sub(straight).dot(palmWorld(g, "right"))).toBeGreaterThan(0.001); }
       else { expect(fist.distanceTo(base)).toBeLessThan(straight.distanceTo(base) * 0.75); expect(fist.clone().sub(straight).dot(palmWorld(g, "right"))).toBeGreaterThan(0.01); }
-      // Back to the relaxed default: no pile-up, the same pose as the first time.
+      // Back to standing still: the Tripo idle (t_idle) owns the fingers again, so they follow the clip exactly (no pile-up from our curl).
       anim.handOverride = { L: null, R: null };
       step({ state: "idle", turnId: 1 }, 200);
-      const a = g.hands.right.fingers.flat().map((j) => j.bone.quaternion.clone());
-      step({ state: "idle", turnId: 1 }, 200);
-      g.hands.right.fingers.flat().forEach((j, i) => expect(j.bone.quaternion.angleTo(a[i])).toBeLessThan(3e-4));
-      expect(angleToRest(g, "right")).toBeLessThan(0.9); // relaxed, not a fist
+      const own = g.hands.right.fingers.flat().map((j) => j.bone.quaternion.clone());
+      const fresh = harness("glb", id); // a tutor that never had an override, at the same clip time
+      fresh.step({ state: "idle", turnId: 1 }, 5 + 120 + 120 + 200);
+      (fresh.rig as GlbRig).hands.right.fingers.flat().forEach((j, i) => expect(j.bone.quaternion.angleTo(own[i])).toBeLessThan(0.02));
     });
     it(`${id}: many frames of the same pose never drift, and a bad curl value is clamped`, () => {
       const { rig, anim, step } = harness("glb", id); const g = rig as GlbRig;

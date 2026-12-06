@@ -30,6 +30,8 @@ export type FingerName = (typeof FINGER_NAMES)[number];
 export interface FingerJoint {
   bone: THREE.Bone;
   rest: THREE.Quaternion;
+  /** Scratch: the clip's own rotation this frame, for blending our hand shape with a clip that owns the fingers. */
+  clip: THREE.Quaternion;
   /** Positive angle about this axis curls the finger toward the palm. */
   flex: THREE.Vector3;
   /** Positive angle about this axis fans the finger away from the middle finger (knuckle joint only; zero for the middle finger and the thumb). */
@@ -173,7 +175,7 @@ function buildHand(model: THREE.Object3D, root: THREE.Object3D, side: "Left" | "
         if (new THREE.Vector3().crossVectors(spread, d).dot(t) * lateral < 0) spread.negate();
       }
       const inv = (bn.parent as THREE.Object3D).getWorldQuaternion(new THREE.Quaternion()).invert();
-      return { bone: bn, rest: bn.quaternion.clone(), flex: flex.applyQuaternion(inv), spread: spread.applyQuaternion(inv) };
+      return { bone: bn, rest: bn.quaternion.clone(), clip: new THREE.Quaternion(), flex: flex.applyQuaternion(inv), spread: spread.applyQuaternion(inv) };
     });
   });
   const hand = find(model, `${side}Hand`);

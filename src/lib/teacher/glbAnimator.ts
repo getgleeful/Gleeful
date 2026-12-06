@@ -142,6 +142,18 @@ export function applyHandPose(h: HandRig, pose: HandPose) {
     }
   }
 }
+const tq = new THREE.Quaternion();
+/**
+ * The clip's own finger pose into each joint's `clip` (and onto the bones). Tripo clips carry the first two joints of each finger; the tip
+ * has no track, so it follows the middle joint's bend (a natural relaxed curl) instead of keeping whatever we wrote last.
+ */
+export function clipFingers(h: HandRig) {
+  for (const f of h.fingers) {
+    f[0].clip.copy(f[0].bone.quaternion); f[1].clip.copy(f[1].bone.quaternion);
+    f[2].clip.copy(f[2].rest).premultiply(tq.setFromAxisAngle(f[2].flex, Math.min(1.2, f[1].bone.quaternion.angleTo(f[1].rest)) * 0.8));
+    f[2].bone.quaternion.copy(f[2].clip);
+  }
+}
 export function restHand(h: HandRig) { for (const f of h.fingers) for (const j of f) j.bone.quaternion.copy(j.rest); }
 
 /** Talking-hand variations (seeded), like BEATS in animator.ts: which hands, how far forward/out/up. */
@@ -175,6 +187,8 @@ export class GlbTeacherAnimator implements ActorAnimator {
   private base: THREE.Quaternion[];
   private armW = { L: 0, R: 0 };
   private idleW = 0;
+  /** 1 = our finger shapes, 0 = the playing clip's own fingers (t_idle). */
+  private ownHandW = 1;
   private lastNudge: number | undefined;
   private hand = { L: clonePose(HAND_POSES.relaxed), R: clonePose(HAND_POSES.relaxed) };
   private palmW = { L: 0, R: 0 };
@@ -213,7 +227,10 @@ export class GlbTeacherAnimator implements ActorAnimator {
     this.ch = { upper: new Channel(this.mixer, "upper"), lower: new Channel(this.mixer, "lower") };
     const b = rig.bones;
     this.modBones = [b.hips, b.spine, b.spine1, b.spine2, b.neck, b.head, b.left.arm, b.left.fore, b.left.hand, b.right.arm, b.right.fore, b.right.hand,
-      ...(b.legs ? [b.legs.L.up, b.legs.L.foot, b.legs.R.up, b.legs.R.foot] : [])];
+      ...(b.legs ? [b.legs.L.up, b.legs.L.foot, b.legs.R.up, b.legs.R.foot] : []),
+      // Finger knuckle and middle joints: Tripo clips carry them, and three skips writing a track whose value has not changed, so our hand
+      // shapes would otherwise stick after the clip takes the fingers back.
+      ...[rig.hands.left, rig.hands.right].flatMap((h) => h.fingers.flatMap((f) => [f[0].bone, f[1].bone]))];
     this.hipRestY = b.hips.position.y;
     this.applyLayers({ lower: "idle", upper: "idle", upperFrom: 0, lowerFrom: 0, loop: true, fade: 0, timeScale: 1 });
     this.mixer.update(0);
@@ -267,8 +284,11 @@ export class GlbTeacherAnimator implements ActorAnimator {
 
   private applyLayers(l: Layer) {
     const c = this.rig.clips;
-    this.ch.upper.play(c.get(l.upper)!.upper, { from: l.upperFrom, loop: l.loop, fade: l.fade, timeScale: l.upperTimeScale ?? l.timeScale, pingpong: l.pingpong });
-    this.ch.lower.play(c.get(l.lower)!.lower, { from: l.lowerFrom, loop: l.loop, fade: l.fade, timeScale: l.timeScale });
+    // Standing still plays Tripo's own AI idle (t_idle, 7 Dec 2026), back and forth so the loop has no seam. The old "idle" clip needed
+    // hand-made arm, wrist and finger fixes that bent the bodies; t_idle needs none and owns its fingers.
+    const up = l.upper === "idle" && c.has("t_idle") ? "t_idle" : l.upper, lo = l.lower === "idle" && c.has("t_idle") ? "t_idle" : l.lower;
+    this.ch.upper.play(c.get(up)!.upper, { from: up === l.upper ? l.upperFrom : 0, loop: up === l.upper ? l.loop : true, fade: l.fade, timeScale: l.upperTimeScale ?? l.timeScale, pingpong: up === l.upper ? l.pingpong : true });
+    this.ch.lower.play(c.get(lo)!.lower, { from: lo === l.lower ? l.lowerFrom : 0, loop: lo === l.lower ? l.loop : true, fade: l.fade, timeScale: l.timeScale, pingpong: lo !== l.lower });
     this.debug.upper = l.upper;
     this.debug.lower = l.lower;
   }
@@ -457,7 +477,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
     // Idle stance (arms hang at the sides, slow weight shift and breathing sway). Only while nothing else owns the body; blended in and out.
     const calm = !act && !gesture && !walking;
     this.idleW += ((calm ? 1 : 0) - this.idleW) * damp(6, dt);
-    if (this.idleW > 0.003) {
+    if (this.idleW > 0.003 && !rig.clips.has("t_idle")) {
       const iw = this.idleW;
       // Arm relax: the clip's arms hang out from the body; swing them in about the character's forward axis (a little less on the left: slight asymmetry). Static, so it also holds under reduced motion.
       const ia = this.idleArm;
@@ -603,7 +623,12 @@ export class GlbTeacherAnimator implements ActorAnimator {
     const { rig } = this;
     // A baked clip gesture carries its own finger tracks: nothing of ours may overwrite them.
     if (c.gesture && !c.act && gesturePlan(c.gesture)?.kind === "clip") return;
-    const want = this.handWants(f, c);
+    // Standing still with t_idle: the clip's own relaxed fingers and wrists (no forced idle palm or curl), blended so talking hands ease back
+    // into the clip's hands instead of snapping. Talking hands and tuning overrides still apply.
+    const clipHands = rig.clips.has("t_idle") && !c.gesture && !c.act && !c.pointArm && f.state !== "speaking" && !this.handOverride.L && !this.handOverride.R;
+    this.ownHandW += ((clipHands ? 0 : 1) - this.ownHandW) * damp(8, dt);
+    if (clipHands && this.ownHandW < 0.01) { this.ownHandW = 0; this.palmW.L = this.palmW.R = 0; clipFingers(rig.hands.left); clipFingers(rig.hands.right); return; }
+    const want = clipHands ? { L: { pose: this.hand.L, palm: null, w: 0 }, R: { pose: this.hand.R, palm: null, w: 0 } } : this.handWants(f, c);
     rig.root.getWorldQuaternion(rq);
     for (const side of ["L", "R"] as const) {
       const hr = side === "L" ? rig.hands.left : rig.hands.right;
@@ -633,7 +658,10 @@ export class GlbTeacherAnimator implements ActorAnimator {
       const cur = this.hand[side], k = damp(12, dt);
       for (let i = 0; i < cur.curl.length; i++) cur.curl[i] += (target.curl[i] - cur.curl[i]) * k;
       cur.spread += (target.spread - cur.spread) * k;
+      const keep = 1 - this.ownHandW;
+      if (keep > 0.001) clipFingers(hr);
       applyHandPose(hr, cur);
+      if (keep > 0.001) for (const fj of hr.fingers) for (const j of fj) j.bone.quaternion.slerp(j.clip, keep);
     }
   }
 

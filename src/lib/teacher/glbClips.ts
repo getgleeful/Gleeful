@@ -19,7 +19,7 @@ export const CLIP_IDS = [
  * Clips baked into the character files themselves (scripts/bake-motions.mjs, source: Tripo Studio "describe a motion"). They are already
  * on each character's own rest pose, so they are never retargeted at runtime; fingers keep their tracks (the clips.glb ones are dropped).
  */
-export const TRIPO_CLIP_IDS = ["t_think", "t_wave", "t_explain", "t_cheer", "t_laugh", "t_hop"] as const;
+export const TRIPO_CLIP_IDS = ["t_think", "t_wave", "t_explain", "t_cheer", "t_laugh", "t_hop", "t_idle"] as const;
 export type ClipId = (typeof CLIP_IDS)[number] | (typeof TRIPO_CLIP_IDS)[number];
 const CLIP_SET: ReadonlySet<string> = new Set<string>([...CLIP_IDS, ...TRIPO_CLIP_IDS]);
 /** Hostile or unknown ids (including "__proto__") are not clips. */

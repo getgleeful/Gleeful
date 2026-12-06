@@ -38,4 +38,6 @@ export const MOTIONS = {
   t_cheer: { src: "cheering with both arms up", start: 0.1, end: 4.8 },
   t_laugh: { src: "laughing", start: 0.1, end: 4.9 },
   t_hop: { src: "The character hops", start: 0.15, end: 2.0 },
+  // Tripo AI idle (7 Dec 2026, both tutors): "Standing idle in a relaxed natural posture, shoulders down and relaxed, arms hanging loosely close to the body, hands soft and relaxed with fingers gently together, slow gentle breathing, very small weight shift, calm and friendly". Played back and forth (glbClips) so the loop has no seam.
+  t_idle: { src: "Standing idle in a relaxed natural posture", start: 0.1, end: 4.9 },
 };
