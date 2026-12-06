@@ -90,7 +90,7 @@ const real = (errs) => errs.filter((e) => !/Failed to load resource/.test(e));
 {
   const { page, errors, res, posts } = await open("/");
   check("/ responds 200", res.status() === 200);
-  check("headline is real text", /An AI tutor for curious kids/i.test(await page.$eval("h1", (e) => e.textContent)));
+  check("headline is real text", /A personal tutor for curious kids/i.test(await page.$eval("h1", (e) => e.textContent)));
   await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
   check("visitor can choose Leo or Mia", !!(await page.$('[data-testid="pick-leo"]')) && !!(await page.$('[data-testid="pick-mia"]')));
   check("the 3D classroom canvas is on the page", !!(await page.$(".lp-class-stage canvas")));

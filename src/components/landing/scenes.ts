@@ -19,10 +19,12 @@ export type SceneId = "classroom" | "egypt" | "rome" | "pacific" | "space" | "ev
 const label = (id: string, fallback: string) => eraById(id)?.label ?? fallback;
 
 /** 1. What is this? The hero's one line under the headline. */
-export const HERO_H1 = "An AI tutor for curious kids.";
+// Founder, 7 Dec 2026: no "AI" in the headline; it should feel like hiring a tutor. Honesty stays where a child starts talking:
+// the picker card and every Ask button say "Live AI tutor".
+export const HERO_H1 = "A personal tutor for curious kids.";
 export const HERO_LINE = "Your child asks Leo or Mia a question. A history question can turn into a short story with simple cards for the place, date or flag.";
 /** 2. Can I try it now? The choose card's one paragraph: what it is (it replaces HERO_LINE while the card is up) and the tutor's scope. */
-export const CHOOSE_LINE = "Ask Leo or Mia about science, maths, reading, history or the world. A history question can turn into a short story with simple cards for the place, date or flag.";
+export const CHOOSE_LINE = "Pick a tutor. Your child can ask about science, math, reading, history, or anything they wonder about.";
 
 /** 3. What does it do? One example that works today (Egypt). Launch copy: nothing on the page is marked "coming soon" (founder, 4 Dec 2026). */
 export type Showcase = { id: SceneId; place: string; ask: string; alt: string };

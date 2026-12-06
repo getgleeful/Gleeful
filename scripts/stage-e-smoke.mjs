@@ -119,7 +119,7 @@ if (PROD) {
   const { page, errors } = await open();
   await page.waitForSelector("h1.lp-bt", { timeout: 20000 }); await sleep(2500);
   const h = await page.evaluate(() => { const e = document.querySelector("h1"); return { name: e.getAttribute("aria-label"), text: e.innerText.replace(/\s+/g, " ").trim(), hiddenWrap: e.firstElementChild?.getAttribute("aria-hidden"), letters: e.querySelectorAll(".lp-bl").length }; });
-  check("h1: accessible name is the plain text; the letters sit in an aria-hidden wrapper; visible text unchanged", h.name === "An AI tutor for curious kids." && h.text === h.name && h.hiddenWrap === "true" && h.letters > 20, JSON.stringify(h));
+  check("h1: accessible name is the plain text; the letters sit in an aria-hidden wrapper; visible text unchanged", h.name === "A personal tutor for curious kids." && h.text === h.name && h.hiddenWrap === "true" && h.letters > 20, JSON.stringify(h));
   const before = await page.evaluate(() => { const r = document.querySelector("h1").getBoundingClientRect(); return [r.width, r.height]; });
   const box = await page.evaluate(() => { const l = document.querySelectorAll("h1 .lp-bl")[6]; const r = l.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   if (PHONE) { await page.touchscreen.tap(box.x, box.y); } else { await page.mouse.move(box.x - 40, box.y); await page.mouse.move(box.x, box.y, { steps: 4 }); }

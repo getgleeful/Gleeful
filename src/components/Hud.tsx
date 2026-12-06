@@ -73,7 +73,7 @@ export function OnboardingView({ ai }: { ai: boolean }) {
   };
   return (
     <div className="start" data-testid="onboarding">
-      <h1>Choose your teacher</h1>
+      <h1>Choose your tutor</h1>
       <p>{ai ? "Leo and Mia are AI teachers. Tap one to hear them say hi." : "Tap Leo or Mia to hear them say hi."}</p>
       <div className="pick">
         {TEACHERS.map((id) => (

@@ -242,8 +242,25 @@ export default function FieldTrip() {
       const r = track.getBoundingClientRect(), span = r.height - v.H;
       return span > 40 ? Math.min(1, Math.max(0, -r.top / span)) * STORY_END : 0;
     };
+    // Past the end of the trip the footer rises: the pinned classroom (card included) rises with it, like the end of a normal page,
+    // so the footer never slides under the grown-ups card (founder, 7 Dec 2026). The same scroll frame, no new listener.
+    let lifted = -1;
+    const liftForFooter = () => {
+      if (!heroSec) return;
+      // Lift only once the footer actually reaches the lowest card (on phones the card sits high and never needs it).
+      const foot = track.getBoundingClientRect().bottom, card = heroUi?.querySelector<HTMLElement>(".lp-card:last-of-type");
+      const low = card ? card.getBoundingClientRect().bottom + Math.max(0, lifted) + 16 : v.H;
+      const lift = pinned && foot < v.H ? Math.max(0, Math.round(low - foot)) : 0;
+      if (lift === lifted) return;
+      lifted = lift;
+      heroSec.style.transform = lift ? `translate3d(0,${-lift}px,0)` : "";
+      // the headline is the first thing to leave: it fades as it rises, so it never shows through the top bar
+      const head = heroUi?.querySelector<HTMLElement>(".lp-class-head");
+      if (head) head.style.opacity = lift ? Math.max(0, 1 - lift / 90).toFixed(2) : "";
+    };
     const update = () => {
       raf = 0;
+      liftForFooter();
       if (!pinned) return;
       const p = progress();
       if (p === lastP) return;

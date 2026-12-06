@@ -21,8 +21,8 @@ export function paywallCopy(name: string | null, topic: unknown): { heading: str
   const whoMid = name ?? "your tutor"; // mid-sentence: no stray capital
   const t = topicOk(topic) ? topic : null;
   return {
-    heading: t ? `That was ${t}, with ${who}.` : `${who} has so much more to show your child.`,
-    body: `In a full lesson, ${whoMid} keeps going from here${t ? ` with ${t}` : ""}: pictures on the board, a question back at every step, and a parent view of what stuck (saved on the device you used).`,
+    heading: t ? `${who} has more to show about ${t}.` : `${who} is just getting started.`,
+    body: `In a full lesson, ${whoMid} picks up right here${t ? ` and goes deeper into ${t}` : ""}, with pictures on the board and a question back at every step. You get a parent view of what stuck, saved on this device.`,
   };
 }
 

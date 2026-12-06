@@ -24,7 +24,7 @@ export default function Page() {
   useEffect(() => () => { session.stop(); }, []);
   return (
     <main className="app">
-      {webgl ? <Stage onQuality={setQuality} flash={flash} /> : <div className="loading">This device cannot show the 3D classroom. You can still talk or type to your teacher.</div>}
+      {webgl ? <Stage onQuality={setQuality} flash={flash} /> : <div className="loading">This device cannot show the 3D classroom. You can still talk or type to your tutor.</div>}
       <div ref={flash} className="flash" aria-hidden />
       <EraTag className="era-tag" />
       <Hud />

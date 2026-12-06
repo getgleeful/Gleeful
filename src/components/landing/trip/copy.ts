@@ -1,7 +1,7 @@
 import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
 /**
  * The field trip's words (founder brief, 5 Dec 2026). Plain, short, written for parents. No em dashes, no dash rules.
- * Founder decision, 5 Dec 2026 (after the reviewer flagged it): the hero keeps "see the answer come to life" with NO extra caption over the
+ * Founder decision, 5 Dec 2026 (after the reviewer flagged it): the hero line keeps the "brings it to life" idea (reworded 7 Dec 2026) with NO extra caption over the
  * drawn scenes (an added line felt redundant). Do not re-add "illustration" / "examples" captions without asking him.
  * Scrolling and tapping a story object only move pictures. The one way a scene reaches the LIVE tutor is its "Ask ... this, live" button,
  * which says it uses a free try (founder, 5 Dec 2026: the free tries are the live AI in action).
@@ -9,7 +9,7 @@ import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
  * friction study of wet sand (Fall et al., Physical Review Letters); we say "easier to pull", never a number.
  */
 export const HERO_COPY = {
-  line: "Ask Leo or Mia a question and see the answer come to life.",
+  line: "Your child asks. Leo or Mia answers, one on one, and brings it to life.",
   meet: "Meet your tutor",
   explore: "Scroll to explore",
   board: "How were the pyramids built?",

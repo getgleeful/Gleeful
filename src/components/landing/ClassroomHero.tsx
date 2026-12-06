@@ -675,7 +675,7 @@ export default function ClassroomHero() {
           )}
           {meet && phase === "live" && !over && !teacher && (
             <div className="lp-card" data-testid="choose-teacher" ref={chooseCard} tabIndex={-1}>
-              <p className="lp-tag lp-tag-live"><span aria-hidden className="lp-dot" /> Live AI tutor · {TASTE_MAX_TURNS} free tries, no card</p>
+              <p className="lp-tag lp-tag-live"><span aria-hidden className="lp-dot" /> Live AI tutor · {TASTE_MAX_TURNS} free tries, no card needed</p>
               <p>{CHOOSE_LINE}</p>
               <div className="lp-pick">
                 <button type="button" className="lp-btn lp-btn-main" onClick={() => pick("leo")} data-testid="pick-leo">Leo</button>

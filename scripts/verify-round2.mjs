@@ -29,12 +29,12 @@ for (const qs of ["&rig=procedural"]) {
   const { page } = await open("&rig=glb", 6000);
   const txt = () => page.evaluate(() => document.body.innerText + "|" + [...document.querySelectorAll("[aria-live]")].map((e) => e.textContent).join("~"));
   await page.waitForSelector("canvas", { timeout: 30000 });
-  let seen = false; for (let i = 0; i < 30 && !seen; i++) { seen = /Getting your teacher ready/.test(await txt()); if (!seen) await sleep(200); }
+  let seen = false; for (let i = 0; i < 30 && !seen; i++) { seen = /Getting your tutor ready/.test(await txt()); if (!seen) await sleep(200); }
   check("loading line appears while GLBs are delayed (6 s)", seen);
   await page.screenshot({ path: `/tmp/tr/loading-${W}.png` });
   await page.waitForFunction(() => window.__teachers?.leo?.rig?.glb, { timeout: 60000 }).catch(() => {});
   await sleep(1500);
-  check("loading line gone after load", !/Getting your teacher ready/.test(await txt()));
+  check("loading line gone after load", !/Getting your tutor ready/.test(await txt()));
   await page.close();
 }
 // 3. pointAt leaves the teacher facing the child, and on the floor

@@ -182,7 +182,7 @@ describe("taste UI helpers: chips and paywall", () => {
   });
   it("paywall speaks to the grown-up, names the topic, and never pushes", () => {
     const p = paywallCopy("Mia", "how frogs grow");
-    expect(p.heading).toBe("That was how frogs grow, with Mia.");
+    expect(p.heading).toBe("Mia has more to show about how frogs grow.");
     expect(p.body).toContain("how frogs grow");
     expect(p.body).toContain("device"); // the parent view is device-only today (src/app/parent/LocalHistory.tsx); drop this when history is server-side
     const all = p.heading + p.body;
@@ -260,9 +260,9 @@ describe("controller: the taste's ACT goes through the world's validator", () =>
 describe("paywallCopy grammar", () => {
   it("never puts a capitalised 'Your tutor' in the middle of a sentence", () => {
     const c = paywallCopy(null, null);
-    expect(c.body).toMatch(/^In a full lesson, your tutor keeps going/);
-    expect(c.heading).toBe("Your tutor has so much more to show your child.");
-    expect(paywallCopy("Mia", null).body).toMatch(/^In a full lesson, Mia keeps going/);
+    expect(c.body).toMatch(/^In a full lesson, your tutor picks up right here/);
+    expect(c.heading).toBe("Your tutor is just getting started.");
+    expect(paywallCopy("Mia", null).body).toMatch(/^In a full lesson, Mia picks up right here/);
   });
 });
 
