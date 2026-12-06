@@ -136,7 +136,8 @@ describe("state to clip mapping", () => {
     for (const g of ["shrug", "nod"] as const) expect(chooseLayers({ ...base, gesture: g }).upper, g).toBe("idle");
     // wave, think and open_hands play baked Tripo clips on the upper body (6 Dec 2026); wave_goodbye_01 is a SEATED wave: not used
     // the wave is the hand-high stretch of the Tripo wave played back and forth (no salute); the others play once
-    expect(gesturePlan("wave")).toEqual({ kind: "clip", clip: "t_wave", from: 0, pingpong: true });
+    expect(gesturePlan("wave")).toEqual({ kind: "clip", clip: "t_wave", from: 0, pingpong: true, speed: 0.4 });
+    expect(chooseLayers({ ...base, gesture: "wave" })).toMatchObject({ upperTimeScale: 0.4, timeScale: 1 }); // the arm sways about twice a second (not a flap); the legs keep their pace
     expect(chooseLayers({ ...base, gesture: "wave" })).toMatchObject({ lower: "idle", upper: "t_wave", loop: true, pingpong: true });
     expect(chooseLayers({ ...base, gesture: "think" })).toMatchObject({ loop: false, pingpong: false });
     expect(chooseLayers({ ...base, gesture: "think" }).upper).toBe("t_think");

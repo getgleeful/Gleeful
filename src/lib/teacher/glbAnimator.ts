@@ -267,7 +267,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
 
   private applyLayers(l: Layer) {
     const c = this.rig.clips;
-    this.ch.upper.play(c.get(l.upper)!.upper, { from: l.upperFrom, loop: l.loop, fade: l.fade, timeScale: l.timeScale, pingpong: l.pingpong });
+    this.ch.upper.play(c.get(l.upper)!.upper, { from: l.upperFrom, loop: l.loop, fade: l.fade, timeScale: l.upperTimeScale ?? l.timeScale, pingpong: l.pingpong });
     this.ch.lower.play(c.get(l.lower)!.lower, { from: l.lowerFrom, loop: l.loop, fade: l.fade, timeScale: l.timeScale });
     this.debug.upper = l.upper;
     this.debug.lower = l.lower;
