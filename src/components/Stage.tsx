@@ -193,13 +193,13 @@ function TestHooks() {
   return null;
 }
 
-export default function Stage({ onQuality, flash }: { onQuality?: (q: "high" | "low") => void; flash: React.RefObject<HTMLDivElement | null> }) {
+export default function Stage({ onQuality, flash, loadingNote = true }: { onQuality?: (q: "high" | "low") => void; flash: React.RefObject<HTMLDivElement | null>; loadingNote?: boolean }) {
   const [low, setLow] = useState(false);
   const perf = useMemo(() => perfWanted(), []);
   const reduced = useMemo(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   return (
     <>
-    <TeacherLoadingNote />
+    {loadingNote && <TeacherLoadingNote />}
     {perf && <PerfOverlay />}
     <Canvas
       shadows={!low}

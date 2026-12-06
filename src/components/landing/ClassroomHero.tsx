@@ -627,7 +627,8 @@ export default function ClassroomHero() {
      *  is pinned (.lp-pin); the scroll position moves its camera to the chalkboard (fx.tripDolly). Decorative: the words are in the section below. */}
     <div className="lp-onestage" aria-hidden data-testid="stage-layer">
       <div className="lp-class-stage">
-        {webgl ? <Stage flash={flash} /> : glChecked && <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
+        {/* No "Getting your tutor ready" pill here: the still of the room already shows both tutors until the 3D room takes over. */}
+        {webgl ? <Stage flash={flash} loadingNote={false} /> : glChecked && <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
         {/* Until the 3D room has both tutors drawn, a still of that very room (not the cartoon poster), so the page does not flash a different picture first. */}
         {(!glChecked || webgl) && (
           <picture className={stageUp ? "lp-class-shot is-gone" : "lp-class-shot"}>

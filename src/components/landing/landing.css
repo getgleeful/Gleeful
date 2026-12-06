@@ -1276,3 +1276,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-class-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
 .lp-class-shot.is-gone { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .lp-class-shot { transition: none; } }
+
+/* The very first frame (before classroom-d/-m.webp arrive): a 48 px blur of the same room, inline, so the page never opens on a blank wall (7 Dec 2026). */
+.lp-class-shot { background: url("data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAACwBACdASowABAAPulip02pJaOiNVgIASAdCWoApxR1LRl06TdI5ReJ+lC35Z7AAP7qdhTp1TqPlupLI4vrS0fE4YpQ0k+nBBIV3GLGNdOTNih/2F3Hpzsc/0VxJWvDPP/eJNqEoG9GQdZfP/fRcxabAOVw0mVx8sAAAA==") center / cover no-repeat; }
+@media (max-aspect-ratio: 9/10) { .lp-class-shot { background-image: url("data:image/webp;base64,UklGRsgAAABXRUJQVlA4ILwAAAAQBgCdASoUACsAPu1wr1MppiQipWmZMB2JaADIy4O73Mkg4F48A5hRModB+4v0quJyQ8PoO0O1uCAA/vHCTU5x1F+bd/efW2VFgYs1Q1O9Yq8PJQNatxd5ABBaCOE+IgevUk4C/fue+jIDxVlPnTCSMk1QqQp66OBarxNJ5uqWedH9BAsNHCptX4fPXoyUIFzlVhEICAwdEtjR6u8Eg5OLVCly6srxB22UxA9NH6cxKACH+AeiNYDBviAAAA=="); } }

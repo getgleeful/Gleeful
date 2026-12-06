@@ -16,7 +16,8 @@ import { bone, CLIP_IDS, HIPS, isClipId, isLowerBone, measureStride, REQUIRED_BO
 
 /** Same standing height as the procedural teachers (Leo 2.0 with hair, Mia 0.955 of that), a bit shorter (the procedural Leo is 2.0 with his curls) because these have bigger heads and wider shoulders. */
 export const GLB_HEIGHT: Record<TeacherId, number> = { leo: 1.9, mia: 1.9 * LOOKS.mia.height };
-export const CHARACTER_FILES = { leo: "/assets/characters/leo.glb", mia: "/assets/characters/mia.glb", clips: "/assets/characters/clips.glb" } as const;
+import { CHARACTER_FILES } from "./characterFiles";
+export { CHARACTER_FILES };
 
 /** Scale of each hand bone (a look tweak: the modelled hands are small for the heads). */
 export const HAND_SCALE = 0.85;
