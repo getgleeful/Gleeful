@@ -41,5 +41,7 @@ export function speakLine(text: string) {
   const stem = voiceStemFor(text);
   if (stem) getSoundEngine().speak(stem);
 }
+/** Stop the recorded line that is playing (a note was closed). */
+export function stopLine() { if (typeof window !== "undefined") getSoundEngine().stopVoice(); }
 /** The recorded lines' file names, for the landing's pre-download. */
 export const voiceStems = VOICE_STEMS;

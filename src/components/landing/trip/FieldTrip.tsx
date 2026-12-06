@@ -10,7 +10,7 @@ import { beatOf, MATH, orangesAt, sceneAt, STORY_END, T, tweens, type SceneId } 
 import { ASK_NOTE, EGYPT_COPY, FINALE_COPY, MARKET_COPY, marketSay, SPACE_COPY, STORY_COPY } from "./copy";
 import { SPRITES, type SpriteId } from "./sprites";
 import BounceText from "../BounceText";
-import { playSfx, speakLine } from "@/lib/sound";
+import { playSfx, speakLine, stopLine } from "@/lib/sound";
 
 /**
  * The field trip (founder brief, 5 Dec 2026): ONE full-screen sticky stage inside ONE native scroll track. The classroom canvas, the
@@ -51,7 +51,12 @@ export default function FieldTrip() {
   const noteRef = useRef<HTMLDivElement>(null);
   const closeNote = useRef<() => void>(() => {});
   closeNote.current = () => { if (note) setNote(null); };
-  const toggle = (n: "stone" | "moon" | "crept") => setNote((cur) => (cur === n ? null : n));
+  // Opening Leo's stone note also plays its recording (the tap is the gesture the browser needs); closing it stops the voice.
+  const toggle = (n: "stone" | "moon" | "crept") => setNote((cur) => {
+    const next = cur === n ? null : n;
+    if (next === "stone") speakLine(EGYPT_COPY.note); else if (cur === "stone") stopLine();
+    return next;
+  });
 
   useEffect(() => {
     const st = stage.current, track = st?.closest<HTMLElement>("[data-trip-track]"), root = st?.closest<HTMLElement>(".lp");
@@ -295,7 +300,7 @@ export default function FieldTrip() {
 
   // A note opens in place (the page never moves); Escape or its button closes it and focus goes back to what opened it.
   useEffect(() => { if (note === "stone" || note === "moon") noteRef.current?.focus({ preventScroll: true }); }, [note]);
-  const shut = () => { const from = note === "moon" ? moonBtn : note === "crept" ? wordBtn : stoneBtn; setNote(null); from.current?.focus({ preventScroll: true }); };
+  const shut = () => { if (note === "stone") stopLine(); const from = note === "moon" ? moonBtn : note === "crept" ? wordBtn : stoneBtn; setNote(null); from.current?.focus({ preventScroll: true }); };
 
   return (
     <div className="tr-stage" ref={stage} data-testid="trip-stage">

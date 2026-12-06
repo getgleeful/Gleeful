@@ -12,15 +12,15 @@ const DIR = "public/assets/audio/landing/voice/";
 const licences = readFileSync("ASSET_LICENSES.md", "utf8");
 
 describe("tutor voice clips", () => {
-  it("there are 15 lines, each with its own stem, and every key is a line the page really shows", () => {
-    expect(Object.keys(VOICE_LINES)).toHaveLength(15);
-    expect(new Set(VOICE_STEMS).size).toBe(15);
-    const shown = new Set<string>([EGYPT_COPY.line, EGYPT_COPY.say2, SPACE_COPY.line, MARKET_COPY.line, MARKET_COPY.sayEnd, STORY_COPY.say, STORY_COPY.clue, ...Object.values(PHASE_SAY)]);
+  it("there are 16 lines, each with its own stem, and every key is a line the page really shows", () => {
+    expect(Object.keys(VOICE_LINES)).toHaveLength(16);
+    expect(new Set(VOICE_STEMS).size).toBe(16);
+    const shown = new Set<string>([EGYPT_COPY.line, EGYPT_COPY.say2, EGYPT_COPY.note, SPACE_COPY.line, MARKET_COPY.line, MARKET_COPY.sayEnd, STORY_COPY.say, STORY_COPY.clue, ...Object.values(PHASE_SAY)]);
     for (const text of Object.keys(VOICE_LINES)) expect(shown.has(text), text).toBe(true);
     for (const text of shown) expect(voiceStemFor(text), `no clip for: ${text}`).not.toBeNull();
   });
   it("Leo says the Egypt and space lines, Mia the market and story lines (the voice matches the tutor in the bubble)", () => {
-    for (const t of [EGYPT_COPY.line, EGYPT_COPY.say2, SPACE_COPY.line, ...Object.values(PHASE_SAY)]) expect(voiceStemFor(t)).toMatch(/^leo-/);
+    for (const t of [EGYPT_COPY.line, EGYPT_COPY.say2, EGYPT_COPY.note, SPACE_COPY.line, ...Object.values(PHASE_SAY)]) expect(voiceStemFor(t)).toMatch(/^leo-/);
     for (const t of [MARKET_COPY.line, MARKET_COPY.sayEnd, STORY_COPY.say, STORY_COPY.clue]) expect(voiceStemFor(t)).toMatch(/^mia-/);
   });
   it("lines without a recording (and odd keys) play nothing", () => {
