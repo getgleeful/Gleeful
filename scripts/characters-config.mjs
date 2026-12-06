@@ -32,7 +32,8 @@ export const CLIPS = {
  */
 export const MOTIONS = {
   t_think: { src: "thinking.001", exact: true, start: 0.1, end: 3.9 },
-  t_wave: { src: "Raising right hand high", start: 0.2, end: 3.8 },
+  // Only the hand-high stretch of each tutor's Tripo wave (6 Dec 2026), played back and forth at runtime (glbClips: pingpong). Per tutor: the clips differ.
+  t_wave: { src: "Raising right hand high", start: 0.2, end: 3.8, per: { leo: { src: "Friendly hello wave", start: 2.74, end: 2.93 }, mia: { src: "Waving to a friend", start: 1.42, end: 1.61 } } },
   t_explain: { src: "explaining with open hands", start: 0.1, end: 4.6 },
   t_cheer: { src: "cheering with both arms up", start: 0.1, end: 4.8 },
   t_laugh: { src: "laughing", start: 0.1, end: 4.9 },

@@ -267,7 +267,7 @@ export class GlbTeacherAnimator implements ActorAnimator {
 
   private applyLayers(l: Layer) {
     const c = this.rig.clips;
-    this.ch.upper.play(c.get(l.upper)!.upper, { from: l.upperFrom, loop: l.loop, fade: l.fade, timeScale: l.timeScale });
+    this.ch.upper.play(c.get(l.upper)!.upper, { from: l.upperFrom, loop: l.loop, fade: l.fade, timeScale: l.timeScale, pingpong: l.pingpong });
     this.ch.lower.play(c.get(l.lower)!.lower, { from: l.lowerFrom, loop: l.loop, fade: l.fade, timeScale: l.timeScale });
     this.debug.upper = l.upper;
     this.debug.lower = l.lower;
@@ -751,14 +751,14 @@ class Channel {
   private key = "";
   private action: THREE.AnimationAction | null = null;
   constructor(private mixer: THREE.AnimationMixer, readonly name: string) {}
-  play(clip: THREE.AnimationClip, o: { from: number; loop: boolean; fade: number; timeScale: number }) {
-    const key = `${clip.name}|${o.from}|${o.loop}`;
+  play(clip: THREE.AnimationClip, o: { from: number; loop: boolean; fade: number; timeScale: number; pingpong?: boolean }) {
+    const key = `${clip.name}|${o.from}|${o.loop}|${!!o.pingpong}`;
     if (key === this.key && this.action) { this.action.setEffectiveTimeScale(o.timeScale); return; }
     const prev = this.action;
     const next = this.mixer.clipAction(clip);
     next.reset();
     next.time = o.from;
-    next.setLoop(o.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+    next.setLoop(o.pingpong ? THREE.LoopPingPong : o.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     next.clampWhenFinished = true;
     next.setEffectiveTimeScale(o.timeScale);
     next.setEffectiveWeight(1);

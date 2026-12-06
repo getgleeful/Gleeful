@@ -387,7 +387,7 @@ async function acts(label, body, { expectGesture = null, expectBoardChange, expe
   if (!(await page.evaluate(() => !!window.__teacher))) { check(`${label}: test hooks present (use npm run build:test)`, false); await page.close(); return; }
   await sleep(1500); // let the board texture settle
   const before = await page.evaluate(() => window.__boards());
-  // The greeting wave (3.6 s since the Tripo wave, 6 Dec 2026) may still be running: wait it out, or it counts as the stub's gesture.
+  // The greeting wave (2.6 s, 6 Dec 2026) may still be running: wait it out, or it counts as the stub's gesture.
   await page.waitForFunction(() => window.__teacher.animator.debug?.gesture !== "wave", { timeout: 8000 }).catch(() => {});
   await page.evaluate(() => { window.__rec = []; window.__acts = []; });
   await page.click(".lp-chip");

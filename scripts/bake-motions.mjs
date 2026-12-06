@@ -86,6 +86,9 @@ for (const [id, cfg] of Object.entries(MOTIONS)) {
   if (only && !only.has(id)) continue;
   // Picture shoots (landing sprites): SRC=<clip name prefix> [START= END=] with ONLY=<one id> bakes another Tripo clip under that id into a scratch file. Never ship that file.
   if (only && only.size === 1 && process.env.SRC) Object.assign(cfg, { src: process.env.SRC, exact: false, start: Number(process.env.START ?? 0.1), end: Number(process.env.END ?? 4.9) });
+  // A per-tutor choice (MOTIONS.<id>.per.<leo|mia>), picked by the character file's name.
+  const who = path.basename(charFile).toLowerCase().startsWith("mia") ? "mia" : path.basename(charFile).toLowerCase().startsWith("leo") ? "leo" : null;
+  if (cfg.per && who && cfg.per[who] && !process.env.SRC) Object.assign(cfg, cfg.per[who]);
   const key = only && anims.size === 1 ? [...anims.keys()][0] : [...anims.keys()].find((k) => (cfg.exact ? k === cfg.src : k.toLowerCase().startsWith(cfg.src.toLowerCase())));
   if (!key) { console.warn(`skip ${id}: no source clip starting with "${cfg.src}" (have: ${[...anims.keys()].join(" | ")})`); continue; }
   const anim = anims.get(key);

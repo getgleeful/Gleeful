@@ -161,9 +161,11 @@ export const actPlan = (id: unknown): ActPlan | null => (typeof id === "string" 
 export type GesturePlan =
   | { kind: "ik"; pose: "wave" | "think" | "shrug" | "open_hands" | "thumbs_up" }
   | { kind: "head"; pose: "nod" }
-  | { kind: "clip"; clip: ClipId; from: number };
+  | { kind: "clip"; clip: ClipId; from: number; pingpong?: boolean };
 const GESTURE_PLANS: Readonly<Record<Gesture, GesturePlan>> = {
-  wave: { kind: "clip", clip: "t_wave", from: 0 },
+  // The wave is only the short stretch of the Tripo wave where the hand is high and clear of the face, played back and forth
+  // (every Tripo wave also swings the hand to the brow, which reads as a salute; founder, 6 Dec 2026). The arm rises into it by the crossfade.
+  wave: { kind: "clip", clip: "t_wave", from: 0, pingpong: true },
   nod: { kind: "head", pose: "nod" },
   thumbs_up: { kind: "ik", pose: "thumbs_up" }, // drawn by IK and the finger pose since 5 Dec 2026 (the "agree" clip twisted the body and showed no thumb on the third models)
   shrug: { kind: "ik", pose: "shrug" },
@@ -175,7 +177,7 @@ const GESTURE_PLANS: Readonly<Record<Gesture, GesturePlan>> = {
 const GESTURE_MAP = new Map<string, GesturePlan>(Object.entries(GESTURE_PLANS));
 export const gesturePlan = (id: unknown): GesturePlan | null => (typeof id === "string" ? GESTURE_MAP.get(id) ?? null : null);
 
-export type Layer = { lower: ClipId; upper: ClipId; upperFrom: number; lowerFrom: number; loop: boolean; fade: number; timeScale: number };
+export type Layer = { lower: ClipId; upper: ClipId; upperFrom: number; lowerFrom: number; loop: boolean; fade: number; timeScale: number; pingpong?: boolean };
 
 export interface LayerInput {
   walking: "walk" | "run" | null;
@@ -205,7 +207,7 @@ export function chooseLayers(i: LayerInput): Layer {
   }
   if (i.gesture) {
     const g = gesturePlan(i.gesture);
-    if (g?.kind === "clip") return { ...base, upper: g.clip, upperFrom: g.from, loop: false, fade: 0.25 };
+    if (g?.kind === "clip") return { ...base, upper: g.clip, upperFrom: g.from, loop: !!g.pingpong, pingpong: !!g.pingpong, fade: g.pingpong ? 0.4 : 0.25 };
   }
   return base;
 }

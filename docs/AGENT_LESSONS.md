@@ -115,6 +115,9 @@ Rules for entries:
 - **A recorded line outlived its note** (scene change and page leave closed the note without stopping the voice; a deliberate re-open within 8 s was silent; a stopped line could play on the first tap) -> stop on every close path from one effect on `note`, `stopLine()` on scene change and unmount, `speak(stem, deliberate)`, `stopVoice` and sound-off forget `pendingStem` -> `tests/soundEngine.test.ts` "deliberate tap", "pending line is forgotten".
 - Side effects (sound, fetch) go in effects or click handlers, never inside a `setState` updater (StrictMode runs updaters twice).
 
+## Tripo waves (6 Dec 2026)
+- **Every Tripo AI wave swung the hand in to the brow between highs (4 prompts, 2 tutors), which reads as a salute in the classroom.** Prompting harder did not fix it -> play only the hand-high stretch of the clip, back and forth (`pingpong`), and let the crossfade raise the arm from the side -> check a wave frame by frame (`c=<clip>&ct=` and `g=wave&gt=` in the harness), never from one Tripo preview frame.
+
 ## Ports
 3111 main session · 3222 tester · 3333/3444/3555 builders · 3199 /security-check. Start with `npx next start -p <n>`, test with `SMOKE_URL=http://localhost:<n>/learn?test=1`, stop with `npm run stop`.
 

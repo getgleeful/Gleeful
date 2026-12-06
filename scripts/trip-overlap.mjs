@@ -39,8 +39,12 @@ try {
         add(art, "[data-trip=orange]", "orange"); add(art, "[data-trip=crate]", "crate"); add(art, "[data-trip=fox]", "fox"); add(art, "[data-trip=dog]", "dog"); add(art, "[data-trip=stone-face]", "stone");
         add(art, "[data-trip=earth]", "earth"); add(art, ".tr-moonbtn", "moonRing"); add(art, ".tr-stone:not(.tr-moonbtn)", "stoneRing"); add(art, "[data-trip=mia]", "mia"); add(art, "[data-ray]", "ray"); add(art, ".tr-birds path", "bird");
         const car = document.querySelector("[data-trip=carrier]"); if (car && getComputedStyle(car).visibility !== "hidden") { const r = car.getBoundingClientRect(); art.push({ name: "moon", l: r.left, t: r.top, r: r.right, b: r.bottom }); }
+        // A scene's words on a SOLID card (short wide screens, 200% zoom): art passing behind the card is not art under the words. Words vs words still count.
+        const card = (() => { const cap = scene.querySelector(".tr-cap"); if (!cap) return null; const bg = getComputedStyle(cap, "::before").backgroundColor; const m = bg.match(/rgba?\(([^)]+)\)/); const al = m ? (m[1].split(",")[3] === undefined ? 1 : Number(m[1].split(",")[3])) : 0;
+          if (!/^rgb/.test(bg) || al < 0.98 || /gradient/.test(getComputedStyle(cap, "::before").backgroundImage)) return null; const r = cap.getBoundingClientRect(); return { l: r.left - 16, t: r.top - 12, r: r.right + 16, b: r.bottom + 12 }; })();
+        const onCard = (w) => card && w.l >= card.l - 1 && w.r <= card.r + 1 && w.t >= card.t - 1 && w.b <= card.b + 1;
         const hit = (a, b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
-        for (const w of words) for (const a of art) { if (hit(w, a) && !(w.name.startsWith("count") && /orange|crate/.test(a.name) === false && false)) out.push(`${w.name} x ${a.name}`); }
+        for (const w of words) for (const a of art) { if (!onCard(w) && hit(w, a) && !(w.name.startsWith("count") && /orange|crate/.test(a.name) === false && false)) out.push(`${w.name} x ${a.name}`); }
         for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) { const a = words[i], b = words[j]; if (a.name.replace(/\d+$/, "") !== b.name.replace(/\d+$/, "") && hit(a, b)) out.push(`${a.name} x ${b.name}`); }
         const top = document.querySelector(".lp-top")?.getBoundingClientRect();
         for (const w of [...words, ...art.filter((a) => /Ring/.test(a.name))]) { if (w.l < 0 || w.r > W || w.b > H) out.push(`${w.name} cut off (${Math.round(w.l)},${Math.round(w.t)},${Math.round(w.r)},${Math.round(w.b)})`); if (top && w.t < top.bottom - 2 && !/Ring/.test(w.name)) out.push(`${w.name} under the top bar`); }

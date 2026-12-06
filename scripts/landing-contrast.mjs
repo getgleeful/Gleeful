@@ -29,9 +29,14 @@ for (const [w, h] of SIZES) {
   await page.goto(ORIGIN + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
   await sleep(6000);
   if (process.env.PACKS === "1") await page.evaluate(() => { document.querySelector('[data-testid="bill-annual"]')?.click(); document.querySelectorAll('.lp-extra').forEach((d) => (d.open = true)); }); // needs a server with the catalog env (scripts/plans-catalog-smoke.mjs header)
-  const beats = await page.evaluate(() => ["beat-hello", "beat-past", "beat-math", "beat-safe", "beat-cost"].map((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); return { id, top: r.top + scrollY, h: r.height }; }));
+  // Since 5 Dec 2026 the landing is the field trip (one scroll track): measure at resting points in each scene (classroom, Egypt,
+  // market, space, story, back in class). The old page's five beats are measured only if they exist (OLD_STAGE pages).
+  const trip = await page.evaluate(() => { const t = document.querySelector("[data-trip-track]"); return t ? { top: t.getBoundingClientRect().top + scrollY, h: t.offsetHeight } : null; });
+  const beats = trip
+    ? [["classroom", 0], ["egypt", 0.22], ["market", 0.42], ["market-sum", 0.47], ["space", 0.62], ["story", 0.8], ["back-in-class", 0.97]].map(([id, p]) => ({ id, top: id === "classroom" ? 0 : trip.top + (trip.h - h) * p, h: 0, one: true }))
+    : await page.evaluate(() => ["beat-hello", "beat-past", "beat-math", "beat-safe", "beat-cost"].map((id) => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return { id, top: r.top + scrollY, h: r.height }; }).filter(Boolean));
   for (const b of beats) {
-    const offs = [["top", b.top], ["arriving", b.top - h * 0.5]];
+    const offs = b.one ? [["rest", b.top]] : [["top", b.top], ["arriving", b.top - h * 0.5]];
     if (b.h > h * 1.15) offs.push(["end", b.top + b.h - h]);
     for (const [name, y] of offs) {
       await page.evaluate((y) => window.scrollTo(0, Math.max(0, y)), y); await sleep(1500);
@@ -56,7 +61,7 @@ for (const [w, h] of SIZES) {
         });
         return out;
       }, h);
-      await page.addStyleTag({ content: ".lp *, .lp *::before, .lp *::after { color: transparent !important; text-shadow: none !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; }" });
+      await page.addStyleTag({ content: ".lp *, .lp *::before, .lp *::after { color: transparent !important; text-shadow: none !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; text-decoration-color: transparent !important; }" });
       await page.evaluate(() => document.querySelectorAll(".lp-icon, .lp-icon *").forEach((e) => { e.style.visibility = "hidden"; }));
       await sleep(250);
       const { data: raw, info } = await sharp(await page.screenshot({ type: "png" })).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
