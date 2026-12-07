@@ -25,7 +25,7 @@ describe("retarget: bone names", () => {
       // Tracks that cannot resolve may only be bones that are not in the skin (finger tips, toe ends): never a real joint.
       const skinned = new Set<string>();
       c.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.bones.forEach((b) => skinned.add(b.name)); });
-      expect(skinned.size).toBe(65); // 53 driven by the clips + finger tips, toe ends and the head top that follow their parent
+      expect(skinned.size).toBe(who === "leo" ? 53 : 65); // 53 driven by the clips (+ on Mia: finger tips, toe ends and the head top that follow their parent)
       for (const miss of r.skippedBones) {
         expect(skinned.has(miss), `${miss} is in the skin but a track could not find it`).toBe(false);
         expect(miss).toMatch(/Toe_End$|Hand\w+4$|HeadTop_End$/);
@@ -37,11 +37,13 @@ describe("retarget: bone names", () => {
       for (const b of REQUIRED_BONES) expect(reached.has(b), `${b} never animated`).toBe(true);
     });
   }
-  it("the clips file and both characters share the same set of skinned bone names", () => {
+  it("the clips file and both characters share the same set of driven bone names", () => {
     const names = (root: THREE.Object3D) => { const n: string[] = []; root.traverse((o) => { if (o.name.startsWith("mixamorig")) n.push(o.name); }); return n; };
     const c = new Set(names(clips.scene));
     for (const n of names(leo.scene)) if (!/Toe_End$|Hand\w+4$/.test(n)) expect(c.has(n), n).toBe(true);
-    expect(names(leo.scene).sort()).toEqual(names(mia.scene).sort());
+    for (const n of names(mia.scene)) if (!/Toe_End$|Hand\w+4$/.test(n)) expect(c.has(n), n).toBe(true);
+    // Mia's rig carries the extra tip joints; otherwise both tutors have the same bones.
+    expect(names(leo.scene).filter((n) => !/Hand\w+4$|_End$/.test(n)).sort()).toEqual(names(mia.scene).filter((n) => !/Hand\w+4$|_End$/.test(n)).sort());
   });
 });
 
@@ -71,9 +73,10 @@ describe("retarget: the maths", () => {
     // Rotations about the vertical axis commute with that wrapper, so test clips that tip the body forward: run (leans), swim (face down), jump_down.
     const parentWorld = (root: THREE.Object3D) => { root.updateMatrixWorld(true); return root.getObjectByName(HIPS)!.parent!.getWorldQuaternion(new THREE.Quaternion()); };
     const Psrc = parentWorld(clips.scene);
+    // At least one character really differs above the hips (else this test proves nothing): Leo keeps the Tripo -90 degree wrapper.
+    expect(Math.min(...[leo, mia].map((c) => Math.abs(parentWorld(c.scene).dot(Psrc))))).toBeLessThan(0.8);
     for (const c of [leo, mia]) {
       const Pdst = parentWorld(c.scene);
-      expect(Math.abs(Pdst.dot(Psrc))).toBeLessThan(0.8); // the files really do differ above the hips (else this test proves nothing)
       const r = retargetClips(clips.scene, clips.animations, c.scene);
       for (const id of ["run", "swim", "jump_down"] as const) {
         const got = r.clips.get(id)!.full.tracks.find((x) => x.name === `${HIPS}.quaternion`)!;

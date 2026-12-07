@@ -28,9 +28,9 @@ import io
 from PIL import Image
 j=m['j'];bb=m['b'];bv=j['bufferViews'][j['images'][0]['bufferView']]
 page=np.array(Image.open(io.BytesIO(bytes(bb[bv['byteOffset']:bv['byteOffset']+bv['byteLength']]))).convert('RGB')).astype(float)
-UVp=m['uv'].astype(float)/65535*1024
+PS=page.shape[1]; UVp=m['uv'].astype(float)/65535*PS
 def tricol(i):
-    u=UVp[tri[i]].mean(0); return page[int(min(u[1],1023)),int(min(u[0],1023))]
+    u=UVp[tri[i]].mean(0); return page[int(min(u[1],PS-1)),int(min(u[0],PS-1))]
 def okcol(c):
     mx_,mn_=c.max(),c.min(); sat=(mx_-mn_)/max(mx_,1); lum=0.299*c[0]+0.587*c[1]+0.114*c[2]
     skin=c[0]>c[1]>c[2] and (c[0]-c[2])/max(c[0],1)>0.28

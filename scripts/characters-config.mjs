@@ -1,5 +1,5 @@
 // Shared by scripts/build-characters.mjs and tests/characters.test.ts (no side effects here).
-export const CAPS = { character: 900 * 1024, clips: 1200 * 1024 };
+export const CAPS = { character: 4 * 1024 * 1024, clips: 1200 * 1024 };
 
 /**
  * What to keep of each source clip. start/end in source seconds (a long clip is cut to the part we play).
@@ -38,6 +38,6 @@ export const MOTIONS = {
   t_cheer: { src: "cheering with both arms up", start: 0.1, end: 4.8 },
   t_laugh: { src: "laughing", start: 0.1, end: 4.9 },
   t_hop: { src: "The character hops", start: 0.15, end: 2.0 },
-  // Tripo AI idle (7 Dec 2026, both tutors): "Standing idle in a relaxed natural posture, shoulders down and relaxed, arms hanging loosely close to the body, hands soft and relaxed with fingers gently together, slow gentle breathing, very small weight shift, calm and friendly". Played back and forth (glbClips) so the loop has no seam.
-  t_idle: { src: "Standing idle in a relaxed natural posture", start: 0.1, end: 4.9 },
+  // Tripo AI idle (7 Dec 2026, "Relaxed Idle Standing", generated once and used for both tutors): "Standing idle in a relaxed natural posture, arms hanging relaxed at the sides with a small gap between each arm and the body, hands a few centimetres away from the hips, shoulders down, hands soft with fingers gently together, slow gentle breathing, very small weight shift, calm and friendly". Played back and forth (glbClips) so the loop has no seam.
+  t_idle: { src: "Standing idle in a relaxed natural posture, arms hanging relaxe", start: 0.1, end: 4.9 },
 };

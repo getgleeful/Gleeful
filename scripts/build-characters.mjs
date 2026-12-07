@@ -3,15 +3,16 @@
 //   node scripts/build-characters.mjs [srcDir=/home/claude/rig-src] [outDir=public/assets/characters] [--no-clips]
 //   --no-clips: build leo.glb and mia.glb only (clips.glb stays as it is; use this for new character files that scripts/repose-to-clips.mjs has put on the clips' T-pose)
 //
-// Writes  leo.glb, mia.glb  (mesh + skin + one 1024px JPEG, quantized; no animation)
+// Writes  leo.glb, mia.glb  (mesh + skin + one 2048px JPEG, quantized; no animation)
 //         clips.glb         (skeleton + the clips only; retargeted onto each character by bone name at runtime)
 //
 // Rules (see docs/ARCHITECTURE.md "GLB characters"):
 //  - Needs @gltf-transform/{core,extensions,functions} and sharp (already used by scripts/shrink-glb.mjs).
 //  - NO meshopt/draco compression: the decoders are WebAssembly and our CSP has no 'wasm-unsafe-eval'. Quantization only.
-//  - NO simplification: the meshes are only ~18k triangles, and any simplify risks tearing skin weights and UV seams.
+//  - NO simplification (founder, 7 Dec 2026: the shrunk low-poly tutors looked rough). Full-detail Tripo meshes (~95k triangles),
+//    16-bit positions, 12-bit normals (8-bit normals shade in visible facets), 2048 px JPEG q88.
 //  - Skin weights and joints must survive (checked below; the script exits 1 if not).
-//  - Budgets: character <= 900 KB, clips <= 1.2 MB (CAPS below; tests/characters.test.ts checks the written files).
+//  - Budgets: character <= 4 MB (about 2.9 MB each with the face strip and baked motions), clips <= 1.2 MB (CAPS below; tests/characters.test.ts checks the written files).
 import { Document, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { quantize, textureCompress, prune, dedup, weld } from "@gltf-transform/functions";
@@ -194,8 +195,8 @@ async function buildCharacter(id) {
   }
   await doc.transform(
     prune(), dedup(),
-    quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12, quantizeWeight: 8 }),
-    textureCompress({ encoder: sharp, targetFormat: "jpeg", resize: [1024, 1024], quality: 72 }),
+    quantize({ quantizePosition: 16, quantizeNormal: 12, quantizeTexcoord: 14, quantizeWeight: 8 }),
+    textureCompress({ encoder: sharp, targetFormat: "jpeg", resize: [2048, 2048], quality: 88 }),
   );
   exactWeights(doc);
   for (const e of doc.getRoot().listExtensionsUsed()) if (e.extensionName === "KHR_materials_volume") e.dispose();

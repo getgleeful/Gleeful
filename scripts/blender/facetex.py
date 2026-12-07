@@ -14,11 +14,11 @@ ex0,ez0,ex1,ez1,erx,erz,mx,mz,mrx,mrz=PP[:10]
 MOFF=PP[10] if len(PP)>10 else 0.013; MSEL=PP[11] if len(PP)>11 else 0.024   # mouth selection: ellipse centre below the lip seam, half height
 ES=erx/0.0225; MS=mrx/0.025   # the stroke widths and mouth sizes below were tuned in metres on the first (bigger) heads; they scale with the eye width and lip width
 tri=m['idx'].reshape(-1,3).astype(int); N0=len(m['pos'])
-UV=m['uv'].astype(float)/65535.0*1024      # page px, v from top
 bv=j['bufferViews'][j['images'][0]['bufferView']]
 page=np.array(Image.open(io.BytesIO(bytes(b[bv['byteOffset']:bv['byteOffset']+bv['byteLength']]))).convert('RGB')).astype(float)
-assert page.shape[:2]==(1024,1024)
-PAD=6; TW=512
+S=page.shape[1]; assert page.shape[:2]==(S,S) and S in (1024,2048)   # square atlas, 1024 (5 Dec models) or 2048 (7 Dec full-detail models)
+UV=m['uv'].astype(float)/65535.0*S      # page px, v from top
+PAD=6*S//1024; TW=S//2
 # ---------- islands and packing
 def islands(tids):
     par={}
@@ -35,7 +35,7 @@ isl=[]   # dict(tris, rect, dst, group)
 for gi,(gname,tids) in enumerate(groups.items()):
     for tl in islands(tids):
         vs=np.unique(tri[tl].ravel()); p=UV[vs]
-        x0=int(max(0,math.floor(p[:,0].min())-PAD)); y0=int(max(0,math.floor(p[:,1].min())-PAD)); x1=int(min(1024,math.ceil(p[:,0].max())+PAD)); y1=int(min(1024,math.ceil(p[:,1].max())+PAD))
+        x0=int(max(0,math.floor(p[:,0].min())-PAD)); y0=int(max(0,math.floor(p[:,1].min())-PAD)); x1=int(min(S,math.ceil(p[:,0].max())+PAD)); y1=int(min(S,math.ceil(p[:,1].max())+PAD))
         isl.append(dict(tris=tl,rect=(x0,y0,x1,y1),g=gi,gname=gname))
 rowH=[0,0]
 for gi in range(2):
@@ -45,8 +45,8 @@ for gi in range(2):
         if xs+w>TW: xs=0; ys+=sh; sh=0
         it['pos']=(gi*TW+xs,ys); xs+=w; sh=max(sh,h)
     rowH[gi]=ys+sh
-BAND0=1024+8; TH=max(rowH)+8; HN=BAND0+3*TH
-print('tile row height',TH,'atlas',1024,'x',HN,'islands',len(isl))
+BAND0=S+8; TH=max(rowH)+8; HN=BAND0+3*TH
+print('tile row height',TH,'atlas',S,'x',HN,'islands',len(isl))
 for it in isl:
     x0,y0,x1,y1=it['rect']; it['d']=(it['pos'][0]-x0, BAND0+it['pos'][1]-y0)   # translation, state 0
 # ---------- texel positions
@@ -58,14 +58,14 @@ def texels(it):
         # always cover the centroid and vertex texels (sliver triangles can miss every texel centre)
         ex=[]
         for (pp,ww) in [(P.mean(0),W.mean(0))]+[(P[q],W[q]) for q in range(3)]:
-            px_,py_=int(min(max(pp[0],0),1023)),int(min(max(pp[1],0),1023)); ex.append([px_,py_,ww[0],ww[2]])
+            px_,py_=int(min(max(pp[0],0),S-1)),int(min(max(pp[1],0),S-1)); ex.append([px_,py_,ww[0],ww[2]])
         rows.append(np.array(ex))
         xs,ys=np.meshgrid(np.arange(x0,x1),np.arange(y0,y1)); cx=xs+0.5; cy=ys+0.5
         d=(P[1,1]-P[2,1])*(P[0,0]-P[2,0])+(P[2,0]-P[1,0])*(P[0,1]-P[2,1])
         if abs(d)<1e-9: continue
         l0=((P[1,1]-P[2,1])*(cx-P[2,0])+(P[2,0]-P[1,0])*(cy-P[2,1]))/d
         l1=((P[2,1]-P[0,1])*(cx-P[2,0])+(P[0,0]-P[2,0])*(cy-P[2,1]))/d
-        l2=1-l0-l1; ok=(l0>-0.2)&(l1>-0.2)&(l2>-0.2)&(xs>=0)&(xs<1024)&(ys>=0)&(ys<1024)
+        l2=1-l0-l1; ok=(l0>-0.2)&(l1>-0.2)&(l2>-0.2)&(xs>=0)&(xs<S)&(ys>=0)&(ys<S)
         w=l0[ok,None]*W[0]+l1[ok,None]*W[1]+l2[ok,None]*W[2]
         rows.append(np.c_[xs[ok],ys[ok],w[:,0],w[:,2]])
     return np.vstack(rows)
@@ -140,9 +140,9 @@ def ring_fill(T,B,cx,cz,rx,rz,r0,r1,sigma,q):
     if ok.sum()<8: ok=skinlike(B)
     return fill_from(q,T[ok][:,2:4],B[ok],sigma)
 # ---------- canvas
-canvas=np.zeros((HN,1024,3)); canvas[:1024]=page
+canvas=np.zeros((HN,S,3)); canvas[:S]=page
 state_pix=[]   # (it, xy_dst, color) later
-covered=np.zeros((HN,1024),bool)
+covered=np.zeros((HN,S),bool)
 for it in isl:
     x0,y0,x1,y1=it['rect']; dx,dy=it['d']
     for s in range(3): canvas[y0+dy+s*TH:y1+dy+s*TH, x0+dx:x1+dx]=page[y0:y1,x0:x1]
@@ -202,9 +202,10 @@ bvs=j['bufferViews']; order=sorted(range(len(bvs)),key=lambda i:bvs[i]['byteOffs
 data={i:bytes(b[bvs[i]['byteOffset']:bvs[i]['byteOffset']+bvs[i]['byteLength']]) for i in range(len(bvs))}
 prim=j['meshes'][0]['primitives'][0]; at=prim['attributes']
 iv=j['accessors'][at['POSITION']]['bufferView']; xv=j['accessors'][prim['indices']]['bufferView']
-rows=np.frombuffer(data[iv],np.uint8).reshape(-1,24).copy()
-uvall=rows[:,16:20].copy().view(np.uint16).reshape(-1,2).astype(float)
-old=uvall.copy(); old[:,1]=np.round(old[:,1]*1024/HN); rows[:,16:20]=old.astype(np.uint16).view(np.uint8).reshape(-1,4)
+ST=bvs[iv].get('byteStride',24); UO=j['accessors'][at['TEXCOORD_0']].get('byteOffset',0); assert j['accessors'][at['TEXCOORD_0']]['bufferView']==iv
+rows=np.frombuffer(data[iv],np.uint8).reshape(-1,ST).copy()
+uvall=rows[:,UO:UO+4].copy().view(np.uint16).reshape(-1,2).astype(float)
+old=uvall.copy(); old[:,1]=np.round(old[:,1]*S/HN); rows[:,UO:UO+4]=old.astype(np.uint16).view(np.uint8).reshape(-1,4)
 idxa=m['idx'].astype(np.uint16).copy().reshape(-1,3)
 newrows=[]; vmap={}
 for it in isl:
@@ -213,15 +214,15 @@ for it in isl:
         for k in range(3):
             v=tri[t][k]
             if v not in vmap:
-                r=rows[v].copy(); u=(UV[v,0]+dx)/1024; vv=(UV[v,1]+dy+sh)/HN
-                r[16:20]=np.array([round(u*65535),round(vv*65535)],np.uint16).view(np.uint8)
+                r=rows[v].copy(); u=(UV[v,0]+dx)/S; vv=(UV[v,1]+dy+sh)/HN
+                r[UO:UO+4]=np.array([round(u*65535),round(vv*65535)],np.uint16).view(np.uint8)
                 vmap[v]=N0+len(newrows); newrows.append(r)
             idxa[t,k]=vmap[v]
 rows=np.vstack([rows]+[r[None] for r in newrows]); Ntot=len(rows); assert Ntot<65535
 data[iv]=rows.tobytes(); data[xv]=idxa.ravel().tobytes(); data[j['images'][0]['bufferView']]=jpg
 acc=j['accessors']
 for k in('JOINTS_0','POSITION','NORMAL','TEXCOORD_0','WEIGHTS_0'): acc[at[k]]['count']=Ntot
-j['meshes'][0]['extras']={'gleefulFace':{'version':1,'bandStart':(1024+4)/HN,'rowH':TH/HN,'states':3,'eyeTileMaxU':0.5}}
+j['meshes'][0]['extras']={'gleefulFace':{'version':1,'bandStart':(S+4)/HN,'rowH':TH/HN,'states':3,'eyeTileMaxU':0.5}}
 nb=bytearray()
 for i in order:
     while len(nb)%4: nb.append(0)
@@ -230,7 +231,7 @@ j['buffers'][0]['byteLength']=len(nb); write_glb(outf,j,nb)
 import os
 print('wrote',outf,os.path.getsize(outf),'verts',N0,'->',Ntot,'jpeg',len(jpg),'atlas',HN)
 if __import__('os').environ.get('DBG'):
-    s2=canvas[BAND0+2*TH:BAND0+3*TH,:512]; white=(s2.sum(2)>560)&((s2.max(2)-s2.min(2))<60)
+    s2=canvas[BAND0+2*TH:BAND0+3*TH,:S//2]; white=(s2.sum(2)>560)&((s2.max(2)-s2.min(2))<60)
     for it in isl:
         if it['g']!=0: continue
         x0,y0,x1,y1=it['rect']; dx,dy=it['d']

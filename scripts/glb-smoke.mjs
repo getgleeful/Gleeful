@@ -78,7 +78,7 @@ console.log("render info (idle, one teacher in the lesson):", JSON.stringify(inf
 if (EXPECT === "glb") {
   const tri = await page.evaluate((who) => { const g = window.__teachers[who].rig.skinned.geometry; return (g.index?.count ?? 0) / 3; }, WHO);
   console.log("character triangles:", tri);
-  check("character triangle count is 15k-20k (not simplified)", tri > 15000 && tri < 20000, String(tri));
+  check("character triangle count is 90k-100k (full detail, not simplified; 7 Dec 2026)", tri > 90000 && tri < 100000, String(tri));
 }
 
 // ---------------------------------------------------------------- gestures

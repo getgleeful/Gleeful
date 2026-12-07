@@ -39,3 +39,12 @@ Then `npm test`, `npm run smoke:glb`, and re-render the landing sprites (scripts
 - `tsregions.py` landmarks are hand-measured for these two heads. A new character needs its own numbers (and a look at the renders) before this is trusted.
 - Paths: scripts import their neighbours from their own folder; run them from anywhere. No big binaries live in this folder.
 - Not wired into `package.json` (no `npm run blender:clean` yet): it needs a local bpy install that CI does not have.
+
+## Chain used for the 7 Dec 2026 full-detail models (Kiko's Tripo rigged exports, ~95k triangles, no shrinking)
+```
+node scripts/wrap-node0.mjs <mia export with the Armature at the scene root> /tmp/hp/mia_src.glb   # only if the file has no node_0 (adds it, drops animations)
+node scripts/repose-to-clips.mjs <export.glb> /tmp/hp/<who>.glb
+node scripts/build-characters.mjs /tmp/hp /tmp/hp/out --no-clips          # 16-bit positions, 12-bit normals, 2048 JPEG q88
+JQ=88 PY=~/blender-work/venv/bin/python scripts/blender/rebuild.sh <who> /tmp/hp/out/<who>.glb /tmp/hp/face-<who>   # facetex handles 1024 or 2048 atlases and any vertex stride
+node scripts/bake-motions.mjs <tripo motions export> /tmp/hp/face-<who>/<who>.glb public/assets/characters/<who>.glb
+```

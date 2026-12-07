@@ -8,8 +8,8 @@ import { CLIP_IDS } from "@/lib/teacher/glbClips";
  * The pipeline's OUTPUT (public/assets/characters, built by scripts/build-characters.mjs): joints, weights, clips,
  * sizes, and no WebAssembly-compressed buffers (our CSP has no 'wasm-unsafe-eval').
  */
-const BUDGET_SOURCE = { leo: 18494, mia: 19063 } as const; // triangles of the Tripo low-poly exports (2026-12-05, retopologised in Tripo to ~10k quads): the build must not simplify
-const JOINTS = 65; // the same Mixamo skeleton with the 4th finger-tip joints; clips.glb drives 53 of them by name (the rest follow the hand)
+const BUDGET_SOURCE = { leo: 96730, mia: 95066 } as const; // triangles of Kiko's full-detail Tripo rigged exports (7 Dec 2026; the low-poly ~18k files looked rough): the build must not simplify
+const JOINTS = { leo: 53, mia: 65 } as const; // Mixamo skeleton; Mia's rig also has the 4th finger-tip joints (they only follow the hand). clips.glb drives 53 by name
 
 describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
   const g = readGlb(`${id}.glb`);
@@ -21,15 +21,15 @@ describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
     expect(used.filter((e) => /meshopt|draco|basis|webp/i.test(e))).toEqual([]);
     expect(g.json.extensionsRequired ?? []).toEqual(["KHR_mesh_quantization"]);
   });
-  it("has one skin with 65 joints, all named mixamorig:*", () => {
+  it(`has one skin with ${JOINTS[id]} joints, all named mixamorig:*`, () => {
     expect(g.json.skins).toHaveLength(1);
     const joints: number[] = g.json.skins[0].joints;
-    expect(joints).toHaveLength(JOINTS);
+    expect(joints).toHaveLength(JOINTS[id]);
     const names = joints.map((n) => g.json.nodes[n].name as string);
     expect(names.every((n) => n.startsWith("mixamorig:"))).toBe(true);
     for (const must of ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"])
       expect(names).toContain(`mixamorig:${must}`);
-    expect(new Set(names).size).toBe(JOINTS);
+    expect(new Set(names).size).toBe(JOINTS[id]);
   });
   it("keeps all triangles (never simplified) and skin attributes on one mesh", () => {
     expect(g.json.meshes).toHaveLength(1);
@@ -50,12 +50,12 @@ describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
       const s = W.data[i * 4] + W.data[i * 4 + 1] + W.data[i * 4 + 2] + W.data[i * 4 + 3];
       if (s !== max) throw new Error(`vertex ${i} weights sum ${s}/${max}`);
       for (let k = 0; k < 4; k++) {
-        if (W.data[i * 4 + k] > 0) { influenced++; expect(J.data[i * 4 + k]).toBeLessThan(JOINTS); }
+        if (W.data[i * 4 + k] > 0) { influenced++; expect(J.data[i * 4 + k]).toBeLessThan(JOINTS[id]); }
       }
     }
     expect(influenced).toBeGreaterThan(W.count); // more than one bone moves most vertices: it really is skinned
   });
-  it("has exactly one JPEG colour texture, 1024 wide (the atlas plus the face-state strip; normal and metal-roughness maps were dropped)", () => {
+  it("has exactly one JPEG colour texture, 2048 wide (the atlas plus the face-state strip; normal and metal-roughness maps were dropped)", () => {
     expect(g.json.images).toHaveLength(1);
     expect(g.json.images[0].mimeType).toBe("image/jpeg");
     const bv = g.json.bufferViews[g.json.images[0].bufferView];
@@ -69,9 +69,9 @@ describe.each(["leo", "mia"] as const)("%s.glb", (id) => {
       if (m === 0xc0 || m === 0xc2) { h = jpg.readUInt16BE(i + 5); w = jpg.readUInt16BE(i + 7); break; }
       i += 2 + jpg.readUInt16BE(i + 2);
     }
-    expect(w).toBe(1024);
-    expect(h).toBeGreaterThanOrEqual(1024); // 1024 = atlas only (older files); taller = atlas + face-state strip
-    expect(h).toBeLessThanOrEqual(1536);
+    expect(w).toBe(2048); // full detail (7 Dec 2026): the 1024 atlas looked soft
+    expect(h).toBeGreaterThanOrEqual(2048); // atlas + face-state strip
+    expect(h).toBeLessThanOrEqual(3072);
     const mat = g.json.materials[0];
     expect(mat.normalTexture).toBeUndefined();
     expect(mat.pbrMetallicRoughness.metallicRoughnessTexture).toBeUndefined();
@@ -177,7 +177,7 @@ describe.each(["leo", "mia"] as const)("%s.glb face states (painted, switched by
       expect(inStrip.every((x) => x === inStrip[0])).toBe(true); // a triangle is wholly in the atlas or wholly in the strip
       if (inStrip[0]) { strip++; for (const v of vs) expect(v).toBeLessThan(face.bandStart + face.rowH); }
     }
-    expect(strip).toBeGreaterThan(150); expect(strip).toBeLessThan(600); // eyes and mouth only
+    expect(strip).toBeGreaterThan(150); expect(strip).toBeLessThan(1500); // eyes and mouth only (the full-detail heads have about 4x the triangles of the low-poly ones)
   });
   it("eye triangles sit at u < eyeTileMaxU and mouth triangles at u >= eyeTileMaxU (the shader picks the eye or mouth weight by that split)", () => {
     const eyeU = face.eyeTileMaxU ?? 0.5;

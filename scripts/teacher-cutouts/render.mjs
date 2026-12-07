@@ -10,7 +10,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".glb": "model/gltf-binary", ".png": "image/png", ".jpg": "image/jpeg" };
 const srv = http.createServer((req, res) => {
   const u = decodeURIComponent(new URL(req.url, "http://x").pathname);
-  const f = u === "/" ? "/tmp/cutout-build/index.html" : u.startsWith("/assets/characters/") ? path.join(ROOT, "public", u) : path.join("/tmp/cutout-build", u);
+  const f = u === "/" ? "/tmp/cutout-build/index.html" : u === "/view" ? "/tmp/cutout-build/view.html" : u.startsWith("/assets/characters/") ? path.join(ROOT, "public", u) : path.join("/tmp/cutout-build", u);
   if (!f.startsWith("/tmp/cutout-build") && !f.startsWith(path.join(ROOT, "public"))) { res.writeHead(403); return res.end(); }
   fs.readFile(f, (e, b) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); res.end(b); });
 });
@@ -26,7 +26,7 @@ for (const q of jobs) {
   const page = await browser.newPage();
   await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => console.error("pageerror", String(e)));
-  await page.goto(`http://127.0.0.1:${port}/?${q}`, { waitUntil: "load" });
+  await page.goto(`http://127.0.0.1:${port}/${p.get("page") || ""}?${q}`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__done, { timeout: 120000 });
   const err = await page.evaluate(() => window.__err);
   if (err) { console.error(err); process.exitCode = 1; continue; }

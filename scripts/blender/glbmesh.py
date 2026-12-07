@@ -17,5 +17,5 @@ def read_mesh(path):
             out[:,c]=np.frombuffer(b'' .join([bytes(raw[k:k+isz]) for k in idx]),dtype=dtype) if False else np.ndarray((n,),dtype=dtype,buffer=raw,offset=off+c*isz,strides=(stride,))
         return out
     at=prim['attributes']
-    return dict(j=j,b=b,joints=view(at['JOINTS_0'],np.uint8,4),pos=view(at['POSITION'],np.int16,3),nor=view(at['NORMAL'],np.int8,3),
+    return dict(j=j,b=b,joints=view(at['JOINTS_0'],np.uint8,4),pos=view(at['POSITION'],np.int16,3),nor=view(at['NORMAL'],{5120:np.int8,5122:np.int16,5126:np.float32}[j['accessors'][at['NORMAL']]['componentType']],3),
                 uv=view(at['TEXCOORD_0'],np.uint16,2),w=view(at['WEIGHTS_0'],np.uint8,4),idx=view(prim['indices'],np.uint16,1)[:,0])

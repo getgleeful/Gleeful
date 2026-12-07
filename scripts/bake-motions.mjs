@@ -25,7 +25,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const ROT_TOL = 0.0015; // radians
 const POS_TOL = 0.0004;
 const REST_TOL = 0.002;
-const MAX_ERR = 0.02; // metres: hand / elbow / head distance between the export and the retargeted character (the characters are about 1 m tall)
+const MAX_ERR = (2 * Math.PI) / 180; // radians: forearm / upper arm / neck direction difference between the export and the retargeted character
 let failed = false;
 const fail = (m) => { failed = true; console.error("FAIL: " + m); };
 
@@ -138,6 +138,19 @@ for (const [id, cfg] of Object.entries(MOTIONS)) {
         const vnow = vs0.clone().applyQuaternion(ds);
         const tw = ds.clone().multiply(swing(vs0, vnow).invert()); // twist about vnow
         wd = tw.multiply(swing(vd0, vnow)).multiply(Fd);
+        // Hands: copy the export's hand FRAME (finger line and palm facing), not its twist. Two rigs can hold the same hand rolled
+        // differently on its bone (the 7 Dec full-detail Leo: palm a quarter turn off), and a copied twist would turn the palm out.
+        const side = /^mixamorig:(Left|Right)Hand$/.exec(nm)?.[1];
+        const kn = (sk, f) => sk.byName.get(`mixamorig:${side}Hand${f}1`);
+        if (side && kn(S, "Index") && kn(S, "Pinky") && kn(S, "Middle") && kn(D, "Index") && kn(D, "Pinky") && kn(D, "Middle")) {
+          const frame = (W, sk, hand) => {
+            const x = W.get(kn(sk, "Middle")).p.clone().sub(W.get(hand).p).normalize();
+            const z = W.get(kn(sk, "Index")).p.clone().sub(W.get(kn(sk, "Pinky")).p).cross(x).normalize();
+            const y = z.clone().cross(x).normalize();
+            return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+          };
+          wd = frame(WS, S, sn).multiply(frame(restD, D, dn).invert()).multiply(Fd);
+        }
       }
       dWorld.set(dn, { q: wd });
       const par = D.info.get(dn).parent;
@@ -152,9 +165,11 @@ for (const [id, cfg] of Object.entries(MOTIONS)) {
     // check: character FK against the export's FK
     const rotD = new Map(dBones.map((n) => [n, localQ.get(n)]));
     const WD = fk(D, rotD, loc);
-    for (const [label, bn] of [["hand", "LeftHand"], ["hand", "RightHand"], ["elbow", "LeftForeArm"], ["elbow", "RightForeArm"], ["head", "Head"]]) {
-      const a = WS.get(S.byName.get("mixamorig:" + bn)).p, b = WD.get(D.byName.get("mixamorig:" + bn)).p;
-      err[label] = Math.max(err[label], a.distanceTo(b));
+    // Compared as bone DIRECTIONS (upper arm, forearm, neck to head), in degrees: the retarget copies directions, and a character built
+    // differently from the export's rig (the 7 Dec full-detail models: up to 5 cm apart at rest) must still point every limb the same way.
+    for (const [label, from, to] of [["hand", "LeftForeArm", "LeftHand"], ["hand", "RightForeArm", "RightHand"], ["elbow", "LeftArm", "LeftForeArm"], ["elbow", "RightArm", "RightForeArm"], ["head", "Neck", "Head"]]) {
+      const dirW = (W, sk, x, y) => W.get(sk.byName.get("mixamorig:" + y)).p.clone().sub(W.get(sk.byName.get("mixamorig:" + x)).p).normalize();
+      err[label] = Math.max(err[label], dirW(WS, S, from, to).angleTo(dirW(WD, D, from, to)));
     }
   }
   // ---- write the animation
@@ -188,8 +203,8 @@ for (const [id, cfg] of Object.entries(MOTIONS)) {
   for (const dn of dBones) addTrack(dn, "rotation", times, localD.get(dn), 4, ROT_TOL, D.info.get(dn).q.toArray());
   addTrack(hipsNode, "translation", times, hipsD, 3, POS_TOL, null);
   const bad = Object.entries(err).filter(([, v]) => v > MAX_ERR);
-  console.log(`${id.padEnd(10)} <- "${key}" ${cfg.start}-${cfg.end}s | ${N} frames -> ${kept} tracks | max error hand ${(err.hand * 100).toFixed(1)} cm, elbow ${(err.elbow * 100).toFixed(1)} cm, head ${(err.head * 100).toFixed(1)} cm`);
-  if (bad.length) fail(`${id}: retarget error over ${MAX_ERR * 100} cm for ${bad.map(([k, v]) => `${k} ${(v * 100).toFixed(1)}`).join(", ")}`);
+  console.log(`${id.padEnd(10)} <- "${key}" ${cfg.start}-${cfg.end}s | ${N} frames -> ${kept} tracks | max direction error forearm ${(err.hand * 180 / Math.PI).toFixed(2)} deg, upper arm ${(err.elbow * 180 / Math.PI).toFixed(2)} deg, neck ${(err.head * 180 / Math.PI).toFixed(2)} deg`);
+  if (bad.length) fail(`${id}: retarget direction error over 2 deg for ${bad.map(([k, v]) => `${k} ${((v * 180) / Math.PI).toFixed(2)}`).join(", ")}`);
 }
 
 fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });

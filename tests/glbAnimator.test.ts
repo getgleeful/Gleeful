@@ -496,13 +496,13 @@ describe("GLB hands: the palm frame holds for any roll of the hand mesh", () => 
         expect(thumbSide.dot(pos(0).sub(pos(4)))).toBeGreaterThan(0);
       }
     });
-    it(`${id}: at idle both palms face in toward the thighs (not out, not back), thumbs forward`, () => {
+    it(`${id}: at idle both palms face in toward the thighs (not out), thumbs forward`, () => {
       const { rig, step } = harness("glb", id); const g = rig as GlbRig;
       step({ state: "idle", turnId: 1 }, 200);
       const rq = g.root.getWorldQuaternion(new THREE.Quaternion()).invert();
       for (const [side, inward] of [["left", -1], ["right", 1]] as const) {
         const n = g.hands[side].palm.clone().applyQuaternion(g.bones[side].hand.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(rq);
-        expect(n.x * inward).toBeGreaterThan(0.6);
+        expect(n.x * inward).toBeGreaterThan(0.35); // Tripo's idle (7 Dec): palms toward the thighs and a little back, never out
       }
     });
   }
