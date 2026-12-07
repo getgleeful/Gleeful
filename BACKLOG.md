@@ -29,6 +29,9 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 - [ ] Phone card vs chalkboard text overlap; scene lighting (designer, shared Stage lights).
 - [ ] GitHub Actions gate (typecheck, test, mutate) on every push.
 
+## Later: 3D artist (after revenue; founder, 7 Dec 2026)
+- Both tutors' left arm bends a little awkwardly at the elbow in the idle (visible on the landing classroom). Kept as is for now. Brief for the artist: the full-detail Tripo models (see ASSET_LICENSES), clean bind pose and skin weights on the arms and hands, then we re-bake the Tripo motions with `scripts/bake-motions.mjs`.
+
 ## Kiko only
 Console 50/80% alerts, ElevenLabs key spend cap + training opt-out, Honor X9b real-device test, SITE_INDEXING at launch, lawyer review, payments/Vercel Pro.
 
