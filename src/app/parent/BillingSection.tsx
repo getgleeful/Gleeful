@@ -1,7 +1,7 @@
 import "server-only";
 import { paymentsMode } from "@/lib/billing/config";
 import { annualReady, pgStore } from "@/lib/billing/store";
-import { HOURS_ESTIMATE_NOTE, TOPUP_MAX_PER_WINDOW, planPriceLabel, topupOffer, topupPackLabel, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
+import { HOURS_ESTIMATE_NOTE, PLANS, TOPUP_MAX_PER_WINDOW, TRIAL_DAYS, TRIAL_MINUTES, annualSavingPercent, topupOffer, topupPackLabel, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
 import { offerFor, summarize, type Offer } from "@/lib/billing/summary";
 import { activeProvider } from "@/lib/billing/active";
 import { planHref, portalHref, topupHref } from "@/lib/billing/links";
@@ -52,11 +52,18 @@ export default async function BillingSection({ email, justReturned = false, topu
   const shown: BillingInterval = annualOn ? interval : "month";
   const sells = (plan: "solo" | "family") => connected && provider!.offers(shown === "year" ? (plan === "solo" ? "solo_annual" : "family_annual") : plan);
   const portal = connected && hasSub ? portalHref : null;
-  const cta = offer === "paid" ? "Choose a plan (no new free trial)" : "Start 7-day free trial";
+  const paidOnly = offer === "paid";
+  const pickHeading = paidOnly ? "Choose a plan (no new free trial)" : "Pick your plan";
+  const hours = (plan: "solo" | "family") => Math.round(PLANS[plan].monthlyMinutes / 60);
+  // What each plan includes: numbers from plans.ts only, nothing that is not measured or enforced by the billing code.
+  const includes: Record<"solo" | "family", string[]> = {
+    solo: ["1 child", `Up to ${hours("solo")} hours with the tutor every month`, "Leo or Mia, your child picks each lesson", "Cancel any time"],
+    family: [`Up to ${PLANS.family.maxChildren} children`, `Up to ${hours("family")} hours every month, shared`, "Leo or Mia, each child picks", "Cancel any time"],
+  };
+  if (topupOn) { includes.solo.push("Add extra hours if you run out"); includes.family.push("Add extra hours if you run out"); }
   return (
     <section aria-labelledby="plan-h" data-testid="billing">
       <h2 id="plan-h">Plan and time</h2>
-      {mode === "sandbox" && <p className="warn" data-testid="billing-sandbox">Payments are in test mode. No real card is charged.</p>}
       {!body ? (
         <p role="status" data-testid="billing-unavailable">{email ? "We can't check your plan right now, so the live AI teacher is paused. Please try again in a little while." : "Your account has no verified e-mail, so a plan can't be matched to it."}</p>
       ) : (
@@ -78,7 +85,7 @@ export default async function BillingSection({ email, justReturned = false, topu
             <>
               {offer === "paid"
                 ? <p className="fine">You have had a plan before, so there is no new free trial: the live AI teacher starts once your first payment goes through. Checkout is on Dodo Payments&apos; secure page, for this e-mail: <b>{email}</b>.</p>
-                : <p className="fine">Checkout is on Dodo Payments&apos; secure page, for this e-mail: <b>{email}</b>. A card is needed to start the 7-day free trial; you are charged on day 8 unless you cancel.</p>}
+                : <p className="fine">Checkout is on Dodo Payments&apos; secure page, for this e-mail: <b>{email}</b>.</p>}
               {annualOn && (
                 <p className="interval-toggle" data-testid="interval-toggle">
                   <a href="/parent#plan-h" aria-current={shown === "month" ? "true" : undefined}>Monthly</a>{" · "}
@@ -86,10 +93,22 @@ export default async function BillingSection({ email, justReturned = false, topu
                 </p>
               )}
               {sells("solo") || sells("family") ? (
-                <p data-testid="billing-buy">
-                  {sells("solo") && <a className="pa-cta" href={planHref("solo", shown)} rel="noopener">{cta} · Solo · {planPriceLabel("solo", shown)}</a>}{" "}
-                  {sells("family") && <a className="pa-cta pa-cta-2" href={planHref("family", shown)} rel="noopener">{cta} · Family · {planPriceLabel("family", shown)}</a>}
-                </p>
+                <>
+                  <h3 className="pa-pick-h">{pickHeading}</h3>
+                  <div className="pa-plans" data-testid="billing-buy">
+                    {(["solo", "family"] as const).filter(sells).map((plan) => (
+                      <article key={plan} className={`pa-plan pa-plan-${plan}`} data-testid={`buy-${plan}`}>
+                        <h4>{plan === "solo" ? "Solo" : "Family"}</h4>
+                        <p className="pa-plan-for">{plan === "solo" ? "For one child" : "For brothers and sisters"}</p>
+                        <p className="pa-price"><span className="pa-num">US${shown === "year" ? PLANS[plan].annualUsd : PLANS[plan].priceUsd}</span><span className="pa-per">{shown === "year" ? " a year" : " a month"}</span></p>
+                        <p className="fine">{shown === "year" ? `Billed once a year, about ${annualSavingPercent(plan)}% off.` : "Billed monthly."}{paidOnly ? "" : ` ${TRIAL_DAYS} days free first.`}</p>
+                        <a className={plan === "solo" ? "pa-cta" : "pa-cta pa-cta-2"} href={planHref(plan, shown)} rel="noopener">{paidOnly ? `Choose ${plan === "solo" ? "Solo" : "Family"}` : "Start 7-day free trial"}</a>
+                        <ul className="pa-inc">{includes[plan].map((x) => <li key={x}>{x}</li>)}</ul>
+                      </article>
+                    ))}
+                  </div>
+                  {!paidOnly && <p className="fine" data-testid="trial-terms">The free trial lasts {TRIAL_DAYS} days and includes up to {TRIAL_MINUTES / 60} hours with the tutor. Your card is charged on day {TRIAL_DAYS + 1} unless you cancel before then.</p>}
+                </>
               ) : <p className="fine">Checkout isn&apos;t connected yet.</p>}
               {shown === "year" && <p className="fine" data-testid="annual-note">Annual plans are billed once a year. Your hours still reset every month (Solo 10 h, Family 40 h a month).</p>}
             </>

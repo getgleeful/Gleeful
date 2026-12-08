@@ -129,3 +129,18 @@ select.ap-input { appearance: auto; }
 .ap .pa .parent-history { display: flex; flex-direction: column; gap: 12px; }
 .ap .pa .parent-history ul { margin: 0; padding-left: 20px; font-size: var(--t-1); }
 @media (prefers-reduced-motion: reduce) { .ap .pa .primary:hover:not(:disabled), .ap .pa .pa-cta:hover { transform: none; } }
+
+/* Plan comparison in the parent area: two cards side by side (stacked on a phone), price, button, then what is included. */
+.ap .pa .pa-pick-h { margin-top: 6px; }
+.ap .pa .pa-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 0; }
+.ap .pa .pa-plan { display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 18px; background: #FBF4E6; border: 2px solid #E9DFC7; }
+.ap .pa .pa-plan-family { background: #E9F4EE; border-color: #BFDCCD; }
+.ap .pa .pa-plan h4 { margin: 0; font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: 1.35rem; line-height: 1.1; color: var(--night); }
+.ap .pa .pa-plan-for { font-size: var(--t-1); color: #3D4763; font-weight: 700; margin-top: -4px; }
+.ap .pa .pa-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; color: var(--night); }
+.ap .pa .pa-num { font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: 2.3rem; line-height: 1; letter-spacing: -0.02em; }
+.ap .pa .pa-per { font-weight: 700; }
+.ap .pa .pa-plan .pa-cta { margin: 6px 0 8px; }
+.ap .pa .pa-inc { list-style: none; margin: 0; padding: 12px 0 0; border-top: 2px solid rgba(20, 33, 61, .1); display: flex; flex-direction: column; gap: 8px; font-size: var(--t-1); }
+.ap .pa .pa-inc li { position: relative; padding-left: 26px; line-height: 1.4; }
+.ap .pa .pa-inc li::before { content: ""; position: absolute; left: 2px; top: .28em; width: 12px; height: 7px; border-left: 3px solid var(--clay-teal); border-bottom: 3px solid var(--clay-teal); transform: rotate(-45deg); }
