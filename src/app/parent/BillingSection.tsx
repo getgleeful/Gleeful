@@ -87,8 +87,8 @@ export default async function BillingSection({ email, justReturned = false, topu
               )}
               {sells("solo") || sells("family") ? (
                 <p data-testid="billing-buy">
-                  {sells("solo") && <a className="ghost" href={planHref("solo", shown)} rel="noopener">{cta} · Solo · {planPriceLabel("solo", shown)}</a>}{" "}
-                  {sells("family") && <a className="ghost" href={planHref("family", shown)} rel="noopener">{cta} · Family · {planPriceLabel("family", shown)}</a>}
+                  {sells("solo") && <a className="pa-cta" href={planHref("solo", shown)} rel="noopener">{cta} · Solo · {planPriceLabel("solo", shown)}</a>}{" "}
+                  {sells("family") && <a className="pa-cta pa-cta-2" href={planHref("family", shown)} rel="noopener">{cta} · Family · {planPriceLabel("family", shown)}</a>}
                 </p>
               ) : <p className="fine">Checkout isn&apos;t connected yet.</p>}
               {shown === "year" && <p className="fine" data-testid="annual-note">Annual plans are billed once a year. Your hours still reset every month (Solo 10 h, Family 40 h a month).</p>}

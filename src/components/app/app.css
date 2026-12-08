@@ -70,3 +70,62 @@ select.ap-input { appearance: auto; }
 .ap-oops-leo img { display: block; width: 190px; height: auto; margin-top: 10px; }
 .ap-oops-q { position: absolute; z-index: 1; top: 14px; right: 26px; font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: 3rem; line-height: 1; color: var(--pink); transform: rotate(12deg); }
 .ap-oops .ap-fine { text-align: center; }
+
+/*
+ * Parent area (/parent), 8 Dec 2026: the old prototype page in the app's look. Scoped under .ap .pa so it wins over the older
+ * .parent rules in globals.css without touching them (the accounts-off page still uses those). Same markup inside the forms.
+ */
+.ap .pa { width: 100%; max-width: 640px; margin: 0 auto; padding: clamp(20px, 5vh, 48px) 20px max(64px, calc(env(safe-area-inset-bottom) + 40px)); display: flex; flex-direction: column; gap: 18px; font-family: var(--body); color: var(--ink); }
+.ap .pa h1, .ap .pa h2, .ap .pa h3 { font-family: var(--display); font-variation-settings: var(--display-axes); color: var(--night); margin: 0; letter-spacing: -0.012em; }
+.ap .pa h1 { font-weight: 650; font-size: clamp(2rem, 7vw, 2.6rem); line-height: 1.08; }
+.ap .pa h2 { font-weight: 650; font-size: 1.5rem; line-height: 1.15; }
+.ap .pa h3 { font-weight: 600; font-size: 1.2rem; line-height: 1.2; display: flex; align-items: center; gap: 10px; }
+.ap .pa p { margin: 0; }
+.ap .pa a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.ap .pa .pa-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; font-size: var(--t-1); }
+.ap .pa .pa-who { font-size: var(--t-1); color: #4A5470; overflow-wrap: anywhere; margin-top: -10px; }
+.ap .pa .pa-foot { text-align: center; }
+.ap .pa .pa-card, .ap .pa .pa-card > section { display: flex; flex-direction: column; gap: 12px; }
+.ap .pa .pa-card { background: #FFFDF8; border: 2px solid #E9DFC7; border-radius: 20px; padding: clamp(18px, 4vw, 26px); }
+.ap .pa .pa-card:empty { display: none; }
+.ap .pa .fine { font-size: var(--t-1); color: #4A5470; line-height: 1.5; max-width: none; }
+.ap .pa .warn { background: #FFF1D6; border: 2px solid var(--clay-mustard); border-radius: 12px; padding: 10px 14px; font-size: var(--t-1); }
+.ap .pa .ok { color: #17614F; font-weight: 700; }
+.ap .pa .pa-kid { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 2px solid #F1E8D4; }
+.ap .pa .pa-initial { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--clay-teal); color: #fff; font-size: 1.15rem; }
+.ap .pa .pa-more { border-top: 2px solid #F1E8D4; padding-top: 4px; }
+.ap .pa .pa-kid .pa-more { border-top: 0; padding-top: 0; }
+.ap .pa .pa-more > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; border-radius: 8px; }
+.ap .pa .pa-more > summary:focus-visible { outline: 3px solid var(--night); outline-offset: 2px; }
+.ap .pa .pa-more[open] > summary { margin-bottom: 8px; }
+.ap .pa .skill, .ap .pa .learner-form, .ap .pa .consent { background: none; padding: 0; margin: 0; border-radius: 0; gap: 10px; }
+.ap .pa .skill { display: flex; flex-direction: column; gap: 14px; }
+.ap .pa .learner-form fieldset { gap: 10px; }
+.ap .pa label, .ap .pa .interests legend { font-weight: 700; }
+.ap .pa input:not([type="checkbox"]), .ap .pa select { min-height: 52px; padding: 0 16px; border-radius: 12px; border: 2px solid #A89873; background: #fff; color: var(--ink); font: inherit; width: 100%; }
+.ap .pa input:focus-visible, .ap .pa select:focus-visible { outline: 3px solid var(--night); outline-offset: 2px; }
+.ap .pa .consent ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: var(--t-1); }
+.ap .pa .int-pick { border-color: #A89873; font-weight: 700; }
+.ap .pa .int-pick.on { background: var(--night); border-color: var(--night); color: #fff; }
+.ap .pa .int-pick input { accent-color: var(--night); }
+.ap .pa .int-pick:focus-within { outline: 3px solid var(--night); outline-offset: 2px; }
+/* Buttons: one pink main button (the plan, or "Add child" / "I agree"), quiet outlined ones for the rest, a plain red one for delete. */
+.ap .pa .primary, .ap .pa .pa-cta { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 52px; width: 100%; padding: 10px 22px; border: 0; border-radius: 999px; background: var(--pink); color: var(--night); font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: 1.05rem; line-height: 1.25; text-decoration: none; box-shadow: 0 4px 0 var(--night); cursor: pointer; opacity: 1; }
+.ap .pa .pa-cta-2 { background: #fff; box-shadow: inset 0 0 0 2px var(--night), 0 4px 0 var(--night); }
+.ap .pa .primary:hover:not(:disabled), .ap .pa .pa-cta:hover { transform: translateY(-1px); box-shadow: 0 5px 0 var(--night); }
+.ap .pa .pa-cta-2:hover { box-shadow: inset 0 0 0 2px var(--night), 0 5px 0 var(--night); }
+.ap .pa .primary:disabled { background: #E9DFC7; color: #4A5470; box-shadow: 0 4px 0 #CDBF9F; cursor: not-allowed; }
+.ap .pa [data-testid="billing-buy"] { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }
+.ap .pa .ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; box-shadow: inset 0 0 0 2px var(--ink); align-self: flex-start; cursor: pointer; }
+.ap .pa .ghost:hover:not(:disabled) { background: #F6EEDC; }
+.ap .pa .danger { align-self: flex-start; min-height: 44px; padding: 0 12px; border-radius: 12px; background: none; color: #A3271B; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.ap .pa .danger:hover { background: #FBE9E6; }
+.ap .pa button:focus-visible, .ap .pa a:focus-visible { outline: 3px solid var(--night); outline-offset: 3px; }
+.ap .pa .interval-toggle { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; border-radius: 999px; background: #F1E8D4; font-size: 0; }
+.ap .pa .interval-toggle a { font-size: var(--t-1); min-height: 40px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 999px; text-decoration: none; }
+.ap .pa .interval-toggle a[aria-current="true"] { background: var(--night); color: #fff; text-decoration: none; }
+.ap .pa .usage-track { height: 14px; background: #F1E8D4; border: 0; }
+.ap .pa .usage-fill { background: var(--clay-teal); }
+.ap .pa .parent-history { display: flex; flex-direction: column; gap: 12px; }
+.ap .pa .parent-history ul { margin: 0; padding-left: 20px; font-size: var(--t-1); }
+@media (prefers-reduced-motion: reduce) { .ap .pa .primary:hover:not(:disabled), .ap .pa .pa-cta:hover { transform: none; } }
