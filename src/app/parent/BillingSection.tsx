@@ -1,7 +1,7 @@
 import "server-only";
 import { paymentsMode } from "@/lib/billing/config";
 import { annualReady, pgStore } from "@/lib/billing/store";
-import { HOURS_ESTIMATE_NOTE, PLANS, TOPUP_MAX_PER_WINDOW, TRIAL_DAYS, TRIAL_MINUTES, annualSavingPercent, topupOffer, topupPackLabel, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
+import { HOURS_ESTIMATE_NOTE, PLANS, TOPUP_MAX_PER_WINDOW, decide, TRIAL_DAYS, TRIAL_MINUTES, annualSavingPercent, topupOffer, topupPackLabel, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
 import { offerFor, summarize, type Offer } from "@/lib/billing/summary";
 import { activeProvider } from "@/lib/billing/active";
 import { planHref, portalHref, topupHref } from "@/lib/billing/links";
@@ -28,6 +28,7 @@ export default async function BillingSection({ email, justReturned = false, topu
   if (mode === "off") return null;
   let body: ReturnType<typeof summarize> | null = null;
   let hasSub = false;
+  let canUse = false; // a plan or trial with time left: show the way into a lesson
   let offer: Offer = "none";
   let topup: TopupOffer = "none";
   let bar: UsageBar | null = null;
@@ -36,6 +37,7 @@ export default async function BillingSection({ email, justReturned = false, topu
       const { sub, usedTurns } = await pgStore.lookup(email);
       body = summarize(sub, usedTurns, new Date());
       hasSub = sub !== null;
+      canUse = sub !== null && decide(sub, usedTurns, new Date()).allowed;
       offer = offerFor(sub, body, justReturned);
       topup = topupOffer(sub, usedTurns, new Date());
       bar = usageBar(sub, usedTurns, new Date());
@@ -72,6 +74,7 @@ export default async function BillingSection({ email, justReturned = false, topu
         <>
           <h3 data-testid="billing-headline">{body.headline}</h3>
           <p data-testid="billing-detail">{body.detail}</p>
+          {canUse && <a className="pa-cta" href="/learn" data-testid="go-learn">Start a lesson with Leo or Mia</a>}
           {bar && (
             <>
               <UsageMeter fraction={bar.fraction} level={bar.level} label={bar.label} status={bar.status} testId="usage-bar" />
