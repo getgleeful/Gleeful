@@ -67,6 +67,14 @@ export default async function BillingSection({ email, justReturned = false, topu
   if (topupOn) { includes.solo.push("Add extra hours if you run out"); includes.family.push("Add extra hours if you run out"); }
   return (
     <section aria-labelledby="plan-h" data-testid="billing">
+      {canUse && (
+        // The first thing a parent sees once a trial or plan is on (right after paying too): the way into a lesson.
+        <div className="pa-ready" data-testid="ready">
+          <p className="pa-ready-h">{justReturned ? "You're in. The classroom is ready." : "The classroom is ready."}</p>
+          <p className="pa-ready-sub">Leo and Mia are waiting. Hand the device to your child and press the button.</p>
+          <a className="pa-cta" href="/learn" data-testid="go-learn">Go to the classroom</a>
+        </div>
+      )}
       <h2 id="plan-h">Plan and time</h2>
       {!body ? (
         <p role="status" data-testid="billing-unavailable">{email ? "We can't check your plan right now, so the live AI teacher is paused. Please try again in a little while." : "Your account has no verified e-mail, so a plan can't be matched to it."}</p>
@@ -74,7 +82,6 @@ export default async function BillingSection({ email, justReturned = false, topu
         <>
           <h3 data-testid="billing-headline">{body.headline}</h3>
           <p data-testid="billing-detail">{body.detail}</p>
-          {canUse && <a className="pa-cta" href="/learn" data-testid="go-learn">Start a lesson with Leo or Mia</a>}
           {bar && (
             <>
               <UsageMeter fraction={bar.fraction} level={bar.level} label={bar.label} status={bar.status} testId="usage-bar" />

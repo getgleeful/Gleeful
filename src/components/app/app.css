@@ -156,3 +156,11 @@ select.ap-input { appearance: auto; }
 .ap .pa .interval-toggle { color: transparent; }
 .ap .pa .interval-toggle a { color: var(--ink); }
 .ap .pa .interval-toggle a[aria-current="true"] { color: #fff; }
+
+/* "The classroom is ready": the big way into a lesson, at the top of the plan card once a trial or plan is on. */
+.ap .pa .pa-ready { display: flex; flex-direction: column; gap: 8px; padding: clamp(18px, 4vw, 26px); border-radius: 16px; background: var(--night); color: #fff; text-align: center; }
+.ap .pa .pa-card .pa-ready-h { font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: clamp(1.5rem, 5vw, 1.9rem); line-height: 1.15; color: #fff; }
+.ap .pa .pa-card .pa-ready-sub { color: #DCE3F5; }
+.ap .pa .pa-ready .pa-cta { margin-top: 8px; min-height: 60px; font-size: 1.2rem; box-shadow: 0 4px 0 #0A1226; }
+.ap .pa .pa-ready .pa-cta:hover { box-shadow: 0 5px 0 #0A1226; }
+.ap .pa .pa-ready .pa-cta:focus-visible { outline-color: #fff; }
