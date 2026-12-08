@@ -219,3 +219,18 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   }
   return { segments, dropped, moderated };
 }
+
+/**
+ * Answer buttons with no question (founder, 9 Dec 2026: "gave me choices again and I'm lost, I don't even know what those
+ * choices are for"). True when the reply offers two or more choices and nothing it says is a question. A single choice
+ * ("Go to Mars", the story offer) is an invitation, not an answer set, so it is left alone.
+ */
+export function choicesLackQuestion(reply: { segments: Segment[] }): boolean {
+  const offers = reply.segments.some((s) => s.actions?.some((a) => a.name === "offerChoices" && Array.isArray((a.args as { choices?: unknown[] }).choices) && (a.args as { choices: unknown[] }).choices.length >= 2));
+  return offers && !reply.segments.some((s) => /[?\uFF1F]/.test(s.say));
+}
+/** Last resort when a retry still asked nothing: the words stay, the mystery buttons go. */
+export function dropChoices(reply: { segments: Segment[] }): void {
+  for (const s of reply.segments) if (s.actions) { s.actions = s.actions.filter((a) => a.name !== "offerChoices"); if (!s.actions.length) delete s.actions; }
+}
+

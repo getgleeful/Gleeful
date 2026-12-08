@@ -109,3 +109,69 @@ describe("Leo and Mia have personalities", () => {
     for (const p of Object.values(PERSONA)) expect(p.card + p.prompt).not.toMatch(/\u2014/); // no em dashes in copy
   });
 });
+
+import { vi } from "vitest";
+import { handleBrain, makeDeps } from "@/lib/brain/server/handler";
+import { MemoryUsageStore } from "@/lib/brain/server/limits";
+import { choicesLackQuestion, dropChoices } from "@/lib/brain/server/sanitize";
+
+/**
+ * Practice 2 (founder, 9 Dec 2026): "Leo said 'I'll write that on the board' and gave me choices again and I'm lost, I don't
+ * even know what those choices are for." The prompt rule was not enough, so the server enforces it.
+ */
+describe("answer buttons with no question never reach the child", () => {
+  const offer = { type: "tool_use", id: "t1", name: "offerChoices", input: { choices: [{ id: "a", label: "They need muscles to pull them" }, { id: "b", label: "They move by themselves" }] } };
+  const body = (text: string, tools: unknown[] = [offer]) => JSON.stringify({ content: [{ type: "text", text }, ...tools], usage: { input_tokens: 100, output_tokens: 20 } });
+  const http = () => new Request("https://gleeful.test/api/brain", { method: "POST", headers: { "content-type": "application/json", host: "gleeful.test", "x-forwarded-for": "203.0.113.9" }, body: JSON.stringify(req({ input: { kind: "text", text: "tell me about a dog's bones" } })) });
+  const run = async (replies: string[]) => {
+    let n = 0;
+    const f = vi.fn(async (_u: unknown, _i?: unknown) => new Response(replies[Math.min(n++, replies.length - 1)], { status: 200 }));
+    const logs: string[] = [];
+    const res = await handleBrain(http(), makeDeps({ env: { apiKey: "test-key-not-real-0000", disabled: false }, parent: async () => ({ id: "parent_1", consented: true }), usage: new MemoryUsageStore(), fetchImpl: f as unknown as typeof fetch, log: (e: string) => { logs.push(e); } }));
+    const json = (await res.json()) as { segments: { say: string; actions?: { name: string }[] }[] };
+    const second = f.mock.calls[1] ? JSON.stringify(JSON.parse((f.mock.calls[1] as [string, { body: string }])[1].body).messages) : "";
+    return { status: res.status, calls: f.mock.calls.length, json, logs, second };
+  };
+  const hasChoices = (j: { segments: { actions?: { name: string }[] }[] }) => j.segments.some((s) => s.actions?.some((a) => a.name === "offerChoices"));
+
+  it("a reply that offers choices and asks nothing is asked for once more, with the reason", async () => {
+    const r = await run([body("Good answer. I'll write that on the board."), body("Good answer. Why can't bones move on their own?")]);
+    expect(r.status).toBe(200); expect(r.calls).toBe(2);
+    expect(r.second).toMatch(/your last try offered choices without asking anything/);
+    expect(r.json.segments.map((s) => s.say).join(" ")).toMatch(/Why can't bones move on their own\?/);
+    expect(hasChoices(r.json)).toBe(true);
+    expect(r.logs).toContain("choices_no_question");
+  });
+  it("if the second try still asks nothing, the words stay and the buttons go; never a third call", async () => {
+    const r = await run([body("Good answer. I'll write that on the board."), body("Bones and muscles work as a team.")]);
+    expect(r.status).toBe(200); expect(r.calls).toBe(2);
+    expect(r.json.segments[0].say).toBe("Bones and muscles work as a team.");
+    // The mystery answer buttons are gone (a single "hear the story" invitation may be added by the app; that is not an answer set).
+    expect(JSON.stringify(r.json)).not.toMatch(/They need muscles|They move by themselves/);
+    expect(choicesLackQuestion(r.json as never)).toBe(false);
+  });
+  it("a reply that asks its question is sent as is, in one call", async () => {
+    const r = await run([body("Good thinking. What makes a bone move?")]);
+    expect(r.calls).toBe(1); expect(hasChoices(r.json)).toBe(true);
+  });
+  it("one choice is an invitation, not an answer set; no choices is fine", () => {
+    const one = { segments: [{ say: "Let's go and see.", actions: [{ name: "offerChoices", args: { choices: [{ id: "mars", label: "Go to Mars" }] } }] }] };
+    expect(choicesLackQuestion(one as never)).toBe(false);
+    expect(choicesLackQuestion({ segments: [{ say: "Bones are strong." }] } as never)).toBe(false);
+    const two = { segments: [{ say: "Pick one.", actions: [{ name: "writeOnBoard", args: { text: "x" } }, { name: "offerChoices", args: { choices: [{ id: "a", label: "A" }, { id: "b", label: "B" }] } }] }] };
+    expect(choicesLackQuestion(two as never)).toBe(true);
+    dropChoices(two as never);
+    expect(two.segments[0].actions.map((a) => a.name)).toEqual(["writeOnBoard"]);
+  });
+});
+
+describe("the tutor moves like a tutor", () => {
+  it("is told to walk, point and write, and that the app walks it to the board", () => {
+    expect(SAFETY_RULES).toMatch(/You are not a statue\./);
+    expect(SAFETY_RULES).toMatch(/you walk to the board and write it, the app does the walking/);
+  });
+  it("the classroom has a board to reach and a spot beside it; worlds without a board keep the tutor in place", () => {
+    expect("board" in WORLDS.classroom.targets && "board_side" in WORLDS.classroom.spots).toBe(true);
+    expect("board" in WORLDS.mars.targets).toBe(false);
+  });
+});

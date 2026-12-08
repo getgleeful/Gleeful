@@ -55,6 +55,11 @@ No child text stored or sent to training; no autonomous spend beyond caps; no ch
 ## Practice log (founder sessions with Leo and Mia; newest first)
 How this works (founder, 8 Dec 2026): after each practice session Kiko says what felt right or wrong; the chat lists the changes, most important first; Kiko picks; then we build. Every finding lands here as: what happened, the rule, where it is enforced. Never child text: describe the pattern, not the words.
 
+### 9 Dec 2026, practice 2 (founder as Gaddi; Mia with fraction bars, then Leo; trying wrong answers) - in progress
+- **The hello is the same every visit.** Rule: a returning child gets a different line ("Welcome back, what are we learning today?", "What can I help you with today?"). **Built:** `RETURN_HELLOS` in scriptedBrain.ts, picked by visit number (the device's lesson count), no "I remember" claim; `tests/childProfile.test.ts`.
+- Seen working in his screenshots: fraction bars shown for a fractions question; a wrong count got "let's look again, touch each coloured part and count" (a hint, not the answer); the question stayed above the "2 / 3" buttons; "Tell me how you know" after a right answer.
+- Seen, not yet raised by him: the board still says "Ask me a question!" all through a fractions lesson (the board is not used); the fraction panel covers the tutor's legs and the rug.
+
 ### 9 Dec 2026, practice 1 (founder as Gaddi, grade 3; Mia then Leo; typed)
 What worked: "Hi, Gaddi!" on the start screen, the hello with the name, the name used in replies, no repeated introduction, asking what the assignment says before teaching.
 Founder's notes. He picked items 1, 3, 4, 5, 6 of the list (built 9 Dec, see **Built** on each); the "show it" kit (a visual for ANY topic) is the next block:

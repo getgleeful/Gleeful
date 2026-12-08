@@ -19,7 +19,7 @@ import { RateLimiter, SessionCounter, type UsageStore } from "./limits";
 import { curriculumContext } from "@/lib/curriculum/retrieve";
 import { buildSystem, buildUserMessage, isHardTurn, historyFlavor, isSensitiveRequest, modelFor } from "./prompt";
 import { parseRequest } from "./request";
-import { buildReply } from "./sanitize";
+import { buildReply, choicesLackQuestion, dropChoices } from "./sanitize";
 import { extractLearnStory, STORY_TOOL } from "./learnStory";
 import { OFFER_LABEL, offerEligible, questionFor, storyExpected, spokenSensitive } from "@/lib/safety/storyTopic";
 import { sensitiveTopic } from "@/lib/safety/sensitive";
@@ -224,12 +224,15 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   const rawQ = r.input.kind === "text" ? r.input.text : r.input.kind === "choice" ? r.input.label : r.input.kind === "more" ? r.input.topic : undefined;
   const lastChild = [...r.history].reverse().find((h) => h.role === "child")?.text;
   const qText = rawQ === undefined ? undefined : questionFor(rawQ, lastChild); // the story offer tap is judged together with the question it came from
+  // Buttons need their question: if the first reply offers choices and asks nothing, it is asked once more with this note.
+  const ASK_FIRST = "\n\n(Reminder: your last try offered choices without asking anything. If you offer choices, your LAST spoken sentence must be the question those choices answer, ending in a question mark. Otherwise offer no choices.)";
+  let remind = "";
   for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     let up;
     try {
       up = await callAnthropic({
         fetchImpl: d.fetchImpl, apiKey: d.env.apiKey, model: modelFor(hard),
-        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r), child }), user: buildUserMessage(r) + (attempt ? REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
+        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r), child }), user: buildUserMessage(r) + (attempt ? remind || REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
       });
     } catch (e) {
       const err = e instanceof UpstreamError ? e : new UpstreamError("failed");
@@ -240,6 +243,11 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     }
     await d.usage.addTokens(usage, up.usage.input, up.usage.output);
     reply = buildReply(up.content, r.world, r.input, { sensitive });
+    if (reply && choicesLackQuestion(reply)) {
+      d.log("choices_no_question", { attempt: attempt + 1 }); // a count only
+      if (attempt === 0) { reply = null; remind = ASK_FIRST; continue; } // one more try (the loop is capped at two calls)
+      dropChoices(reply); // still nothing asked: keep the words, never show mystery buttons
+    }
     if (reply && storyOffered) {
       const hasScene = reply.segments.some((s) => s.actions?.some((a) => a.name === "showScene"));
       const x = extractLearnStory(up.content, { part, hasScene, question: qText });

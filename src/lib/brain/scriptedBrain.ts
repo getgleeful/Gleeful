@@ -30,6 +30,12 @@ const INTENTS: [string, RegExp][] = [
   ["yes", /^(yes|yeah|yep|ok|okay|sure|let'?s go|go)\b/i],
   ["hello", /\b(hello|hi|hey)\b/i],
 ];
+/** Hellos for a returning child, picked by visit number so two visits in a row never sound the same. No "I remember" claims. */
+export const RETURN_HELLOS: { hi: (who: string) => string; ask: string }[] = [
+  { hi: (who) => `Welcome back${who}! It's good to see you again.`, ask: "What are we learning today?" },
+  { hi: (who) => `Hello again${who}! Ready for something new?`, ask: "What can I help you with today?" },
+  { hi: (who) => `Welcome back${who}! Let's find something fun to figure out.`, ask: "What would you like to explore today?" },
+];
 const SKILL = "science.mars.red_color";
 const SHARE = "math.division.equal_share";
 
@@ -123,6 +129,15 @@ export class ScriptedBrain implements Brain {
       return { segments: [
         S(`Hi again${who}! You remembered why Mars is red without any help last time. Nice.`, A("gesture", { gesture: "wave" })),
         S("Want to visit Mars again?", choices(["mars", "Go to Mars"])),
+      ] };
+    }
+    // A child who has been here before (this device has an earlier lesson on record) is welcomed back, with a line that
+    // changes from visit to visit (founder, 9 Dec 2026). It says only what the record shows: they came back.
+    if (ctx.profile.sessions > 1) {
+      const back = RETURN_HELLOS[ctx.profile.sessions % RETURN_HELLOS.length];
+      return { segments: [
+        S(back.hi(who), A("gesture", { gesture: "wave" })),
+        S(back.ask, choices(["mars", "Mars (science)"], ["market", "Sharing equally (math)"], ["fractions", "Fraction bars"])),
       ] };
     }
     // The hello a child hears first. With a saved first name it is personal; without one it still reads as a real hello.

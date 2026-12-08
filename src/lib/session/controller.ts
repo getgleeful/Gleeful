@@ -1,7 +1,7 @@
 import { useSession, emptyUsage, type SessionStore } from "./store";
 import { reduce, type ConvEvent } from "@/lib/teacher/stateMachine";
 import { boardOk } from "@/lib/taste/boardText";
-import { parseToolCall, parseSceneCommand } from "@/lib/scene/commands";
+import { parseToolCall, parseSceneCommand, type SceneCommand } from "@/lib/scene/commands";
 import { toResult, type TurnTiming, type TurnResult } from "@/lib/telemetry/latency";
 import type { VoiceEvents, VoiceProvider, SessionInfo } from "@/lib/voice/provider";
 import { ScriptedProvider } from "@/lib/voice/scriptedProvider";
@@ -255,7 +255,13 @@ class SessionController {
         case "openWorld": this.beginTransit(c.world); break;
       }
       // Body/scene actions go to the animator queue (gesture, act, pointAt, moveTeacherTo, inviteTap).
-      if (c.name === "gesture" || c.name === "act" || c.name === "pointAt" || c.name === "moveTeacherTo" || c.name === "inviteTap" || c.name === "writeOnBoard")
+      if (c.name === "writeOnBoard" && this.boardWalk()) {
+        // A tutor who writes on the board WALKS to it, reaches up, and comes back (founder, 9 Dec 2026: "they're just standing
+        // there... would be nice if they're actually walking to the board and writing"). Same validated commands, queued in order.
+        const w = this.boardWalk()!;
+        const go = (spot: string): SceneCommand => ({ name: "moveTeacherTo", spot });
+        this.set({ directives: [...this.s.directives, ...[go(w.board), c, go(w.home)].map((command) => ({ id: ++this.seq, turnId, command }))] });
+      } else if (c.name === "gesture" || c.name === "act" || c.name === "pointAt" || c.name === "moveTeacherTo" || c.name === "inviteTap" || c.name === "writeOnBoard")
         this.set({ directives: [...this.s.directives, { id: ++this.seq, turnId, command: c }] });
       this.provider?.submitToolResult(callId, JSON.stringify({ ok: true }));
     },
@@ -629,6 +635,14 @@ class SessionController {
     this.dispatch({ type: "INTERRUPT" });
     this.flushSoon();
     this.guardStranded();
+  }
+
+  /** The walk for writing on the board: only in a world that has a board to point at and a "board_side" spot to stand on. */
+  private boardWalk(): { board: string; home: string } | null {
+    const w = this.currentWorld();
+    if (w === "transit") return null;
+    const def = WORLDS[w];
+    return "board" in def.targets && "board_side" in def.spots ? { board: "board_side", home: def.arrivalSpot } : null;
   }
 
   private rememberPrompt() {

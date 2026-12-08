@@ -690,7 +690,8 @@ export class GlbTeacherAnimator implements ActorAnimator {
         break;
       case "writeOnBoard":
         this.lookObject = "board";
-        this.active = { kind: "gesture", gesture: "nod", t: 0.6, turnId: d.turnId };
+        // At the board (the controller walks the tutor there first): reach toward it, like writing. A world with no board to point at keeps the nod.
+        this.active = f.resolveTarget("board") ? { kind: "point", target: "board", t: 0, turnId: d.turnId } : { kind: "gesture", gesture: "nod", t: 0.6, turnId: d.turnId };
         break;
     }
   }

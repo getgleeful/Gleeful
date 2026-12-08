@@ -210,6 +210,15 @@ describe("the opening hello", () => {
     const profile = emptyProfile();
     return { world: "classroom", teacher: "leo", teacherName: "Leo", profile, session: 1, record: () => {}, ...(childName ? { childName } : {}) } as BrainContext;
   };
+  it("a returning child is welcomed back, with a different line on the next visit, and never an 'I remember' claim", () => {
+    const at = (sessions: number, name?: string) => { const c = ctx(name); c.profile.sessions = sessions; return new ScriptedBrain().respond({ kind: "session_start" }, c).segments.map((s) => s.say); };
+    const second = at(2, "Gaddi"), third = at(3, "Gaddi"), fourth = at(4, "Gaddi");
+    for (const v of [second, third, fourth]) { expect(v[0]).toMatch(/(Welcome back|Hello again), Gaddi!/); expect(v[0]).not.toMatch(/I'm Leo|remember/i); expect(v[1]).toMatch(/\?$/); }
+    expect(second[0]).not.toBe(third[0]); expect(third[0]).not.toBe(fourth[0]);
+    expect(new Set([second[1], third[1], fourth[1]]).size).toBe(3);
+    expect(at(2)[0]).toMatch(/^(Welcome back|Hello again)!/); // no name on file: still a welcome back, no dangling comma
+    expect(at(1, "Gaddi")[0]).toBe("Hi Gaddi! I'm Leo, and I'm so glad you're here."); // a first visit keeps the first hello
+  });
   it("uses the child's first name when there is one, and a plain warm hello when there is not", () => {
     const withName = new ScriptedBrain().respond({ kind: "session_start" }, ctx("Gaddi"));
     expect(withName.segments[0].say).toBe("Hi Gaddi! I'm Leo, and I'm so glad you're here.");
