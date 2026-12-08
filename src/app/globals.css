@@ -124,6 +124,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .hud.mia .caption .who { color:#ffb7a5; }
 .hud.leo .caption .who { color:#9fe3d2; }
 .caption.you { background:rgba(31,107,95,.94); }
+/* The question that the answer buttons below belong to: stays up while they do. */
+.caption.ask { margin-bottom:-2px; }
+.caption.ask .say { -webkit-line-clamp:4; font-weight:700; }
 .caption.you .who { color:#d8f3dc !important; }
 .caption.thinking { display:flex; align-items:center; gap:10px; padding:8px 16px; }
 .caption.thinking .who { margin:0; }
@@ -150,6 +153,10 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .slot.left { justify-content:flex-end; }
 .slot.right { justify-content:flex-start; }
 .ghost.round { width:52px; height:52px; padding:0; display:grid; place-items:center; }
+/* "Type": a labelled button, so a child can tell where the keyboard is (founder, 9 Dec 2026). Same shape as Stop on the other side. */
+.ghost.typebtn { display:inline-flex; align-items:center; gap:7px; height:48px; padding:0 16px 0 13px; font-weight:900; font-size:var(--t-m); color:var(--night); }
+.ghost.typebtn svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2; }
+.ghost.typebtn[aria-pressed="true"] { background:var(--board); color:#fff; }
 .ghost.round[aria-pressed="true"] { background:var(--board); color:#fff; }
 .stop { display:inline-flex; align-items:center; gap:6px; height:48px; padding:0 18px 0 14px; border-radius:var(--pill); background:var(--coral); color:#fff; font-weight:900; font-size:var(--t-m); box-shadow:0 4px 0 var(--coral-deep); animation:pop .18s ease-out; }
 .stop:active { transform:translateY(3px); box-shadow:0 1px 0 var(--coral-deep); }
@@ -193,7 +200,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
   .start { position:absolute; right:4vw; top:50%; transform:translateY(-50%); margin:0; width:400px; }
 }
 @media (max-width:600px) {
-  .teacher-card .blurb { display:none; }
+  /* The personality line is the point of the card (founder, 9 Dec 2026): it stays on a phone, a little smaller. */
+  .teacher-card .blurb { font-size:.82rem; line-height:1.25; }
   .start { padding:16px 14px 4px; gap:10px; border-radius:24px; }
   .start .lead { font-size:var(--t-s); }
   .teacher-card .portrait { aspect-ratio:3/2; }

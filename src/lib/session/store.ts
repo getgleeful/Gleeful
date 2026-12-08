@@ -65,6 +65,8 @@ export interface SessionStore {
   directives: Directive[];
   boardText: string;
   choices: Choice[];
+  /** The turn whose words asked for the current choices, so the screen can keep THAT question above the buttons (never a newer, interrupted line). */
+  choicesTurn: number | null;
   question: { id: string; world: WorldId } | null;
   /** The teaching widget on screen (number line, fraction bars), if the teacher showed one. `id` changes for each new one. */
   widget: { id: number; spec: WidgetSpec } | null;
@@ -111,6 +113,7 @@ export const initialStore = (): SessionStore => ({
   directives: [],
   boardText: "Ask me a question!",
   choices: [],
+  choicesTurn: null,
   question: null,
   widget: null,
   scene: null,

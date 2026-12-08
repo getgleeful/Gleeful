@@ -50,7 +50,7 @@ class SessionController {
   /** Tap-to-talk asked for the mic and it has not started or failed yet. */
   private listenRequested = false;
   /** The last thing the child was asked to answer or tap, per world, until they respond. */
-  private lastPrompt?: { world: WorldId; choices: SessionStore["choices"]; question: SessionStore["question"]; invite: SessionStore["invite"] };
+  private lastPrompt?: { world: WorldId; choices: SessionStore["choices"]; choicesTurn: SessionStore["choicesTurn"]; question: SessionStore["question"]; invite: SessionStore["invite"] };
   private strandTimer?: ReturnType<typeof setTimeout>;
   /** The turn that asked for part 2 of a story ("Yes, tell me more"), so a failed answer can put the pause card back. */
   private moreTurn = -1;
@@ -245,7 +245,7 @@ class SessionController {
       const c = parsed.command;
       switch (c.name) {
         case "writeOnBoard": this.set({ boardText: c.text }); break;
-        case "offerChoices": this.set({ choices: c.choices, question: null }); this.rememberPrompt(); break;
+        case "offerChoices": this.set({ choices: c.choices, choicesTurn: turnId, question: null }); this.rememberPrompt(); break;
         case "askQuestion": this.set({ question: { id: c.questionId, world: this.s.world }, choices: [] }); this.rememberPrompt(); break;
         case "inviteTap": this.set({ invite: c.target }); this.rememberPrompt(); break;
         case "showWidget": this.set({ widget: { id: ++this.seq, spec: c.spec } }); break;
@@ -632,8 +632,8 @@ class SessionController {
   }
 
   private rememberPrompt() {
-    const { choices, question, invite, world } = this.s;
-    this.lastPrompt = { world, choices, question, invite };
+    const { choices, choicesTurn, question, invite, world } = this.s;
+    this.lastPrompt = { world, choices, choicesTurn, question, invite };
   }
 
   /**
@@ -651,7 +651,7 @@ class SessionController {
       if (s.listening || this.listenRequested || s.transit || this.queued.length || this.systemReplyPending) return;
       if (s.choices.length || s.question || s.invite || s.inspecting || s.learn) return; // a story card (pause, check) is already asking
       const p = this.lastPrompt;
-      if (p && p.world === s.world) this.set({ choices: p.choices, question: p.question, invite: p.invite });
+      if (p && p.world === s.world) this.set({ choices: p.choices, choicesTurn: p.choicesTurn, question: p.question, invite: p.invite });
       else this.deliverSystem({ kind: "resume" });
     }, STRAND_GUARD_MS);
   }

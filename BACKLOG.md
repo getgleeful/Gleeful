@@ -29,7 +29,11 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 - [ ] Portrait fallback: Wikimedia public-domain files (needs approval to browse), licence rows.
 
 ## Lesson UI and brain (lesson chat, from 8 Dec 2026)
-- [ ] Brain, after the first practice session (founder picks): ask before telling; choices with one best answer; hints before answers; shorter replies; take the child into a 3D world when it helps. Findings so far: docs/BRAIN_LEARNING.md "Practice log".
+- [ ] **NEXT (founder, 9 Dec): the "show it" kit**, so ANY topic gets a visual, not only Mars and the market: 3D objects the tutor can place, count, share and sort (first: sorting into two groups for "living / nonliving", counting and sharing with the child's own numbers; dinosaurs for Leo). New validated scene commands, assets with licence rows, tests. Agree the slice with Kiko first.
+- [x] (9 Dec) Practice 1 batch: go to the world first when one fits (division -> market), question stays above its buttons, ask before telling, hints that do not give the answer, labelled Type button, tutor personalities. docs/BRAIN_LEARNING.md "Practice log".
+- [ ] Add a controller test for `choicesTurn` (buttons restored after Stop keep the question of the turn that offered them); tester, 9 Dec.
+- [ ] Watch in practice 2 (prompt-only rules, not enforced in code): ask before telling; hint quality after "I don't know"; one best answer in choices. Add live eval cases once the wording settles.
+- [ ] The opening still offers "Mars (science) / Sharing equally (math) / Fraction bars" to every child: fit it to grade and interests.
 - [ ] First answer felt slow in one test turn (about 4.3 s to text, about 6 s to sound). Measure across a real session, then decide (streaming, shorter prompt, prefetch voice).
 - [ ] Locked state when time runs out or a payment fails: one calm screen, one exit to /parent (doc 24 item 7). Not built.
 - [ ] "Getting the classroom ready" screen, kid home, grown-up gate before the mic on /learn (doc 21, doc 24 items 4 to 6). Not built.

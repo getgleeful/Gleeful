@@ -24,6 +24,14 @@ export interface WorldDef {
   id: WorldId;
   title: string;
   subject: string;
+  /**
+   * What this world SHOWS, in the tutor's words (prompt: `bestFor`), and, for SKILL worlds only, the plain whole words in a
+   * child's line that mean "take me there" (`goWords`, lower case). Visual learning is the product: when a topic fits a
+   * world, the tutor takes the child there first instead of only talking (founder, 9 Dec 2026). Worlds about people,
+   * places and things (Mars) have no goWords: those questions are stories first, and a forced trip would fight the story rules.
+   */
+  bestFor?: string;
+  goWords?: string[];
   /** Shown on screen while inside the world. Required for anything simulated. */
   simulationNotice?: string;
   environment: Environment;
@@ -107,6 +115,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     id: "mars",
     title: "Mars",
     subject: "science",
+    bestFor: "Mars, the red planet, rovers, craters and volcanoes on Mars: the child stands on Mars and taps a rock, a crater and a volcano",
     simulationNotice: "Virtual field trip · a simulation, not real Mars",
     environment: "planet_surface",
     framing: "outdoor",
@@ -158,6 +167,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     id: "market",
     title: "Fair Share Market",
     subject: "math",
+    bestFor: "division, dividing, sharing equally, equal groups, how many in each group: the child watches 12 oranges dealt into 3 baskets one at a time",
+    goWords: ["division", "divide", "divides", "dividing", "divided", "share equally", "sharing equally", "shared equally", "equal share", "equal shares", "equal groups", "equal sharing"],
     simulationNotice: "Pretend market · a practice scene",
     environment: "market",
     framing: "indoor",
@@ -231,4 +242,24 @@ export function contextFor(world: WorldId | "transit"): CommandContext {
     interactive: Object.keys(w.interactive),
     questions: Object.keys(w.questions),
   };
+}
+
+/** Words that make a "divide / division" line NOT about sharing numbers (biology, sport, armies), or about a worry at home. */
+const NOT_THE_SKILL = /\b(cell|cells|league|football|soccer|basketball|team|army|soldier|soldiers|mom|mum|mama|dad|papa|parents|scared|afraid|sad|cry|crying|fight|fighting|hurt|angry|divorce)\b/;
+/**
+ * The prepared world that SHOWS the skill the child is asking about, if there is one and we are not already there.
+ * Whole-word matching on the registry's `goWords`; no model involved, so it cannot be talked into a wrong trip.
+ * It is for a child who BRINGS the topic, so it stays quiet when the line has a number in it (that is an answer or a sum
+ * to work on, e.g. "12 divided by 3 is 5, right?") and when the words point somewhere else (NOT_THE_SKILL).
+ */
+export function worldForTopic(text: string, here: WorldId | "transit"): WorldId | null {
+  if (here === "transit") return null;
+  const low = text.toLowerCase();
+  if (/\d/.test(low) || low.includes("÷") || NOT_THE_SKILL.test(low)) return null;
+  const t = ` ${low.replace(/[^a-z]+/g, " ").trim()} `;
+  for (const w of Object.values(WORLDS)) {
+    if (w.id === here || !w.goWords) continue;
+    if (w.goWords.some((g) => t.includes(` ${g} `))) return w.id;
+  }
+  return null;
 }

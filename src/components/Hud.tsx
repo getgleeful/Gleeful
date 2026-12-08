@@ -7,6 +7,7 @@ import { WORLDS } from "@/lib/worlds/registry";
 import { MODEL_BUILD } from "@/lib/brain/mode";
 import { chooseChild, probeBrain, useChild, useReach, type LessonChild } from "@/lib/brain/reach";
 import { probeVoice } from "@/lib/voice/elevenSpeak";
+import { PERSONA } from "@/lib/teacher/persona";
 import { playPreview, stopPreview } from "@/lib/voice/preview";
 import { actors } from "./scene/TeacherActor";
 import WidgetPanel from "./WidgetPanel";
@@ -18,7 +19,8 @@ import type { ChildUsage } from "@/lib/billing/usage";
 
 const TEACHERS: TeacherId[] = ["leo", "mia"];
 /** One-line personality for the picker. Flavour only: it makes no claim about what the teacher can do. */
-const TAGLINE: Record<TeacherId, string> = { leo: "Calm and curious. Loves a good question.", mia: "Bright and cheerful. Loves to explore." };
+/** What each tutor says about themselves on the start screen (src/lib/teacher/persona.ts). */
+const TAGLINE: Record<TeacherId, string> = { leo: PERSONA.leo.card, mia: PERSONA.mia.card };
 
 /**
  * The tutor's picture on the start screen: a head-and-shoulders render of the SAME 3D model the child meets in the
@@ -108,6 +110,18 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
       </nav>
     </div>
   );
+}
+
+/**
+ * The line shown above answer buttons: the tutor's last question (its final sentence ending in "?"), or, when the tutor
+ * did not ask one, its last sentence, so the buttons always have their context. Words are the tutor's own, already said.
+ */
+export function askLine(text: string): string {
+  // A sentence ends at . ! ? (or the full-width ？) followed by a space, so "3.5" and "3.25?" stay whole.
+  const parts = text.replace(/\s+/g, " ").trim().split(/(?<=[.!?\uFF1F]["'\u201D\u2019]?)\s+/).filter(Boolean);
+  if (!parts.length) return "";
+  const q = [...parts].reverse().find((p) => /[?\uFF1F]["'\u201D\u2019]?$/.test(p));
+  return q ?? parts[parts.length - 1];
 }
 
 function QuestionCard() {
@@ -200,6 +214,7 @@ export default function Hud() {
   const transcript = useSession((s) => s.transcript);
   const caption = useSession((s) => s.caption);
   const choices = useSession((s) => s.choices);
+  const choicesTurn = useSession((s) => s.choicesTurn);
   const world = useSession((s) => s.world);
   const transit = useSession((s) => s.transit);
   const teacher = useSession((s) => s.teacher);
@@ -252,6 +267,10 @@ export default function Hud() {
   const busy = conv.state === "speaking" || conv.state === "thinking";
   const thinking = conv.state === "thinking";
   const showCaption = !showWords && !!caption && conv.state === "speaking" && lastTeacher?.turnId === conv.turnId;
+  // Buttons never stand alone: while answer buttons are up and the tutor has stopped talking, the question they answer stays on screen (founder, 9 Dec 2026).
+  // It is the question from the turn that OFFERED these buttons (choicesTurn), so buttons restored after a Stop never sit under a newer, cut-off line.
+  const asked = choices.length > 0 && !busy && !showWords && !listening ? [...transcript].reverse().find((l) => l.role === "teacher" && l.turnId === choicesTurn) : undefined;
+  const ask = asked ? askLine(asked.text) : "";
 
   return (
     <div className={`hud ${teacher ?? ""}`}>
@@ -325,6 +344,7 @@ export default function Hud() {
           <LearnStoryCard />
           <WidgetPanel />
           <QuestionCard />
+          {ask && <div className="caption ask" data-testid="ask"><b className="who">{name}</b><span className="say">{ask}</span></div>}
           {choices.length > 0 && !busy && (
             <div className="choices" data-testid="choices">
               {choices.map((c) => <button key={c.id} data-testid={`choice-${c.id}`} onClick={() => session.choose(c.id)}>{c.label}</button>)}
@@ -359,7 +379,7 @@ export default function Hud() {
               {micAvailable ? (listening ? Icon.send : Icon.mic) : <span className="nomic" aria-hidden>{Icon.mic}</span>}
             </button>
             <div className="slot right">
-              <button className="ghost round" data-testid="type-toggle" onClick={() => setTyping((v) => !v)} aria-pressed={typing} aria-label={typing ? "Close the keyboard" : `Type to ${name} instead`}>{Icon.keys}</button>
+              <button className="ghost typebtn" data-testid="type-toggle" onClick={() => setTyping((v) => !v)} aria-pressed={typing} aria-label={typing ? "Close the keyboard" : `Type to ${name} instead`}>{Icon.keys}<span>Type</span></button>
             </div>
           </div>
         </footer>

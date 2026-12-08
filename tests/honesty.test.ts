@@ -150,8 +150,8 @@ describe("start screen: public wording, same facts", () => {
   });
   it("each tutor button has a name a screen reader can say, and shows the tutor's real picture", () => {
     const h = html(true);
-    expect(h).toMatch(/aria-label="Leo\. Calm and curious/);
-    expect(h).toMatch(/aria-label="Mia\. Bright and cheerful/);
+    expect(h).toMatch(/aria-label="Leo\. I love space/);
+    expect(h).toMatch(/aria-label="Mia\. I love market days/);
     expect(h).toMatch(/\/assets\/app\/leo-face-200\.webp/);
     expect(h).toMatch(/\/assets\/app\/mia-face-400\.avif/);
   });

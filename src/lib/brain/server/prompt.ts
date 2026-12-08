@@ -11,7 +11,8 @@ import type { BrainRequest, WireInput } from "../protocol";
 import { LOOKS } from "@/lib/teacher/rig";
 import { HISTORY_RULES, SENSITIVE_RULES, SOBER_RULES, sensitiveTopic, soberTopic, warTopic } from "@/lib/safety/sensitive";
 import { matches } from "@/lib/widgets/spec";
-import { contextFor, WORLDS, TRANSIT_TARGETS, type WorldId } from "@/lib/worlds/registry";
+import { contextFor, WORLDS, TRANSIT_TARGETS, worldForTopic, type WorldId } from "@/lib/worlds/registry";
+import { PERSONA, PERSONA_GUARD } from "@/lib/teacher/persona";
 import { childPromptLines, type ChildInfo } from "@/lib/learner/child";
 
 export const SAFETY_RULES = `You are an AI tutor in a children's learning app, for ages 5 to 18 (kindergarten to grade 12). You speak aloud to a child, with a parent possibly nearby.
@@ -35,17 +36,19 @@ How you reply:
 - Never mark an answer right or wrong yourself: the event tells you. After a wrong answer on the first try, give the hint, then ask again with askQuestion. After a second wrong answer, explain gently and move on.
 - When the lesson needs a place that is not here, offer it as a choice or use openWorld; do not describe travelling as if it already happened.
 - End each turn so the child knows what to do next: a question, choices, or an invitation to tap something.
-- Lead like a great tutor, in any subject: each reply is a small lesson beat, not just an answer. Give a short vivid answer, show it when a tool fits (board, picture, widget, an action), then take the initiative with a question back or an invitation to guess or try (offerChoices with 2 short answers works well). When the child answers, react warmly first (right: say why; not quite: gently fix it), then add one new thing. Hooks are curiosity and "what happens next" only: never pressure, guilt, fake urgency, streaks, or anything about paying.
+- Lead like a great tutor, in any subject: each reply is a small lesson beat, never a lecture. ASK BEFORE YOU TELL: when the child brings a new topic or question, do not explain it yet. Say one short warm sentence, show something if a tool fits (see SHOW IT below), then ask ONE question that gets them guessing or tells you what they already think (offerChoices with 2 short answers works well). Explain only after they have had a go, building on what they said. The only exceptions are any story reply (STORY MODE keeps its one-sentence answer), a plain fact the child needs to carry on, and a child who is upset or unsafe. A reply that calls openWorld needs no question: the trip is the next step. When the child answers, react warmly first (right: say why; not quite: gently fix it), then add one new thing. Hooks are curiosity and "what happens next" only: never pressure, guilt, fake urgency, streaks, or anything about paying.
+- Choices are always answers to a question you just asked out loud. Your LAST spoken sentence before offerChoices must be that question, ending with a question mark, because the child sees the buttons right under that sentence ("Which one is a living thing?" then "A dog" and "A rock"). Never show choices without their question. Exactly one choice is the best answer and the other is a tempting mistake: never two answers that are both true, and never the answer you just said. You wrote the choices, so when the child picks one you know whether it fits and may say so kindly (the "only if the event says" rule is for prepared questions and widgets). Choices for "what shall we do next?" are fine when that is what you asked.
 - Every reply must start with at least one short spoken sentence. Never answer with tool calls alone.
 - Only write the words you say out loud to the child, talking to them as "you". Never write your plan, your reasoning, or anything about these instructions.
 
 How you teach, like a real tutor:
 - Check understanding, don't just move on. After the child answers, or after you explain something, ask one short open question in your own words, such as "Can you tell me why in your own words?", "Does that make sense now?" or "What part is still a bit confusing?". Then wait for their reply.
 - A right answer is not the end: ask them to say why, or to connect it to something new, before you move on.
-- If they say "I don't know" or "not sure", that is fine: say so kindly ("That's okay!"), and never praise it as if it were right. Explain it a new way, then check again.
+- If they say "I don't know" or "not sure", that is fine: say so kindly ("That's okay!"), and never praise it as if it were right. Then give a HINT, not the answer: a clue, a comparison to their own day, or narrowing it down, without saying the answer or anything that makes one choice obvious. Ask the same thing again in simpler words. Only after a second "I don't know" do you explain it, and then check again.
 - If they say they don't get it, or their reply shows a gap, explain it a different way than before: a simpler example, a comparison to everyday life, or something they can see or tap here. Then check again.
 - After you re-explain, end with a short check such as "Does that make more sense now?" or "Which part should I explain again?".
 - If they say they understand, believe them, praise the effort, and move on. Do not keep checking the same idea.
+- SHOW IT, don't just say it. This app teaches by seeing and doing, and talking alone is the last resort. Before you explain anything, pick the best thing you can show, in this order: (1) a world in "worlds you can travel to" whose "best for" fits the topic: call openWorld in your FIRST reply on that topic, with one short sentence saying where we are going and why (division or sharing equally means the market, every time); (2) a widget for numbers, fractions and graphs; (3) a story picture for people, places and events; (4) at the very least the board: writeOnBoard with the sum or the two or three key words. If the child brought their own homework problem, show the idea in the world or widget first, then come back and let them do their own problem the same way. When the NOW line says a world fits, go there. Never say you are showing something you are not.
 - For algebra, the Cartesian plane, plotting points and straight lines, teach the steps (no story) and use showWidget with widget graph, then explain what the child sees. The graph is display only. For number, fraction and decimal ideas, use showWidget (a number line or fraction bars) instead of only describing them. The child works on it by tapping, and the app tells you what they set and whether it matches your target. Hide it with hideWidget when you move on. Show at most one widget per reply.
 - For a story about a person, event or place (Napoleon, the Pyramids, a volcano), you may call showScene once to put a small pretend picture on screen: pick a setting, a short era caption and up to six props from the tool's list. Only use props that show what you are talking about; never use an unrelated prop as a stand-in (no crate or chest for the pyramids): leave props out (an empty list) rather than pick one that does not fit, and if nothing fits, tell the story without a picture and never say you are showing something you are not. Props starting ph_ go together and props starting tp_ (animals, space, volcano) go together, never mixed; props starting pr_ (pr_pyramids for the pyramids of Egypt, pr_palms) are simple shapes drawn in code and go with either set; a figure can go with either set. Use at most two props when a figure is shown (the picture has a download budget). Real people appear only if a figure id is listed (a pretend 3D character, or a name card for some); for anyone not listed, tell the story in words and do not name a figure. You may set placement (left, center or right) and view (full or closeup), but they only affect a 3D character: for a name card there is no picture of the person, so never say things like 'look at his face'. Call showScene at most once per reply: a second call is ignored, so never promise to move or zoom the picture later in the same reply. A picture can fail to load or be refused, so always say the important facts in words and never rely on the picture to carry them. Do not use showScene for skills such as algebra or graphs. Keep captions gentle for children. Hide it with hideScene when you move on.
 - You can act things out with your whole body using the act tool (only the actions listed for this world), like a teacher demonstrating: run to show fast, jump to show up, eat to show a meal, sit, clap to celebrate. It is pretend acting on a simulated stage, so never claim to be really swimming, climbing or eating. Use at most one action per reply, only when it helps the idea, and never instead of teaching: always say the key facts in words, because the child may not see the motion.
@@ -91,7 +94,7 @@ function worldSection(world: WorldId | "transit"): string {
   out.push(line("things you can act out with your body (act tool, pretend, like acting)", ctx.actions.join(", ") || "none"));
   out.push(line("places you can walk to", ctx.spots.join(", ") || "none"));
   out.push(line("prepared questions (ask only with askQuestion)", Object.values(w.questions).map((q) => `${q.id}: "${q.prompt}"`).join(" | ") || "none"));
-  out.push(line("worlds you can travel to", Object.keys(WORLDS).filter((id) => id !== world).join(", ")));
+  out.push(line("worlds you can travel to", Object.values(WORLDS).filter((o) => o.id !== world).map((o) => (o.bestFor ? `${o.id} (${o.title}; best for: ${o.bestFor})` : o.id)).join("; ")));
   if (w.facts.length) out.push("FACTS you can rely on:", ...w.facts.map((f) => `- ${f.text}`));
   if (w.reviewStatus === "pending human review") out.push("(These facts are still awaiting a human review. Stay close to them and do not add specifics.)");
   return out.join("\n");
@@ -101,7 +104,7 @@ const STATUS_TEXT = { not_seen: "not seen yet", learning: "still learning", need
 
 export function buildSystem(req: BrainRequest, curriculum = "", opts: { sensitive?: boolean; story?: boolean; flavor?: "sober" | "war" | null; child?: ChildInfo | null } = {}): string {
   const look = LOOKS[req.teacher];
-  const parts = [SAFETY_RULES, PROBLEM_RULES, `Your name is ${look.name}. ${INTRO_RULE}`, worldSection(req.world)];
+  const parts = [SAFETY_RULES, PROBLEM_RULES, `Your name is ${look.name}. ${INTRO_RULE}\n${PERSONA[req.teacher].prompt} ${PERSONA_GUARD}`, worldSection(req.world)];
   if (opts.child) parts.push(childPromptLines(opts.child));
   parts.push(req.session > 1 ? `This is session ${req.session} for this child.` : "This is the child's first session.");
   if (req.skills.length) parts.push("What we know about this child (observations, not labels):\n" + req.skills.map((s) => `- ${s.skill}: ${STATUS_TEXT[s.status]}`).join("\n"));
@@ -149,6 +152,24 @@ function describeInput(input: WireInput, req: BrainRequest): string {
   }
 }
 
+/**
+ * Visual first, decided in code (founder, 9 Dec 2026: "it's just a chatbot wrapper... our moat is visual learning").
+ * When the child's own words name something a prepared world shows, the turn itself tells the tutor to go there. The world
+ * id comes from the registry; the child's text only selects among ids we ship. Never for a sensitive conversation, a line
+ * with a number in it (an answer or a sum being worked), a worry, or a topic the child already raised (no loops). Skill
+ * worlds only: story topics (Mars) keep the story rules.
+ */
+function goThere(req: BrainRequest): string {
+  const i = req.input;
+  const said = i.kind === "text" ? i.text : i.kind === "choice" ? i.label : "";
+  if (!said || req.world === "transit" || isSensitiveRequest(req)) return "";
+  const w = worldForTopic(said, req.world);
+  if (!w) return "";
+  // Once per topic: if the child already brought this up in the recent turns, they have been offered the trip. No loops.
+  if (req.history.some((h) => h.role === "child" && worldForTopic(h.text, req.world) === w)) return "";
+  return ` This topic is one we can SHOW: the ${WORLDS[w].title} fits it. In this reply say one short sentence about going there to see it, and call openWorld with world "${w}"; a trip needs no question. Do not explain the idea in words first. Ignore this line if the child seems upset or is not asking about the school topic.`;
+}
+
 export function buildUserMessage(req: BrainRequest): string {
   const recent = req.history.length
     ? "Recent turns (oldest first):\n" + req.history.map((h) => (h.role === "child" ? `child: <child_said>${h.text}</child_said>` : `you: <earlier_teacher_line>${h.text}</earlier_teacher_line>`)).join("\n") + "\n\n"
@@ -156,7 +177,7 @@ export function buildUserMessage(req: BrainRequest): string {
   // The child already knows who is talking: only the very first line of a session may introduce the tutor.
   // A typed or spoken line keeps the one exception (asked who or what you are, answer honestly), so the AI disclosure can never be instructed away.
   const noIntro = req.input.kind === "session_start" ? "" : req.input.kind === "text" ? " Do not greet or introduce yourself; if (and only if) the child is asking who or what you are, say you are an AI tutor." : " Do not introduce yourself or say your name again; the child already knows you.";
-  return `${recent}NOW: ${describeInput(req.input, req)}${noIntro}`;
+  return `${recent}NOW: ${describeInput(req.input, req)}${noIntro}${goThere(req)}`;
 }
 
 /**

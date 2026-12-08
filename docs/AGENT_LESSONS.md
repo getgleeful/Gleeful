@@ -106,6 +106,12 @@ Rules for entries:
 - **A note that fires on "kind changed to scripted" fired at every hello** (the hello is scripted by design) -> the provider reports `hello`, and "fallback" UI keys on answers only -> `brainHello`.
 - **A new use of stored data can contradict a published promise** (the privacy notice said a child's name is never sent to the voice service) -> before using a stored field in a new place, grep the consent text and privacy page for it and change them in the same commit (consent version bump).
 
+## Practice 1 batch (9 Dec 2026)
+- **A list of test cases was trimmed with `.slice()` and hid a failing case** ("rover" sent a dog question to Mars) -> never slice, skip or comment out a case to get green: assert it or fix the code -> reviewer greps tests for `.slice(` on case lists.
+- **A keyword trigger on what the child typed also fired on answers, repeats, worries and other meanings** ("12 divided by 3 is 5, right?" would have been flown to the market instead of corrected; repeat of the answer-vs-topic lesson) -> a trigger needs a "the child is BRINGING this topic" condition: no number in the line, not already raised, not a worry, not another meaning -> table test: trigger x (topic, answer, sum, repeat, worry, other meaning, story topic) in tests/showFirst.test.ts.
+- **A forced action can fight an existing rule and be silently dropped** (story mode strips openWorld, so the tutor would announce a trip that never happens) -> before adding a "do X" instruction, grep for code that filters X -> skill worlds only; story topics keep story mode.
+- **UI derived from "the last line" showed the wrong turn after an interruption** -> derive from the id of the turn that created the thing (`choicesTurn`), not from "latest".
+
 ## Field trip look (5 Dec 2026, designer)
 - **A loading picture that is never taken away looks like a frozen, low-quality page** (5 Dec: the room still stayed over the live 3D; a silent failed text replace dropped the listener, typecheck and every smoke still passed because the image file did not exist yet when the motion was looked at). -> anything shown 'until ready' needs a check that it is GONE and that what is under it moves: `trip-smoke` 'first screen' checks; look at the page WITH the real asset in place before pushing.
 - **Tripo characters can have fused (mitten) fingers.** Look at the rest-pose hand (top and palm view) before posing fingers; per-finger curls tear a fused block into lumps (`MITTEN_HANDS` in glbAnimator).
