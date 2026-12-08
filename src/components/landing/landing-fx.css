@@ -24,8 +24,9 @@
 /* Narrow bars (phones, 200% zoom): "Tap for sound" on two short lines, so Try free and Menu stay on screen (6 Dec: on one line it pushed
    Menu off a 390px phone and the page scrolled sideways). Under 375px the icon goes; under 340px only the icon is left (the words stay in its name). */
 @media (max-width: 760px) {
-  .lp-sound[data-sound-waiting] { padding: 0 10px; gap: 6px; }
-  .lp-sound[data-sound-waiting] .lp-sound-t { position: static; width: auto; height: auto; overflow: visible; clip: auto; max-width: 5.4em; white-space: normal; line-height: 1.1; text-align: left; font-size: .72rem; letter-spacing: .06em; }
+  .lp-sound[data-sound-waiting] { padding: 0 8px; gap: 6px; }
+  /* 6.6em with tighter tracking: always "TAP FOR / SOUND" on two lines (8 Dec: 5.4em broke it onto three on a 390px phone). */
+  .lp-sound[data-sound-waiting] .lp-sound-t { position: static; width: auto; height: auto; overflow: visible; clip: auto; max-width: 6.6em; white-space: normal; line-height: 1.1; text-align: left; font-size: .72rem; letter-spacing: .03em; }
 }
 @media (max-width: 374px) { .lp-sound[data-sound-waiting] .lp-icon { display: none; } }
 @media (max-width: 339px) {
