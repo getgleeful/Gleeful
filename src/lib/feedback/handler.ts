@@ -9,6 +9,8 @@ export interface FeedbackDeps {
   save: (f: FeedbackInput) => Promise<boolean>;
   limiter: RateLimiter;
   now: () => number;
+  /** Optional: tell the founder by e-mail. Runs only after a successful save; its failure never changes the answer. */
+  notify?: (f: FeedbackInput) => Promise<unknown>;
 }
 export const makeFeedbackLimiter = () => new RateLimiter(5, 10 * 60_000); // 5 messages per address per 10 minutes (a brake: per warm instance)
 
@@ -31,5 +33,6 @@ export async function handleFeedback(req: Request, d: FeedbackDeps): Promise<Res
   let saved: boolean;
   try { saved = await d.save(f); } catch { return reply(500, { error: "save_failed" }); }
   if (!saved) return reply(429, { error: "busy" }, { "retry-after": "3600" });
+  if (d.notify) { try { await d.notify(f); } catch { /* saved already; the inbox at /admin still has it */ } }
   return reply(200, { ok: true });
 }

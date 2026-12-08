@@ -74,3 +74,43 @@ describe("estimateMonthlyUsd", () => {
     expect(estimateMonthlyUsd([{ plan: "solo", status: "trialing", count: 5 }])).toBe(0);
   });
 });
+
+describe("feedback e-mail to the founder", () => {
+  const f = { message: "It froze on Mars.\nSecond line <b>bold</b>", contactEmail: "a@b.co", page: "/learn" };
+  it("is plain text to the founder, replies go to the sender, long first lines are cut", async () => {
+    const { feedbackEmail } = await import("@/lib/feedback/notify");
+    const m = feedbackEmail(f);
+    expect(m.to).toEqual(["kiko@getgleeful.com"]);
+    expect(m.from).toContain("@getgleeful.com");
+    expect(m.subject).toBe("Gleeful feedback: It froze on Mars.");
+    expect(m.text).toContain("Second line <b>bold</b>");
+    expect(m).not.toHaveProperty("html");
+    expect(m.reply_to).toBe("a@b.co");
+    expect(feedbackEmail({ message: "x".repeat(200), contactEmail: null, page: null }).subject.length).toBeLessThanOrEqual(78);
+    expect(feedbackEmail({ message: "hi", contactEmail: null, page: null })).not.toHaveProperty("reply_to");
+  });
+  it("does nothing without a key, and never throws when Resend fails", async () => {
+    const { notifyFeedback } = await import("@/lib/feedback/notify");
+    const calls: unknown[] = [];
+    delete process.env.RESEND_API_KEY;
+    expect(await notifyFeedback(f, (async (...a: unknown[]) => { calls.push(a); return new Response("{}"); }) as typeof fetch)).toBe(false);
+    expect(calls).toHaveLength(0);
+    process.env.RESEND_API_KEY = "re_test_only";
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await notifyFeedback(f, (async () => { throw new Error("down"); }) as typeof fetch)).toBe(false);
+    expect(await notifyFeedback(f, (async () => new Response("no", { status: 422 })) as typeof fetch)).toBe(false);
+    expect(await notifyFeedback(f, (async (u: unknown, init?: RequestInit) => { calls.push([u, init]); return new Response("{}"); }) as typeof fetch)).toBe(true);
+    expect(JSON.stringify(err.mock.calls)).not.toContain("Mars"); // the message is never logged
+    expect((calls[0] as [string, RequestInit])[0]).toBe("https://api.resend.com/emails");
+    err.mockRestore(); delete process.env.RESEND_API_KEY;
+  });
+  it("the handler e-mails only after a save, and a failing e-mail still answers 200", async () => {
+    const post = (body: string) => new Request("https://gleeful.test/api/feedback", { method: "POST", headers: { "content-type": "application/json", host: "gleeful.test", origin: "https://gleeful.test" }, body });
+    const sent: unknown[] = [];
+    const base = { configured: () => true, limiter: makeFeedbackLimiter(), now: () => 0 };
+    const r1 = await handleFeedback(post(JSON.stringify({ message: "hi" })), { ...base, save: async () => true, notify: async (x) => { sent.push(x); throw new Error("mail down"); } });
+    expect(r1.status).toBe(200); expect(sent).toHaveLength(1);
+    const r2 = await handleFeedback(post(JSON.stringify({ message: "hi" })), { ...base, save: async () => false, notify: async (x) => { sent.push(x); } });
+    expect(r2.status).toBe(429); expect(sent).toHaveLength(1);
+  });
+});
