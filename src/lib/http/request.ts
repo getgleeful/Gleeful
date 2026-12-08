@@ -24,6 +24,10 @@ export function crossOrigin(req: Request): boolean {
   if (site && site !== "same-origin" && site !== "none") return true;
   const origin = req.headers.get("origin");
   if (!origin) return false;
+  // The site sends Referrer-Policy: no-referrer, and with that policy a browser labels a plain same-site form POST
+  // "Origin: null" (Fetch spec). Trust that ONLY when the browser also says Sec-Fetch-Site: same-origin, which a page
+  // on another site cannot forge. "null" alone (sandboxed frame, old browser, script) stays blocked.
+  if (origin === "null") return site !== "same-origin";
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
   try { return new URL(origin).host !== host; } catch { return true; }
 }

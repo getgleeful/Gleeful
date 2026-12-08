@@ -209,6 +209,11 @@ describe("sign-in route logic", () => {
     expect(crossOrigin(r({ origin: "https://evil.example" }))).toBe(true);
     expect(crossOrigin(r({ "sec-fetch-site": "same-site" }))).toBe(true);
     expect(crossOrigin(r({ origin: "null" }))).toBe(true);
+    // A plain form POST on our own page under Referrer-Policy: no-referrer (the Sign out button): Origin is "null", Sec-Fetch-Site says same-origin.
+    expect(crossOrigin(r({ origin: "null", "sec-fetch-site": "same-origin" }))).toBe(false);
+    expect(crossOrigin(r({ origin: "null", "sec-fetch-site": "cross-site" }))).toBe(true);
+    expect(crossOrigin(r({ origin: "null", "sec-fetch-site": "same-site" }))).toBe(true);
+    expect(crossOrigin(r({ origin: "https://evil.example", "sec-fetch-site": "same-origin" }))).toBe(true);
   });
 });
 
