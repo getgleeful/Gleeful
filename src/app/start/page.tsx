@@ -13,7 +13,7 @@ function Shell({ step, children }: { step?: number; children: React.ReactNode })
   return (
     <div className="lp lp-v2 ap">
       <a className="lp-skip" href="#main">Skip to content</a>
-      <AppHeader />
+      <AppHeader signOut />
       <main id="main" className="ap-main">
         {step ? <p className="ap-step" data-testid="ap-step">Step {step} of {STEP_TOTAL}</p> : null}
         {children}

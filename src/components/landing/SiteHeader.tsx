@@ -1,4 +1,5 @@
 import { Icon } from "./icons";
+import { MenuAccountLinks, TopAccountLink } from "./AccountLinks";
 
 /**
  * The top bar of every public page: the wordmark, one action, Menu (a <details>, works without JavaScript). One component, so the
@@ -12,6 +13,7 @@ export default function SiteHeader({ cta = { label: "Try free", href: "/" }, tes
       </a>
       <div className="lp-top-r">
         {extra}
+        <TopAccountLink />
         <a className="lp-pill-cta lp-cta" href={cta.href} {...(cta.go ? { "data-trip-go": cta.go } : {})} {...(testid ? { "data-testid": testid } : {})}>{cta.label} <Icon name="arrowRight" size={16} /></a>
         <details className="lp-menu">
           <summary aria-label="Menu"><Icon name="list" size={16} /><span className="lp-menu-w" aria-hidden>Menu</span></summary>
@@ -19,7 +21,7 @@ export default function SiteHeader({ cta = { label: "Try free", href: "/" }, tes
             <a href="/pricing">Pricing</a>
             <a href="/about">About</a>
             <a href="/faq">FAQ</a>
-            <a href="/sign-in" data-testid="nav-signin">Sign in</a>
+            <MenuAccountLinks />
           </nav>
         </details>
       </div>

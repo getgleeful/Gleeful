@@ -5,7 +5,10 @@
  * Rules (docs 22): plain short copy, one action per moment, no cards-in-cards, no icon tiles, no decorative rules.
  */
 .ap { min-height: 100svh; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; }
-.ap-top { display: flex; align-items: center; padding: max(14px, env(safe-area-inset-top)) clamp(16px, 4vw, 40px) 0; }
+.ap-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(14px, env(safe-area-inset-top)) clamp(16px, 4vw, 40px) 0; }
+.ap-out button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.ap-out button:hover { background: rgba(31, 42, 68, .07); }
+.ap-out button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .ap-logo { display: inline-flex; align-items: center; min-height: 44px; border-radius: 12px; }
 .ap-logo img { display: block; height: 44px; width: auto; }
 .ap-main { width: 100%; max-width: 460px; margin: 0 auto; padding: clamp(28px, 7vh, 72px) 20px max(64px, calc(env(safe-area-inset-bottom) + 40px)); display: flex; flex-direction: column; gap: 16px; animation: ap-in var(--m-in) var(--m-ease-out) backwards; }
