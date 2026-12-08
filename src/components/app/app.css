@@ -63,3 +63,10 @@
 .ap-check input { width: 28px; height: 28px; flex: 0 0 auto; margin: 0; accent-color: var(--night); }
 .ap-check input:focus-visible { outline: 3px solid var(--night); outline-offset: 3px; }
 select.ap-input { appearance: auto; }
+
+/* 404 and error screens (Oops.tsx): Leo's top half in a soft circle, a "?" beside him, then the words and one button. */
+.ap-oops { align-items: center; text-align: center; }
+.ap-oops-leo { position: relative; width: 190px; height: 190px; border-radius: 50%; background: #F3E7D3; overflow: hidden; flex: none; }
+.ap-oops-leo img { display: block; width: 190px; height: auto; margin-top: 10px; }
+.ap-oops-q { position: absolute; z-index: 1; top: 14px; right: 26px; font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: 3rem; line-height: 1; color: var(--pink); transform: rotate(12deg); }
+.ap-oops .ap-fine { text-align: center; }
