@@ -87,16 +87,16 @@ describe("billing: billing_writer can do exactly its job", () => {
   });
   it("runs the Dodo store statements: upsert with provider ids, lookup by subscription id, subscription id for ordering", async () => {
     // The columns keep their original names; they hold the Dodo customer and subscription ids (src/lib/billing/store.ts).
-    const up = `insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)
+    const up = `insert into public.subscriptions (email_norm, plan, status, period_end, provider_customer_id, provider_subscription_id, last_event_at)
       values ($1, 'solo', 'trialing', now() + interval '7 days', $2, $3, now())
       on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
-        freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
-        freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id), updated_at = now()`;
+        provider_customer_id = coalesce(excluded.provider_customer_id, public.subscriptions.provider_customer_id),
+        provider_subscription_id = coalesce(excluded.provider_subscription_id, public.subscriptions.provider_subscription_id), updated_at = now()`;
     await as("billing_writer", up, ["dodo@c.test", "cus_0NtKxiqZ40CeCJV26kR0U", "sub_0NtKxiqZ40CeCJV26kR0U"]);
     await as("billing_writer", up, ["dodo@c.test", null, null]);
-    expect(await as("billing_writer", `select email_norm from public.subscriptions where freemius_subscription_id = $1 limit 2`, ["sub_0NtKxiqZ40CeCJV26kR0U"])).toEqual([{ email_norm: "dodo@c.test" }]);
-    expect(await as("billing_writer", `select freemius_user_id as id from public.subscriptions where email_norm = $1`, ["dodo@c.test"])).toEqual([{ id: "cus_0NtKxiqZ40CeCJV26kR0U" }]);
-    expect(await as("billing_writer", `select status, freemius_subscription_id as sub_id from public.subscriptions where email_norm = $1 for update`, ["dodo@c.test"])).toEqual([{ status: "trialing", sub_id: "sub_0NtKxiqZ40CeCJV26kR0U" }]);
+    expect(await as("billing_writer", `select email_norm from public.subscriptions where provider_subscription_id = $1 limit 2`, ["sub_0NtKxiqZ40CeCJV26kR0U"])).toEqual([{ email_norm: "dodo@c.test" }]);
+    expect(await as("billing_writer", `select provider_customer_id as id from public.subscriptions where email_norm = $1`, ["dodo@c.test"])).toEqual([{ id: "cus_0NtKxiqZ40CeCJV26kR0U" }]);
+    expect(await as("billing_writer", `select status, provider_subscription_id as sub_id from public.subscriptions where email_norm = $1 for update`, ["dodo@c.test"])).toEqual([{ status: "trialing", sub_id: "sub_0NtKxiqZ40CeCJV26kR0U" }]);
   });
   it("lookup: a cancelled trial is recognised from the last applied grant (keeps the trial cap)", async () => {
     await as("billing_writer", SUB, ["ct@c.test", "solo", "canceled"]);
@@ -202,6 +202,13 @@ describe("billing_topups (top-ups: 5 extra hours in the current period)", () => 
     expect((await as<{ bonus: number; n: number }>("billing_writer", BONUS, ["tu@c.test", P1]))[0]).toEqual({ bonus: 600, n: 2 });
     expect((await as<{ bonus: number; n: number }>("billing_writer", BONUS, ["tu@c.test", "2027-01-31T00:00:00Z"]))[0]).toEqual({ bonus: 0, n: 0 });
   });
+  it("the provider id columns are provider-neutral, still writer-updatable, and the old names are gone", async () => {
+    const cols = await as<{ column_name: string }>("billing_writer", `select column_name from information_schema.columns where table_schema = 'public' and table_name = 'subscriptions' and column_name ~ '(freemius|provider_)' order by 1`);
+    expect(cols.map((c) => c.column_name)).toEqual(["provider_customer_id", "provider_subscription_id"]);
+    await as("billing_writer", `update public.subscriptions set provider_customer_id = provider_customer_id where false`);
+    await refused(as("billing_writer", `select freemius_user_id from public.subscriptions`), /does not exist|permission denied/);
+    expect(await as("anon", `select 1 from information_schema.column_privileges where table_name = 'subscriptions' and grantee = 'anon' limit 1`)).toEqual([]);
+  });
   it("a refund lowers minutes and marks it refunded; it cannot move, re-key or delete a top-up", async () => {
     await as("billing_writer", `update public.billing_topups set minutes = 120, refunded = true where payment_id = 'pay_2'`);
     expect((await as<{ bonus: number; n: number }>("billing_writer", BONUS, ["tu@c.test", P1]))[0]).toEqual({ bonus: 420, n: 1 });
@@ -245,13 +252,13 @@ describe("annual plans: billing_interval and period_start on subscriptions", () 
   it("the store's statements run as billing_writer: lookup row, usage per window, upsert with interval and start", async () => {
     await as("billing_writer", `select s.plan, s.status, s.period_end, s.billing_interval, s.period_start, (select e.status from public.billing_events e where e.email_norm = s.email_norm and e.applied and e.status in ('trialing', 'active') order by e.received_at desc limit 1) as last_grant from public.subscriptions s where s.email_norm = $1`, ["yr@c.test"]);
     await as("billing_writer", `select turns from public.billing_usage where email_norm = $1 and period_end = $2`, ["yr@c.test", "2027-01-15T00:00:00Z"]);
-    await as("billing_writer", `select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id, billing_interval, period_start from public.subscriptions where email_norm = $1 for update`, ["yr@c.test"]);
-    await as("billing_writer", `insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at, billing_interval, period_start)
+    await as("billing_writer", `select status, plan, period_end, last_event_at, provider_subscription_id as sub_id, billing_interval, period_start from public.subscriptions where email_norm = $1 for update`, ["yr@c.test"]);
+    await as("billing_writer", `insert into public.subscriptions (email_norm, plan, status, period_end, provider_customer_id, provider_subscription_id, last_event_at, billing_interval, period_start)
       values ($1, 'solo', 'active', now() + interval '1 year', null, null, now(), 'year', now())
       on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
         billing_interval = excluded.billing_interval, period_start = excluded.period_start,
-        freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
-        freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id), updated_at = now()`, ["yr@c.test"]);
+        provider_customer_id = coalesce(excluded.provider_customer_id, public.subscriptions.provider_customer_id),
+        provider_subscription_id = coalesce(excluded.provider_subscription_id, public.subscriptions.provider_subscription_id), updated_at = now()`, ["yr@c.test"]);
     expect((await as<{ billing_interval: string }>("billing_writer", `select billing_interval from public.subscriptions where email_norm = 'yr@c.test'`))[0].billing_interval).toBe("year");
   });
 });

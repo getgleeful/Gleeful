@@ -215,7 +215,7 @@ export const pgStore: BillingStore = {
     if (!email) {
       // A stop that names only the provider's subscription id (e.g. a refund): find the one buyer it belongs to.
       if (!change.subscriptionId) return "ignored";
-      const m = await sql<{ email_norm: string }[]>`select email_norm from public.subscriptions where freemius_subscription_id = ${change.subscriptionId} limit 2`;
+      const m = await sql<{ email_norm: string }[]>`select email_norm from public.subscriptions where provider_subscription_id = ${change.subscriptionId} limit 2`;
       if (m.length !== 1) return "ignored";
       email = m[0].email_norm;
     }
@@ -226,8 +226,8 @@ export const pgStore: BillingStore = {
       await tx`select pg_advisory_xact_lock(hashtext(${change.email}))`;
       type CurRow = { status: string; plan: string; period_end: Date | null; last_event_at: Date | null; sub_id: string | null; billing_interval?: string; period_start?: Date | null };
       const cur = (withInterval
-        ? await tx<CurRow[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id, billing_interval, period_start from public.subscriptions where email_norm = ${change.email} for update`
-        : await tx<CurRow[]>`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id from public.subscriptions where email_norm = ${change.email} for update`)[0] ?? null;
+        ? await tx<CurRow[]>`select status, plan, period_end, last_event_at, provider_subscription_id as sub_id, billing_interval, period_start from public.subscriptions where email_norm = ${change.email} for update`
+        : await tx<CurRow[]>`select status, plan, period_end, last_event_at, provider_subscription_id as sub_id from public.subscriptions where email_norm = ${change.email} for update`)[0] ?? null;
       const prev = cur ? (cur.status as SubStatus) : null;
       const curInterval: BillingInterval = cur && isInterval(cur.billing_interval) ? cur.billing_interval : "month";
       // The current allowance window (top-ups attach to it).
@@ -291,22 +291,21 @@ export const pgStore: BillingStore = {
       const periodStart = grantPeriodStart(change, cur ? { periodStart: cur.period_start ?? null, subscriptionId: cur.sub_id, interval: curInterval } : null, end, now);
       if (!withInterval) {
         // Migration not applied yet: monthly behaviour, the interval and start are simply not stored.
-        await tx`insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)
+        await tx`insert into public.subscriptions (email_norm, plan, status, period_end, provider_customer_id, provider_subscription_id, last_event_at)
           values (${change.email}, ${plan}, ${change.status}, ${end}, ${change.customerId}, ${change.subscriptionId}, ${at})
           on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
-            freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
-            freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id),
+            provider_customer_id = coalesce(excluded.provider_customer_id, public.subscriptions.provider_customer_id),
+            provider_subscription_id = coalesce(excluded.provider_subscription_id, public.subscriptions.provider_subscription_id),
             updated_at = now()`;
         return "applied" as const;
       }
-      // LEGACY COLUMN NAMES: freemius_user_id / freemius_subscription_id now hold the Dodo customer id and subscription id.
-      // The columns are kept (tables unchanged, migration already applied live); rename in a later migration if wanted.
-      await tx`insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at, billing_interval, period_start)
+      // provider_customer_id / provider_subscription_id hold the Dodo customer id and subscription id.
+      await tx`insert into public.subscriptions (email_norm, plan, status, period_end, provider_customer_id, provider_subscription_id, last_event_at, billing_interval, period_start)
         values (${change.email}, ${plan}, ${change.status}, ${end}, ${change.customerId}, ${change.subscriptionId}, ${at}, ${interval}, ${periodStart})
         on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
           billing_interval = excluded.billing_interval, period_start = excluded.period_start,
-          freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
-          freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id),
+          provider_customer_id = coalesce(excluded.provider_customer_id, public.subscriptions.provider_customer_id),
+          provider_subscription_id = coalesce(excluded.provider_subscription_id, public.subscriptions.provider_subscription_id),
           updated_at = now()`;
       return "applied" as const;
     });
@@ -314,7 +313,7 @@ export const pgStore: BillingStore = {
 
   async customerId(email) {
     const sql = db();
-    const r = await sql<{ id: string | null }[]>`select freemius_user_id as id from public.subscriptions where email_norm = ${email.toLowerCase()}`;
+    const r = await sql<{ id: string | null }[]>`select provider_customer_id as id from public.subscriptions where email_norm = ${email.toLowerCase()}`;
     return r[0]?.id ?? null;
   },
 

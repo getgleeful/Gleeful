@@ -31,7 +31,7 @@ How it works: parent clicks "Start 7-day free trial" → our server creates a Do
 
 Rules the code enforces: `sandbox` only works with `test_mode`, `live` only with `live_mode`; any missing or wrong required value, any malformed optional product id, or the same id used for two products = checkout and webhook switched off (503), never a half-working state.
 **Symptom of a wrong or missing Dodo variable while `PAYMENTS_MODE` is on:** the parent page says "Checkout isn't connected yet", the buy link answers "Checkout isn't available right now", and Dodo's webhook log shows 503s. Meanwhile the gate is ON, so parents without a plan cannot use the live teacher. Fix the variable (compare names and test/live pairs with the table) or set `PAYMENTS_MODE=off`, then redeploy. Dodo retries 503s for about a day, and you can replay them from its webhook log.
-Delete the old `FREEMIUS_*` variables from Vercel. Redeploy after changing env.
+Redeploy after changing env.
 Note: `sandbox` on the production site also gates real parents (they need a trial to use the live teacher). Prefer a Preview deployment for the test round, or accept that.
 
 ### 1a. Search indexing (founder, 4 Dec 2026: every public page indexable)
@@ -76,13 +76,13 @@ Until (3) is applied, checkout refuses Annual ("Annual plans aren't available ye
 6. Refund test needs a real charge (a trial has none). If Dodo test mode lets you charge the test subscription now (e.g. change its next billing date), do that, then refund it in Dodo → parent page says "Refunded", teacher off. Otherwise the refund is first checked in the live step below.
 
 ## Before going live: clear test rows from the database (Supabase SQL editor)
-The subscriptions table must hold only real Dodo customers. Check, then delete anything that did not come from Dodo (Freemius sandbox rows, hand-made test rows). Dodo customer ids start with `cus_`:
+The subscriptions table must hold only real Dodo customers. Check, then delete anything that did not come from Dodo (old sandbox rows, hand-made test rows). Dodo customer ids start with `cus_`:
 ```sql
-select email_norm, plan, status, freemius_user_id from public.subscriptions where freemius_user_id is null or freemius_user_id !~ '^cus_';
+select email_norm, plan, status, provider_customer_id from public.subscriptions where provider_customer_id is null or provider_customer_id !~ '^cus_';
 -- if every row listed is a test row:
-delete from public.subscriptions where freemius_user_id is null or freemius_user_id !~ '^cus_';
+delete from public.subscriptions where provider_customer_id is null or provider_customer_id !~ '^cus_';
 ```
-(The column keeps its old name; it holds the Dodo customer id.) Test-mode Dodo rows also start with `cus_`: delete those by e-mail if you used test e-mails. Run this as the database owner, not `billing_writer` (it cannot delete).
+Test-mode Dodo rows also start with `cus_`: delete those by e-mail if you used test e-mails. Run this as the database owner, not `billing_writer` (it cannot delete).
 
 ## Annual plans (Solo US$300/yr ≈ 14% off, Family US$850/yr ≈ 10% off vs 12 monthly payments)
 - Same 7-day card-required trial (set on the products). Billed once a year, but the hours reset EVERY MONTH: 10 h (Solo) or 40 h (Family) per monthly window, anchored to the day the yearly period started (Jan 31 start → Feb 28/29, Mar 31, …; the last window ends with the year).

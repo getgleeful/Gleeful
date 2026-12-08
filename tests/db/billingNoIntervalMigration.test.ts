@@ -25,12 +25,12 @@ describe("annual-plan columns missing: the store falls back to monthly and never
     expect(r).toEqual([{ n: 0 }]);
   });
   it("the fallback row lock and upsert work", async () => {
-    await asWriter(`select status, plan, period_end, last_event_at, freemius_subscription_id as sub_id from public.subscriptions where email_norm = $1 for update`, ["m6@c.test"]);
-    await asWriter(`insert into public.subscriptions (email_norm, plan, status, period_end, freemius_user_id, freemius_subscription_id, last_event_at)
+    await asWriter(`select status, plan, period_end, last_event_at, provider_subscription_id as sub_id from public.subscriptions where email_norm = $1 for update`, ["m6@c.test"]);
+    await asWriter(`insert into public.subscriptions (email_norm, plan, status, period_end, provider_customer_id, provider_subscription_id, last_event_at)
       values ($1, 'solo', 'active', now() + interval '30 days', 'cus_1', 'sub_1', now())
       on conflict (email_norm) do update set plan = excluded.plan, status = excluded.status, period_end = excluded.period_end, last_event_at = excluded.last_event_at,
-        freemius_user_id = coalesce(excluded.freemius_user_id, public.subscriptions.freemius_user_id),
-        freemius_subscription_id = coalesce(excluded.freemius_subscription_id, public.subscriptions.freemius_subscription_id), updated_at = now()`, ["m6@c.test"]);
+        provider_customer_id = coalesce(excluded.provider_customer_id, public.subscriptions.provider_customer_id),
+        provider_subscription_id = coalesce(excluded.provider_subscription_id, public.subscriptions.provider_subscription_id), updated_at = now()`, ["m6@c.test"]);
     expect(await asWriter(`select plan, status from public.subscriptions where email_norm = 'm6@c.test'`)).toEqual([{ plan: "solo", status: "active" }]);
   });
   it("the full statements fail with 42703 there (so the check is what keeps webhooks working)", async () => {

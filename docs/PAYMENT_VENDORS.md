@@ -1,10 +1,10 @@
-# Payment vendors: Freemius vs Dodo Payments (checked 23 Nov 2026; Paddle appeal pending)
+# Payment vendors: previous provider vs Dodo Payments (checked 23 Nov 2026; Paddle appeal pending)
 
-**Decision (4 Dec 2026): Dodo Payments approved and integrated; Freemius code removed. This page is the historical comparison. Current setup: docs/BILLING_GO_LIVE.md.**
+**Decision (4 Dec 2026): Dodo Payments approved and integrated; old provider code removed. This page is the historical comparison. Current setup: docs/BILLING_GO_LIVE.md.**
 
-Source of the Dodo column: Dodo's official docs and pricing page, read by a research agent. UNVERIFIED = docs silent or conflicting. Freemius column from our earlier research.
+Source of the Dodo column: Dodo's official docs and pricing page, read by a research agent. UNVERIFIED = docs silent or conflicting. previous-provider column from our earlier research.
 
-| Item | Dodo Payments | Freemius |
+| Item | Dodo Payments | Previous provider |
 |---|---|---|
 | Merchant of record (tax) | Yes, files and remits | Yes |
 | Fee | 4% + $0.40; +0.5% subscriptions, +1.5% international cards, +3% PayPal/BNPL; refund $1; chargeback $30 | 3.8% + $0.50 + gateway fees |
@@ -36,4 +36,4 @@ Replace the signature check with Standard Webhooks (small), map events from REAL
 8. What notice is given before live payments or payouts are suspended?
 
 ## Recommendation (23 Nov 2026)
-Dodo looks better than Freemius on cash flow (about 2 weeks vs about 2 months) and has real trial and webhook support, but fees weigh more on a small subscription, the kids' product is not addressed by their policy, and it is not safe to commit before written answers. Keep the Paddle appeal alive; test Dodo in test mode; do not depend on any single processor until the first real payout lands in the Philippines.
+Dodo looks better than the previous provider on cash flow (about 2 weeks vs about 2 months) and has real trial and webhook support, but fees weigh more on a small subscription, the kids' product is not addressed by their policy, and it is not safe to commit before written answers. Keep the Paddle appeal alive; test Dodo in test mode; do not depend on any single processor until the first real payout lands in the Philippines.

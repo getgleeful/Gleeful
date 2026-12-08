@@ -169,7 +169,6 @@ Vendor pages read:
 
 Third-party / secondary (treat as unofficial):
 - CSP origins: https://github.com/PaddleHQ/paddle-js-wrapper/issues/22 and https://github.com/DLangellotti/targum/pull/1304
-- AI-app payment policies article (dated 27 May 2026): https://freemius.com/blog/payment-platform-restrictions-ai-apps/
 - FTC rule status (Gibson Dunn, 27 Feb 2026, updated 11 Mar 2026): https://gibsondunn.com/ftc-restarts-negative-option-rulemaking-after-eighth-circuit-vacatur-enforcement-under-rosca-continues/
 - UK subscription regime timing (DWF, Oct 2026): https://dwfgroup.com/fr-be/news-and-insights/insights/2026/10/dmcca-subscription-contracts-regime-preparing-for-the-new-restrictions
 

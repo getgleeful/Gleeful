@@ -319,7 +319,7 @@ describe("secrets stay server-side", () => {
     }
   });
   it("no Freemius code, route or setting remains", () => {
-    for (const f of files("src")) expect(readFileSync(f, "utf8").replace(/freemius_(user|subscription)_id/g, ""), f).not.toMatch(/freemius/i);
+    for (const f of files("src")) expect(readFileSync(f, "utf8"), f).not.toMatch(/freemius/i);
   });
   it("check-secrets flags webhook signing secrets", () => {
     const m = readFileSync("scripts/check-secrets.mjs", "utf8");

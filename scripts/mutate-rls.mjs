@@ -18,6 +18,7 @@ const APPEV = "20261123210909_app_events.sql";
 const BIDX = "20261204072551_billing_events_email_idx.sql";
 const TOPUPS = "20261204075230_billing_topups.sql";
 const INTERVAL = "20261204080952_billing_interval.sql";
+const PROVCOLS = "20261208010000_billing_provider_columns.sql";
 const CAP = "cap"; // not a migration: src/lib/events/cap.ts
 const OUT = path.join(ROOT, "scripts/out/mutants");
 const FILES = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith(".sql")).sort();
@@ -136,6 +137,8 @@ const MUTANTS = [
   ["interval: writer may update every column", "grant update (billing_interval, period_start) on table public.subscriptions to billing_writer;", "grant update on table public.subscriptions to billing_writer;", null, INTERVAL],
   ["interval: browsers may read plans", "grant update (billing_interval, period_start) on table public.subscriptions to billing_writer;", "grant update (billing_interval, period_start) on table public.subscriptions to billing_writer;\ngrant select on public.subscriptions to authenticated;\ncreate policy \"oops\" on public.subscriptions for select to authenticated using (true);", null, INTERVAL],
   ["topups: payment can be counted twice", "payment_id  text primary key check", "payment_id  text check", null, TOPUPS],
+  ["provider columns: a grant slips into the rename migration", null, null, (b) => b + "\ngrant select on public.subscriptions to anon;\n", PROVCOLS],
+  ["provider columns: old name kept", "rename column freemius_user_id to provider_customer_id;", "add column provider_customer_id_x text;", null, PROVCOLS],
   ["billing index: a grant slips into the index migration", null, null, (b) => b + "\ngrant select on public.billing_events to anon;\n", BIDX],
 ];
 const TESTS = process.env.RLS_TESTS || "tests/db";
