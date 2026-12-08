@@ -2,6 +2,7 @@
 Rule: pick the first unblocked item, build it with the agent workflow (tester + reviewer, designer for visuals), push to main, tick it, update CHECKPOINT.md.
 
 ## Now
+- [ ] **Pricing line no longer true (Kiko, 8 Dec 2026: keep Dodo's adaptive currency).** Dodo shows and charges in the parent's local currency (test checkout: PHP 1,934.46 for the US$29 plan). The public line "One price in every country, in US dollars" (/pricing and wherever else it appears) must change, e.g. "Prices shown in US dollars. At checkout you pay in your local currency." LAND owns the page; the parent area cards say US$ too and are fine with the same note.
 - [ ] **Public-launch wording sweep (Kiko, 8 Dec 2026: "all wordings should work as if we're serving the public").** Parent area done by the payment agent. Left, by owner. RULE: change the tone, never the facts; a line that says something is scripted, estimated or not lawyer-reviewed stays true until the thing itself changes (CLAUDE.md honesty rule; public claims are Tier 2).
   - LAND: site title and description "(early access)" (src/lib/seo/site.ts, (marketing)/layout.tsx), opengraph-image "Early test version", landing strap (chapters.ts), aboutCopy ABOUT_STATUS, scenes.ts note, footer link "Scripted demo".
   - LAND/brain: /learn HUD "Test version: ..." lines and the "Scripted, not AI" chip (src/components/Hud.tsx). Keep the AI vs scripted fact; drop "Test version".
