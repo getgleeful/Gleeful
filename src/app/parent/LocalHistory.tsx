@@ -21,9 +21,9 @@ export default function LocalHistory({ standalone }: { standalone: boolean }) {
     <Wrap className={standalone ? "parent" : "parent-history"}>
       {standalone && <a href="/learn">← Back to the classroom</a>}
       {standalone ? <h1>Parent view</h1> : <h2>Lesson history on this device</h2>}
-      <p className="warn">Test version. Where this history is stored: <b>{learnerStore.label}</b>. {standalone ? "Lessons are scripted, not live AI." : "The history below stays in this browser; it is not copied to your account yet."}</p>
+      <p className="fine">{standalone ? "Saved in this browser only. These lessons follow a script; they are not the live AI tutor." : "Saved in this browser only, so it shows on this device and not on your other ones."}</p>
       <p>Sessions started: <b>{p.sessions}</b>{p.teacher ? <> · Teacher: <b>{LOOKS[p.teacher].name}</b></> : null}</p>
-      <h2>What we have seen</h2>
+      <h3>What we have seen</h3>
       {!skills.length && <p>No answers recorded yet.</p>}
       {skills.map((skill) => {
         const st = skillStatus(p.attempts, skill);

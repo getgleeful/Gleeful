@@ -73,7 +73,7 @@ function parse(raw: string | null): LearnerProfile {
 }
 
 export class LocalLearnerStore implements LearnerStore {
-  readonly label = "This browser only (no account yet)";
+  readonly label = "This browser only";
   private sessionId: string | undefined;
   private read(): LearnerProfile {
     try { return parse(localStorage.getItem(KEY)); } catch { return emptyProfile(); }

@@ -56,7 +56,7 @@ export default async function BillingSection({ email, justReturned = false, topu
   return (
     <section aria-labelledby="plan-h" data-testid="billing">
       <h2 id="plan-h">Plan and time</h2>
-      {mode === "sandbox" && <p className="warn" data-testid="billing-sandbox">Test mode: this is for testing the checkout. Only use test cards here.</p>}
+      {mode === "sandbox" && <p className="warn" data-testid="billing-sandbox">Payments are in test mode. No real card is charged.</p>}
       {!body ? (
         <p role="status" data-testid="billing-unavailable">{email ? "We can't check your plan right now, so the live AI teacher is paused. Please try again in a little while." : "Your account has no verified e-mail, so a plan can't be matched to it."}</p>
       ) : (
