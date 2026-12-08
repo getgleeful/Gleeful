@@ -153,3 +153,6 @@ select.ap-input { appearance: auto; }
 .ap .pa .pa-save { display: inline-flex; align-items: center; margin-left: 8px; padding: 3px 10px; border-radius: 999px; background: var(--sun); color: var(--night); font-family: var(--body); font-size: .8rem; font-weight: 700; letter-spacing: 0; line-height: 1.4; vertical-align: middle; white-space: nowrap; }
 .ap .pa .pa-plan h4 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .ap .pa .interval-toggle a { gap: 0; }
+.ap .pa .interval-toggle { color: transparent; }
+.ap .pa .interval-toggle a { color: var(--ink); }
+.ap .pa .interval-toggle a[aria-current="true"] { color: #fff; }
