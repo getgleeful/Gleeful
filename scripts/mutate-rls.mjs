@@ -146,7 +146,10 @@ const TESTS = process.env.RLS_TESTS || "tests/db";
 if (!process.env.MUTATE_DRY) try { execSync(`npx vitest run ${TESTS}`, { cwd: ROOT, stdio: "pipe" }); }
 catch { console.log(`BASELINE FAILS: ${TESTS} is red on the real migration; mutation results would be meaningless.`); process.exit(2); }
 let survived = 0;
+// MUTATE_FROM=<n> resumes at mutant n (0-based), for a run that was cut short; the baseline still runs first.
+const FROM = Number(process.env.MUTATE_FROM || 0);
 MUTANTS.forEach(([name, from, to, fn, file = INIT], i) => {
+  if (i < FROM) return;
   const isCap = file === CAP;
   const base = isCap ? fs.readFileSync(path.join(ROOT, "src/lib/events/cap.ts"), "utf8") : read(file);
   const mutated = fn ? fn(base) : base.includes(from) ? base.replace(from, to) : null;
