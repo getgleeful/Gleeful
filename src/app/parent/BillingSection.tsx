@@ -54,6 +54,8 @@ export default async function BillingSection({ email, justReturned = false, topu
   const portal = connected && hasSub ? portalHref : null;
   const paidOnly = offer === "paid";
   const pickHeading = paidOnly ? "Choose a plan (no new free trial)" : "Pick your plan";
+  // An annual plan's price per month, in words: exact when it divides evenly (US$25), otherwise rounded with "about".
+  const perMonth = (plan: "solo" | "family") => { const m = PLANS[plan].annualUsd / 12; return Number.isInteger(m) ? `US$${m}` : `About US$${Math.round(m)}`; };
   const hours = (plan: "solo" | "family") => Math.round(PLANS[plan].monthlyMinutes / 60);
   // What each plan includes: numbers from plans.ts only, nothing that is not measured or enforced by the billing code.
   const includes: Record<"solo" | "family", string[]> = {
@@ -89,7 +91,7 @@ export default async function BillingSection({ email, justReturned = false, topu
               {annualOn && (
                 <p className="interval-toggle" data-testid="interval-toggle">
                   <a href="/parent#plan-h" aria-current={shown === "month" ? "true" : undefined}>Monthly</a>{" · "}
-                  <a href="/parent?interval=year#plan-h" aria-current={shown === "year" ? "true" : undefined}>Annual</a>
+                  <a href="/parent?interval=year#plan-h" aria-current={shown === "year" ? "true" : undefined}>Annual <span className="pa-save">Save up to {Math.max(annualSavingPercent("solo"), annualSavingPercent("family"))}%</span></a>
                 </p>
               )}
               {sells("solo") || sells("family") ? (
@@ -98,10 +100,10 @@ export default async function BillingSection({ email, justReturned = false, topu
                   <div className="pa-plans" data-testid="billing-buy">
                     {(["solo", "family"] as const).filter(sells).map((plan) => (
                       <article key={plan} className={`pa-plan pa-plan-${plan}`} data-testid={`buy-${plan}`}>
-                        <h4>{plan === "solo" ? "Solo" : "Family"}</h4>
+                        <h4>{plan === "solo" ? "Solo" : "Family"}{shown === "year" && <span className="pa-save" data-testid={`save-${plan}`}>Save {annualSavingPercent(plan)}%</span>}</h4>
                         <p className="pa-plan-for">{plan === "solo" ? "For one child" : "For brothers and sisters"}</p>
                         <p className="pa-price"><span className="pa-num">US${shown === "year" ? PLANS[plan].annualUsd : PLANS[plan].priceUsd}</span><span className="pa-per">{shown === "year" ? " a year" : " a month"}</span></p>
-                        <p className="fine">{shown === "year" ? `Billed once a year, about ${annualSavingPercent(plan)}% off.` : "Billed monthly."}{paidOnly ? "" : ` ${TRIAL_DAYS} days free first.`}</p>
+                        <p className="fine">{shown === "year" ? <><b>{perMonth(plan)} a month</b>, instead of US${PLANS[plan].priceUsd}. Billed once a year.</> : "Billed monthly."}{paidOnly ? "" : ` ${TRIAL_DAYS} days free first.`}</p>
                         <a className={plan === "solo" ? "pa-cta" : "pa-cta pa-cta-2"} href={planHref(plan, shown)} rel="noopener">{paidOnly ? `Choose ${plan === "solo" ? "Solo" : "Family"}` : "Start 7-day free trial"}</a>
                         <ul className="pa-inc">{includes[plan].map((x) => <li key={x}>{x}</li>)}</ul>
                       </article>

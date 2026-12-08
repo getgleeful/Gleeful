@@ -251,7 +251,7 @@ describe("claimsToEmail", () => {
 describe("summarize (what a parent reads)", () => {
   const trial: Subscription = { plan: "solo", status: "trialing", periodEnd: "2026-12-05T00:00:00.000Z" };
   it("no plan: offers the trial, in plain words", () => {
-    expect(summarize(null, 0, NOW)).toMatchObject({ headline: "No plan yet", canSubscribe: true });
+    expect(summarize(null, 0, NOW)).toMatchObject({ headline: "Try Gleeful free for 7 days", canSubscribe: true });
   });
   it("trial: shows the end date and an estimate of minutes used, labelled as an estimate", () => {
     const r = summarize(trial, 27, NOW);

@@ -22,9 +22,14 @@ export default function LocalHistory({ standalone }: { standalone: boolean }) {
       {standalone && <a href="/learn">← Back to the classroom</a>}
       {standalone ? <h1>Parent view</h1> : <h2>Lesson history on this device</h2>}
       <p className="fine">{standalone ? "Saved in this browser only. These lessons follow a script; they are not the live AI tutor." : "Saved in this browser only, so it shows on this device and not on your other ones."}</p>
-      <p>Sessions started: <b>{p.sessions}</b>{p.teacher ? <> · Teacher: <b>{LOOKS[p.teacher].name}</b></> : null}</p>
-      <h3>What we have seen</h3>
-      {!skills.length && <p>No answers recorded yet.</p>}
+      {!skills.length ? (
+        <p className="pa-empty">{standalone ? "No answers recorded yet." : "No lessons on this device yet. After your child's first lesson, you will see here what they answered and where they needed a hint."}</p>
+      ) : (
+        <>
+          <p>Lessons started: <b>{p.sessions}</b>{p.teacher ? <> · Tutor: <b>{LOOKS[p.teacher].name}</b></> : null}</p>
+          {standalone ? <h2>What we have seen</h2> : <h3>What we have seen</h3>}
+        </>
+      )}
       {skills.map((skill) => {
         const st = skillStatus(p.attempts, skill);
         return (
@@ -40,7 +45,7 @@ export default function LocalHistory({ standalone }: { standalone: boolean }) {
         );
       })}
       <p className="fine">We record answers and hints, not audio. One correct answer with help is not counted as mastery. Only a no-hint check in a later session counts as doing it on their own.</p>
-      <button className="danger" onClick={() => { if (confirm("Delete all learning history on this device?")) { void learnerStore.deleteAll().then(() => learnerStore.load()).then(setP); } }}>Delete history</button>
+      {(skills.length > 0 || p.sessions > 0) && <button className="danger" onClick={() => { if (confirm("Delete all learning history on this device?")) { void learnerStore.deleteAll().then(() => learnerStore.load()).then(setP); } }}>Delete history</button>}
     </Wrap>
   );
 }

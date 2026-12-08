@@ -12,7 +12,7 @@ const minutes = (turns: number) => Math.round(turns / TURNS_PER_MINUTE);
 /** Plain-words status for the parent area. Minutes are ESTIMATES (turns divided by 2.7) and are labelled that way. */
 export function summarize(sub: Subscription | null, usedTurns: number, now: Date): BillingSummary {
   const d = decide(sub, usedTurns, now);
-  if (!sub) return { headline: "No plan yet", detail: "Start a free trial to use the live AI teacher. The checkout page shows exactly what the trial includes and when you are first charged.", canSubscribe: true };
+  if (!sub) return { headline: "Try Gleeful free for 7 days", detail: "Pick a plan and your child can start learning with Leo or Mia today. You pay nothing for the first 7 days, and you can cancel any time.", canSubscribe: true };
   const cap = capMinutes(sub);
   const trialish = sub.status === "trialing" || (sub.status === "canceled" && sub.wasTrial === true);
   const used = `About ${minutes(usedTurns)} of ${cap} minutes used (an estimate).`;

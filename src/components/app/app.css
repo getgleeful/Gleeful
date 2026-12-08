@@ -144,3 +144,12 @@ select.ap-input { appearance: auto; }
 .ap .pa .pa-inc { list-style: none; margin: 0; padding: 12px 0 0; border-top: 2px solid rgba(20, 33, 61, .1); display: flex; flex-direction: column; gap: 8px; font-size: var(--t-1); }
 .ap .pa .pa-inc li { position: relative; padding-left: 26px; line-height: 1.4; }
 .ap .pa .pa-inc li::before { content: ""; position: absolute; left: 2px; top: .28em; width: 12px; height: 7px; border-left: 3px solid var(--clay-teal); border-bottom: 3px solid var(--clay-teal); transform: rotate(-45deg); }
+
+/* Parent area type scale: one body size inside cards (1rem), small print one step down, so nothing jumps between sizes. */
+.ap .pa .pa-card p, .ap .pa .pa-card li, .ap .pa .pa-card label { font-size: 1rem; line-height: 1.5; }
+.ap .pa .pa-card .fine, .ap .pa .pa-card .pa-inc li, .ap .pa .pa-card .pa-plan-for { font-size: var(--t-1); }
+.ap .pa .pa-card .pa-price { line-height: 1; }
+.ap .pa .pa-empty { color: #3D4763; }
+.ap .pa .pa-save { display: inline-flex; align-items: center; margin-left: 8px; padding: 3px 10px; border-radius: 999px; background: var(--sun); color: var(--night); font-family: var(--body); font-size: .8rem; font-weight: 700; letter-spacing: 0; line-height: 1.4; vertical-align: middle; white-space: nowrap; }
+.ap .pa .pa-plan h4 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.ap .pa .interval-toggle a { gap: 0; }
