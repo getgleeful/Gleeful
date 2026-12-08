@@ -32,6 +32,8 @@ export interface BrainContext {
   world: WorldId | "transit";
   teacher: TeacherId;
   teacherName: string;
+  /** The child's first name from the parent's saved profile (never from the lesson), when a signed-in parent's child is learning. */
+  childName?: string;
   profile: LearnerProfile;
   /** Session number (1 = first ever). Lets a brain tell "a few minutes later" from "another day". */
   session: number;

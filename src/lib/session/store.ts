@@ -88,6 +88,8 @@ export interface SessionStore {
   model: string | null;
   /** Who answered the last turn. null until a turn has been answered. Drives the on-screen "AI" badge. */
   brainKind: "scripted" | "model" | null;
+  /** The latest turn was the opening hello (a fixed line by design), so "prepared" there does not mean the AI failed. */
+  brainHello: boolean;
 }
 
 export const emptyUsage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0, responses: 0 };
@@ -124,6 +126,7 @@ export const initialStore = (): SessionStore => ({
   staleDropped: 0,
   model: null,
   brainKind: null,
+  brainHello: false,
 });
 
 export const useSession = create<SessionStore>(() => initialStore());

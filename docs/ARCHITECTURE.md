@@ -122,3 +122,17 @@ runtime
 - **Grounding.** The lowest foot joint decides the floor: `root.position.y` is the jump height (the body below it is moved down by the same amount), so camera, tests and `teacherPosRef` read the same value as with the procedural rig.
 - **Cost (software render, one teacher in a lesson):** about 21.8k triangles and 77 draw calls in total for the whole scene with the GLB teacher, 42.7k / 88 calls while both teachers stand on the start screen. fps is NOT measured (no GPU here); it must be tried on the Honor X9b before the flag goes on.
 - **Gotchas that cost time:** never call `skeleton.pose()` on these skins (quantization changed the inverse bind matrices; it rebuilds a rig 2x too tall); build the character with the hips' scale untouched; the old landing hero scene (`HeroScene.tsx`, scroll flight) is not mounted by `Landing.tsx` and still uses only the procedural rig.
+
+## The lesson knows the child (8 Dec 2026)
+```
+GET /api/brain (probe, once per page)  -> { ..., children: [{id, name, grade}] }   only for a signed-in parent with current consent
+  reach.ts  useChild { children, child }   one child = picked; several = "Who is learning?" on the start screen (sessionStorage gleeful.child)
+  Hud.tsx   "Hi, Gaddi!" on the start screen; scriptedBrain greet "Hi Gaddi! I'm Leo, and I'm so glad you're here." (ctx.childName)
+POST /api/brain { ..., child: <learner id> }   a pointer only
+  handler.ts  d.children(req) -> loadChildren() (src/lib/auth/children.ts: read AS the parent, 30 s cache) -> pickChild -> buildSystem(..., { child })
+  prompt.ts   THE CHILD section (childPromptLines): first name, grade + typical ages, interest labels. Never from the browser or child text.
+```
+- Start screen (`OnboardingView`, Hud.tsx): portraits are renders of the shipped GLBs (`public/assets/app/{leo,mia}-face-*`, `scripts/teacher-cutouts/encode-faces.mjs`); tap-to-hear plays the recorded hello (`src/lib/voice/preview.ts`, `/audio/greeting-*.mp3`), never the browser voice; the one main button is the app's pink (`.start .go`).
+- Badge (Hud.tsx), bound to what answered the LATEST turn: `Leo · AI tutor` (model) / `Leo` (the opening hello, a fixed line by design, for a visitor who can reach the AI; `brainHello` in the session store) / `Leo · Prepared lesson` (the AI could not answer, with a one-time note) / `Leo · Sample lesson` (visitor without the AI). The accessible name and the info panel always say "prepared lesson, not AI" when that is the case. The AI vendor is named only in the Privacy Notice and the permission text.
+- Lesson voice: ElevenLabs through `/api/voice` when the server offers it (`elevenAvailable`), asked for as soon as the start screen mounts; the browser voice is only the fallback when ElevenLabs fails or stalls 6 s.
+

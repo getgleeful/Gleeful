@@ -61,9 +61,35 @@ export function looksLikeNarration(text: string): boolean { return NARRATION.tes
  */
 const INTRO = /^\s*(?:(?:hi|hello|hey)(?: there| friend)?[,!.\s]+)?(?:i['’]?m|i am|my name is|this is)\s+(?:leo|mia)\b(?!['’]\w)(?:,?\s+(?:your|an|the|a)\b[^.!?]*)?(?:[.!?]+\s*|$)/i;
 export function stripIntro(text: string): string { return text.replace(INTRO, "").trim(); }
-/** Typed or spoken text may be a child asking "who are you?", which must get the honest answer; every other input is the app's own prompt, so an intro there is a repeat. */
-const MAY_BE_ASKED_WHO = new Set(["session_start", "text"]);
-export function mayStripIntro(kind: string): boolean { return !MAY_BE_ASKED_WHO.has(kind); }
+/**
+ * A child asking who or what the tutor is ("are you a robot?", "is this a bot", "whats ur name", "sino ito") must get the
+ * honest answer, so an intro is kept for those lines. VERY broad on purpose (any line with who / name / real / fake /
+ * robot / bot / human / person / computer / AI and the Filipino words): keeping an intro by mistake costs one repeated
+ * hello, cutting the honest answer by mistake is a broken promise.
+ */
+const ASKS_WHO = /\b(who|whos|name|real|really|fake|pretend|robot|bot|chatbot|human|person|people|computer|machine|program|app|alive|a\.?i\.?|artificial|sino|tao|totoo|pangalan)\b|\b(what|wat|wot)\s*(are|r|is)?\s*(you|u|ya|this)\b|\b(are|r)\s+(you|u)\s+(a|an|the|my)\b|\bano\s+ka\b/i;
+export function asksWho(text: string): boolean { return ASKS_WHO.test(text); }
+/** An intro that says what the tutor is NOT (a person) or plainly answers "what are you" is a disclosure, never a repeat: it is kept whatever was asked. */
+const DISCLOSES = /\bnot\s+(?:a\s+|an\s+)?(?:real\b|human|person|people)|\b(?:robot|computer|machine|program)\b|\bartificial\b/i;
+/**
+ * When a repeated "Hi, I'm Leo..." opening is cut. The hello is spoken before the model's first turn, so every later intro
+ * is a repeat, EXCEPT: the start of a session, and a typed or spoken line that asks who or what the tutor is.
+ */
+export function mayStripIntro(input: { kind: string; text?: string }): boolean {
+  if (input.kind === "session_start") return false;
+  if (input.kind === "text") return !asksWho(input.text ?? "");
+  return true;
+}
+/**
+ * The cut itself, with two more guards so the AI disclosure can never be deleted by this filter: an intro sentence that
+ * discloses (see DISCLOSES) stays, and so does an intro that is the WHOLE answer to something the child typed or said
+ * (`keepWhole`). After the app's own prompts (a tap, an arrival, a nudge) nobody asked, so a line that is only an intro is dropped.
+ */
+export function cutRepeatIntro(say: string, keepWhole: boolean): string | null {
+  const m = INTRO.exec(say);
+  if (!m || DISCLOSES.test(m[0])) return say;
+  return stripIntro(say) || (keepWhole ? say : null);
+}
 
 /**
  * Output moderation (Anthropic's guidelines for products serving minors ask for content filtering on top of the
@@ -116,7 +142,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
     if (!b || typeof b !== "object") { dropped++; continue; }
     if (b.type === "text") {
       let say = sanitizeSay(b.text);
-      if (say && mayStripIntro(input.kind)) say = stripIntro(say) || null;
+      if (say && mayStripIntro(input)) say = cutRepeatIntro(say, input.kind === "text");
       if (!say || looksLikeNarration(say)) { dropped++; continue; }
       if (unsafeOutput(say)) {
         moderated++;

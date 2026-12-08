@@ -51,3 +51,15 @@ Tiers: 3D character → credited public-domain portrait → name card with no fa
 
 ## Rules the loop never breaks
 No child text stored or sent to training; no autonomous spend beyond caps; no change to the "Kiko decides" list; every change reversible with one `git revert`; every claim in UI stays measured or labelled.
+
+## Practice log (founder sessions with Leo and Mia; newest first)
+How this works (founder, 8 Dec 2026): after each practice session Kiko says what felt right or wrong; the chat lists the changes, most important first; Kiko picks; then we build. Every finding lands here as: what happened, the rule, where it is enforced. Never child text: describe the pattern, not the words.
+
+### 8 Dec 2026, before the first practice (one test question by the build chat, founder's first look)
+- **"Hi, I'm Leo, your AI teacher" in the middle of a lesson** (the model's first turn comes after the spoken hello, so it thought the session had just started) -> the tutor never greets or names itself again; only a child asking who or what it is gets "I'm an AI tutor" -> `INTRO_RULE` (prompt.ts) AND code: `mayStripIntro` / `cutRepeatIntro` / `asksWho` (sanitize.ts); `tests/childProfile.test.ts` "no robot re-introductions".
+- **The tutor did not know the child** (name, grade, interests were saved but never reached the lesson; the prompt even forbade first names) -> the tutor is told the first name, grade (with typical ages) and interests from the parent's profile, server-side only; it uses the name about one reply in two -> `childPromptLines` (src/lib/learner/child.ts), `tests/childProfile.test.ts`. Founder: "It is their personal tutor."
+- **The hello was generic and the tap-to-hear voice was the browser's robot voice** -> the hello says the child's name ("Hi Gaddi! I'm Leo, and I'm so glad you're here."); tap-to-hear plays the recorded ElevenLabs clip, never the browser voice -> scriptedBrain.ts `greet`, src/lib/voice/preview.ts.
+- **Told first, then offered two buttons that were both true** ("the side facing the Sun has day" / "the side facing away has night"): nothing to figure out. NOT fixed yet (founder: UI first). Proposed rule: ask before telling; choices must have exactly one best answer, or be a real "which do you want" choice. To enforce in the prompt plus an eval case.
+- **Slow first answer** (one turn, not a general figure: reply text about 4.3 s, first sound about 6 s after sending). Not fixed. To measure over a real session before changing anything.
+- **Answer buttons: the first one was drawn green, like "the right one"** -> all choices look the same (globals.css).
+

@@ -58,11 +58,15 @@ describe("parseInterests / parseLearnerInput", () => {
 
 describe("parent area copy", () => {
   const privacy = fs.readFileSync(path.join(ROOT, "src/app/(marketing)/privacy/page.tsx"), "utf8");
-  it("the privacy notice is dated 4 December 2026 (Dodo Payments update) and lists both new items without claiming the tutor uses them", () => {
-    expect(privacy).toMatch(/4 December 2026/);
+  it("the privacy notice is dated 8 December 2026 and says what the tutor uses, and where the nickname goes", () => {
+    expect(privacy).toMatch(/8 December 2026/);
     expect(privacy).toMatch(/fixed list/);
     expect(privacy).toMatch(/how to say the child's name/);
-    expect(privacy).toMatch(/today the tutor does not use them/);
+    expect(privacy).toMatch(/The tutor uses the nickname, grade and interests to greet your child by name/);
+    expect(privacy).toMatch(/name respelling is stored for the voice and is not used yet/);
+    expect(privacy).toMatch(/that nickname can be part of the text/);
+    expect(privacy).not.toMatch(/We do not send a child&apos;s name/);
+    expect(privacy).toMatch(/together with the child&apos;s nickname, grade and interests, is sent to Anthropic/);
   });
 });
 

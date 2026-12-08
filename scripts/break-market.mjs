@@ -360,7 +360,7 @@ async function toCrateInvite(page) {
   await waitFor(page, (d) => d.world === "classroom" && !d.transit, 30000);
   const r3 = await idleWith(page, (d) => !!d.question || d.choices.length > 0, 25000);
   check("B7 later Mars trip (no rock) → no stale share recheck", !!r3 && !/cookies/i.test(r3.question), r3 ? `q="${r3.question.slice(0, 40)}" choices=${r3.choices}` : "");
-  check("B8 badge honest throughout", /Scripted|not AI/i.test((await st(page)).badge), (await st(page)).badge);
+  check("B8 badge honest throughout", /Sample lesson/i.test((await st(page)).badge) && !/AI tutor/.test((await st(page)).badge), (await st(page)).badge);
   check("B9 no page errors (session B)", page.errors.length === 0, page.errors.slice(0, 3).join(" | "));
   await page.close();
 }

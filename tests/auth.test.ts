@@ -246,7 +246,7 @@ describe("session claims and Supabase settings", () => {
 
 describe("consent wording", () => {
   const all = CONSENT_POINTS.join(" ");
-  it("the wording changed, so the version moved past the one existing parents agreed to", () => expect(CONSENT_VERSION).not.toBe("2026-11-14.v1"));
+  it("the wording changed, so the version moved past the ones existing parents agreed to", () => { expect(CONSENT_VERSION).not.toBe("2026-11-14.v1"); expect(CONSENT_VERSION).not.toBe("2026-11-23.v1"); });
   it("the version fits the database check", () => expect(CONSENT_VERSION).toMatch(CONSENT_VERSION_RE));
   it("says what a parent needs to know to agree: who, what is stored, the AI service, voice, withdrawal and deletion", () => {
     expect(all).toMatch(/parent or legal guardian/);
@@ -261,7 +261,10 @@ describe("consent wording", () => {
     expect(all).toMatch(/audio or recordings/);
     expect(all).toMatch(/interests that I choose from a fixed list/);
     expect(all).toMatch(/how to say my child's name/);
-    expect(all).toMatch(/not used yet/);
+    expect(all).toMatch(/name respelling is stored for the voice and is not used yet/);
+    // 8 Dec 2026: the tutor now uses the nickname, grade and interests, so the permission says where they go.
+    expect(all).toMatch(/together with my child's nickname, grade and interests, is sent to an AI service/);
+    expect(all).toMatch(/can include my child's nickname, are sent as text to a voice service \(ElevenLabs\)/);
     expect(all).toMatch(/does not save those messages/);
   });
 });

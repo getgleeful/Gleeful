@@ -89,9 +89,10 @@ describe("scripted brain (not AI): the Mars field trip", () => {
     b.respond({ kind: "text", text: "because the iron got rusty" }, c);
     expect(c.profile.attempts[0]).toMatchObject({ correct: true, hintsUsed: 0 });
   });
-  it("unknown questions get an honest 'scripted' reply, not a bluff", () => {
+  it("unknown questions get an honest 'I can't answer that' reply, not a bluff (public wording, 8 Dec 2026: no 'scripted')", () => {
     const r = new ScriptedBrain().respond({ kind: "text", text: "what is the capital of Peru?" }, ctx("mars"));
-    expect(r.segments[0].say).toMatch(/scripted/i);
+    expect(r.segments[0].say).toMatch(/I can't answer that one right now/);
+    expect(r.segments.map((x) => x.say).join(" ")).not.toMatch(/Lima|scripted/i);
   });
   it("crater / volcano / back are real world changes with valid actions", () => {
     const b = new ScriptedBrain();

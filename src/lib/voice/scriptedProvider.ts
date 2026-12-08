@@ -3,6 +3,7 @@ import type { Brain, BrainInput, Segment } from "@/lib/brain/types";
 import type { LearnStory } from "@/lib/learn/story";
 import type { Attempt } from "@/lib/learner/profile";
 import { createBrain } from "@/lib/brain";
+import { currentChild } from "@/lib/brain/reach";
 import { LOOKS } from "@/lib/teacher/rig";
 import { learnerStore, type LearnerStore } from "@/lib/learner/store";
 import { emptyProfile, type LearnerProfile } from "@/lib/learner/profile";
@@ -98,6 +99,7 @@ export class ScriptedProvider implements VoiceProvider {
         world: this.info.world(),
         teacher: this.info.teacher,
         teacherName: name,
+        ...(currentChild() ? { childName: currentChild()!.name } : {}),
         profile: this.profile,
         session: this.profile.sessions,
         record: (a) => {
@@ -108,7 +110,7 @@ export class ScriptedProvider implements VoiceProvider {
       }))
       .then((reply) => {
         // Honest labelling: report who answered even if this reply is no longer wanted.
-        this.ev.onBrainKind?.(this.brain.kind);
+        this.ev.onBrainKind?.(this.brain.kind, input.kind === "session_start");
         if (run.cancelled || this.run !== run) return;
         // Teacher-initiated lines have a moment. An AI reply that arrives after it is dropped, not spoken
         // ("we're flying!" once we have landed, or a welcome to a world we have already left).

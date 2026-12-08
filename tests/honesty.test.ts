@@ -10,14 +10,25 @@ import type { BrainContext, BrainInput } from "@/lib/brain/types";
 import { emptyProfile } from "@/lib/learner/profile";
 
 /**
- * The badge says "Scripted · not AI" whenever the script answers, so nothing the
- * script SAYS may call the teacher an AI. (Model builds disclose AI in their own copy.)
+ * The badge never says "AI" when the prepared lesson answers, so nothing the
+ * prepared lesson SAYS may call the tutor an AI. (Model builds disclose AI in their own copy.)
  */
 const CLAIM = /\b(AI|artificial intelligence|robot|chatbot)\b/i;
 const ctx = (world: "classroom" | "mars"): BrainContext => {
   const profile = emptyProfile();
   return { world, teacher: "mia", teacherName: "Mia", profile, session: 0, record: (a) => profile.attempts.push({ ...a, at: new Date().toISOString() }) } as BrainContext;
 };
+
+/** Public wording (8 Dec 2026): nothing the prepared lesson SAYS may sound like a prototype. The tester found "my lesson is scripted" spoken aloud. */
+const PROTOTYPE = /\b(scripted|script|early version|test version|test build|demo|prototype|beta)\b/i;
+describe("prepared lesson lines carry no prototype wording", () => {
+  const asked: BrainInput[] = [{ kind: "session_start" }, { kind: "text", text: "why do we have night" }, { kind: "text", text: "can we go somewhere fun" }, { kind: "text", text: "asdf qwer" }, { kind: "text", text: "are you an AI?" }, { kind: "text", text: "hello" }, { kind: "resume" }, { kind: "more", topic: "the pyramids" }, { kind: "text", text: "can you jump?" }];
+  for (const world of ["classroom", "mars"] as const) for (const input of asked) {
+    it(`${input.kind} ${"text" in input ? input.text : ""} in ${world}`, () => {
+      for (const s of new ScriptedBrain().respond(input, ctx(world)).segments) expect(s.say, s.say).not.toMatch(PROTOTYPE);
+    });
+  }
+});
 
 describe("scripted lesson never claims to be AI", () => {
   const inputs: [BrainInput, "classroom" | "mars"][] = [
@@ -57,8 +68,9 @@ describe("start screen and voice preview claim AI only when this visitor can rea
 
   const probe = (body: unknown) => (async () => new Response(JSON.stringify(body), { status: 200 })) as unknown as typeof fetch;
   const screen = () => renderToStaticMarkup(createElement(OnboardingView, { ai: useReach.getState().ai }));
-  const heard = () => previewLine("mia", useReach.getState().ai) + " " + previewLine("leo", useReach.getState().ai);
-  const NOT_AI = (html: string) => { expect(html).not.toMatch(/AI teachers|from an AI|Claude/); expect(html).toMatch(/scripted, not AI/); };
+  // The tap-to-hear hello is one recorded line per tutor: it never claims AI, whoever is listening.
+  const heard = () => previewLine("mia") + " " + previewLine("leo");
+  const NOT_AI = (html: string) => { expect(html).not.toMatch(/AI tutors|AI teachers|from an AI|Claude/); expect(html).toMatch(/prepared answers, not AI/); };
 
   it("before the probe answers: scripted copy", () => { NOT_AI(screen()); expect(heard()).not.toMatch(CLAIM); });
   it("scripted build: never probes, never claims AI", async () => {
@@ -82,9 +94,10 @@ describe("start screen and voice preview claim AI only when this visitor can rea
     setTesterCode("kiko-private-test-7f3a9c");
     await probeBrain(probe({ configured: true, testerRequired: true }), "/api/brain", true);
     const html = screen();
-    expect(html).toMatch(/Leo and Mia are AI teachers/);
-    expect(html).toMatch(/answers come from an AI \(Claude\)/);
-    expect(heard()).toMatch(/I'm an AI teacher/);
+    expect(html).toMatch(/Leo and Mia are AI tutors/);
+    expect(html).toMatch(/can make mistakes/);
+    expect(html).not.toMatch(/prepared answers, not AI/);
+    expect(heard()).not.toMatch(CLAIM);
   });
   it("model build + key, anonymous visitor, no passcode accepted: no AI claim (nobody reaches the AI anonymously)", async () => {
     await probeBrain(probe({ configured: true, testerRequired: false, signedIn: false, consented: false }), "/api/brain", true);
@@ -96,10 +109,51 @@ describe("start screen and voice preview claim AI only when this visitor can rea
   });
   it("model build + key, signed-in parent WITH consent: discloses AI", async () => {
     await probeBrain(probe({ configured: true, testerRequired: false, signedIn: true, consented: true }), "/api/brain", true);
-    expect(screen()).toMatch(/AI teachers/);
+    expect(screen()).toMatch(/AI tutors/);
   });
   it("a parent who is signed in but the server says the model is not configured: no AI claim", async () => {
     await probeBrain(probe({ configured: false, testerRequired: false, signedIn: true, consented: true }), "/api/brain", true);
     NOT_AI(screen());
   });
+});
+
+/**
+ * Public wording (founder, 8 Dec 2026): the lesson reads like a finished product. The FACTS stay: AI or prepared answers,
+ * that AI can make mistakes, and what the mic does. The AI vendor is named in the Privacy Notice, not on a child's screen.
+ */
+describe("start screen: public wording, same facts", () => {
+  const html = (ai: boolean, child: { id: string; name: string; grade: number } | null = null, kids: { id: string; name: string; grade: number }[] = []) =>
+    renderToStaticMarkup(createElement(OnboardingView, { ai, child, kids }));
+  const GADDI = { id: "11111111-2222-4333-8444-555555555555", name: "Gaddi", grade: 3 };
+  const GOLD = { id: "11111111-2222-4333-8444-666666666666", name: "Gold", grade: 6 };
+  for (const ai of [true, false]) {
+    it(`no prototype wording and no vendor name (ai=${ai})`, () => {
+      const h = html(ai, GADDI);
+      const words = h.replace(/<[^>]*>/g, " "); // what a person reads (class names are not copy)
+      expect(words).not.toMatch(/test version|test build|scripted|Claude|Anthropic|teacher/i);
+      expect(h).toMatch(/Gleeful does not record voice/);
+      expect(h).toMatch(/your browser sends your speech to its own service \(Google, Microsoft or Apple\)/);
+      expect(h).toMatch(/href="\/privacy"/);
+    });
+  }
+  it("greets a signed-in parent's child by first name, and nobody when there is no child", () => {
+    expect(html(true, GADDI)).toMatch(/Hi, Gaddi!/);
+    expect(html(false)).toMatch(/Choose your tutor/);
+    expect(html(false)).not.toMatch(/Hi, /);
+  });
+  it("asks who is learning only when the parent has more than one child", () => {
+    expect(html(true, GADDI, [GADDI])).not.toMatch(/Who is learning/);
+    const two = html(true, null, [GADDI, GOLD]);
+    expect(two).toMatch(/Who is learning/);
+    expect(two).toMatch(/>Gaddi</); expect(two).toMatch(/>Gold</);
+    expect(two).toMatch(/Choose your tutor/); // nobody picked yet: no name is guessed
+  });
+  it("each tutor button has a name a screen reader can say, and shows the tutor's real picture", () => {
+    const h = html(true);
+    expect(h).toMatch(/aria-label="Leo\. Calm and curious/);
+    expect(h).toMatch(/aria-label="Mia\. Bright and cheerful/);
+    expect(h).toMatch(/\/assets\/app\/leo-face-200\.webp/);
+    expect(h).toMatch(/\/assets\/app\/mia-face-400\.avif/);
+  });
+  it("the main button says tutor, never teacher", () => expect(html(true)).toMatch(/Pick a tutor/));
 });

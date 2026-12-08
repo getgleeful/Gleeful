@@ -5,7 +5,7 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 - [ ] **Pricing line no longer true (Kiko, 8 Dec 2026: keep Dodo's adaptive currency).** Dodo shows and charges in the parent's local currency (test checkout: PHP 1,934.46 for the US$29 plan). The public line "One price in every country, in US dollars" (/pricing and wherever else it appears) must change, e.g. "Prices shown in US dollars. At checkout you pay in your local currency." LAND owns the page; the parent area cards say US$ too and are fine with the same note.
 - [ ] **Public-launch wording sweep (Kiko, 8 Dec 2026: "all wordings should work as if we're serving the public").** Parent area done by the payment agent. Left, by owner. RULE: change the tone, never the facts; a line that says something is scripted, estimated or not lawyer-reviewed stays true until the thing itself changes (CLAUDE.md honesty rule; public claims are Tier 2).
   - LAND: site title and description "(early access)" (src/lib/seo/site.ts, (marketing)/layout.tsx), opengraph-image "Early test version", landing strap (chapters.ts), aboutCopy ABOUT_STATUS, scenes.ts note, footer link "Scripted demo".
-  - LAND/brain: /learn HUD "Test version: ..." lines and the "Scripted, not AI" chip (src/components/Hud.tsx). Keep the AI vs scripted fact; drop "Test version".
+  - [x] (Done 8 Dec, lesson chat) /learn start screen and HUD: no "Test version", no "Scripted" chip, no vendor name; the AI vs prepared-answers fact stays in plain words (badge, info panel, small print). Still LAND: the /learn page title and description say "demo lesson is scripted" (src/app/learn/layout.tsx) and the privacy notice says "The demo lesson at /learn is scripted".
   - KIKO + lawyer: /privacy, /terms, /refunds say "Early-access version" and "a lawyer has not reviewed"; privacy says "Gleeful is a test product". These can only change after the lawyer review. Consent text (src/lib/consent/text.ts, versioned) says "early-access wording".
   - PAY: the yellow "Payments are in test mode" note shows only while PAYMENTS_MODE=sandbox; it disappears by itself at `live`.
 - [ ] **Confused-face Leo for the 404 and error pages (Kiko, 8 Dec 2026).** The pages are live with the smiling "Leo presenting" cut-out plus a pink "?" (src/components/app/Oops.tsx). No confused or frowning Leo art exists (the GLB has no mouth). Make one (Tripo or an artist), save as public/assets/app/leo-oops-{300,600}.{avif,webp}, add the ASSET_LICENSES.md row, change `LEO` in Oops.tsx.
@@ -28,6 +28,15 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 - [x] Tripo batch 1 (17 models: 12 animals/space/nature props tp_*, 5 people) shrunk, licensed, wired. Rizal added (realistic draft, 694 KB). Next batch: driven by what kids ask.
 - [ ] Portrait fallback: Wikimedia public-domain files (needs approval to browse), licence rows.
 
+## Lesson UI and brain (lesson chat, from 8 Dec 2026)
+- [ ] Brain, after the first practice session (founder picks): ask before telling; choices with one best answer; hints before answers; shorter replies; take the child into a 3D world when it helps. Findings so far: docs/BRAIN_LEARNING.md "Practice log".
+- [ ] First answer felt slow in one test turn (about 4.3 s to text, about 6 s to sound). Measure across a real session, then decide (streaming, shorter prompt, prefetch voice).
+- [ ] Locked state when time runs out or a payment fails: one calm screen, one exit to /parent (doc 24 item 7). Not built.
+- [ ] "Getting the classroom ready" screen, kid home, grown-up gate before the mic on /learn (doc 21, doc 24 items 4 to 6). Not built.
+- [ ] At widths 600 to 760 px (and tall narrow windows) the start card sits over the tutors' bodies; faces stay visible. Better: move the camera up or the card to a side sheet.
+- [ ] If ElevenLabs fails mid-lesson the browser's built-in voice takes over (robotic). Founder dislikes it: decide between silent captions and the fallback voice.
+- [ ] Pick the real Leo and Mia voices (still the stand-in ElevenLabs voices; `/api/voice` says `standInVoices: true`).
+
 ## Next
 - [ ] Math board for algebra/calculus live sessions (founder, 30 Nov, FB AI-blackboard reel): handwritten equation -> live graph -> child drags a slider -> curve moves, story beat before the check. Spec in docs/MATH_BOARD.md. Brain-driven (Haiku chooses equations, code validates + draws, safe parser); not started; needs Kiko's answers on first grade band and sliders-vs-handwriting.
 - [ ] Signed-in sidebar/burger; per-learner lesson summaries table (RLS, tests/db, mutant); privacy/consent update.
@@ -49,7 +58,9 @@ Console 50/80% alerts, ElevenLabs key spend cap + training opt-out, Honor X9b re
 ## Personal greeting and interests (idea, 23 Nov 2026)
 - Step 1: greet by the saved nickname ("Hi, Gaddi! I'm Leo, your AI tutor") and set question level from the saved grade. Read only from the server-side profile, never from child-typed text.
 - [x] Phase 1 built (23 Nov, uncommitted until main session commits): parent-only fields `interests` + `name_say`, consent v2026-11-23.v1, privacy notice, migration `20261123064826` NOT applied live (founder pastes it into the SQL Editor). Awaiting tester/reviewer/designer and a lawyer look at the wording. Child-facing use is NOT built.
-- [ ] Phase 2: Leo/Mia read nickname, grade, interests, name_say server-side and use them (ids only into the prompt; respelling only for voice). No "remembers you" claims until measured.
+- [x] Phase 2 (8 Dec 2026, lesson chat): Leo/Mia read nickname, grade and interests server-side and use them; the hello and the start screen say the child's name; consent 2026-12-08.v1 + privacy notice updated (lawyer has not seen the wording). No "remembers you" claims.
+- [ ] `name_say` for the voice (send the respelling to the voice only, keep the caption spelling). Not built.
+- [ ] Tell the parent when a nickname cannot be spoken (digits, symbols, more than 3 words or 24 characters): today the tutor silently uses no name (reviewer, 8 Dec).
 - Step 2 (founder decision first): parent picks interests from a fixed list; Leo uses them in examples. Needs a consent-text and privacy-notice update and a re-confirm.
 - Step 3: short first-session intro chat that only fills the same fixed lists.
 - Also: optional "how to say it" field for the name (voice pronunciation). No "remembers you" claims until measured.

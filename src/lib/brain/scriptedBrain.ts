@@ -99,12 +99,13 @@ export class ScriptedBrain implements Brain {
   private greet(ctx: BrainContext): BrainReply {
     const status = skillStatus(ctx.profile.attempts, SKILL);
     const n = ctx.teacherName;
+    const who = ctx.childName ? `, ${ctx.childName}` : "";
     const share = skillStatus(ctx.profile.attempts, SHARE);
     if (ctx.profile.sessions > 1 && status.kind !== "needs_check" && share.kind === "needs_check") {
       this.recallContext = "later_check";
       this.pending = { q: WORLDS.classroom.questions.q_share_recall, hints: 0 };
       return { segments: [
-        S("Welcome back! Last time at the market you shared oranges equally.", A("gesture", { gesture: "wave" })),
+        S(`Welcome back${who}! Last time at the market you shared oranges equally.`, A("gesture", { gesture: "wave" })),
         S("Let's see if it stuck. No hints this time.", A("askQuestion", { questionId: "q_share_recall" })),
       ] };
     }
@@ -114,19 +115,21 @@ export class ScriptedBrain implements Brain {
       this.recallContext = "later_check";
       this.pending = { q: WORLDS.classroom.questions.q_red_recall, hints: 0 };
       return { segments: [
-        S(`Welcome back! Last time on Mars you worked out why it looks red${hinted ? ", with a little hint" : ""}.`, A("gesture", { gesture: "wave" })),
+        S(`Welcome back${who}! Last time on Mars you worked out why it looks red${hinted ? ", with a little hint" : ""}.`, A("gesture", { gesture: "wave" })),
         S("Let's see if it stuck. No hints this time.", A("askQuestion", { questionId: "q_red_recall" })),
       ] };
     }
     if (ctx.profile.sessions > 1 && status.kind === "independent") {
       return { segments: [
-        S(`Hi again! You remembered why Mars is red without any help last time. Nice.`, A("gesture", { gesture: "wave" })),
+        S(`Hi again${who}! You remembered why Mars is red without any help last time. Nice.`, A("gesture", { gesture: "wave" })),
         S("Want to visit Mars again?", choices(["mars", "Go to Mars"])),
       ] };
     }
+    // The hello a child hears first. With a saved first name it is personal; without one it still reads as a real hello.
+    const hi = ctx.childName ? `Hi ${ctx.childName}!` : "Hi there!";
     return { segments: [
-      S(`Hi! I'm ${n}. Let's learn something amazing today.`, A("gesture", { gesture: "wave" })),
-      S("What are we learning today?", choices(["mars", "Mars (science)"], ["market", "Sharing equally (math)"], ["fractions", "Fraction bars"])),
+      S(`${hi} I'm ${n}, and I'm so glad you're here.`, A("gesture", { gesture: "wave" })),
+      S("What would you like to learn about today?", choices(["mars", "Mars (science)"], ["market", "Sharing equally (math)"], ["fractions", "Fraction bars"])),
     ] };
   }
 
@@ -227,7 +230,7 @@ export class ScriptedBrain implements Brain {
     // Honest fallback: say what this demo can do instead of bluffing.
     void raw;
     return { segments: [
-      S("Good question! In this early version my lesson is scripted, so I can only take you to Mars or the sharing market for now.", A("gesture", { gesture: "shrug" })),
+      S("Good question! I can't answer that one right now, but I can take you to Mars or to the sharing market.", A("gesture", { gesture: "shrug" })),
       this.nudge(ctx),
     ] };
   }

@@ -98,6 +98,14 @@ Rules for entries:
 - (4 Dec, designer) Overlap checks that read every `header a` counted the links inside a CLOSED `<details>` (Chrome lays them out under content-visibility: hidden) and a `<fieldset>` kept min-width: min-content and pushed a 195px (200% zoom) page sideways. -> filter with `checkVisibility()`; give fieldsets `min-width: 0`; scripts/landing-a11y.mjs.
 - (4 Dec, designer) Prices in Atkinson show a slashed zero ("US$300", "10 hours"): set price lines in the display face -> landing.css "Prices are set in the display face".
 
+## Lesson start screen and the child's name (8 Dec 2026)
+- **An output filter was widened and could again delete the AI disclosure** (repeat of the 14 Nov lesson: unrecognised "is this a bot?" phrasings had their honest answer cut) -> a filter that removes tutor words needs a guard on the WORDS it removes (an intro that discloses, or is the whole answer, stays), not only on what the child typed -> `cutRepeatIntro`, tests/childProfile.test.ts.
+- **"Letters only" still passes words, and words are instructions** (a parent-typed nickname bound for the prompt) -> cap words and length, refuse line breaks and invisible characters, and tell the model the value is only a name -> `childDisplayName`, tests/childProfile.test.ts.
+- **Fallback timers placed after `await audio.play()` never arm while the file is loading** ("Saying hi…" stuck for 30 s on a stalled mp3) -> arm timers before starting playback; never await `play()` -> src/lib/voice/preview.ts.
+- **A banned-word sweep covered UI strings but not spoken lines** ("my lesson is scripted" was said aloud) -> tests/honesty.test.ts scans prepared-lesson replies for prototype wording.
+- **A note that fires on "kind changed to scripted" fired at every hello** (the hello is scripted by design) -> the provider reports `hello`, and "fallback" UI keys on answers only -> `brainHello`.
+- **A new use of stored data can contradict a published promise** (the privacy notice said a child's name is never sent to the voice service) -> before using a stored field in a new place, grep the consent text and privacy page for it and change them in the same commit (consent version bump).
+
 ## Field trip look (5 Dec 2026, designer)
 - **A loading picture that is never taken away looks like a frozen, low-quality page** (5 Dec: the room still stayed over the live 3D; a silent failed text replace dropped the listener, typecheck and every smoke still passed because the image file did not exist yet when the motion was looked at). -> anything shown 'until ready' needs a check that it is GONE and that what is under it moves: `trip-smoke` 'first screen' checks; look at the page WITH the real asset in place before pushing.
 - **Tripo characters can have fused (mitten) fingers.** Look at the rest-pose hand (top and palm view) before posing fingers; per-finger curls tear a fused block into lumps (`MITTEN_HANDS` in glbAnimator).

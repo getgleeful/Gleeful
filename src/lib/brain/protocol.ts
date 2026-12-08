@@ -43,6 +43,11 @@ export interface BrainRequest {
   hintsUsed: number;
   history: { role: "child" | "teacher"; text: string }[];
   skills: { skill: string; status: WireSkillStatus }[];
+  /**
+   * Which of the signed-in parent's children is learning (a learner row id). Only a pointer: the server looks the child
+   * up in the parent's own account and takes the name and grade from there, never from the browser.
+   */
+  child?: string;
 }
 
 export interface BrainResponse {

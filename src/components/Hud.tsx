@@ -5,7 +5,8 @@ import { session } from "@/lib/session/controller";
 import { LOOKS, type TeacherId } from "@/lib/teacher/rig";
 import { WORLDS } from "@/lib/worlds/registry";
 import { MODEL_BUILD } from "@/lib/brain/mode";
-import { probeBrain, useReach } from "@/lib/brain/reach";
+import { chooseChild, probeBrain, useChild, useReach, type LessonChild } from "@/lib/brain/reach";
+import { probeVoice } from "@/lib/voice/elevenSpeak";
 import { playPreview, stopPreview } from "@/lib/voice/preview";
 import { actors } from "./scene/TeacherActor";
 import WidgetPanel from "./WidgetPanel";
@@ -19,25 +20,16 @@ const TEACHERS: TeacherId[] = ["leo", "mia"];
 /** One-line personality for the picker. Flavour only: it makes no claim about what the teacher can do. */
 const TAGLINE: Record<TeacherId, string> = { leo: "Calm and curious. Loves a good question.", mia: "Bright and cheerful. Loves to explore." };
 
-/** A little drawn bust, built from the same colours as the 3D teacher (LOOKS). Decorative. */
-function Avatar({ id }: { id: TeacherId }) {
-  const l = LOOKS[id];
+/**
+ * The tutor's picture on the start screen: a head-and-shoulders render of the SAME 3D model the child meets in the
+ * classroom (scripts/teacher-cutouts/encode-faces.mjs; ASSET_LICENSES.md). Decorative: the button carries the name.
+ */
+function Portrait({ id }: { id: TeacherId }) {
   return (
-    <svg className="avatar" viewBox="0 0 100 100" aria-hidden focusable="false">
-      <path d="M12 100c2-22 18-31 38-31s36 9 38 31z" style={{ fill: l.top }} />
-      <path d="M40 69l10 14 10-14z" style={{ fill: l.shirt }} />
-      <rect x="43" y="56" width="14" height="16" rx="6" fill={l.skinShade} />
-      {l.hairStyle === "wavy_long" && <path d="M22 44c-2-24 12-34 28-34s30 10 28 34c-1 14 4 24 6 28-10 2-16-2-18-8H34c-2 6-8 10-18 8 2-4 7-14 6-28z" style={{ fill: l.hair }} />}
-      <ellipse cx="50" cy="44" rx="20" ry="23" fill={l.skin} />
-      {l.hairStyle !== "wavy_long" && <path d="M29 40c-3-18 9-28 21-28s24 10 21 28c-3-7-8-11-14-12-8 4-20 4-28 12z" style={{ fill: l.hair }} />}
-      {l.hairStyle !== "wavy_long" && <><circle cx="32" cy="22" r="7" fill={l.hair} /><circle cx="44" cy="15" r="8" fill={l.hair} /><circle cx="58" cy="15" r="8" fill={l.hair} /><circle cx="69" cy="23" r="7" fill={l.hair} /></>}
-      {l.hairStyle === "wavy_long" && <path d="M30 40c4-9 12-13 20-13s17 4 20 13c-6-4-12-6-20-6s-14 2-20 6z" style={{ fill: l.hair }} />}
-      <circle cx="42" cy="46" r="2.6" fill={l.iris} /><circle cx="58" cy="46" r="2.6" fill={l.iris} />
-      {l.glasses && <g fill="none" stroke="#1d2433" strokeWidth="2"><circle cx="42" cy="46" r="7" /><circle cx="58" cy="46" r="7" /><path d="M49 46h2" /></g>}
-      {l.beard && <path d="M31 50c0 16 8 22 19 22s19-6 19-22c-4 6-8 8-19 8s-15-2-19-8z" style={{ fill: l.hair }} opacity=".92" />}
-      <path d="M43 58q7 6 14 0" fill="none" stroke={l.beard ? "#f1e9d8" : "#8a3b2b"} strokeWidth="2.4" strokeLinecap="round" />
-      {l.earrings && <><circle cx="30" cy="54" r="2.4" fill="#ffb627" /><circle cx="70" cy="54" r="2.4" fill="#ffb627" /></>}
-    </svg>
+    <picture>
+      <source type="image/avif" srcSet={`/assets/app/${id}-face-200.avif 1x, /assets/app/${id}-face-400.avif 2x`} />
+      <img className="face" src={`/assets/app/${id}-face-200.webp`} srcSet={`/assets/app/${id}-face-200.webp 1x, /assets/app/${id}-face-400.webp 2x`} width={200} height={200} alt="" decoding="async" draggable={false} />
+    </picture>
   );
 }
 
@@ -52,18 +44,23 @@ const Icon = {
   info: <svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="8.5" fill="none" /><path d="M12 11v5M12 8h.01" fill="none" /></svg>,
 };
 
+/** What a grown-up needs to know about the mic. A privacy fact: it stays readable on the start screen and in the lesson's info panel. */
+export const MIC_FACT = "Gleeful does not record voice. When the mic is on, your browser sends your speech to its own service (Google, Microsoft or Apple) to turn it into text.";
+
 /**
  * Start screen. AI wording follows `useReach().ai` (can THIS visitor reach the AI:
- * key + switched on + tester code when the gate is on), never the build flag alone.
+ * key + switched on + a signed-in parent with permission, or a tester code), never the build flag alone.
  */
 function Onboarding() {
   const ai = useReach((s) => s.ai);
-  useEffect(() => { if (MODEL_BUILD) void probeBrain(); }, []);
-  return <OnboardingView ai={ai} />;
+  const child = useChild((s) => s.child);
+  const kids = useChild((s) => s.children);
+  useEffect(() => { if (MODEL_BUILD) void probeBrain(); void probeVoice(); }, []); // the voice is asked early, so the first hello is not spoken before we know which voice may speak
+  return <OnboardingView ai={ai} child={child} kids={kids} />;
 }
 
 /** The start screen itself; `ai` = can this visitor reach the AI (see reach.ts). Exported for the honesty test. */
-export function OnboardingView({ ai }: { ai: boolean }) {
+export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; child?: LessonChild | null; kids?: LessonChild[] }) {
   const teacher = useSession((s) => s.teacher);
   const previewing = useSession((s) => s.previewing);
   const status = useSession((s) => s.status);
@@ -71,30 +68,44 @@ export function OnboardingView({ ai }: { ai: boolean }) {
     session.chooseTeacher(id);
     void playPreview(id, () => actors[id]?.animator.gestureNow("wave"));
   };
+  const lead = child
+    ? "Who would you like to learn with today?"
+    : "Tap Leo or Mia to hear them say hi."; // whether they are AI is said in the small print below, where it is always true for this visitor
   return (
     <div className="start" data-testid="onboarding">
-      <h1>Choose your tutor</h1>
-      <p>{ai ? "Leo and Mia are AI teachers. Tap one to hear them say hi." : "Tap Leo or Mia to hear them say hi."}</p>
+      <h1 data-testid="start-title">{child ? `Hi, ${child.name}!` : "Choose your tutor"}</h1>
+      <p className="lead">{lead}</p>
+      {kids.length > 1 && (
+        <div className="who" role="group" aria-label="Who is learning?" data-testid="who">
+          <span className="who-q">Who is learning?</span>
+          {kids.map((k) => (
+            <button key={k.id} type="button" className={child?.id === k.id ? "on" : ""} aria-pressed={child?.id === k.id} onClick={() => chooseChild(k.id)}>{k.name}</button>
+          ))}
+        </div>
+      )}
       <div className="pick">
         {TEACHERS.map((id) => (
-          <button key={id} className={`teacher-card ${id} ${teacher === id ? "on" : ""}`} data-testid={`pick-${id}`} onClick={() => pick(id)} aria-pressed={teacher === id}>
-            <span className="portrait" aria-hidden><Avatar id={id} /></span>
-            <b>{LOOKS[id].name}</b>
-            <span className="blurb">{TAGLINE[id]}</span>
-            <small>{previewing === id ? "Saying hi…" : teacher === id ? "Picked" : "Tap to hear"}</small>
+          <button key={id} type="button" className={`teacher-card ${id} ${teacher === id ? "on" : ""}`} data-testid={`pick-${id}`} onClick={() => pick(id)} aria-pressed={teacher === id} aria-label={`${LOOKS[id].name}. ${TAGLINE[id]}`}>
+            <span className="portrait" aria-hidden><Portrait id={id} /></span>
+            <span className="meta" aria-hidden>
+              <b>{LOOKS[id].name}</b>
+              <span className="blurb">{TAGLINE[id]}</span>
+              <small>{previewing === id ? "Saying hi…" : teacher === id ? "Picked" : "Tap to hear"}</small>
+            </span>
           </button>
         ))}
       </div>
-      <button className="primary" data-testid="start" disabled={!teacher || status === "connecting"} onClick={() => { stopPreview(); void session.start(); }}>
-        {status === "connecting" ? "Getting ready…" : teacher ? `Start with ${LOOKS[teacher].name}` : "Pick a teacher"}
+      <button className="go" data-testid="start" disabled={!teacher || status === "connecting"} onClick={() => { stopPreview(); void session.start(); }}>
+        {status === "connecting" ? "Getting ready…" : teacher ? `Start with ${LOOKS[teacher].name}` : "Pick a tutor"}
       </button>
       <small className="fine">
-        {ai
-          ? "Test version: answers come from an AI (Claude) when it can be reached, and from a scripted lesson when it can't. AI can make mistakes. "
-          : "Test version: the lessons are scripted, not AI yet. "}
-        Nothing is recorded, and answers stay in this browser. When you use the mic, your browser sends your speech to its own service (Google, Microsoft or Apple) to turn it into text.
+        {ai ? "Leo and Mia are AI tutors and can make mistakes. " : "This sample lesson uses prepared answers, not AI. "}
+        {MIC_FACT}
       </small>
-      <a className="fine link" href="/parent">For parents</a>
+      <nav className="start-links" aria-label="For grown-ups">
+        <a href="/parent">For parents</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
     </div>
   );
 }
@@ -179,6 +190,7 @@ const STATE_LABEL: Record<string, string> = { offline: "", idle: "", listening: 
 
 export default function Hud() {
   const brainKind = useSession((s) => s.brainKind);
+  const brainHello = useSession((s) => s.brainHello);
   const status = useSession((s) => s.status);
   const conv = useSession((s) => s.conv);
   const banner = useSession((s) => s.banner);
@@ -220,14 +232,13 @@ export default function Hud() {
   // Model builds: say so, once, when the AI could not answer and the script took over.
   const aiReach = useReach((s) => s.ai);
   const toldFallback = useRef(false);
-  const lastKind = useRef(brainKind);
+  // The opening hello is a fixed line by design: it is not a failed AI answer, so it never raises this note.
   useEffect(() => {
-    if (aiReach && live && brainKind === "scripted" && lastKind.current !== "scripted" && !toldFallback.current) {
+    if (aiReach && live && brainKind === "scripted" && !brainHello && !toldFallback.current) {
       toldFallback.current = true;
-      useSession.setState({ banner: { kind: "info", text: `${name} can't reach the AI right now, so this part is the scripted lesson. You can keep going.` } });
+      useSession.setState({ banner: { kind: "info", text: `${name} can't connect right now, so this part is a prepared lesson. You can keep going.` } });
     }
-    lastKind.current = brainKind;
-  }, [brainKind, live, name, aiReach]);
+  }, [brainKind, brainHello, live, name, aiReach]);
   useEffect(() => { if (!live) { setTyping(false); setShowWords(false); setInfoOpen(false); toldFallback.current = false; } }, [live]);
 
   const lastTeacher = [...transcript].reverse().find((l) => l.role === "teacher");
@@ -249,10 +260,11 @@ export default function Hud() {
         {live && (
           <button
             className={`chip badge ${brainKind === "model" ? "ai" : "demo"}`} data-testid="demo-badge" aria-expanded={infoOpen} aria-controls="badge-info"
-            aria-label={`${name}: ${brainKind === "model" ? "AI" : "scripted, not AI"}${notice ? ", simulation" : ""}. Tap for details.`}
+            aria-label={`${name}: ${brainKind === "model" ? "AI tutor" : "prepared lesson, not AI"}${notice ? ", simulation" : ""}. Tap for details.`}
             onClick={() => setInfoOpen((v) => !v)}
           >
-            <span>{name} · {brainKind === "model" ? "AI" : "Scripted, not AI"}</span>
+            {/* What answered the LATEST turn, in plain words. The opening hello is a fixed line for everyone, so with the AI tutor the name stands alone until the first answer. */}
+            <span>{brainKind === "model" ? `${name} · AI tutor` : !aiReach ? `${name} · Sample lesson` : brainHello ? name : `${name} · Prepared lesson`}</span>
             {notice && <span className="sim-tag" data-testid="sim-badge"> · Simulation</span>}
             <span className="i" aria-hidden>i</span>
           </button>
@@ -277,8 +289,13 @@ export default function Hud() {
       {live && infoOpen && (
         <div className="badge-info" id="badge-info" role="region" aria-label="About this lesson" data-testid="badge-info">
           <p>{brainKind === "model"
-            ? `${name} is an AI teacher (Claude). Test build: AI can make mistakes, and if it can't be reached a built-in script answers instead.`
-            : `This part is a scripted lesson, not AI yet. ${name} only understands certain words.`}</p>
+            ? `${name} is an AI tutor. AI can make mistakes, and if ${name} can't connect, a prepared lesson answers instead.`
+            : aiReach
+              ? brainHello
+                ? `${name}'s hello is a prepared line. From the first question, ${name} answers with AI, and AI can make mistakes.`
+                : `${name} can't connect right now, so this part is a prepared lesson, not AI. You can keep going.`
+              : `This sample lesson uses prepared answers, not AI. ${name} understands a set of words here.`}</p>
+          <p className="fine">{MIC_FACT}</p>
           {notice && <p>{notice}</p>}
           {usage && <UsageMeter compact fraction={usage.fraction} level={usage.level} label={usage.label} testId="hud-usage" />}
           {usage?.note && <p className="fine" data-testid="hud-usage-note">{usage.note}</p>}

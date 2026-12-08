@@ -29,6 +29,7 @@ import { clientIp, crossOrigin, readBody } from "@/lib/http/request";
 export { clientIp, readBody };
 import { contextFor } from "@/lib/worlds/registry";
 import { toolsFor } from "@/lib/scene/commands";
+import { pickChild, type ChildInfo } from "@/lib/learner/child";
 
 /** A signed-in parent as the route sees them. `consented` = current-wording consent is on file and not withdrawn. */
 export interface ParentAccess {
@@ -46,6 +47,11 @@ export interface Deps {
    * can use the model: only the private-test passcode can. Closed by default, on purpose.
    */
   parent?: (req: Request) => Promise<ParentAccess | null>;
+  /**
+   * The signed-in parent's children (name, grade, interests from the saved profile). Asked only for a parent who passed
+   * the access checks, never for a tester. Absent = the tutor uses no name. Must never throw.
+   */
+  children?: (req: Request) => Promise<ChildInfo[]>;
   fetchImpl: typeof fetch;
   env: BrainEnv;
   now: () => number;
@@ -131,6 +137,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   let owner: string;
   let parentUsage: { email: string; periodEnd: string } | null = null;
   let activeNoted: Promise<void> | null = null;
+  let kids: Promise<ChildInfo[]> | null = null;
   const principal = testerPrincipal(d.env, given);
   if (principal) {
     owner = principal;
@@ -146,6 +153,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
       owner = p.id;
       parentUsage = p.usage ?? null;
       if (d.noteActive) activeNoted = d.noteActive(p.id).catch(() => {}); // runs while the model call is in flight
+      if (d.children) kids = d.children(req).catch(() => []); // read while the body is parsed; a failure only means "no name"
     } else if (given || (hasTesterAccess(d.env) && !d.parent)) {
       return fail(403, "tester_required"); // a passcode was offered and is wrong, or this deployment is passcode-only
     } else {
@@ -200,6 +208,8 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   d.sessionTotals.add(sessionKey, now);
 
   const ctx = contextFor(r.world);
+  // Who the lesson is for comes from the parent's own account. The browser only points at one of that parent's children.
+  const child = kids ? pickChild(await kids, r.child) : null;
   const sensitive = isSensitiveRequest(r);
   // Story mode is offered for a typed or spoken question, a tapped suggestion and "Yes, tell me more", never in transit or on a sensitive topic.
   const storyOffered = !sensitive && r.world !== "transit" && (r.input.kind === "text" || r.input.kind === "choice" || r.input.kind === "more");
@@ -219,7 +229,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     try {
       up = await callAnthropic({
         fetchImpl: d.fetchImpl, apiKey: d.env.apiKey, model: modelFor(hard),
-        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r) }), user: buildUserMessage(r) + (attempt ? REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
+        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r), child }), user: buildUserMessage(r) + (attempt ? REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
       });
     } catch (e) {
       const err = e instanceof UpstreamError ? e : new UpstreamError("failed");

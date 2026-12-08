@@ -65,7 +65,10 @@ const greetCap = await page.$eval('[data-testid="caption"]', (e) => e.textConten
 check("scripted greeting never calls the teacher an AI", !/\bAI\b/.test(greetCap), JSON.stringify(greetCap));
 // Honest labelling: the smoke server never has a model key, so whichever brain is built, the script answered and the badge must say so.
 const badge = await page.$eval('[data-testid="demo-badge"]', (e) => e.textContent || "");
-check("badge says scripted when the script answered (never claims AI)", /Scripted|not AI/i.test(badge), JSON.stringify(badge));
+// Public wording (8 Dec 2026): the badge reads "Leo · Sample lesson" for a visitor (prepared answers), and never "AI" when the prepared lesson answered.
+const badgeName = await page.$eval('[data-testid="demo-badge"]', (e) => e.getAttribute("aria-label") || "");
+check("badge never claims AI when the prepared lesson answered, and says so in its name", !/\bAI tutor\b/.test(badge) && /Sample lesson/.test(badge) && /prepared lesson, not AI/.test(badgeName), JSON.stringify([badge, badgeName]));
+check("no prototype wording on the badge", !/scripted|test/i.test(badge), JSON.stringify(badge));
 // Per rig: the procedural teacher has a mouth. The GLB models have NO face blendshapes (no mouth, no lip sync), so speech there is body and head
 // emphasis only and mouthOpen must stay 0 (anything else would be a claim we cannot back).
 if ((await st()).glb) check("GLB rig: no mouth (mouthOpen stays 0 while speaking; body emphasis only)", (await st()).mouth === 0);
@@ -226,7 +229,7 @@ await page.goto(new URL("/parent", TARGET).href, { waitUntil: "domcontentloaded"
 await sleep(1500);
 const parent2 = await page.evaluate(() => document.body.innerText);
 check("parent view after session 2: on their own in a later session", /on their own in a later session/i.test(parent2));
-check("parent view shows 2 sessions", /Sessions started:\s*2/.test(parent2));
+check("parent view shows 2 sessions", /(Sessions|Lessons) started:\s*2/.test(parent2));
 check("parent view lists the sharing skill", /Sharing equally/.test(parent2));
 await page.screenshot({ path: `${OUT}${TAG}-15-parent-session2.png`, fullPage: true });
 void said2;

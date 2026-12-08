@@ -208,7 +208,7 @@ class SessionController {
       if (turnId === undefined || turnId !== this.s.conv.turnId) { this.set({ staleDropped: this.s.staleDropped + 1 }); return; }
       this.storyStep(step);
     },
-    onBrainKind: (kind) => this.set({ brainKind: kind }),
+    onBrainKind: (kind, hello) => this.set({ brainKind: kind, brainHello: hello === true }),
     onReplyDropped: (id) => { this.responseTurn.delete(id); this.set({ staleDropped: this.s.staleDropped + 1 }); },
     onResponseFailed: (id, reason) => {
       const turnId = this.responseTurn.get(id);

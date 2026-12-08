@@ -27,7 +27,7 @@ for (let k = 0; k < 6 && brainReqs.length === 0; k++) {
   await sleep(2500);
 }
 await sleep(12000);
-console.log("badge:", await p.evaluate(() => document.body.innerText.split("\n").find((l) => /Scripted|AI/.test(l))));
+console.log("badge:", await p.evaluate(() => document.body.innerText.split("\n").find((l) => /Sample lesson|AI tutor|^(Leo|Mia)$/.test(l))));
 chk("lesson runs (a brain POST carried the invite header)", brainReqs.length > 0 && brainReqs.every(Boolean));
 chk("lesson shows teacher text/UI", await p.evaluate(() => document.body.innerText.includes("Leo")));
 await p.screenshot({ path: new URL("./out/invite-flow.png", import.meta.url).pathname });

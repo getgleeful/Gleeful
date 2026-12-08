@@ -14,7 +14,7 @@ import { skillStatus } from "@/lib/learner/profile";
 import { CHECK_SKILL, parseLearnStory } from "@/lib/learn/story";
 import { WORLDS } from "@/lib/worlds/registry";
 import { clearTesterCode, getTesterCode, TESTER_HEADER } from "./tester";
-import { noteAccessLost, noteEntitlementLost, probeBrain, probeState, refreshReach, resetReach } from "./reach";
+import { currentChild, noteAccessLost, noteEntitlementLost, probeBrain, probeState, refreshReach, resetReach } from "./reach";
 
 export class BrainUnavailable extends Error {
   constructor(public code: string, public status = 0) { super(code); }
@@ -151,6 +151,9 @@ export class ClaudeBrain implements Brain {
   private async call(req: BrainRequest): Promise<BrainReply> {
     const f = this.opts.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
     await this.probe(f);
+    // Which child is learning: only a pointer to one of the parent's own children. The server reads the name and grade from the account.
+    const child = currentChild();
+    if (child) req.child = child.id;
     const p = probeState();
     if (this.opts.probe && p.configured === false) throw new BrainUnavailable("brain_unconfigured", 503);
     const passcode = getTesterCode();

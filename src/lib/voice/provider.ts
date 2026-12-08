@@ -44,7 +44,8 @@ export interface VoiceEvents {
   onStoryStep?(responseId: string, step: StoryStep): void;
   onUsage(u: UsageDelta): void;
   /** Who actually answered the last turn: the model, or the built-in script (a fallback counts as scripted). */
-  onBrainKind?(kind: "scripted" | "model"): void;
+  /** Which brain answered the latest turn. `hello` = that turn was the opening hello (always a fixed line, by design), not an answer. */
+  onBrainKind?(kind: "scripted" | "model", hello?: boolean): void;
   /** A teacher-initiated reply arrived after its moment and was discarded unspoken. */
   onReplyDropped?(id: string, reason: "late"): void;
   onError(message: string): void;
