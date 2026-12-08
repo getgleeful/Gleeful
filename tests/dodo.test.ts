@@ -321,6 +321,12 @@ describe("secrets stay server-side", () => {
   it("no Freemius code, route or setting remains", () => {
     for (const f of files("src")) expect(readFileSync(f, "utf8"), f).not.toMatch(/freemius/i);
   });
+  it("the billing connection cannot hang a page: no pipelining through the pooler, and a hard query time limit", () => {
+    const m = readFileSync("src/lib/billing/store.ts", "utf8");
+    expect(m).toMatch(/postgres\(url, \{[^}]*max_pipeline: 1[^}]*\}/);
+    expect(m).toMatch(/postgres\(url, \{[^}]*query_timeout: [1-9]\b[^}]*\}/);
+    expect(m).toMatch(/postgres\(url, \{[^}]*prepare: false[^}]*\}/);
+  });
   it("check-secrets flags webhook signing secrets", () => {
     const m = readFileSync("scripts/check-secrets.mjs", "utf8");
     expect(m).toMatch(/whsec_/);

@@ -36,7 +36,10 @@ export function db() {
   const url = process.env.BILLING_DATABASE_URL?.trim();
   if (!url) throw new Error("billing_unconfigured");
   // max 1: one connection per serverless instance. prepare:false: required by Supabase's transaction pooler.
-  client ??= postgres(url, { max: 1, prepare: false, ssl: "require", connect_timeout: 5, idle_timeout: 20, max_lifetime: 300 });
+  // max_pipeline 1: Supabase's pooler (Supavisor before 2.10, port 6543) never answers pipelined queries in transaction mode,
+  // which hung /parent for minutes (8 Dec 2026; postgres README "Connection poolers"). query_timeout 8: if the pooler or
+  // network goes silent anyway, the query rejects (callers show their calm "not connected" state) instead of hanging the page.
+  client ??= postgres(url, { max: 1, max_pipeline: 1, query_timeout: 8, prepare: false, ssl: "require", connect_timeout: 5, idle_timeout: 20, max_lifetime: 300 });
   return client;
 }
 export const billingConfigured = () => Boolean(process.env.BILLING_DATABASE_URL?.trim());
