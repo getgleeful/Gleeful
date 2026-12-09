@@ -102,6 +102,11 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_horse", name: "Horse", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/horse.glb", kb: 466, tags: ["farm", "animal", "mammal", "living"] },
   { id: "tp_goat", name: "Goat", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/goat.glb", kb: 455, tags: ["farm", "animal", "mammal", "living"] },
   { id: "tp_cat", name: "Cat", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/tabby-cat.glb", kb: 462, tags: ["pet", "animal", "mammal", "living"] },
+  { id: "tp_ant", name: "Ant", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/ant.glb", kb: 463, tags: ["insect", "animal", "living"] },
+  { id: "tp_spider", name: "Spider", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/spider.glb", kb: 458, tags: ["animal", "living", "garden"] },
+  { id: "tp_caterpillar", name: "Caterpillar", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/caterpillar.glb", kb: 455, tags: ["insect", "life cycle", "animal", "living"] },
+  { id: "tp_tortoise", name: "Tortoise", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/tortoise.glb", kb: 475, tags: ["reptile", "animal", "living"] },
+  { id: "tp_tadpole", name: "Tadpole", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/tadpole.glb", kb: 452, tags: ["amphibian", "life cycle", "animal", "living"] },
 ];
 
 /**
