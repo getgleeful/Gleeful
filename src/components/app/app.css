@@ -164,3 +164,27 @@ select.ap-input { appearance: auto; }
 .ap .pa .pa-ready .pa-cta { margin-top: 8px; min-height: 60px; font-size: 1.2rem; box-shadow: 0 4px 0 #0A1226; }
 .ap .pa .pa-ready .pa-cta:hover { box-shadow: 0 5px 0 #0A1226; }
 .ap .pa .pa-ready .pa-cta:focus-visible { outline-color: #fff; }
+
+/* Sign-in (10 Dec 2026): split screen. The reading-nook picture (a child at a laptop by a window onto faraway places) on the left with the set-up steps, the form on paper on the right.
+   Phones: the classroom as a short banner, the form below. Daylight on purpose: /pricing is the night scene. */
+.ap-auth { flex-direction: row; }
+.ap-auth-art { position: relative; flex: 0 0 56%; min-height: 100svh; overflow: hidden; background: #6B3F22; }
+.ap-auth-art picture, .ap-auth-art picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ap-auth-art picture img { object-fit: cover; object-position: 62% 30%; } /* the child and the round window in frame */
+.ap-auth-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12, 20, 51, .45) 0%, rgba(12, 20, 51, 0) 18%, rgba(12, 20, 51, 0) 50%, rgba(12, 20, 51, .82) 100%); pointer-events: none; }
+.ap-auth-art .ap-top { position: relative; z-index: 1; }
+.ap-auth-steps { position: absolute; z-index: 1; left: clamp(20px, 4vw, 48px); right: clamp(20px, 4vw, 48px); bottom: clamp(24px, 5vh, 48px); color: #FFF6E3; }
+.ap-auth-steps-h { margin: 0 0 14px; max-width: 26ch; font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 650; font-size: clamp(1.4rem, 2.2vw, 1.85rem); line-height: 1.15; letter-spacing: -0.01em; }
+.ap-auth-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.ap-auth-steps li { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: .98rem; line-height: 1.25; }
+.ap-auth-steps li span { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 246, 227, .16); box-shadow: inset 0 0 0 2px rgba(255, 246, 227, .55); font-size: .9rem; }
+.ap-auth-steps li[data-now] span { background: var(--sun); color: var(--night); box-shadow: none; }
+.ap-auth > .ap-main { flex: 1; align-self: center; max-width: 520px; padding: clamp(32px, 8vh, 80px) clamp(24px, 5vw, 64px); }
+@media (max-width: 959px) {
+  .ap-auth { flex-direction: column; }
+  .ap-auth-art { flex: none; min-height: 0; height: clamp(210px, 36svh, 300px); }
+  .ap-auth-art picture img { object-position: 64% 22%; }
+  .ap-auth-art::after { background: linear-gradient(180deg, rgba(12, 20, 51, .5) 0%, rgba(12, 20, 51, 0) 40%, rgba(12, 20, 51, 0) 70%, rgba(250, 242, 228, 1) 100%); }
+  .ap-auth-steps { display: none; }
+  .ap-auth > .ap-main { align-self: stretch; max-width: 520px; width: 100%; margin: -8px auto 0; padding-top: 4px; }
+}

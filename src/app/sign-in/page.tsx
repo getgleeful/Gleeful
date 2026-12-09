@@ -7,12 +7,31 @@ import { MESSAGES } from "@/lib/auth/signin";
 import SignUpFlow from "./SignUpFlow";
 import AppHeader from "@/components/app/AppHeader";
 
-/** Fonts, tokens and the main button come from the landing styles (loaded by this segment's layout) plus app.css; behaviour of the sign-in route is unchanged. */
-function Shell({ children }: { children: React.ReactNode }) {
+const SETUP = ["Your parent account", "A quick grown-up check", "Add your child", "Start the 7-day trial"] as const;
+
+/**
+ * Fonts, tokens and the main button come from the landing styles (loaded by this segment's layout) plus app.css; behaviour of the
+ * sign-in route is unchanged. Look (10 Dec 2026): split screen. Wide screens: a child at a laptop in a reading nook whose round window
+ * looks out on faraway places (ElevenLabs image, ASSET_LICENSES.md "Sign-in picture"), with the four set-up steps for a new parent; the
+ * form on paper on the right. Phones: the window and child as a short banner over the form.
+ * The picture is decorative (alt=""); the steps are real text.
+ */
+function Shell({ children, steps = false }: { children: React.ReactNode; steps?: boolean }) {
   return (
-    <div className="lp lp-v2 ap">
+    <div className="lp lp-v2 ap ap-auth">
       <a className="lp-skip" href="#main">Skip to content</a>
-      <AppHeader />
+      <aside className="ap-auth-art" aria-label={steps ? "How setting up works" : undefined} aria-hidden={steps ? undefined : true}>
+        <picture>
+          <img src="/assets/app/signin-nook-1280.webp" srcSet="/assets/app/signin-nook-800.webp 800w, /assets/app/signin-nook-1280.webp 1280w" sizes="(max-width: 959px) 100vw, 56vw" alt="" width={1280} height={720} decoding="async" fetchPriority="high" />
+        </picture>
+        <AppHeader light />
+        {steps && (
+          <div className="ap-auth-steps">
+            <p className="ap-auth-steps-h">Four short steps, then your child meets their tutor.</p>
+            <ol>{SETUP.map((t, i) => <li key={t} data-now={i === 0 ? "true" : undefined}><span aria-hidden="true">{i + 1}</span>{t}</li>)}</ol>
+          </div>
+        )}
+      </aside>
       <main id="main" className="ap-main">{children}</main>
     </div>
   );
@@ -42,7 +61,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   if (supabase && (await currentParentId(supabase))) redirect(next);
 
   return (
-    <Shell>
+    <Shell steps={first(sp.mode) !== "signin" && !linkProblem}>
       {linkProblem && <p className="ap-note" data-bad="true" role="alert">That sign-in link didn&apos;t work. It may have expired, been used already, or been opened in a different browser. Ask for a new code below.</p>}
       {googleProblem && <p className="ap-note" data-bad="true" role="alert">Google sign-in didn&apos;t work this time. Please try again, or use your email instead.</p>}
       <SignUpFlow next={next} back={first(sp.mode) === "signin" || linkProblem} />
