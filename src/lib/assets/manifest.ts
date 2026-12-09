@@ -144,6 +144,8 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_toucan", name: "Toco toucan", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/toucan.glb", kb: 449, tags: ["animal", "bird", "jungle"] },
   { id: "tp_sloth", name: "Three-toed sloth", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/sloth.glb", kb: 492, tags: ["animal", "mammal", "jungle"] },
   { id: "tp_jaguar", name: "Jaguar", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/jaguar.glb", kb: 478, tags: ["animal", "mammal", "jungle"] },
+  { id: "tp_pyramid", name: "Pyramid", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/pyramid.glb", kb: 439, tags: ["desert", "egypt", "history"] },
+  { id: "tp_earth", name: "Planet Earth", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/earth.glb", kb: 471, tags: ["space", "earth"] },
 ];
 
 /**

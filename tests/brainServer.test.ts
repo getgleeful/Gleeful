@@ -412,6 +412,9 @@ describe("model output is untrusted", () => {
     const ok = buildReply([text("This is a simulation of Mars. Tap the rock.")], "mars", { kind: "world_ready", world: "mars" })!;
     expect(ok.segments).toHaveLength(1);
     expect(buildReply([text("Back in class!")], "classroom", { kind: "world_ready", world: "classroom" })!.segments).toHaveLength(1);
+    // Said once is enough (founder, 10 Dec 2026): the model's own "pretend sea" is not followed by a second notice.
+    expect(buildReply([text("Welcome to our pretend sea, Gaddi! Look at the dolphin.")], "ocean", { kind: "world_ready", world: "ocean" })!.segments).toHaveLength(1);
+    expect(buildReply([text("Welcome to the sea! Look at the dolphin.")], "ocean", { kind: "world_ready", world: "ocean" })!.segments[0].say).toMatch(/pretend/i);
   });
   it("route: malformed or empty model output is a 502, not a broken lesson", async () => {
     for (const content of [[], null, "x", [{ type: "text", text: "<<>>" }], [{ type: "tool_use", name: "bash", input: {} }]]) {

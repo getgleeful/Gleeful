@@ -707,8 +707,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: {
       ground: "#e3c27f",
       props: [
-        { id: "pyramid", asset: "tp_eg_pyramid", x: 5.0, z: -32, h: 10, rotY: 0.3 },
-        { id: "pyramid_2", asset: "tp_eg_pyramid", x: 13, z: -36, h: 7, rotY: -0.2 },
+        { id: "pyramid", asset: "tp_pyramid", x: 5.0, z: -32, h: 10, rotY: 0.3 },
+        { id: "pyramid_2", asset: "tp_pyramid", x: 13, z: -36, h: 7, rotY: -0.2 },
         { id: "sphinx", asset: "tp_eg_sphinx", x: -4.5, z: -11, h: 2.2, rotY: 0.6 },
         { id: "palm", asset: "tp_eg_palm_tree", x: -2.4, z: -2.8, h: 3.0, rotY: 0.2 },
         { id: "palm_2", asset: "tp_eg_palm_tree", x: -3.4, z: -3.6, h: 2.5, rotY: 1.4 },
@@ -769,7 +769,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: {
       ground: "#9d9ea4",
       props: [
-        { id: "earth", prim: { shape: "sphere", color: "sea" }, x: -5, z: -24, h: 3.2, y: 4.2 },
+        { id: "earth", asset: "tp_earth", x: -5, z: -24, h: 3.2, y: 4.2, rotY: 0.6 },
         { id: "rocket", asset: "tp_rocket", x: 3.2, z: -5.2, h: 3.2, rotY: -0.3 },
         { id: "astronaut", asset: "tp_astronaut", x: -2.0, z: -3.2, h: 1.5, rotY: 0.5 },
         { id: "rock", prim: { shape: "sphere", color: "stone" }, x: -1.4, z: -1.6, h: 0.45 },

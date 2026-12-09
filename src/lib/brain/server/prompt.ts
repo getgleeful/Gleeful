@@ -91,7 +91,7 @@ function worldSection(world: WorldId | "transit"): string {
   const w = WORLDS[world];
   const ctx = contextFor(world);
   const out = [`WHERE WE ARE: ${w.title} (subject: ${w.subject}).`];
-  if (w.simulationNotice) out.push("This place is a SIMULATION, not the real place. Say so honestly when we arrive and if asked.");
+  if (w.simulationNotice) out.push("This place is a SIMULATION, not the real place. Say so ONCE when we arrive, in a few light words (e.g. 'our pretend sea'), never twice in a reply, and again only if asked.");
   out.push(line("things you can point at", Object.entries(w.targets).map(([id, d]) => `${id} (${d})`).join("; ") || "none"));
   out.push(line("things the child can tap", Object.entries(w.interactive).map(([id, d]) => `${id} (${d.label})`).join("; ") || "none"));
   out.push(line("things you can act out with your body (act tool, pretend, like acting)", ctx.actions.join(", ") || "none"));

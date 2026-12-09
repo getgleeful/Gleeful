@@ -229,7 +229,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   // Honesty enforced in code, not left to the model: arriving somewhere simulated must say so.
   if (input.kind === "world_ready") {
     const def = WORLDS[input.world];
-    if (def.simulationNotice && !segments.some((s) => /simulat/i.test(s.say))) {
+    if (def.simulationNotice && !segments.some((s) => /simulat|pretend|make-believe|not the real/i.test(s.say))) { // said once is enough (founder, 10 Dec: "Let's not be mr captain obvious")
       segments.unshift({ say: def.environment === "planet_surface" ? `Remember, this is a simulation, not the real ${def.title}.` : "Remember, this is a pretend place for practice." });
     }
   }
