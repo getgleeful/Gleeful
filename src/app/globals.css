@@ -346,6 +346,20 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
 
 /* ------------------------------------------------------------ teaching widgets (number line, fraction bars) */
 .graph { width:100%; max-width:340px; display:block; margin:0 auto; touch-action:manipulation; }
+/* Picture explanation (diagram widget): wires and arrows in ink, a broken link in red with a cross, a part that does not work greyed. */
+.widget svg.diagram { width:100%; height:auto; max-width:360px; max-height:36vh; display:block; margin:0 auto; stroke:none; fill:none; overflow:visible; }
+.widget svg.diagram text { stroke:none; }
+.widget svg.diagram .dg-part text:not(.dg-label) { fill:initial; }
+.dg-title { margin:0 0 4px; text-align:center; font-weight:700; font-size:.95rem; }
+.dg-disc { fill:#fff8ea; stroke:#2b2f3a; stroke-width:2; }
+.dg-label { font-size:12px; font-weight:600; fill:#2b2f3a; }
+.dg-link { fill:none; stroke:#2b2f3a; stroke-width:2.5; }
+.dg-wire { fill:none; stroke:#3d4451; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; }
+.dg-arrowhead { fill:#2b2f3a; }
+.dg-broken { stroke:#d63031; stroke-dasharray:6 6; opacity:.75; }
+.dg-x-bg { fill:#fff; stroke:#d63031; stroke-width:2.5; }
+.dg-x { stroke:#d63031; stroke-width:3; stroke-linecap:round; }
+.dg-off { opacity:.45; }
 .g-grid { stroke:#e6d9c3; stroke-width:1; }
 .g-axis { stroke:#5a4a36; stroke-width:2; }
 .g-label { font-size:10px; fill:#5a4a36; }

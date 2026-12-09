@@ -3,11 +3,12 @@
  * request these prepared operations, with ids that the CURRENT world declares.
  * Nothing model-written is executed as code; no remote URLs are accepted.
  */
-import { parseWidget, WIDGET_KINDS, type WidgetSpec } from "@/lib/widgets/spec";
+import { DIAGRAM_ICONS, parseWidget, WIDGET_KINDS, type WidgetSpec } from "@/lib/widgets/spec";
 import { FIGURES } from "@/lib/assets/figures";
 import { frameToArgs, parseFrame, propIds, figureIds, SETTING_IDS, MAX_PROPS, PLACEMENTS, VIEWS, type StoryFrame } from "@/lib/scene/frame";
 import { isWorldId, WORLD_IDS, type CommandContext, type WorldId } from "@/lib/worlds/registry";
 import { gapLabel, KIT_LIMITS, KIT_MOVES, parseKit, type KitSpec } from "@/lib/kit/spec";
+import { kitThingById } from "@/lib/kit/things";
 
 export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands", "cheer", "laugh"] as const;
 export type Gesture = (typeof GESTURES)[number];
@@ -112,7 +113,7 @@ export function parseSceneCommand(name: unknown, args: unknown, ctx: CommandCont
     }
     case "showWidget": {
       if (ctx.world === "transit") return { ok: false, error: "no widgets while travelling" };
-      const w = parseWidget(args);
+      const w = parseWidget(args, (id) => !!kitThingById(id)); // diagram pictures: built-in icons or our own kit pictures
       return w.ok ? { ok: true, command: { name, spec: w.spec } } : { ok: false, error: w.error };
     }
     case "hideWidget":
@@ -168,7 +169,7 @@ export function toolsFor(ctx: CommandContext) {
   if (ctx.world === "classroom") tools.push(tool("writeOnBoard", "Write a short phrase (max 60 chars) on the board.", { text: { type: "string" } }, ["text"]));
   if (ctx.world !== "transit") {
     tools.push(tool("showWidget",
-      "Show a teaching aid on screen: a number line (child taps a tick), fraction bars (child shades parts of the FIRST bar; later bars are fixed references) or a coordinate graph (display only: a window, up to 6 labelled points and up to 2 lines y = m x + b; use it for the Cartesian plane, plotting and linear equations). Use it for number, fraction and decimal ideas instead of describing them. Give `target` (number line) or `target_num`/`target_den` (fraction bars) only when you want the child to find or build that value; the app then tells you whether the child matched it.",
+      "Show a teaching aid on screen: a number line (child taps a tick), fraction bars (child shades parts of the FIRST bar; later bars are fixed references) or a coordinate graph (display only: a window, up to 6 labelled points and up to 2 lines y = m x + b; use it for the Cartesian plane, plotting and linear equations). Use it for number, fraction and decimal ideas instead of describing them. It can also show a picture explanation (widget diagram, display only): 2 to 6 pictures with short labels joined as a chain (steps, a food chain), a cycle (a life cycle, the water cycle) or a loop (an electric circuit: battery, wire, bulb back to the battery); `gap` breaks one link with a red cross and `off` greys a part out (a bulb that does not light). Whenever an answer needs a real explanation of how something works or happens in order, show a diagram WHILE you explain, then ask about it. Give `target` (number line) or `target_num`/`target_den` (fraction bars) only when you want the child to find or build that value; the app then tells you whether the child matched it.",
       {
         widget: { type: "string", enum: [...WIDGET_KINDS] },
         min: { type: "number" }, max: { type: "number" }, step: { type: "number", description: "tick spacing; (max - min) must be 1 to 24 whole steps" },
@@ -181,6 +182,10 @@ export function toolsFor(ctx: CommandContext) {
         xmin: { type: "integer" }, xmax: { type: "integer" }, ymin: { type: "integer" }, ymax: { type: "integer" },
         points: { type: "array", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, label: { type: "string" } }, required: ["x", "y"] }, description: "graph: up to 6 points inside the window" },
         lines: { type: "array", items: { type: "object", properties: { m: { type: "number" }, b: { type: "number" } }, required: ["m", "b"] }, description: "graph: up to 2 lines y = m x + b" },
+        layout: { type: "string", enum: ["chain", "cycle", "loop"], description: "diagram: how the parts join" },
+        title: { type: "string", description: "diagram: a short title (max 40 chars)" },
+        parts: { type: "array", items: { type: "object", properties: { icon: { type: "string", description: `one of: ${Object.keys(DIAGRAM_ICONS).join(", ")}; or a show-table picture id` }, label: { type: "string", description: "max 18 chars" }, off: { type: "boolean" } }, required: ["icon", "label"] }, description: "diagram: 2 to 6 parts in order" },
+        gap: { type: "integer", description: "diagram: the link to show broken, counted from 0 (link k joins part k to part k+1)" },
       }, ["widget"]));
     tools.push(tool("hideWidget", "Take the teaching aid off the screen.", {}, []));
   }

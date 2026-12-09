@@ -177,3 +177,28 @@ describe("the scripted lesson can drive the widgets (no AI needed)", () => {
 describe("widget state", () => {
   it("starts empty", () => { expect(initialStore().widget).toBeNull(); expect(useSession.getState().widget).toBeNull(); });
 });
+
+describe("diagram widget (picture explanations, founder 10 Dec 2026)", () => {
+  const kit = (id: string) => id === "cow";
+  it("accepts a circuit loop with a broken link and an off bulb, and describes it in words", () => {
+    const r = parseWidget({ widget: "diagram", layout: "loop", title: "A circuit", parts: [{ icon: "battery", label: "Battery" }, { icon: "bulb", label: "Bulb", off: true }, { icon: "switch", label: "Switch" }], gap: 1 }, kit);
+    expect(r.ok).toBe(true);
+    if (!r.ok || r.spec.kind !== "diagram") return;
+    expect(r.spec.gap).toBe(1);
+    expect(describeWidget(r.spec)).toMatch(/Battery joined by wires to Bulb \(not working\).*break between Bulb and Switch/);
+    expect(parseWidget(widgetToArgs(r.spec), kit)).toEqual(r); // travels again unchanged
+  });
+  it("accepts kit pictures and refuses unknown icons, URLs and code", () => {
+    expect(parseWidget({ widget: "diagram", parts: [{ icon: "grass", label: "Grass" }, { icon: "cow", label: "Cow" }] }, kit).ok).toBe(true);
+    for (const icon of ["https://x.y/a.png", "<script>", "unicorn"]) expect(parseWidget({ widget: "diagram", parts: [{ icon, label: "A" }, { icon: "sun", label: "B" }] }, kit).ok).toBe(false);
+  });
+  it("limits parts, labels and the gap", () => {
+    const p = (n: number) => Array.from({ length: n }, () => ({ icon: "sun", label: "Sun" }));
+    expect(parseWidget({ widget: "diagram", parts: p(1) }).ok).toBe(false);
+    expect(parseWidget({ widget: "diagram", parts: p(7) }).ok).toBe(false);
+    expect(parseWidget({ widget: "diagram", layout: "chain", parts: p(3), gap: 2 }).ok).toBe(false); // a chain of 3 has links 0 and 1
+    expect(parseWidget({ widget: "diagram", layout: "cycle", parts: p(3), gap: 2 }).ok).toBe(true); // a cycle closes back
+    const r = parseWidget({ widget: "diagram", parts: [{ icon: "sun", label: "<b>a very long label that goes on</b>" }, { icon: "rain", label: "Rain" }] });
+    expect(r.ok && r.spec.kind === "diagram" && r.spec.parts[0].label).toBe("ba very long label");
+  });
+});

@@ -7,7 +7,7 @@
  * parts of the FIRST bar (any further bars are fixed reference bars, e.g. to show equal fractions).
  * Whether the child's setting matches the ask is computed by `matches`, in code, from the target the brain set.
  */
-export const WIDGET_KINDS = ["number_line", "fraction_bars", "graph"] as const;
+export const WIDGET_KINDS = ["number_line", "fraction_bars", "graph", "diagram"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 export interface NumberLineSpec {
@@ -43,7 +43,37 @@ export interface GraphSpec {
 export const MAX_GRAPH_POINTS = 6;
 export const MAX_GRAPH_LINES = 2;
 
-export type WidgetSpec = NumberLineSpec | FractionBarsSpec | GraphSpec;
+/**
+ * A picture explanation (founder, 10 Dec 2026: "things that need a full explanation should come with a visual"). Display only.
+ * 2 to 6 parts, each a picture from a fixed list (an icon below, or one of our own kit pictures) and a short label, joined as:
+ *  - chain: one after another (a food chain, the steps of a process),
+ *  - cycle: round and back to the start (a life cycle, the water cycle),
+ *  - loop: wires all the way round (an electric circuit).
+ * `gap` breaks one link (between part gap and gap+1; the last one also closes a loop or cycle), drawn as a red cross.
+ * `off` greys a part out (a bulb that does not light). No model-written text beyond short sanitised labels.
+ */
+export const DIAGRAM_ICONS: Record<string, string> = {
+  battery: "🔋", bulb: "💡", plug: "🔌", switch: "🔘", magnet: "🧲", lightning: "⚡", gear: "⚙️",
+  sun: "☀️", moon: "🌙", earth: "🌍", star: "⭐", cloud: "☁️", rain: "🌧️", snow: "❄️", wind: "💨", rainbow: "🌈",
+  water: "💧", ice: "🧊", steam: "♨️", fire: "🔥", volcano: "🌋", mountain: "⛰️", rock: "🪨", sand: "🏖️",
+  seed: "🌰", sprout: "🌱", plant: "🪴", flower: "🌻", tree: "🌳", leaf: "🍃", grass: "🌿", mushroom: "🍄",
+  egg: "🥚", chick: "🐣", caterpillar: "🐛", butterfly: "🦋", frog: "🐸", fish: "🐟", bird: "🐦", rabbit: "🐇", fox: "🦊", eagle: "🦅",
+  person: "🧒", heart: "❤️", lungs: "🫁", brain: "🧠", bone: "🦴", tooth: "🦷", food: "🍎", bread: "🍞", milk: "🥛",
+  house: "🏠", factory: "🏭", car: "🚗", bus: "🚌", rocket: "🚀", clock: "⏰", coin: "🪙", book: "📖", pencil: "✏️",
+};
+export type DiagramLayout = "chain" | "cycle" | "loop";
+export interface DiagramSpec {
+  kind: "diagram";
+  layout: DiagramLayout;
+  title: string;
+  parts: { icon: string; label: string; off?: boolean }[];
+  gap?: number;
+}
+export const MAX_DIAGRAM_PARTS = 6;
+/** Whether an icon id is allowed: a built-in icon, or a kit picture id (passed in, so this file stays free of the kit list). */
+export type IconCheck = (id: string) => boolean;
+
+export type WidgetSpec = NumberLineSpec | FractionBarsSpec | GraphSpec | DiagramSpec;
 
 export const MAX_TICKS = 24;
 export const MAX_MARKS = 6;
@@ -59,9 +89,33 @@ const nearInt = (v: number) => Math.abs(v - Math.round(v)) < 1e-6;
 export type WidgetParse = { ok: true; spec: WidgetSpec } | { ok: false; error: string };
 const err = (error: string): WidgetParse => ({ ok: false, error });
 
+const shortText = (v: unknown, max: number) => (typeof v === "string" ? Array.from(v.replace(/[^\p{L}\p{N} ,.()'!?+=:-]/gu, "").replace(/\s+/g, " ")).slice(0, max).join("").trim() : "");
+
 /** Validate the arguments of showWidget. Unknown keys are ignored; anything out of range is refused. */
-export function parseWidget(args: unknown): WidgetParse {
+export function parseWidget(args: unknown, isKitIcon: IconCheck = () => false): WidgetParse {
   if (!isObj(args)) return err("arguments must be an object");
+  if (args.widget === "diagram") {
+    const layout = args.layout ?? "chain";
+    if (layout !== "chain" && layout !== "cycle" && layout !== "loop") return err("layout must be chain, cycle or loop");
+    if (!Array.isArray(args.parts) || args.parts.length < 2 || args.parts.length > MAX_DIAGRAM_PARTS) return err(`parts must be 2 to ${MAX_DIAGRAM_PARTS} items`);
+    const parts: DiagramSpec["parts"] = [];
+    for (const p of args.parts) {
+      if (!isObj(p) || typeof p.icon !== "string") return err("each part needs an icon");
+      const icon = p.icon.trim().toLowerCase();
+      if (!(icon in DIAGRAM_ICONS) && !isKitIcon(icon)) return err(`unknown icon "${icon.slice(0, 20)}"`);
+      const label = shortText(p.label, 18);
+      if (!label) return err("each part needs a short label");
+      parts.push({ icon, label, ...(p.off === true ? { off: true } : {}) });
+    }
+    const links = layout === "chain" ? parts.length - 1 : parts.length;
+    let gap: number | undefined;
+    if (args.gap !== undefined && args.gap !== null) {
+      const g = int(args.gap, 0, links - 1);
+      if (g === null) return err(`gap must be a link number from 0 to ${links - 1}`);
+      gap = g;
+    }
+    return { ok: true, spec: { kind: "diagram", layout, title: shortText(args.title, 40), parts, ...(gap !== undefined ? { gap } : {}) } };
+  }
   if (args.widget === "number_line") {
     const min = num(args.min), max = num(args.max), step = num(args.step);
     if (min === null || max === null || step === null) return err("number_line needs numeric min, max and step");
@@ -207,7 +261,7 @@ export function matches(value: string, target: string | undefined): boolean | nu
 /** The target as the string the wire carries, in the widget's own format. */
 export function targetString(spec: WidgetSpec): string | undefined {
   if (spec.kind === "number_line") return spec.target === undefined ? undefined : formatValue(spec.target, spec);
-  if (spec.kind === "graph") return undefined; // display only: nothing for the child to match
+  if (spec.kind === "graph" || spec.kind === "diagram") return undefined; // display only: nothing for the child to match
   return spec.target ? formatFraction(spec.target.num, spec.target.den) : undefined;
 }
 
@@ -217,6 +271,13 @@ export function describeWidget(spec: WidgetSpec): string {
     const parts = [`a number line from ${formatValue(spec.min, spec)} to ${formatValue(spec.max, spec)}`];
     if (spec.marks.length) parts.push(`with dots at ${spec.marks.map((m) => formatValue(m, spec)).join(", ")}`);
     return parts.join(" ");
+  }
+  if (spec.kind === "diagram") {
+    const join = spec.layout === "loop" ? " joined by wires to " : " then ";
+    const names = spec.parts.map((p) => `${p.label}${p.off ? " (not working)" : ""}`);
+    const shape = spec.layout === "chain" ? names.join(join) : `${names.join(join)}${join}back to ${spec.parts[0].label}`;
+    const broken = spec.gap !== undefined ? `, with a break between ${spec.parts[spec.gap].label} and ${spec.parts[(spec.gap + 1) % spec.parts.length].label}` : "";
+    return `a picture${spec.title ? ` titled "${spec.title}"` : ""}: ${shape}${broken}`;
   }
   if (spec.kind === "graph") {
     const bits = [`a coordinate graph, x from ${spec.xmin} to ${spec.xmax} and y from ${spec.ymin} to ${spec.ymax}`];
@@ -232,6 +293,7 @@ export function widgetToArgs(spec: WidgetSpec): Record<string, unknown> {
   if (spec.kind === "number_line") {
     return { widget: "number_line", min: spec.min, max: spec.max, step: spec.step, format: spec.format, ...(spec.format === "fraction" ? { denominator: spec.denominator } : {}), marks: spec.marks, ...(spec.target !== undefined ? { target: spec.target } : {}) };
   }
+  if (spec.kind === "diagram") return { widget: "diagram", layout: spec.layout, title: spec.title, parts: spec.parts.map((p) => ({ ...p })), ...(spec.gap !== undefined ? { gap: spec.gap } : {}) };
   if (spec.kind === "graph") return { widget: "graph", xmin: spec.xmin, xmax: spec.xmax, ymin: spec.ymin, ymax: spec.ymax, points: spec.points.map((p) => ({ ...p })), lines: spec.lines.map((l) => ({ ...l })) };
   return { widget: "fraction_bars", bars: spec.bars.map((b) => ({ ...b })), ...(spec.target ? { target_num: spec.target.num, target_den: spec.target.den } : {}) };
 }

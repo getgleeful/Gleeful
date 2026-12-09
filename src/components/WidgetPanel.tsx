@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { useSession } from "@/lib/session/store";
 import { session } from "@/lib/session/controller";
 import { LOOKS } from "@/lib/teacher/rig";
-import { describeWidget, formatFraction, formatValue, targetString, type FractionBarsSpec, type GraphSpec, type NumberLineSpec, type WidgetSpec } from "@/lib/widgets/spec";
+import { DIAGRAM_ICONS, describeWidget, formatFraction, formatValue, targetString, type DiagramSpec, type FractionBarsSpec, type GraphSpec, type NumberLineSpec, type WidgetSpec } from "@/lib/widgets/spec";
+import { kitThingById, spriteFor } from "@/lib/kit/things";
 
 /**
  * The on-screen teaching widget (docs/SCENE_KIT_SPEC.md). Plain SVG/HTML on top of the 3D scene: cheap on phones,
@@ -20,7 +21,7 @@ export default function WidgetPanel() {
       <button className="ghost icon widget-close" aria-label="Close this" onClick={() => session.closeWidget()}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" fill="none" /></svg>
       </button>
-      {w.spec.kind === "number_line" ? <NumberLine key={w.id} spec={w.spec} name={name} /> : w.spec.kind === "graph" ? <Graph key={w.id} spec={w.spec} /> : <FractionBars key={w.id} spec={w.spec} name={name} />}
+      {w.spec.kind === "number_line" ? <NumberLine key={w.id} spec={w.spec} name={name} /> : w.spec.kind === "graph" ? <Graph key={w.id} spec={w.spec} /> : w.spec.kind === "diagram" ? <Diagram key={w.id} spec={w.spec} /> : <FractionBars key={w.id} spec={w.spec} name={name} />}
     </section>
   );
 }
@@ -151,6 +152,93 @@ function Graph({ spec }: { spec: GraphSpec }) {
             <text x={X(p.x) + 8} y={Y(p.y) - 8} className="g-plabel">{p.label || `(${p.x}, ${p.y})`}</text>
           </g>
         ))}
+      </svg>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------- diagram
+
+const DW = 360;
+type P = [number, number];
+
+/** A point on the loop's rounded rectangle, t from 0 to 1 going clockwise from the top-left corner. */
+function rectPoint(t: number, x0: number, y0: number, x1: number, y1: number): P {
+  const w = x1 - x0, h = y1 - y0, per = 2 * (w + h);
+  let d = (((t % 1) + 1) % 1) * per;
+  if (d < w) return [x0 + d, y0]; d -= w;
+  if (d < h) return [x1, y0 + d]; d -= h;
+  if (d < w) return [x1 - d, y1]; d -= w;
+  return [x0, y1 - d];
+}
+
+/** Pull a segment's ends in by r, so arrows stop at the picture's edge. */
+function inset(a: P, b: P, r: number): [P, P] {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+  return [[a[0] + (dx / L) * r, a[1] + (dy / L) * r], [b[0] - (dx / L) * r, b[1] - (dy / L) * r]];
+}
+
+/** An arrowhead drawn as a plain triangle at the end of a link (SVG markers are unreliable under the app's icon styles). */
+function Head({ from, to }: { from: P; to: P }) {
+  const a = Math.atan2(to[1] - from[1], to[0] - from[0]) * (180 / Math.PI);
+  return <path d="M0 0L-10 -5.5L-10 5.5z" transform={`translate(${to[0]} ${to[1]}) rotate(${a})`} className="dg-arrowhead" style={{ fill: "#2b2f3a" }} />;
+}
+
+function Diagram({ spec }: { spec: DiagramSpec }) {
+  const n = spec.parts.length;
+  const H = spec.layout === "chain" ? 112 : 290;
+  const r = spec.layout === "chain" ? Math.min(28, (DW - 20) / n / 2 - 6) : 30;
+  let pos: P[];
+  let links: { from: number; to: number; path: P[] }[];
+  if (spec.layout === "chain") {
+    pos = spec.parts.map((_, i) => [DW / 2 + (i - (n - 1) / 2) * ((DW - 20) / n), 46] as P);
+    links = pos.slice(1).map((_, i) => ({ from: i, to: i + 1, path: inset(pos[i], pos[i + 1], r + 4) }));
+  } else if (spec.layout === "cycle") {
+    pos = spec.parts.map((_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [DW / 2 + Math.cos(a) * 108, 138 + Math.sin(a) * 100] as P; });
+    links = pos.map((_, i) => ({ from: i, to: (i + 1) % n, path: inset(pos[i], pos[(i + 1) % n], r + 4) }));
+  } else {
+    const [x0, y0, x1, y1] = [48, 40, DW - 48, 236];
+    const ts = spec.parts.map((_, i) => 0.06 + i / n);
+    pos = ts.map((t) => rectPoint(t, x0, y0, x1, y1));
+    links = ts.map((t, i) => {
+      const t2 = i + 1 < n ? ts[i + 1] : ts[0] + 1;
+      const path: P[] = Array.from({ length: 41 }, (_, k) => rectPoint(t + ((t2 - t) * k) / 40, x0, y0, x1, y1));
+      return { from: i, to: (i + 1) % n, path };
+    });
+  }
+  const arrow = spec.layout !== "loop";
+  return (
+    <div className="widget-body">
+      {spec.title && <p className="dg-title">{spec.title}</p>}
+      <svg viewBox={`0 0 ${DW} ${H}`} className="diagram" role="img" aria-label={describeWidget(spec)} data-testid="diagram" data-layout={spec.layout}>
+        <defs>
+          <filter id="dg-off"><feColorMatrix type="saturate" values="0" /></filter>
+        </defs>
+        {links.map((l, k) => {
+          const broken = spec.gap === k;
+          const d = l.path.map((p, j) => `${j ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+          const mid = l.path[Math.floor(l.path.length / 2)] ?? l.path[0];
+          return (
+            <g key={k} data-testid={broken ? "diagram-gap" : undefined}>
+              <path d={d} className={`${spec.layout === "loop" ? "dg-wire" : "dg-link"}${broken ? " dg-broken" : ""}`} />
+              {arrow && !broken && <Head from={l.path[l.path.length - 2]} to={l.path[l.path.length - 1]} />}
+              {broken && <g transform={`translate(${mid[0]} ${mid[1]})`}><circle r="11" className="dg-x-bg" /><path d="M-5 -5L5 5M5 -5L-5 5" className="dg-x" /></g>}
+            </g>
+          );
+        })}
+        {spec.parts.map((p, i) => {
+          const thing = p.icon in DIAGRAM_ICONS ? undefined : kitThingById(p.icon); // a drawn icon reads better small; kit pictures fill the rest
+          const [x, y] = pos[i];
+          return (
+            <g key={i} transform={`translate(${x} ${y})`} className={p.off ? "dg-part dg-off" : "dg-part"} filter={p.off ? "url(#dg-off)" : undefined}>
+              <circle r={r} className="dg-disc" />
+              {thing
+                ? <image href={spriteFor(thing)} x={-r * 0.8} y={-r * 0.8} width={r * 1.6} height={r * 1.6} />
+                : <text textAnchor="middle" dominantBaseline="central" fontSize={r * 1.05} aria-hidden>{DIAGRAM_ICONS[p.icon]}</text>}
+              <text y={r + 14} textAnchor="middle" className="dg-label" style={{ paintOrder: "stroke", stroke: "#fff8ea", strokeWidth: 4 }}>{p.label}</text>
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
