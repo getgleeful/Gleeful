@@ -6,6 +6,7 @@ import { useSession } from "@/lib/session/store";
 import { ContactShadow, drawEarthTexture, fx, Highlight, registry, useCanvasTexture, useRegister } from "./shared";
 import { drawVisual, storyFontsReady } from "@/lib/story/drawVisual";
 import { visualById } from "@/lib/story/visuals";
+import KitTable from "./KitTable";
 
 // Warm mint classroom: sun-yellow board frame, pink rug, brand colours (kept in one place).
 const PAL = { wall: "#e3f6ec", side: "#d3efe0", dado: "#8fd3b4", floor: "#f0d3a8", rug: "#ff5e8a", ring: "#ffffff", board: "#2a5a4e", frame: "#ffb627", chalk: "#fffbe8" };
@@ -370,6 +371,7 @@ export default function Classroom() {
         </group>
         <MarsGlobe />
       </group>
+      <KitTable calm={calm} />
       <group ref={rug}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.1, 0.006, -0.6]} receiveShadow>
           <circleGeometry args={[1.5, 48]} />

@@ -5,6 +5,7 @@ import { LIMITS } from "./config";
 import { cleanText } from "@/lib/scene/commands";
 import { parseValue } from "@/lib/widgets/spec";
 import { CHILD_ID_RE } from "@/lib/learner/child";
+import { KIT_LIMITS, kitWord } from "@/lib/kit/spec";
 import { contextFor, isWorldId, WORLDS, type WorldId } from "@/lib/worlds/registry";
 
 const SKILL_RE = /^(?=.{3,80}$)[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$/;
@@ -97,6 +98,28 @@ function parseInput(v: unknown, ctx: ReturnType<typeof contextFor>): WireInput |
       if (parseValue(v.value) === null) return null;
       if (v.target !== undefined && parseValue(v.target) === null) return null;
       return { kind: "widget", widget: v.widget, value: String(v.value).trim(), ...(v.target !== undefined ? { target: String(v.target).trim() } : {}) };
+    }
+    case "kit": {
+      // What the child did on the show table. Numbers are small whole numbers; words are the tutor's own labels, checked again as plain words.
+      if (ctx.world !== "classroom") return null;
+      if (v.move !== "count" && v.move !== "share" && v.move !== "sort") return null;
+      const n = (x: unknown, lo: number, hi: number) => (typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi ? x : null);
+      const thing = kitWord(v.thing, KIT_LIMITS.word), value = n(v.value, 0, 99), expect = n(v.expect, 0, 99);
+      if (!thing || value === null || expect === null) return null;
+      const out: Extract<WireInput, { kind: "kit" }> = { kind: "kit", move: v.move, thing, value, expect };
+      if (v.move === "share") {
+        const groups = n(v.groups, 2, KIT_LIMITS.groups), left = n(v.left, 0, KIT_LIMITS.groups - 1);
+        if (groups === null || left === null) return null;
+        out.groups = groups; out.left = left;
+      }
+      if (v.move === "sort") {
+        const tries = n(v.tries, 0, 99);
+        if (tries === null || !Array.isArray(v.bins) || v.bins.length < 2 || v.bins.length > KIT_LIMITS.bins) return null;
+        const bins = v.bins.map((b) => kitWord(b, KIT_LIMITS.bin));
+        if (bins.some((b) => b === null)) return null;
+        out.tries = tries; out.bins = bins as string[];
+      }
+      return out;
     }
     default: return null;
   }

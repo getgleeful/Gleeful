@@ -1,0 +1,61 @@
+/**
+ * The "show it" kit's object library (founder, 9 Dec 2026: every topic gets a visual; "we're building for everybody").
+ * A THING is something the tutor can put on the show table by its everyday name. Each has a small picture rendered from
+ * OUR 3D model of it (public/assets/kit/<id>.webp, scripts/kit/render-sprites.mjs; licence rows in ASSET_LICENSES.md).
+ * A word that is not here still works: it is shown as a labelled card, and the miss is counted so we know what to build next.
+ * Pure data, safe on client and server. Ids are lower-case words; aliases are other everyday names for the same thing.
+ */
+export interface KitThing { id: string; name: string; plural: string; aliases: string[]; /** manifest asset id the picture was rendered from */ asset: string }
+
+const T = (id: string, plural: string, asset: string, aliases: string[] = [], name = id.replace(/_/g, " ")): KitThing => ({ id, name, plural, aliases, asset });
+
+export const KIT_THINGS: readonly KitThing[] = [
+  T("apple", "apples", "ph_food_apple_01", ["fruit"]),
+  T("basket", "baskets", "ph_wicker_basket_01"),
+  T("bowl", "bowls", "ph_wooden_bowl_01"),
+  T("bucket", "buckets", "ph_wooden_bucket_01", ["pail"]),
+  T("crate", "crates", "ph_wooden_crate_02", ["box", "boxes"]),
+  T("rock", "rocks", "ph_boulder_01", ["stone", "stones", "boulder", "pebble", "pebbles"]),
+  T("moon_rock", "moon rocks", "ph_moon_rock_01"),
+  T("plant", "plants", "ph_potted_plant_01", ["flower pot", "potted plant", "houseplant"]),
+  T("tree_stump", "tree stumps", "ph_tree_stump_01", ["stump", "log"]),
+  T("clock", "clocks", "ph_wall_clock", ["wall clock"]),
+  T("alarm_clock", "alarm clocks", "ph_alarm_clock_01"),
+  T("chair", "chairs", "ph_SchoolChair_01"),
+  T("desk", "desks", "ph_SchoolDesk_01", ["table", "tables"]),
+  T("lamp", "lamps", "ph_vintage_oil_lamp", ["oil lamp", "lantern"]),
+  T("jug", "jugs", "ph_jug_01", ["jar", "jars", "vase", "pitcher"]),
+  T("compass", "compasses", "ph_seadogs_compass"),
+  T("microscope", "microscopes", "ph_vintage_microscope"),
+  T("bookshelf", "bookshelves", "ph_wooden_bookshelf_worn", ["bookcase"]),
+  T("whale", "whales", "tp_orca", ["orca", "orcas", "killer whale"]),
+  T("elephant", "elephants", "tp_elephant"),
+  T("dinosaur", "dinosaurs", "tp_t_rex", ["t rex", "trex", "t-rex", "tyrannosaurus", "tyrannosaurus rex"]),
+  T("butterfly", "butterflies", "tp_butterfly", ["insect", "insects"]),
+  T("shark", "sharks", "tp_shark"),
+  T("tiger", "tigers", "tp_tiger"),
+  T("frog", "frogs", "tp_tree_frog", ["tree frog"]),
+  T("tarsier", "tarsiers", "tp_tarsier"),
+  T("astronaut", "astronauts", "tp_astronaut", ["spaceman"]),
+  T("rocket", "rockets", "tp_rocket", ["spaceship", "spaceships", "rocket ship"]),
+  T("volcano", "volcanoes", "tp_volcano", ["volcanos"]),
+  T("planets", "planets", "tp_planets", ["planet", "solar system"]),
+];
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+const INDEX = new Map<string, KitThing>();
+for (const t of KIT_THINGS) for (const k of [t.id.replace(/_/g, " "), t.name, t.plural, ...t.aliases]) if (!INDEX.has(norm(k))) INDEX.set(norm(k), t);
+
+export const kitThingById = (id: string): KitThing | undefined => KIT_THINGS.find((t) => t.id === id);
+/** The library thing for an everyday word ("apples", "T. rex", "a dog"), or null when we have no picture of it yet. */
+export function resolveThing(word: string): KitThing | null {
+  let w = norm(word).replace(/^(a|an|the|some) /, "");
+  if (!w) return null;
+  const tries = [w, w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ies$/, "y")];
+  for (const t of tries) { const hit = INDEX.get(t); if (hit) return hit; }
+  // "red apple", "baby elephant": the last word is usually the thing.
+  const last = w.split(" ").pop()!;
+  if (last !== w) { w = last; for (const t of [w, w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ies$/, "y")]) { const hit = INDEX.get(t); if (hit) return hit; } }
+  return null;
+}
+export const spriteFor = (t: KitThing) => `/assets/kit/${t.id}.webp`;

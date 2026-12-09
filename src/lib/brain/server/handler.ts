@@ -30,6 +30,7 @@ export { clientIp, readBody };
 import { contextFor } from "@/lib/worlds/registry";
 import { toolsFor } from "@/lib/scene/commands";
 import { pickChild, type ChildInfo } from "@/lib/learner/child";
+import { kitGaps, parseKit } from "@/lib/kit/spec";
 
 /** A signed-in parent as the route sees them. `consented` = current-wording consent is on file and not withdrawn. */
 export interface ParentAccess {
@@ -52,6 +53,11 @@ export interface Deps {
    * the access checks, never for a tester. Absent = the tutor uses no name. Must never throw.
    */
   children?: (req: Request) => Promise<ChildInfo[]>;
+  /**
+   * Things the tutor put on the show table that we have no picture of (shown as cards): object names only, to count what to
+   * build next. `skip` = words never to keep (the child's first name). Fire and forget; must never throw.
+   */
+  noteGaps?: (labels: string[], skip: string[]) => void;
   fetchImpl: typeof fetch;
   env: BrainEnv;
   now: () => number;
@@ -261,7 +267,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
       else if (x.called) d.log("story_dropped_invalid", { part, why: up.stopReason === "max_tokens" ? "cut_off_max_tokens" : (x.why ?? (x.story ? "spoken_answer_sensitive" : "unknown")), out: up.usage.output });
       else if (expected) d.log("story_expected_plain", { part, out: up.usage.output });
       // No story for a benign history or "how does it work" question: one tappable offer (never for a hard topic: `sensitive` already covers the question and the last 3 lines).
-      if (!story && !sensitive && qText !== undefined && r.input.kind !== "more" && offerEligible(qText, reply.segments.map((s) => s.say).join(" ")) && !reply.segments.some((s) => s.actions?.some((a) => a.name === "offerChoices" || a.name === "askQuestion" || a.name === "showWidget" || a.name === "openWorld"))) {
+      if (!story && !sensitive && qText !== undefined && r.input.kind !== "more" && offerEligible(qText, reply.segments.map((s) => s.say).join(" ")) && !reply.segments.some((s) => s.actions?.some((a) => a.name === "offerChoices" || a.name === "askQuestion" || a.name === "showWidget" || a.name === "showThings" || a.name === "openWorld"))) {
         const seg = reply.segments[reply.segments.length - 1];
         seg.actions = [...(seg.actions ?? []), { name: "offerChoices", args: { choices: [{ id: "story_offer", label: OFFER_LABEL }] } }];
       }
@@ -282,6 +288,12 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     for (const s of reply.segments) if (s.actions) { s.actions = s.actions.filter(keep); if (!s.actions.length) delete s.actions; }
     d.log("story", { part, beats: story.beats.length, pause: story.pause ? 1 : 0, check: story.check ? 1 : 0 }); // counts only
   }
+  // The show table: which things had no picture (object names the tutor chose; the names of this parent's children are skipped). After the story filter, so a dropped table is not counted. Counted for /admin.
+  try {
+    const gaps: string[] = [];
+    for (const s of reply.segments) for (const a of s.actions ?? []) if (a.name === "showThings") { const k = parseKit(a.args); if (k.ok) gaps.push(...kitGaps(k.spec)); }
+    if (gaps.length) { d.log("kit_gap", { count: gaps.length }); d.noteGaps?.(gaps, (kids ? await kids : []).flatMap((c) => c.name.split(" "))); }
+  } catch { /* never breaks a lesson */ }
   const body: BrainResponse = { segments: reply.segments, ...(story ? { story } : {}), model: hard ? "hard" : "default" };
   if (activeNoted) await activeNoted; // already settled in practice; bounded by its own short deadline
   return new Response(JSON.stringify(body), { status: 200, headers: HEADERS });

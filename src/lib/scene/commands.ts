@@ -7,6 +7,7 @@ import { parseWidget, WIDGET_KINDS, type WidgetSpec } from "@/lib/widgets/spec";
 import { FIGURES } from "@/lib/assets/figures";
 import { frameToArgs, parseFrame, propIds, figureIds, SETTING_IDS, MAX_PROPS, PLACEMENTS, VIEWS, type StoryFrame } from "@/lib/scene/frame";
 import { isWorldId, WORLD_IDS, type CommandContext, type WorldId } from "@/lib/worlds/registry";
+import { KIT_LIMITS, KIT_MOVES, parseKit, type KitSpec } from "@/lib/kit/spec";
 
 export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands", "cheer", "laugh"] as const;
 export type Gesture = (typeof GESTURES)[number];
@@ -38,7 +39,9 @@ export type SceneCommand =
   | { name: "showWidget"; spec: WidgetSpec }
   | { name: "hideWidget" }
   | { name: "showScene"; frame: StoryFrame }
-  | { name: "hideScene" };
+  | { name: "hideScene" }
+  | { name: "showThings"; kit: KitSpec }
+  | { name: "hideThings" };
 
 export type ParseResult = { ok: true; command: SceneCommand } | { ok: false; error: string };
 
@@ -120,6 +123,13 @@ export function parseSceneCommand(name: unknown, args: unknown, ctx: CommandCont
     }
     case "hideScene":
       return { ok: true, command: { name } };
+    case "showThings": {
+      if (ctx.world !== "classroom") return { ok: false, error: "the show table is in the classroom" };
+      const k = parseKit(args);
+      return k.ok ? { ok: true, command: { name, kit: k.spec } } : { ok: false, error: k.error };
+    }
+    case "hideThings":
+      return { ok: true, command: { name } };
     default:
       return { ok: false, error: `unknown command ${name.slice(0, 40)}` };
   }
@@ -179,6 +189,20 @@ export function toolsFor(ctx: CommandContext) {
         ...(figs.length ? { figure: { type: "string", enum: figs, description: "Who the story is about. " + FIGURES.map((f) => f.id + (f.tier === "card" ? " (name card only, no picture)" : f.tier === "portrait" ? " (credited portrait)" : " (3D character)")).join(", ") }, placement: { type: "string", enum: [...PLACEMENTS], description: "Only moves a 3D character; no effect on a name card." }, view: { type: "string", enum: [...VIEWS], description: "closeup only zooms a 3D character; no effect on a name card." } } : {}),
       }, ["setting", "era"]));
     tools.push(tool("hideScene", "Take the pretend picture off the screen.", {}, []));
+  }
+  if (ctx.world === "classroom") {
+    tools.push(tool("showThings",
+      "Put real things on the show table in front of you so the child can SEE and DO the idea (visual learning). Three moves. count: N of one thing, the child taps each to count. share: N of one thing dealt into equal groups, one each per tap (division, fair shares, remainders). sort: 2 to " + KIT_LIMITS.sortItems + " different things, each belonging to one of 2 or 3 named groups (living / nonliving, heavy / light, noun / verb...); the app knows the right group from your bin numbers and never shows them. Name things in plain everyday words (apple, dog, rock, toy car): a thing we have no picture of is shown as a name card (sort) or plain counters (count, share), so any topic works. The app reports what the child did and whether it was right.",
+      {
+        move: { type: "string", enum: [...KIT_MOVES] },
+        thing: { type: "string", description: "count and share: what the things are, one or two everyday words, e.g. apples, stickers" },
+        count: { type: "integer", description: `count: 1 to ${KIT_LIMITS.count}. share: 2 to ${KIT_LIMITS.share}. Use the child's own numbers when they brought a problem.` },
+        groups: { type: "integer", description: `share: how many equal groups, 2 to ${KIT_LIMITS.groups}` },
+        group_name: { type: "string", description: "share: what the groups are, one word, e.g. friends, baskets, plates" },
+        bins: { type: "array", items: { type: "string" }, description: "sort: 2 or 3 short group names, e.g. [\"Living\", \"Nonliving\"]" },
+        items: { type: "array", items: { type: "object", properties: { thing: { type: "string" }, bin: { type: "integer", description: "which bin this thing belongs to: 0 is the first bin" } }, required: ["thing", "bin"] }, description: "sort: the things to sort, each a different everyday word" },
+      }, ["move"]));
+    tools.push(tool("hideThings", "Clear the show table.", {}, []));
   }
   if (ctx.world !== "transit") tools.push(tool("openWorld", "Travel to a prepared world.", { world: { type: "string", enum: WORLD_IDS.filter((w) => w !== ctx.world) } }, ["world"]));
   return tools;

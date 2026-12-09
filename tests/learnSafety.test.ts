@@ -1,3 +1,5 @@
+import { toolsFor } from "@/lib/scene/commands";
+import { contextFor } from "@/lib/worlds/registry";
 import { describe, expect, it, vi } from "vitest";
 import { handleBrain, makeDeps, type Deps } from "@/lib/brain/server/handler";
 import { MemoryUsageStore } from "@/lib/brain/server/limits";
@@ -56,8 +58,25 @@ describe("sensitive topics in /learn (code side)", () => {
   it("buildReply: a sensitive request drops the scene and figure but keeps the words, and clears an older picture", () => {
     const r = buildReply([text("Countries disagree about this sea."), tool("showScene", scene)], "classroom", { kind: "text", text: "west philippine sea" }, { sensitive: true })!;
     expect(r.segments[0].say).toBe("Countries disagree about this sea.");
-    expect(names(r)).toEqual(["hideScene"]);
+    expect(names(r)).toEqual(["hideScene", "hideThings"]);
     expect(r.dropped).toBe(1);
+  });
+  it("buildReply: the show table obeys the same gate (no sorting or counting game on a sensitive topic), and an older table is cleared", () => {
+    const sort = { move: "sort", bins: ["Right", "Wrong"], items: [{ thing: "apple", bin: 0 }, { thing: "rock", bin: 1 }] };
+    const r = buildReply([text("Countries disagree about this sea."), tool("showThings", sort)], "classroom", { kind: "text", text: "west philippine sea" }, { sensitive: true })!;
+    expect(names(r)).toEqual(["hideScene", "hideThings"]);
+    // The model raising it by itself, in its words or only on the cards:
+    expect(names(buildReply([text("The election result was close today."), tool("showThings", sort)], "classroom", { kind: "text", text: "sort things" })!)).not.toContain("showThings");
+    expect(names(buildReply([text("Let us sort these."), tool("showThings", { ...sort, bins: ["Election", "Vote"] })], "classroom", { kind: "text", text: "sort things" })!)).not.toContain("showThings");
+    // An ordinary table is untouched, and a table plus a widget keeps only the first.
+    expect(names(buildReply([text("Let us sort these."), tool("showThings", sort)], "classroom", { kind: "text", text: "sort things" })!)).toEqual(["showThings"]);
+  });
+  it("every show command the tutor can be offered is stripped on a sensitive request", () => {
+    // A new visual command must join the gate: this fails if one is added to the tools and not to the filter.
+    const shows = toolsFor(contextFor("classroom")).map((t) => t.name).filter((n) => /^show(Scene|Things)$/.test(n));
+    expect(shows.sort()).toEqual(["showScene", "showThings"]);
+    const all = toolsFor(contextFor("classroom")).map((t) => t.name).filter((n) => n.startsWith("show"));
+    expect(all.sort()).toEqual(["showScene", "showThings", "showWidget"]); // showWidget is maths only (fractions, graphs): reviewed, stays
   });
   it("buildReply: the model bringing the topic up by itself also loses the picture", () => {
     const r = buildReply([text("The election result was close today."), tool("showScene", scene)], "classroom", { kind: "text", text: "tell me a story" })!;
@@ -144,11 +163,13 @@ describe("every example quoted in docs and comments (examples are tests)", () =>
       [{ kind: "more", topic: "the first sailors" }, false],
       [{ kind: "text", text: "the Opium Wars" }, false],
       [{ kind: "more", topic: "the Mongol empire" }, false],
+      [{ kind: "kit", move: "sort", thing: "apples", value: 2, expect: 2, tries: 0, bins: ["Election", "Vote"] }, true],
+      [{ kind: "kit", move: "count", thing: "apples", value: 3, expect: 3 }, false],
     ];
     for (const [input, want] of inputs) expect(isSensitiveRequest(mk("", { input })), JSON.stringify(input)).toBe(want);
     const kinds: [BrainRequest["input"], boolean][] = [
       [{ kind: "text", text: "why?" }, true], [{ kind: "choice", id: "a", label: "Yes" }, true], [{ kind: "more", topic: "the first sailors" }, true],
-      [{ kind: "resume" }, true], [{ kind: "session_start" }, false], [{ kind: "tap", target: "rock_1" }, false],
+      [{ kind: "resume" }, true], [{ kind: "kit", move: "count", thing: "apples", value: 3, expect: 3 }, true], [{ kind: "session_start" }, false], [{ kind: "tap", target: "rock_1" }, false],
       [{ kind: "world_ready", world: "mars" }, false], [{ kind: "transit_cruise", to: "mars" }, false],
     ];
     for (const [input, want] of kinds) expect(isSensitiveRequest(mk("", { input, history: hist })), JSON.stringify(input)).toBe(want);

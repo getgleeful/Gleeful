@@ -8,6 +8,7 @@ import { ScriptedProvider } from "@/lib/voice/scriptedProvider";
 import type { BrainInput } from "@/lib/brain/types";
 import type { TeacherId } from "@/lib/teacher/rig";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
+import { kitShareEach, kitShareLeft } from "@/lib/kit/spec";
 import { safeVisualId } from "@/lib/story/visuals";
 import { eraShotFor } from "@/lib/story/eraStage";
 import { eraById, isCamId, MAX_PROPS_ON_STAGE, propOf } from "@/lib/story/eras";
@@ -148,7 +149,7 @@ class SessionController {
         if (this.strandTimer) clearTimeout(this.strandTimer);
         if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
         this.dispatch({ type: "DISCONNECTED" });
-        this.set({ listening: false, interim: "", choices: [], question: null, widget: null, scene: null, learn: null, invite: null, inspecting: null, transit: null, world: "classroom" });
+        this.set({ listening: false, interim: "", choices: [], question: null, widget: null, kit: null, scene: null, learn: null, invite: null, inspecting: null, transit: null, world: "classroom" });
         if (detail) this.set({ banner: { kind: "error", text: `${detail} Tap Start to reconnect.` } });
       }
     },
@@ -248,9 +249,12 @@ class SessionController {
         case "offerChoices": this.set({ choices: c.choices, choicesTurn: turnId, question: null }); this.rememberPrompt(); break;
         case "askQuestion": this.set({ question: { id: c.questionId, world: this.s.world }, choices: [] }); this.rememberPrompt(); break;
         case "inviteTap": this.set({ invite: c.target }); this.rememberPrompt(); break;
-        case "showWidget": this.set({ widget: { id: ++this.seq, spec: c.spec } }); break;
+        case "showWidget": this.set({ widget: { id: ++this.seq, spec: c.spec }, kit: null }); break; // one teaching aid at a time
         case "hideWidget": this.set({ widget: null }); break;
-        case "showScene": this.set({ scene: { id: ++this.seq, frame: c.frame } }); break;
+        // The show table replaces any other teaching aid or leftover buttons: one thing to look at, one thing to do.
+        case "showThings": this.set({ kit: { id: ++this.seq, spec: c.kit, counted: 0, dealt: 0, placed: c.kit.move === "sort" ? c.kit.items.map(() => -1) : [], tries: 0, nudge: 0 }, widget: null, scene: null, choices: [], question: null }); break;
+        case "hideThings": this.set({ kit: null }); break;
+        case "showScene": this.set({ scene: { id: ++this.seq, frame: c.frame }, kit: null }); break;
         case "hideScene": this.set({ scene: null }); break;
         case "openWorld": this.beginTransit(c.world); break;
       }
@@ -281,7 +285,7 @@ class SessionController {
     const style = WORLDS[to].transit === "space_flight" && from === "classroom" ? "space_flight"
       : WORLDS[from].transit === "space_flight" && to === "classroom" ? "space_return" : "fade";
     const t0 = performance.now();
-    this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, scene: null, learn: null });
+    this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, kit: null, scene: null, learn: null });
     // The 3D director normally lands the trip. If it can't (no WebGL, lost
     // context, tab hidden), land it anyway so the lesson can't get stuck.
     if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
@@ -343,7 +347,7 @@ class SessionController {
     if (this.s.status !== "disconnected" || !teacher) return;
     this.set({
       banner: null, status: "connecting", transcript: [], usage: { ...emptyUsage }, directives: [],
-      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, scene: null, learn: null,
+      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, kit: null, scene: null, learn: null,
       invite: null, inspecting: null, listening: false, interim: "",
     });
     this.firstTurnDone = false;
@@ -523,6 +527,59 @@ class SessionController {
   private localQueue?: { say: string; gesture?: "thumbs_up" | "nod"; turn: number };
 
   closeWidget() { this.set({ widget: null }); }
+  closeKit() { this.set({ kit: null }); }
+  /** Count: the child tapped the next thing. */
+  kitTap() {
+    const k = this.s.kit;
+    if (!k || k.spec.move !== "count" || k.counted >= k.spec.n) return;
+    this.set({ kit: { ...k, counted: k.counted + 1 } });
+  }
+  /** Share: one more thing to each group, while the pile still has enough for a full round. */
+  kitDeal() {
+    const k = this.s.kit;
+    if (!k || k.spec.move !== "share" || k.dealt >= kitShareEach(k.spec)) return;
+    this.set({ kit: { ...k, dealt: k.dealt + 1 } });
+  }
+  /** Sort: the child sends the thing at the front to a group. The app knows the right group; a wrong one bounces back and counts a try. */
+  kitPlace(bin: number) {
+    const k = this.s.kit;
+    if (!k || k.spec.move !== "sort") return;
+    const i = k.placed.indexOf(-1);
+    if (i < 0) return;
+    if (k.spec.items[i].bin !== bin) { this.set({ kit: { ...k, tries: Math.min(99, k.tries + 1), nudge: k.nudge + 1 } }); return; } // 99 = the most the server accepts
+    const placed = k.placed.map((p, j) => (j === i ? bin : p));
+    this.set({ kit: { ...k, placed } });
+    if (!placed.includes(-1)) {
+      // All sorted: tell the tutor after the last thing has landed.
+      const id = k.id;
+      // If the tutor is mid-thought, wait and try again (a few times) so the finished sort is never lost.
+      const tell = (left: number) => setTimeout(() => {
+        if (this.s.kit?.id !== id || this.kitSortTold === id) return;
+        if (this.s.conv.state === "thinking" && left > 0) { tell(left - 1); return; }
+        this.kitTell();
+      }, 900);
+      tell(10);
+    }
+  }
+  /** The child tells the tutor what they found. Code, not the model, works out the right number from the tutor's own spec. */
+  private kitSortTold = 0;
+  private kitToldSig = "";
+  kitTell() {
+    const k = this.s.kit;
+    // Guarded here, not only by the button's disabled state: fast clicks must never become several turns (tester, 9 Dec).
+    if (!k || this.s.conv.state === "thinking") return;
+    if (k.spec.move === "sort") { if (k.placed.includes(-1) || this.kitSortTold === k.id) return; this.kitSortTold = k.id; }
+    else {
+      // The same finding is told once; a new count or one more round dealt may be told again.
+      const sig = `${k.id}:${k.spec.move === "count" ? k.counted : k.dealt}`;
+      if (this.kitToldSig === sig || this.s.conv.state === "speaking") return;
+      this.kitToldSig = sig;
+    }
+    const s = k.spec;
+    if (s.move === "count") this.userInput({ kind: "kit", move: "count", thing: s.item.label, value: k.counted, expect: s.n }, `I counted ${k.counted}`);
+    else if (s.move === "share") this.userInput({ kind: "kit", move: "share", thing: s.item.label, value: k.dealt, expect: kitShareEach(s), groups: s.groups, left: kitShareLeft(s) }, `${k.dealt} each`);
+    else if (!k.placed.includes(-1)) this.userInput({ kind: "kit", move: "sort", thing: s.items[0].label, value: s.items.length, expect: s.items.length, tries: k.tries, bins: s.bins }, "I sorted them all");
+  }
   closeScene() { this.set({ scene: null }); }
 
   // ------------------------------------------------- landing taste (no provider runs on the landing page)

@@ -35,7 +35,9 @@ async function main() {
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
   const cam = new THREE.PerspectiveCamera(Number(q.get("fov") || 18), W / H, 0.1, 100);
-  const r = Math.max(size.x, size.y * (W / H)) * 0.62; // fit the larger of width / height
+  // fit the larger of width / height. `fit` (kit pictures): a looser frame that also counts the depth, so a turned model is never cut off.
+  const fit = Number(q.get("fit") || 0);
+  const r = fit ? Math.max(size.x, size.y * (W / H), size.z) * fit : Math.max(size.x, size.y * (W / H)) * 0.62;
   const dist = r / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) + size.z / 2;
   cam.position.set(c.x, c.y + Number(q.get("cy") || 0) * size.y, c.z + dist);
   cam.lookAt(c.x, c.y, c.z);

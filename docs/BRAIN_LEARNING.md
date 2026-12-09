@@ -55,6 +55,11 @@ No child text stored or sent to training; no autonomous spend beyond caps; no ch
 ## Practice log (founder sessions with Leo and Mia; newest first)
 How this works (founder, 8 Dec 2026): after each practice session Kiko says what felt right or wrong; the chat lists the changes, most important first; Kiko picks; then we build. Every finding lands here as: what happened, the rule, where it is enforced. Never child text: describe the pattern, not the words.
 
+### 9 Dec 2026, the show table (built between practices)
+- Founder: "we're building for everybody". So the tutor gets moves (count, share, sort) that take any everyday thing, not one scene per topic. Rule in the prompt: the table comes before a widget or a picture, and the tutor must not give away what the table will show.
+- The app, not the model, decides right or wrong on the table and tells the tutor. When the child is wrong the tutor never receives the right number, so it cannot blurt it.
+- Not yet seen with a real child: whether the tutor picks the table at the right moments, and whether it asks "how did you know?" after.
+
 ### 9 Dec 2026, practice 2 (founder as Gaddi; Mia with fraction bars, then Leo; trying wrong answers) - in progress
 - **The hello is the same every visit.** Rule: a returning child gets a different line ("Welcome back, what are we learning today?", "What can I help you with today?"). **Built:** `RETURN_HELLOS` in scriptedBrain.ts, picked by visit number (the device's lesson count), no "I remember" claim; `tests/childProfile.test.ts`.
 - **Buttons with no question, again** ("Leo said 'I'll write that on the board' and gave me choices and I'm lost"). The prompt rule from practice 1 was not followed. Rule now enforced in code: a reply that offers two or more choices and asks nothing is sent back to the model once with the reason; if it still asks nothing, the words stay and the buttons are dropped (`choicesLackQuestion`, `dropChoices`, handler.ts; log `choices_no_question` counts how often). `tests/showFirst.test.ts`.

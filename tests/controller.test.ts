@@ -360,3 +360,105 @@ describe("act commands at the controller", () => {
   });
 });
 
+
+describe("the show table (count, share, sort)", () => {
+  const SORT = { move: "sort", bins: ["Living", "Nonliving"], items: [{ thing: "frog", bin: 0 }, { thing: "rock", bin: 1 }] };
+  it("opens on a validated command, replaces other aids and buttons, and a bad one is refused", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["offerChoices", { choices: [{ id: "a", label: "A" }] }], ["showThings", { move: "count", thing: "apples", count: 3 }]]);
+    expect(s().kit?.spec).toMatchObject({ move: "count", n: 3 });
+    expect(s().choices).toEqual([]); expect(s().widget).toBeNull();
+    session.sendText("more");
+    p.reply("r2", [["showThings", { move: "count", thing: "<b>", count: 3 }]]);
+    expect(s().rejectedCommands).toBe(1);
+    expect(s().kit?.spec).toMatchObject({ n: 3 }); // the good table is still there
+    session.sendText("ok");
+    p.reply("r3", [["hideThings", {}]]);
+    expect(s().kit).toBeNull();
+  });
+  it("count: taps stop at the last thing, and the tutor gets the child's number and the right one from code", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", { move: "count", thing: "apples", count: 3 }]]);
+    for (let i = 0; i < 5; i++) session.kitTap();
+    expect(s().kit?.counted).toBe(3);
+    session.kitTell();
+    expect(p.events.at(-1)).toEqual({ kind: "kit", move: "count", thing: "apples", value: 3, expect: 3 });
+  });
+  it("share: deals whole rounds only, and reports each and left over", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", { move: "share", thing: "apples", count: 7, groups: 3 }]]);
+    for (let i = 0; i < 5; i++) session.kitDeal();
+    expect(s().kit?.dealt).toBe(2);
+    session.kitTell();
+    expect(p.events.at(-1)).toEqual({ kind: "kit", move: "share", thing: "apples", value: 2, expect: 2, groups: 3, left: 1 });
+  });
+  it("sort: a wrong group bounces back and counts a try; the tutor hears only when every thing is in its group", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", SORT]]);
+    session.kitPlace(1);
+    expect(s().kit).toMatchObject({ placed: [-1, -1], tries: 1 });
+    session.kitTell();
+    expect(p.events.filter((e) => e.kind === "kit")).toEqual([]);
+    session.kitPlace(0); session.kitPlace(1);
+    expect(s().kit?.placed).toEqual([0, 1]);
+    vi.advanceTimersByTime(1000);
+    expect(p.events.at(-1)).toEqual({ kind: "kit", move: "sort", thing: "frog", value: 2, expect: 2, tries: 1, bins: ["Living", "Nonliving"] });
+  });
+  it("a trip clears the table, and a table that went before the last thing landed sends nothing", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", SORT]]);
+    session.kitPlace(0); session.kitPlace(1); // all sorted: the tell is due in 900 ms
+    session.closeKit();
+    vi.advanceTimersByTime(2000);
+    expect(p.events.filter((e) => e.kind === "kit")).toEqual([]);
+    session.sendText("again");
+    p.reply("r2", [["showThings", SORT]]);
+    expect(s().kit).not.toBeNull();
+    session.sendText("go");
+    p.reply("r3", [["openWorld", { world: "mars" }]], false);
+    expect(s().kit).toBeNull();
+  });
+  it("one teaching aid at a time: a picture or a widget replaces the table", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", SORT]]);
+    session.sendText("more");
+    p.reply("r2", [["showWidget", { widget: "fraction_bars", bars: [{ parts: 4, shaded: 0 }, { parts: 2, shaded: 1 }], target_num: 1, target_den: 2 }]]);
+    expect(s().rejectedCommands).toBe(0);
+    expect(s().widget).not.toBeNull(); expect(s().kit).toBeNull();
+  });
+  it("fast clicks on Tell are one turn, a finished sort is told once, and wrong tries stop at what the server accepts", async () => {
+    const { session, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", { move: "count", thing: "apples", count: 3 }]]);
+    session.kitTap();
+    for (let i = 0; i < 30; i++) session.kitTell();
+    expect(p.events.filter((e) => e.kind === "kit")).toHaveLength(1);
+    p.reply("a0"); // the tutor answered and finished: telling the same number again is still not a new turn
+    for (let i = 0; i < 5; i++) session.kitTell();
+    expect(p.events.filter((e) => e.kind === "kit")).toHaveLength(1);
+    session.kitTap(); session.kitTell(); // a new count is
+    expect(p.events.filter((e) => e.kind === "kit")).toHaveLength(2);
+    p.reply("a1", [["showThings", SORT]]);
+    for (let i = 0; i < 150; i++) session.kitPlace(1);
+    session.kitPlace(0); session.kitPlace(1);
+    vi.advanceTimersByTime(1000);
+    p.reply("a2");
+    for (let i = 0; i < 5; i++) session.kitTell();
+    const sorts = p.events.filter((e) => e.kind === "kit" && e.move === "sort");
+    expect(sorts).toHaveLength(1);
+    expect(sorts[0]).toMatchObject({ tries: 99 });
+  });
+  it("the table is cleared when the lesson leaves the classroom or ends", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", SORT]]);
+    session.stop();
+    expect(s().kit).toBeNull();
+  });
+});

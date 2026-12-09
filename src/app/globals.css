@@ -368,6 +368,22 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
 @media (max-width:640px) { .story-view { height:150px; } }
 .widget { position:relative; background:rgba(255,250,241,.97); border-radius:22px; padding:12px 14px 12px; max-width:560px; width:100%; box-shadow:0 8px 28px rgba(60,40,10,.2); }
 .widget-close { position:absolute; top:2px; right:2px; width:44px; height:44px; z-index:1; background:transparent; box-shadow:none; }
+/* Show table controls: short, so the 3D table above stays in view. */
+.widget.kit { padding:10px 12px; max-width:520px; }
+.kit-say { margin:0; padding-right:34px; font-size:var(--t-m); line-height:1.3; color:var(--night); }
+.kit-say b { font-family:var(--display); font-variation-settings:var(--display-axes); font-weight:650; font-size:1.25em; }
+.kit-step { margin-left:6px; font-size:var(--t-s); color:#4A5470; white-space:nowrap; }
+/* Kit buttons are rounded rectangles (the .who button shape), never pills. A name is never cut in the middle: a button is as wide as its words and drops to the next row when the row is full. */
+.widget.kit .widget-actions button { min-height:48px; border-radius:14px; }
+.widget.kit .widget-actions .ghost { background:#fff; border:2px solid var(--night); box-shadow:0 3px 0 var(--ledge); color:var(--night); font-size:var(--t-m); }
+.widget.kit .widget-actions .ghost:active:not(:disabled) { transform:translateY(2px); box-shadow:0 1px 0 var(--ledge); }
+.widget.kit .widget-actions button:focus-visible { outline:3px solid var(--night); outline-offset:3px; }
+.widget.kit .widget-actions { margin-right:-26px; } /* the row sits below the close button, so it can use the full width */
+.widget.kit .widget-actions .primary { padding:0 14px; font-size:var(--t-m); white-space:nowrap; }
+.widget.kit .kit-bins .ghost { flex:1 1 auto; max-width:100%; padding:6px 14px; line-height:1.15; font-weight:800; white-space:normal; overflow-wrap:anywhere; text-align:center; }
+.kit-num { font-family:var(--display); font-variation-settings:var(--display-axes); font-weight:650; font-size:1.08em; } /* the body font's zero has a slash, which a young child can read as another sign */
+@media (prefers-reduced-motion: reduce) { .widget.kit .widget-actions button { transition:none; } .widget.kit .widget-actions button:active { transform:none; } }
+.widget.kit .ghost:disabled, .widget.kit .primary:disabled { opacity:.5; }
 .widget-body { display:flex; flex-direction:column; gap:8px; padding-right:30px; }
 .widget-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .widget-actions .ghost { min-height:44px; min-width:48px; padding:0 14px; }

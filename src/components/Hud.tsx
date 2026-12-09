@@ -8,6 +8,7 @@ import { MODEL_BUILD } from "@/lib/brain/mode";
 import { chooseChild, probeBrain, useChild, useReach, type LessonChild } from "@/lib/brain/reach";
 import { probeVoice } from "@/lib/voice/elevenSpeak";
 import { PERSONA } from "@/lib/teacher/persona";
+import KitPanel from "./KitPanel";
 import { playPreview, stopPreview } from "@/lib/voice/preview";
 import { actors } from "./scene/TeacherActor";
 import WidgetPanel from "./WidgetPanel";
@@ -343,6 +344,7 @@ export default function Hud() {
           {!hidePanel && <StoryPanel />}
           <LearnStoryCard />
           <WidgetPanel />
+          <KitPanel />
           <QuestionCard />
           {ask && <div className="caption ask" data-testid="ask"><b className="who">{name}</b><span className="say">{ask}</span></div>}
           {choices.length > 0 && !busy && (

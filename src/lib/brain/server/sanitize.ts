@@ -10,6 +10,7 @@ import { cleanText, parseSceneCommand } from "@/lib/scene/commands";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import type { WireInput } from "../protocol";
 import { widgetToArgs } from "@/lib/widgets/spec";
+import { kitToArgs } from "@/lib/kit/spec";
 import { frameToArgs } from "@/lib/scene/frame";
 import { sensitiveTopic } from "@/lib/safety/sensitive";
 
@@ -186,6 +187,15 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
         attach({ name: "showWidget", args: widgetToArgs(cmd.spec) });
         continue;
       }
+      if (cmd.name === "showThings") {
+        // One teaching aid per reply (a table or a widget, not both). Its words pass the same output filter as speech, and
+        // it goes back on the wire in the tool's own argument shape so the browser validates it again (tests/kit.test.ts).
+        const words = cmd.kit.move === "sort" ? [...cmd.kit.bins, ...cmd.kit.items.map((i) => i.label)] : [cmd.kit.item.label, ...(cmd.kit.move === "share" ? [cmd.kit.groupName] : [])];
+        if (widgets >= 1 || opts.sensitive || sensitiveTopic(words.join(" ")) || words.some((x) => unsafeOutput(x))) { dropped++; continue; } // never a sorting game on a sensitive topic
+        widgets++;
+        attach({ name: "showThings", args: kitToArgs(cmd.kit) });
+        continue;
+      }
       if (cmd.name === "act") {
         if (acts >= 1) { dropped++; continue; } // one action at a time, enforced here
         acts++;
@@ -201,12 +211,12 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   if (opts.sensitive || segments.some((s) => sensitiveTopic(s.say))) {
     for (const s of segments) {
       if (!s.actions) continue;
-      const kept = s.actions.filter((a) => a.name !== "showScene");
+      const kept = s.actions.filter((a) => a.name !== "showScene" && a.name !== "showThings");
       dropped += s.actions.length - kept.length;
       s.actions = kept;
     }
     // A picture from an earlier turn must not stay next to this answer either.
-    if (w !== "transit") (segments[0].actions ??= []).unshift({ name: "hideScene", args: {} });
+    if (w !== "transit") (segments[0].actions ??= []).unshift({ name: "hideScene", args: {} }, { name: "hideThings", args: {} });
   }
   for (const s of segments) if (!s.actions?.length) delete s.actions;
 

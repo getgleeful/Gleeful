@@ -29,7 +29,10 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 - [ ] Portrait fallback: Wikimedia public-domain files (needs approval to browse), licence rows.
 
 ## Lesson UI and brain (lesson chat, from 8 Dec 2026)
-- [ ] **NEXT (founder, 9 Dec): the "show it" kit**, so ANY topic gets a visual, not only Mars and the market: 3D objects the tutor can place, count, share and sort (first: sorting into two groups for "living / nonliving", counting and sharing with the child's own numbers; dinosaurs for Leo). New validated scene commands, assets with licence rows, tests. Agree the slice with Kiko first.
+- [x] (9 Dec) Show table step 1: count, share and sort with 30 library things, name cards or counters for anything else, and the "Visuals to build next" list on /admin (docs/SHOW_KIT.md).
+- [ ] **Apply `supabase/migrations/20261208220021_visual_gaps.sql` live** (founder OK needed), then check /admin "Visuals to build next" after one real lesson with a missing thing.
+- [ ] Show table polish (designer and tester, 9 Dec): placed name cards with long names are too small on phones; with 3 groups the middle sign covers the tutor's body; counts of 8 to 20 cover his body (never his face); focus drops to the page after the last sorted thing; the close X is round (shared widget style). Run `scripts/kit-break.mjs` after any change.
+- [ ] Show table next: (2) bulk Tripo run for curriculum things (dog first), (3) compare and order, (4) look closer with labelled parts. Also: drag instead of tap, group signs sit over the tutor at some sizes, the board still says "Ask me a question!" while the table is out.
 - [x] (9 Dec) Practice 1 batch: go to the world first when one fits (division -> market), question stays above its buttons, ask before telling, hints that do not give the answer, labelled Type button, tutor personalities. docs/BRAIN_LEARNING.md "Practice log".
 - [ ] Add a controller test for `choicesTurn` (buttons restored after Stop keep the question of the turn that offered them); tester, 9 Dec.
 - [ ] Watch in practice 2 (prompt-only rules, not enforced in code): ask before telling; hint quality after "I don't know"; one best answer in choices. Add live eval cases once the wording settles.

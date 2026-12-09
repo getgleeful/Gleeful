@@ -91,6 +91,7 @@ One policy file, `src/lib/seo/site.ts` (tested in `tests/seo.test.ts`):
 
 ## Widgets, voice lab and loading polish (14 Nov)
 - Widgets: `src/lib/widgets/spec.ts` (types, parse, match), `WidgetPanel.tsx` (SVG/HTML over the 3D scene), commands `showWidget`/`hideWidget`, wire input `{kind:"widget"}`; spec in `docs/SCENE_KIT_SPEC.md`. The scripted brain can drive them (greeting choice "Try fraction bars").
+- Show table (9 Dec): `src/lib/kit/` (`spec.ts` moves and parse, `things.ts` library, `layout.ts` positions, `gaps.ts` + `gapsSql.ts` missing-visual count), `scene/KitTable.tsx` (table in the classroom, pictures facing the camera), `KitPanel.tsx` (buttons), commands `showThings`/`hideThings`, wire input `{kind:"kit"}`; see `docs/SHOW_KIT.md`.
 - `/voice-lab`: blind A/B page of Kokoro-82M samples (`public/voice-lab/*.mp3`, `src/lib/voicelab/lines.ts`). Samples only, not the live voice.
 - `ScriptedProvider` drops a reply that arrives more than 5 s late (`onReplyDropped`); `Prewarm` (Stage.tsx) compiles hidden worlds' shaders and uploads their textures at frame ~20. Effect on blank frames is **unmeasured on a phone**.
 - Single header badge (`Hud.tsx`) replaces the two chips; it follows the last brain kind.

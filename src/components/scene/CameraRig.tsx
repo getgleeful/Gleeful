@@ -31,6 +31,8 @@ const SHOT = {
   /** Outdoor, standing at a stop. */
   stop: { followX: 0.75, offsetX: 0.2, camY: 1.65, camZ: [4.1, 3.7] as PL, lookFollowX: 0.9, lookY: 1.05, lookZ: -1.6 },
   /** Classroom: near head height so the board's words sit clearly above her head. */
+  /** Show table (src/components/scene/KitTable.tsx): higher and looking down a little, so the table top and the tutor behind it are both in view above the controls. */
+  kit: { x: -0.1, tableZ: 0.55, halfWidth: 1.12, minDist: 2.5, camY: [2.05, 1.9] as PL, lookY: [0.86, 0.98] as PL, lookZ: 0.25 },
   classroom: { followX: [0.5, 0.35] as PL, camY: [1.62, 1.66] as PL, camZ: [4.1, 4.0] as PL, depthFollow: 0.35, depthOrigin: 0.8, lookFollowX: [0.85, 0.6] as PL, lookY: [1.0, 1.05] as PL },
 } as const;
 
@@ -106,6 +108,13 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
         pos.set(tx * o.followX + o.offsetX, ty + o.camY, tz + pick(o.camZ, portrait));
         look.set(tx * o.lookFollowX, ty + o.lookY, tz + o.lookZ);
       }
+    } else if (s.kit && s.world === "classroom" && !s.transit) {
+      // As close as the screen's width allows with the whole table in view (a narrow phone stands further back than a wide window).
+      const o = SHOT.kit;
+      const half = Math.atan(Math.tan((fov * Math.PI) / 360) * (size.width / size.height));
+      const dist = Math.max(o.minDist, o.halfWidth / Math.tan(half));
+      pos.set(o.x, pick(o.camY, portrait), o.tableZ + dist);
+      look.set(o.x, pick(o.lookY, portrait), o.lookZ);
     } else {
       const o = SHOT.classroom;
       pos.set(tx * pick(o.followX, portrait), pick(o.camY, portrait), pick(o.camZ, portrait) + (tz + o.depthOrigin) * o.depthFollow);

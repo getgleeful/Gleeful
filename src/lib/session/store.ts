@@ -6,6 +6,7 @@ import type { ConnectionStatus, UsageDelta } from "@/lib/voice/provider";
 import type { TeacherId } from "@/lib/teacher/rig";
 import type { WorldId } from "@/lib/worlds/registry";
 import type { WidgetSpec } from "@/lib/widgets/spec";
+import type { KitSpec } from "@/lib/kit/spec";
 import type { StoryFrame } from "@/lib/scene/frame";
 import type { CheckResult, LearnBeat, LearnCheck, LearnPause, LearnStory } from "@/lib/learn/story";
 
@@ -70,6 +71,12 @@ export interface SessionStore {
   question: { id: string; world: WorldId } | null;
   /** The teaching widget on screen (number line, fraction bars), if the teacher showed one. `id` changes for each new one. */
   widget: { id: number; spec: WidgetSpec } | null;
+  /**
+   * The show table (src/lib/kit/spec.ts): what the tutor put on it and how far the child has got. `counted` = things tapped (count),
+   * `dealt` = rounds dealt, one thing to each group per round (share), `placed[i]` = the group item i was put in, or -1 (sort),
+   * `tries` = wrong tries, `nudge` changes on each wrong try so the picture can shake. `id` changes for each new table.
+   */
+  kit: { id: number; spec: KitSpec; counted: number; dealt: number; placed: number[]; tries: number; nudge: number } | null;
   /** The story picture on screen (a validated frame), if the teacher showed one. */
   scene: { id: number; frame: StoryFrame } | null;
   /** The landing story's current visual (a flag or a card from the fixed table), drawn in the classroom. `key` changes with each one. Never anything the model drew. */
@@ -116,6 +123,7 @@ export const initialStore = (): SessionStore => ({
   choicesTurn: null,
   question: null,
   widget: null,
+  kit: null,
   scene: null,
   storyVisual: null,
   eraStage: null,

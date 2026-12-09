@@ -22,6 +22,12 @@ export type WireInput =
   | { kind: "answer"; questionId: string; optionId: string }
   /** The child set a teaching widget (number line / fraction bars). `target` is what the brain asked for, if anything. */
   | { kind: "widget"; widget: "number_line" | "fraction_bars"; value: string; target?: string }
+  /**
+   * The child finished a move on the show table (src/lib/kit/spec.ts). `value` is what they say (how many they counted, how many
+   * each group got); `expect` is the right number, worked out by the app from the tutor's own spec; `tries` counts wrong tries
+   * (sort). Words are the labels the tutor chose, re-validated on the server.
+   */
+  | { kind: "kit"; move: "count" | "share" | "sort"; thing: string; value: number; expect: number; groups?: number; left?: number; tries?: number; bins?: string[] }
   | { kind: "resume" }
   /** The child tapped "Yes, tell me more" at a story pause. `topic` is the pause's own topic (2 to 4 plain words); it counts as one normal turn. */
   | { kind: "more"; topic: string };

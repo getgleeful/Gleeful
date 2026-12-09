@@ -19,6 +19,7 @@ const BIDX = "20261204072551_billing_events_email_idx.sql";
 const TOPUPS = "20261204075230_billing_topups.sql";
 const INTERVAL = "20261204080952_billing_interval.sql";
 const PROVCOLS = "20261208010000_billing_provider_columns.sql";
+const GAPS = "20261208220021_visual_gaps.sql";
 const CAP = "cap"; // not a migration: src/lib/events/cap.ts
 const OUT = path.join(ROOT, "scripts/out/mutants");
 const FILES = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith(".sql")).sort();
@@ -140,6 +141,17 @@ const MUTANTS = [
   ["provider columns: a grant slips into the rename migration", null, null, (b) => b + "\ngrant select on public.subscriptions to anon;\n", PROVCOLS],
   ["provider columns: old name kept", "rename column freemius_user_id to provider_customer_id;", "add column provider_customer_id_x text;", null, PROVCOLS],
   ["billing index: a grant slips into the index migration", null, null, (b) => b + "\ngrant select on public.billing_events to anon;\n", BIDX],
+  // "things we could not show" (20261208220021): every weakening must turn tests/db/visualGaps.test.ts red.
+  ["gaps: RLS off", "alter table public.visual_gaps enable row level security;", "", null, GAPS],
+  ["gaps: browser roles keep default access", "revoke all on table public.visual_gaps from public, anon, authenticated;", "revoke all on table public.visual_gaps from public;", null, GAPS],
+  ["gaps: parents may read the list", "revoke all on table public.visual_gaps from public, anon, authenticated;", "revoke all on table public.visual_gaps from public, anon, authenticated;\ngrant select on public.visual_gaps to authenticated;\ncreate policy \"oops\" on public.visual_gaps for select to authenticated using (true);", null, GAPS],
+  ["gaps: writer may delete", "grant select, insert on table public.visual_gaps to billing_writer;", "grant select, insert, delete on table public.visual_gaps to billing_writer;\ncreate policy \"oops\" on public.visual_gaps for delete to billing_writer using (true);", null, GAPS],
+  ["gaps: writer may update every column", "grant update (asks, last_at) on table public.visual_gaps to billing_writer;", "grant update on table public.visual_gaps to billing_writer;", null, GAPS],
+  ["gaps: any text allowed as a label", "check (label ~ '^[a-z]{2,20}( [a-z]{2,20}){0,2}$')", "check (length(label) > 0)", null, GAPS],
+  ["gaps: longer labels allowed", "( [a-z]{2,20}){0,2}$')", "( [a-z]{2,20}){0,3}$')", null, GAPS],
+  ["gaps: capitals and digits allowed", "check (label ~ '^[a-z]{2,20}(", "check (label ~ '^[A-Za-z0-9]{2,20}(", null, GAPS],
+  ["gaps: a who-asked column appears", null, null, (b) => b + "\nalter table public.visual_gaps add column parent_id uuid;\n", GAPS],
+  ["gaps: zero counts allowed", "check (asks >= 1)", "check (true)", null, GAPS],
 ];
 const TESTS = process.env.RLS_TESTS || "tests/db";
 // Baseline: the unmutated migration must PASS, otherwise every mutant is "killed" for free.
