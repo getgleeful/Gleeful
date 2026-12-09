@@ -107,6 +107,11 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_caterpillar", name: "Caterpillar", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/caterpillar.glb", kb: 455, tags: ["insect", "life cycle", "animal", "living"] },
   { id: "tp_tortoise", name: "Tortoise", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/tortoise.glb", kb: 475, tags: ["reptile", "animal", "living"] },
   { id: "tp_tadpole", name: "Tadpole", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/tadpole.glb", kb: 452, tags: ["amphibian", "life cycle", "animal", "living"] },
+  { id: "tp_jellyfish", name: "Jellyfish", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/jellyfish.glb", kb: 441, tags: ["ocean", "animal", "living"] },
+  { id: "tp_earthworm", name: "Earthworm", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/earthworm.glb", kb: 443, tags: ["garden", "soil", "animal", "living"] },
+  { id: "tp_ladybug", name: "Ladybug", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/ladybug.glb", kb: 451, tags: ["insect", "garden", "animal", "living"] },
+  { id: "tp_carabao", name: "Carabao", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/carabao.glb", kb: 457, tags: ["farm", "philippines", "animal", "mammal", "living"] },
+  { id: "tp_rabbit", name: "Rabbit", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/rabbit.glb", kb: 442, tags: ["pet", "farm", "animal", "mammal", "living"] },
 ];
 
 /**

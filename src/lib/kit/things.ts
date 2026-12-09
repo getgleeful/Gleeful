@@ -78,6 +78,11 @@ export const KIT_THINGS: readonly KitThing[] = [
   T("caterpillar", "caterpillars", "tp_caterpillar", ["caterpillar", "caterpillars", "uod"]),
   T("tortoise", "tortoises", "tp_tortoise", ["tortoise", "tortoises", "pagong"]),
   T("tadpole", "tadpoles", "tp_tadpole", ["tadpole", "tadpoles"]),
+  T("jellyfish", "jellyfish", "tp_jellyfish", ["jellyfish", "jellyfishes", "dikya"]),
+  T("earthworm", "earthworms", "tp_earthworm", ["earthworm", "earthworms", "worm", "worms", "bulate"]),
+  T("ladybug", "ladybugs", "tp_ladybug", ["ladybug", "ladybugs", "ladybird", "ladybirds"]),
+  T("carabao", "carabaos", "tp_carabao", ["carabao", "carabaos", "kalabaw", "water buffalo", "water buffaloes"]),
+  T("rabbit", "rabbits", "tp_rabbit", ["rabbit", "rabbits", "bunny", "bunnies", "kuneho"]),
 ];
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
