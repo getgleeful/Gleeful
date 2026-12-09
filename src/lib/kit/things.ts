@@ -35,6 +35,7 @@ export const KIT_THINGS: readonly KitThing[] = [
   T("shark", "sharks", "tp_shark"),
   T("tiger", "tigers", "tp_tiger"),
   T("frog", "frogs", "tp_tree_frog", ["tree frog"]),
+  T("toy_car", "toy cars", "tp_toy_car", ["toy car", "car", "cars"]),
   T("tarsier", "tarsiers", "tp_tarsier"),
   T("astronaut", "astronauts", "tp_astronaut", ["spaceman"]),
   T("rocket", "rockets", "tp_rocket", ["spaceship", "spaceships", "rocket ship"]),

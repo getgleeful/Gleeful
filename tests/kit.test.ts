@@ -40,9 +40,10 @@ describe("the library", () => {
     expect(resolveThing("red apples")?.id).toBe("apple");
     expect(resolveThing("stones")?.id).toBe("rock");
     expect(resolveThing("boxes")?.id).toBe("crate");
+    expect(resolveThing("toy cars")?.id).toBe("toy_car"); // first Tripo batch, 9 Dec
   });
   it("says so when we have no picture (it becomes a card and a counted gap)", () => {
-    for (const w of ["dog", "sticker", "toy car", "", "!!!"]) expect(resolveThing(w), w).toBeNull();
+    for (const w of ["dog", "sticker", "kite", "", "!!!"]) expect(resolveThing(w), w).toBeNull();
   });
 });
 
@@ -172,7 +173,7 @@ describe("what we could not show is counted, as an object name and nothing else"
   it("only missing things are listed, once each, as lower-case names", () => {
     expect(kitGaps(ok(SORT))).toEqual(["dog"]);
     expect(kitGaps(ok({ move: "count", thing: "apples", count: 3 }))).toEqual([]);
-    expect(kitGaps(ok({ move: "share", thing: "Toy Cars", count: 6, groups: 2 }))).toEqual(["toy cars"]);
+    expect(kitGaps(ok({ move: "share", thing: "Paper Kites", count: 6, groups: 2 }))).toEqual(["paper kites"]);
   });
   it("a label that is not a short plain English object name is never stored", () => {
     for (const bad of ["niño", "x", "one two three four", "a".repeat(21), "", "22"]) expect(gapLabel(bad), bad).toBeNull();
@@ -210,13 +211,13 @@ describe("the route notes what it could not show", () => {
     return { res, noteGaps, logs, json: await res.json() };
   };
   it("a table with things we have no picture of: the lesson goes on, and only the missing names are noted, with the child's name to skip", async () => {
-    const { res, noteGaps, logs, json } = await run({ move: "sort", bins: ["Living", "Nonliving"], items: [{ thing: "dog", bin: 0 }, { thing: "rock", bin: 1 }, { thing: "toy car", bin: 1 }] });
+    const { res, noteGaps, logs, json } = await run({ move: "sort", bins: ["Living", "Nonliving"], items: [{ thing: "dog", bin: 0 }, { thing: "rock", bin: 1 }, { thing: "kite", bin: 1 }] });
     expect(res.status).toBe(200);
     // What goes to the browser is the tool's own argument shape, which the browser validates again before showing anything.
     const sent = json.segments.flatMap((s: { actions?: { name: string; args: unknown }[] }) => s.actions ?? []).find((a: { name: string }) => a.name === "showThings");
     const again = parseSceneCommand("showThings", sent.args, contextFor("classroom"));
     expect(again.ok && again.command.name === "showThings" && again.command.kit.move).toBe("sort");
-    expect(noteGaps).toHaveBeenCalledWith(["dog", "toy car"], ["Rocky"]);
+    expect(noteGaps).toHaveBeenCalledWith(["dog", "kite"], ["Rocky"]);
     expect(logs.find((l) => l[0] === "kit_gap")?.[1]).toEqual({ count: 2 }); // a count only, never the words
   });
   it("nothing is noted when we had every picture, or when the table was refused", async () => {

@@ -48,6 +48,7 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_orca", name: "Orca (killer whale)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/orca.glb", kb: 1040, tags: ["animals", "ocean", "whale", "sea", "mammal"] },
   { id: "tp_elephant", name: "Elephant", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/elephant.glb", kb: 1055, tags: ["animals", "africa", "asia", "mammal", "land"] },
   { id: "tp_t_rex", name: "Tyrannosaurus rex", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/t-rex.glb", kb: 1041, tags: ["dinosaur", "prehistoric", "fossil", "reptile"] },
+  { id: "tp_toy_car", name: "Toy car", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/toy-car.glb", kb: 461, tags: ["toy", "car", "vehicle", "nonliving"] },
   { id: "tp_butterfly", name: "Monarch butterfly", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/butterfly.glb", kb: 1083, tags: ["insect", "animals", "life cycle", "migration", "nature"] },
   { id: "tp_shark", name: "Great white shark", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/shark.glb", kb: 1060, tags: ["animals", "ocean", "sea", "fish"] },
   { id: "tp_tiger", name: "Tiger", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/tiger.glb", kb: 1043, tags: ["animals", "asia", "cat", "mammal", "jungle"] },
