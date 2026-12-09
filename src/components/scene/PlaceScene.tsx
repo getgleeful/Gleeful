@@ -1,5 +1,5 @@
 "use client";
-import { useFrame, useLoader, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useMemo, useRef, type ComponentType, type ReactNode } from "react";
 import * as THREE from "three";
 import { useSession } from "@/lib/session/store";
@@ -85,6 +85,31 @@ function Ground({ ground, sky }: { ground: string; sky: string }) {
   return <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[40, 64]} /><meshStandardMaterial map={tex} roughness={1} /></mesh>;
 }
 
+/** Under water (Place.water): haze in the world's own colour, and bubbles drifting up. Clears only its own fog. */
+function Water({ id, color }: { id: WorldId; color: string }) {
+  const { scene } = useThree();
+  const fog = useMemo(() => new THREE.Fog(color, 2.5, 18), [color]);
+  const geo = useMemo(() => {
+    let seed = 7;
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const n = 140, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (r() - 0.5) * 14; pos[i * 3 + 1] = r() * 5; pos[i * 3 + 2] = -r() * 12 + 2; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, []);
+  useFrame((_, dt) => {
+    const on = fx.shown === id;
+    if (on) scene.fog = fog; else if (scene.fog === fog) scene.fog = null;
+    if (!on) return; // hidden: no buffer uploads
+    const p = geo.attributes.position as THREE.BufferAttribute, a = p.array as Float32Array;
+    for (let i = 0; i < a.length; i += 3) { a[i + 1] += dt * 0.35; if (a[i + 1] > 5) a[i + 1] -= 5; }
+    p.needsUpdate = true;
+  });
+  useEffect(() => () => { if (scene.fog === fog) scene.fog = null; geo.dispose(); }, [scene, fog, geo]);
+  return <points geometry={geo}><pointsMaterial size={0.06} color="#e8f8ff" transparent opacity={0.6} depthWrite={false} /></points>;
+}
+
 export function placeScene(id: WorldId): ComponentType {
   function Place() {
     const ref = useRef<THREE.Group>(null);
@@ -98,6 +123,7 @@ export function placeScene(id: WorldId): ComponentType {
       <group ref={ref} visible={false} name={`place_${id}`}>
         <Ground ground={place.ground} sky={def.background} />
         {place.props.map((p) => <Prop key={p.id} world={id} p={p} />)}
+        {place.water && <Water id={id} color={def.background} />}
       </group>
     );
   }

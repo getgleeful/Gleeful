@@ -271,7 +271,7 @@ export default function Mars() {
   useFrame(() => {
     const on = fx.shown === "mars"; // this component draws the "mars" world (see worlds.ts)
     if (ref.current) ref.current.visible = on;
-    scene.fog = on ? fog : null;
+    if (on) scene.fog = fog; else if (scene.fog === fog) scene.fog = null; // clear only our own (the ocean has its own)
   });
   return (
     <group ref={ref} visible={false}>

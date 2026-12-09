@@ -37,7 +37,8 @@ export interface PlaceProp {
   asset?: string;
   prim?: { shape: "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower"; color: "sand" | "stone" | "clay" | "leaf" | "sea" | "cloth" | "wood" | "sun" };
 }
-export interface Place { ground: string; props: PlaceProp[] }
+/** `water`: the world is under water: a blue-green haze that thickens with distance, and slow rising bubbles. */
+export interface Place { ground: string; props: PlaceProp[]; water?: boolean }
 
 export interface WorldDef {
   id: WorldId;
@@ -467,11 +468,11 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     title: "Under the sea",
     subject: "science",
     // No goWords (lesson 112). The tutor wears a helmet: nobody breathes under water.
-    bestFor: "the ocean and sea animals (dolphin, octopus, sea turtle, clownfish, jellyfish, sea star, crab, shark), how a dolphin breathes air, mammals and fish in the sea: the child stands on a pretend sea floor and taps the animals (animals from different oceans are shown together; say so)",
+    bestFor: "the ocean and sea animals (dolphin, octopus, sea turtle, clownfish, jellyfish, sea star, crab), how a dolphin breathes air, mammals and fish in the sea: the child stands on a pretend sea floor and taps the animals (animals from different oceans are shown together; say so)",
     simulationNotice: "Pretend sea floor · animals from different oceans shown together",
     environment: "place",
     framing: "outdoor",
-    background: "#2b7fa8",
+    background: "#2a86a3",
     transit: "fade",
     helmet: true,
     arrivalSpot: "sand",
@@ -479,14 +480,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     spots: { sand: [-0.15, -0.6], octopus_side: [-1.0, -1.2], dolphin_view: [0.9, -1.6], show_spot: [-0.1, -0.62] },
     station: { x: -0.1, z: 0.55, look: "reef" },
     place: {
-      ground: "#d8c48e",
+      ground: "#b8b48a",
+      water: true,
       props: [
         { id: "rock", prim: { shape: "sphere", color: "stone" }, x: -3.0, z: -4.2, h: 1.4 },
         { id: "rock_2", prim: { shape: "sphere", color: "stone" }, x: 3.4, z: -4.8, h: 1.8 },
-        { id: "seaweed", prim: { shape: "cone", color: "leaf" }, x: -2.2, z: -3.2, h: 1.6 },
-        { id: "seaweed_2", prim: { shape: "cone", color: "leaf" }, x: 2.6, z: -3.6, h: 1.3 },
         { id: "dolphin", asset: "tp_dolphin", x: 1.6, z: -3.6, h: 0.9, y: 1.4, rotY: -0.9 },
-        { id: "shark", asset: "tp_shark", x: -1.4, z: -6.0, h: 1.0, y: 2.0, rotY: 1.2 },
         { id: "turtle", asset: "tp_sea_turtle", x: -0.4, z: -3.2, h: 0.55, y: 0.9, rotY: 0.6 },
         { id: "octopus", asset: "tp_octopus", x: -1.6, z: -1.8, h: 0.55, rotY: 0.5 },
         { id: "clownfish", asset: "tp_clownfish", x: 0.9, z: -1.6, h: 0.28, y: 0.6, rotY: -0.5 },
@@ -497,9 +496,9 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       ],
     },
     targets: {
-      dolphin: "a dolphin", shark: "a shark far away", turtle: "a sea turtle", octopus: "an octopus", clownfish: "a clownfish",
+      dolphin: "a dolphin", turtle: "a sea turtle", octopus: "an octopus", clownfish: "a clownfish",
       jellyfish: "a jellyfish", sea_star: "a sea star (starfish)", crab: "a crab", shell: "a seashell", rock: "a big rock",
-      seaweed: "seaweed", ground: "the sandy sea floor",
+      ground: "the sandy sea floor",
     },
     interactive: {
       dolphin: {
@@ -562,7 +561,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "flowers", asset: "tp_flower_pot", x: -1.6, z: -2.0, h: 0.8, rotY: 0.4 },
         { id: "flowers_2", asset: "tp_flower_pot", x: 2.2, z: -3.0, h: 0.7, rotY: -0.3 },
         { id: "bee", asset: "tp_bee", x: -1.4, z: -1.9, h: 0.25, y: 0.9, rotY: 0.6 },
-        { id: "butterfly", asset: "tp_butterfly", x: 0.6, z: -2.6, h: 0.35, y: 1.0, rotY: -0.3 },
+        { id: "butterfly", asset: "tp_monarch", x: -2.3, z: -2.7, h: 0.3, y: 1.1, rotY: 0.5 },
         { id: "caterpillar", asset: "tp_caterpillar", x: 1.3, z: -1.2, h: 0.18, rotY: -0.6 },
         { id: "leaf", asset: "tp_leaf", x: 1.6, z: -1.0, h: 0.12 },
         { id: "snail", asset: "tp_snail", x: -2.4, z: -1.0, h: 0.28, rotY: 0.8 },

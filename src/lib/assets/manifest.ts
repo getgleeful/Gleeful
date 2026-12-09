@@ -129,6 +129,7 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_zebra", name: "Zebra", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/zebra.glb", kb: 477, tags: ["animal", "mammal", "grassland"] },
   { id: "tp_giraffe", name: "Giraffe", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/giraffe.glb", kb: 466, tags: ["animal", "mammal", "grassland"] },
   { id: "tp_snail", name: "Snail", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/snail.glb", kb: 457, tags: ["animal", "garden"] },
+  { id: "tp_monarch", name: "Monarch butterfly", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/monarch.glb", kb: 496, tags: ["animal", "insect", "garden"] },
 ];
 
 /**
