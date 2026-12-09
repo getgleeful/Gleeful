@@ -283,9 +283,9 @@ export default function Hud() {
             aria-label={`${name}: ${brainKind === "model" ? "AI tutor" : "prepared lesson, not AI"}${notice ? ", simulation" : ""}. Tap for details.`}
             onClick={() => setInfoOpen((v) => !v)}
           >
-            {/* What answered the LATEST turn, in plain words. The opening hello is a fixed line for everyone, so with the AI tutor the name stands alone until the first answer. */}
-            <span>{brainKind === "model" ? `${name} · AI tutor` : !aiReach ? `${name} · Sample lesson` : brainHello ? name : `${name} · Prepared lesson`}</span>
-            {notice && <span className="sim-tag" data-testid="sim-badge"> · Simulation</span>}
+            {/* Just the tutor's name on screen (founder, 10 Dec 2026: "Just leave it as Leo", no "AI tutor" or "Simulation" tags). What answered
+                (AI, prepared lesson, sample) and the world's simulation notice stay one tap away in the panel below, and in the button's name. */}
+            <span>{name}</span>
             <span className="i" aria-hidden>i</span>
           </button>
         )}

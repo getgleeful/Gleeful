@@ -65,9 +65,10 @@ const greetCap = await page.$eval('[data-testid="caption"]', (e) => e.textConten
 check("scripted greeting never calls the teacher an AI", !/\bAI\b/.test(greetCap), JSON.stringify(greetCap));
 // Honest labelling: the smoke server never has a model key, so whichever brain is built, the script answered and the badge must say so.
 const badge = await page.$eval('[data-testid="demo-badge"]', (e) => e.textContent || "");
-// Public wording (8 Dec 2026): the badge reads "Leo · Sample lesson" for a visitor (prepared answers), and never "AI" when the prepared lesson answered.
+// Public wording: the badge shows only the name (founder, 10 Dec 2026); it must never claim AI when the prepared lesson answered.
 const badgeName = await page.$eval('[data-testid="demo-badge"]', (e) => e.getAttribute("aria-label") || "");
-check("badge never claims AI when the prepared lesson answered, and says so in its name", !/\bAI tutor\b/.test(badge) && /Sample lesson/.test(badge) && /prepared lesson, not AI/.test(badgeName), JSON.stringify([badge, badgeName]));
+// Founder 10 Dec 2026: the badge shows just the name; what answered is in its accessible name and the tap-for-details panel.
+check("badge never claims AI when the prepared lesson answered, and says so in its name", !/\bAI\b/.test(badge) && /prepared lesson, not AI/.test(badgeName), JSON.stringify([badge, badgeName]));
 check("no prototype wording on the badge", !/scripted|test/i.test(badge), JSON.stringify(badge));
 // Per rig: the procedural teacher has a mouth. The GLB models have NO face blendshapes (no mouth, no lip sync), so speech there is body and head
 // emphasis only and mouthOpen must stay 0 (anything else would be a claim we cannot back).
@@ -95,7 +96,7 @@ if (!RM) {
 }
 const arrived = await waitFor((d) => d.world === "mars" && !d.transit, 15000);
 check("arrived on Mars", !!arrived);
-check("simulation label visible on Mars", !!(await page.$('[data-testid="sim-badge"]')));
+check("simulation stated on Mars (badge name; notice in the details panel)", /simulation/.test(await page.$eval('[data-testid="demo-badge"]', (e) => e.getAttribute("aria-label") || "")));
 await sleep(1200);
 await shot("07-mars-arrival");
 const c2 = await waitFor((d) => d.choices.includes("red") && d.state === "idle", 25000);
@@ -200,7 +201,7 @@ check("market (math) offered after the Mars check", !!mk);
 await click('[data-testid="choice-market"]');
 const inMarket = await waitFor((d) => d.world === "market" && !d.transit, 15000);
 check("arrived at the market", !!inMarket);
-check("simulation label visible at the market", !!(await page.$('[data-testid="sim-badge"]')));
+check("simulation stated at the market (badge name; notice in the details panel)", /simulation/.test(await page.$eval('[data-testid="demo-badge"]', (e) => e.getAttribute("aria-label") || "")));
 check("no helmet at the market", inMarket ? inMarket.helmet === false : false);
 const share = await waitFor((d) => d.choices.includes("market") && d.state === "idle", 25000);
 if (share) await click('[data-testid="choice-market"]');

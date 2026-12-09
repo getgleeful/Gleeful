@@ -46,7 +46,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .chip.name { color:var(--board-deep); }
 .chip.badge { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:6px 8px 6px 14px; color:var(--night); cursor:pointer; background:var(--paper-app); font-family:var(--display); font-variation-settings:var(--display-axes); font-weight:650; font-size:1rem; letter-spacing:-.01em; }
 .chip.badge.ai { background:var(--paper-app); }
-.chip.badge .sim-tag { color:#7a2e12; }
 .chip.badge .i { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:rgba(0,0,0,.12); font-size:.78rem; font-weight:900; font-style:italic; flex-shrink:0; }
 .badge-info { position:absolute; left:14px; top:64px; z-index:5; background:var(--paper-app); color:var(--ink-app); border-radius:18px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; box-shadow:0 8px 24px rgba(0,0,0,.2); max-width:min(320px, calc(100vw - 28px)); }
 .badge-info p { margin:0; line-height:1.38; }
