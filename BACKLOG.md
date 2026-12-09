@@ -31,7 +31,7 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 ## Lesson UI and brain (lesson chat, from 8 Dec 2026)
 - [x] (9 Dec) Show table step 1: count, share and sort with 30 library things, name cards or counters for anything else, and the "Visuals to build next" list on /admin (docs/SHOW_KIT.md).
 - [x] (9 Dec) `visual_gaps` applied live. Check /admin "Visuals to build next" after one real lesson with a missing thing.
-- [ ] Tripo batch 1: dog, cat, bird, fish, flower made in Kiko's Tripo, not exported yet; toy car added.
+- [x] (9 Dec) Tripo batch 1 in the library: toy car, cow, chicken, pig, goldfish, songbird, flower in a pot. Still to export: dog, cat, sheep, snail, bee.
 - [ ] Show table polish (designer and tester, 9 Dec): placed name cards with long names are too small on phones; with 3 groups the middle sign covers the tutor's body; counts of 8 to 20 cover his body (never his face); focus drops to the page after the last sorted thing; the close X is round (shared widget style). Run `scripts/kit-break.mjs` after any change.
 - [x] (9 Dec) Show moves inside every world (market, Mars, rainforest), tutor does the first step; world builder (PlaceScene); Rainforest world; /admin "Worlds to build next".
 - [ ] Next worlds (founder: "Every new topic!"): Garden / pond (living things: needs Tripo flower, bird, snail, bee), Farm (dog, cat, cow, chicken, pig, sheep), Ocean (orca, shark, fish: needs a water look), Human body, Weather and sky. Then whatever tops /admin "Worlds to build next".
