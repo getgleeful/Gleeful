@@ -30,7 +30,8 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 
 ## Lesson UI and brain (lesson chat, from 8 Dec 2026)
 - [x] (9 Dec) Show table step 1: count, share and sort with 30 library things, name cards or counters for anything else, and the "Visuals to build next" list on /admin (docs/SHOW_KIT.md).
-- [ ] **Apply `supabase/migrations/20261208220021_visual_gaps.sql` live** (founder OK needed), then check /admin "Visuals to build next" after one real lesson with a missing thing.
+- [x] (9 Dec) `visual_gaps` applied live. Check /admin "Visuals to build next" after one real lesson with a missing thing.
+- [ ] Tripo batch 1: dog, cat, bird, fish, flower made in Kiko's Tripo, not exported yet; toy car added.
 - [ ] Show table polish (designer and tester, 9 Dec): placed name cards with long names are too small on phones; with 3 groups the middle sign covers the tutor's body; counts of 8 to 20 cover his body (never his face); focus drops to the page after the last sorted thing; the close X is round (shared widget style). Run `scripts/kit-break.mjs` after any change.
 - [ ] Show table next: (2) bulk Tripo run for curriculum things (dog first), (3) compare and order, (4) look closer with labelled parts. Also: drag instead of tap, group signs sit over the tutor at some sizes, the board still says "Ask me a question!" while the table is out.
 - [x] (9 Dec) Practice 1 batch: go to the world first when one fits (division -> market), question stays above its buttons, ask before telling, hints that do not give the answer, labelled Type button, tutor personalities. docs/BRAIN_LEARNING.md "Practice log".
