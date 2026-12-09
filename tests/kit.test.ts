@@ -20,7 +20,7 @@ import { MemoryUsageStore } from "@/lib/brain/server/limits";
  * a count of what was missing.
  */
 const ok = (args: unknown): KitSpec => { const r = parseKit(args); if (!r.ok) throw new Error(r.error); return r.spec; };
-const SORT = { move: "sort", bins: ["Living", "Nonliving"], items: [{ thing: "dog", bin: 0 }, { thing: "rock", bin: 1 }, { thing: "frog", bin: 0 }] };
+const SORT = { move: "sort", bins: ["Living", "Nonliving"], items: [{ thing: "walrus", bin: 0 }, { thing: "rock", bin: 1 }, { thing: "frog", bin: 0 }] };
 
 describe("the library", () => {
   it("every thing has a picture file under 40 KB and a model in the asset manifest", () => {
@@ -43,7 +43,7 @@ describe("the library", () => {
     expect(resolveThing("toy cars")?.id).toBe("toy_car"); // first Tripo batch, 9 Dec
   });
   it("says so when we have no picture (it becomes a card and a counted gap)", () => {
-    for (const w of ["dog", "sticker", "kite", "", "!!!"]) expect(resolveThing(w), w).toBeNull();
+    for (const w of ["walrus", "sticker", "kite", "", "!!!"]) expect(resolveThing(w), w).toBeNull();
   });
 });
 
@@ -53,7 +53,7 @@ describe("the three moves accept words and small whole numbers only", () => {
     const share = ok({ move: "share", thing: "stickers", count: 24, groups: 4, group_name: "friends" });
     expect(share).toEqual({ move: "share", item: { label: "stickers", thing: null }, n: 24, groups: 4, groupName: "friends" });
     const sort = ok(SORT);
-    expect(sort.move === "sort" && sort.items.map((i) => [i.label, i.thing, i.bin])).toEqual([["dog", null, 0], ["rock", "rock", 1], ["frog", "frog", 0]]);
+    expect(sort.move === "sort" && sort.items.map((i) => [i.label, i.thing, i.bin])).toEqual([["walrus", null, 0], ["rock", "rock", 1], ["frog", "frog", 0]]);
     expect(parseKit(kitToArgs(sort))).toEqual({ ok: true, spec: sort }); // round trip
     expect(describeKit(share)).toBe("24 stickers to share between 4 friends");
   });
@@ -179,7 +179,7 @@ describe("what we could not show is counted, as an object name and nothing else"
   const deps = (run = vi.fn(async (_l: string) => {})) => ({ configured: () => true, run });
   const flush = () => new Promise((r) => setTimeout(r, 0));
   it("only missing things are listed, once each, as lower-case names", () => {
-    expect(kitGaps(ok(SORT))).toEqual(["dog"]);
+    expect(kitGaps(ok(SORT))).toEqual(["walrus"]);
     expect(kitGaps(ok({ move: "count", thing: "apples", count: 3 }))).toEqual([]);
     expect(kitGaps(ok({ move: "share", thing: "Paper Kites", count: 6, groups: 2 }))).toEqual(["paper kites"]);
   });
@@ -219,13 +219,13 @@ describe("the route notes what it could not show", () => {
     return { res, noteGaps, logs, json: await res.json() };
   };
   it("a table with things we have no picture of: the lesson goes on, and only the missing names are noted, with the child's name to skip", async () => {
-    const { res, noteGaps, logs, json } = await run({ move: "sort", bins: ["Living", "Nonliving"], items: [{ thing: "dog", bin: 0 }, { thing: "rock", bin: 1 }, { thing: "kite", bin: 1 }] });
+    const { res, noteGaps, logs, json } = await run({ move: "sort", bins: ["Living", "Nonliving"], items: [{ thing: "walrus", bin: 0 }, { thing: "rock", bin: 1 }, { thing: "kite", bin: 1 }] });
     expect(res.status).toBe(200);
     // What goes to the browser is the tool's own argument shape, which the browser validates again before showing anything.
     const sent = json.segments.flatMap((s: { actions?: { name: string; args: unknown }[] }) => s.actions ?? []).find((a: { name: string }) => a.name === "showThings");
     const again = parseSceneCommand("showThings", sent.args, contextFor("classroom"));
     expect(again.ok && again.command.name === "showThings" && again.command.kit.move).toBe("sort");
-    expect(noteGaps).toHaveBeenCalledWith(["dog", "kite"], ["Rocky"]);
+    expect(noteGaps).toHaveBeenCalledWith(["walrus", "kite"], ["Rocky"]);
     expect(logs.find((l) => l[0] === "kit_gap")?.[1]).toEqual({ count: 2 }); // a count only, never the words
   });
   it("nothing is noted when we had every picture, or when the table was refused", async () => {
