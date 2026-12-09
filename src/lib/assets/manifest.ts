@@ -134,6 +134,9 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_seahorse", name: "Seahorse", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/seahorse.glb", kb: 463, tags: ["animal", "fish", "ocean"] },
   { id: "tp_barn", name: "Barn", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/barn.glb", kb: 459, tags: ["farm", "building"] },
   { id: "tp_friendly_shark", name: "Shark", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/friendly-shark.glb", kb: 459, tags: ["animal", "fish", "ocean"] },
+  { id: "tp_traffic_light", name: "Traffic light", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/traffic-light.glb", kb: 470, tags: ["city", "road", "safety"] },
+  { id: "tp_school_bus", name: "School bus", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/school-bus.glb", kb: 471, tags: ["city", "vehicle"] },
+  { id: "tp_city_buildings", name: "City buildings", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/city-buildings.glb", kb: 491, tags: ["city", "building"] },
 ];
 
 /**

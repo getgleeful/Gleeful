@@ -8,7 +8,7 @@
  */
 import type { Action } from "@/lib/scene/commands";
 
-export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden" | "desert" | "moon" | "island";
+export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden" | "desert" | "moon" | "island" | "city";
 export type Environment = "classroom" | "planet_surface" | "market" | "place";
 /** How the camera frames a world: indoors (close) or outdoors (higher, wider). */
 export type Framing = "indoor" | "outdoor";
@@ -25,7 +25,7 @@ export interface Interactive { label: string; inspect: { title: string; body: st
  * a table in the classroom, a market counter with baskets, a rover tray with sample bins on Mars (founder, 9 Dec 2026:
  * "not just the table, we want this to be as immersive as we can"). The tutor walks to `show_spot` (one of `spots`) behind it.
  */
-export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" | "rug" | "lander" | "driftwood" }
+export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" | "rug" | "lander" | "driftwood" | "cart" }
 
 /**
  * A world drawn by the WORLD BUILDER (src/components/scene/PlaceScene.tsx) from data alone (founder, 9 Dec 2026: "New
@@ -119,6 +119,9 @@ const PLANETARY_MOON: Source = { id: "planetary_moon", title: "The Moon — The 
 const NATGEO_ISLAND: Source = { id: "natgeo_edu_island", title: "Island — National Geographic Education", url: "https://education.nationalgeographic.org/resource/island/" };
 const BRITANNICA_ISLAND: Source = { id: "britannica_island", title: "Island — Britannica", url: "https://www.britannica.com/science/island" };
 const NOAA_TURTLE_HATCH: Source = { id: "noaa_turtle_hatch", title: "How do baby sea turtles hatch? — NOAA Ocean Service", url: "https://oceanservice.noaa.gov/facts/turtle-hatch.html" };
+const NATGEO_URBAN: Source = { id: "natgeo_edu_urban", title: "Urban area — National Geographic Education", url: "https://education.nationalgeographic.org/resource/urban-area/" };
+const NATGEO_RURAL: Source = { id: "natgeo_edu_rural", title: "Rural area — National Geographic Education", url: "https://education.nationalgeographic.org/resource/rural-area/" };
+const LIVESCIENCE_TRAFFIC: Source = { id: "livescience_traffic_light", title: "Who invented the traffic light? — Live Science", url: "https://www.livescience.com/57231-who-invented-the-traffic-light.html" };
 
 export const WORLDS: Record<WorldId, WorldDef> = {
   classroom: {
@@ -224,6 +227,17 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         ],
         hint: "",
         explain: "A group of islands is called an archipelago.",
+      },
+      q_rural_recall: {
+        id: "q_rural_recall", skill: "geography.communities.urban_rural",
+        prompt: "Quick check, no hints: a place with few people, farms and lots of open land is called...",
+        options: [
+          { id: "rural", label: "Rural (the country)", correct: true, keywords: ["rural", "country", "countryside"] },
+          { id: "urban", label: "Urban (a city)", correct: false, keywords: ["urban", "city"] },
+          { id: "ocean", label: "The ocean", correct: false, keywords: ["ocean", "sea"] },
+        ],
+        hint: "",
+        explain: "That is a rural area, often called the country. A city with many people close together is urban.",
       },
       q_cycle_recall: {
         id: "q_cycle_recall", skill: "science.lifecycles.butterfly",
@@ -843,6 +857,71 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       { id: "turtle_hatch", text: "The eggs stay in the warm sand for about 60 days. Warmer sand makes more girl turtles; cooler sand makes more boys.", sourceId: NOAA_TURTLE_HATCH.id },
     ],
     sources: [NATGEO_ISLAND, BRITANNICA_ISLAND, NOAA_TURTLE_HATCH],
+    reviewStatus: "pending human review",
+  },
+  city: {
+    id: "city",
+    title: "City",
+    subject: "geography",
+    // No goWords (lesson 112).
+    bestFor: "cities and towns (urban places) and how they differ from the country (rural places), buildings, shops, buses, traffic lights and road safety: the child stands on a pretend city square and taps what they see",
+    simulationNotice: "Pretend city",
+    environment: "place",
+    framing: "outdoor",
+    background: "#cfe4f2",
+    transit: "fade",
+    helmet: false,
+    arrivalSpot: "square",
+    actions: ["run", "jump", "hop", "sit", "clap"],
+    spots: { square: [-0.15, -0.6], light_side: [1.1, -1.3], bus_side: [-1.1, -1.4], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "cart" },
+    place: {
+      ground: "#a3a7ad",
+      props: [
+        { id: "buildings", asset: "tp_city_buildings", x: -1.0, z: -9.0, h: 5.5, rotY: 0.05 },
+        { id: "buildings_2", asset: "tp_city_buildings", x: 6.5, z: -8.0, h: 4.8, rotY: -0.5 },
+        { id: "buildings_3", asset: "tp_city_buildings", x: -8.0, z: -7.0, h: 5.0, rotY: 0.6 },
+        { id: "bus", asset: "tp_school_bus", x: -3.2, z: -3.6, h: 1.5, rotY: 1.2 },
+        { id: "traffic_light", asset: "tp_traffic_light", x: 2.3, z: -2.4, h: 2.2, rotY: -0.4 },
+        { id: "tree", prim: { shape: "tree", color: "leaf" }, x: 4.2, z: -4.2, h: 2.8 },
+        { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: -5.4, z: -3.0, h: 2.6 },
+        { id: "dog", asset: "tp_dog", x: 1.2, z: -1.2, h: 0.45, rotY: -0.5 },
+      ],
+    },
+    targets: {
+      buildings: "tall city buildings: flats, a shop and offices", bus: "a yellow school bus", traffic_light: "a traffic light",
+      tree: "a tree in the city", dog: "a dog out for a walk", ground: "the city square",
+    },
+    interactive: {
+      traffic_light: {
+        label: "Traffic light",
+        inspect: { title: "The traffic light", body: "Red means stop. Green means go. Yellow means the light is about to change.", factIds: ["traffic_colours", "traffic_first"], hint: "Which colour is at the top?", closeLabel: "Close" },
+      },
+      buildings: {
+        label: "City buildings",
+        inspect: { title: "Buildings close together", body: "In a city, many people live and work close together.", factIds: ["urban_what", "rural_what"], hint: "Count the floors.", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_urban: {
+        id: "q_urban", skill: "geography.communities.urban_rural",
+        prompt: "A place with lots of people and buildings close together is called...",
+        options: [
+          { id: "urban", label: "Urban (a city or town)", correct: true, keywords: ["urban", "city", "town"] },
+          { id: "rural", label: "Rural (the country)", correct: false, keywords: ["rural", "country"] },
+          { id: "desert", label: "A desert", correct: false, keywords: ["desert"] },
+        ],
+        hint: "Look around you. Where are we?",
+        explain: "That is an urban area: a city or town. Places with few people and lots of open land are rural.",
+      },
+    },
+    facts: [
+      { id: "urban_what", text: "An urban area can be a town, a city or a suburb. It includes the city and the areas around it.", sourceId: NATGEO_URBAN.id },
+      { id: "rural_what", text: "A rural area, often called the country, has few homes and buildings and not many people.", sourceId: NATGEO_RURAL.id },
+      { id: "traffic_colours", text: "The red, yellow and green lights tell drivers when to stop and when it is safe to go, and tell people walking when to cross.", sourceId: LIVESCIENCE_TRAFFIC.id },
+      { id: "traffic_first", text: "The first traffic signal stood in London in 1868. It used gas lamps, and a police officer worked it.", sourceId: LIVESCIENCE_TRAFFIC.id },
+    ],
+    sources: [NATGEO_URBAN, NATGEO_RURAL, LIVESCIENCE_TRAFFIC],
     reviewStatus: "pending human review",
   },
 };
