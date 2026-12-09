@@ -24,6 +24,9 @@ const LOOK = {
   stall: { top: "#e8c58e", leg: "#8a5a2b", group: "basket" },
   rover: { top: "#b9c2cc", leg: "#5b6470", group: "bin" },
   log: { top: "#8a6a45", leg: "#5e4630", group: "mat" },
+  crate: { top: "#d9b26a", leg: "#9c7438", group: "basket" },
+  reef: { top: "#9aa7ad", leg: "#5f6b72", group: "mat" },
+  bench: { top: "#5f9e6e", leg: "#3d6b49", group: "mat" },
 } as const;
 
 /** A plane that always faces the camera, standing on its bottom edge. */

@@ -8,7 +8,7 @@
  */
 import type { Action } from "@/lib/scene/commands";
 
-export type WorldId = "classroom" | "mars" | "market" | "rainforest";
+export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden";
 export type Environment = "classroom" | "planet_surface" | "market" | "place";
 /** How the camera frames a world: indoors (close) or outdoors (higher, wider). */
 export type Framing = "indoor" | "outdoor";
@@ -25,7 +25,7 @@ export interface Interactive { label: string; inspect: { title: string; body: st
  * a table in the classroom, a market counter with baskets, a rover tray with sample bins on Mars (founder, 9 Dec 2026:
  * "not just the table, we want this to be as immersive as we can"). The tutor walks to `show_spot` (one of `spots`) behind it.
  */
-export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" }
+export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" }
 
 /**
  * A world drawn by the WORLD BUILDER (src/components/scene/PlaceScene.tsx) from data alone (founder, 9 Dec 2026: "New
@@ -97,6 +97,19 @@ const ADW_TARSIER: Source = { id: "adw_philippine_tarsier", title: "Tarsius syri
 const BRITANNICA_TARSIER: Source = { id: "britannica_kids_tarsier", title: "Tarsier — Britannica Kids", url: "https://kids.britannica.com/students/article/tarsier/71331" };
 const RA_SUMATRAN_TIGER: Source = { id: "ra_sumatran_tiger", title: "Sumatran Tiger — Rainforest Alliance", url: "https://rainforest-alliance.org/species/sumatran-tiger" };
 
+const UMN_RUMINANT: Source = { id: "umn_ruminant", title: "The ruminant digestive system — University of Minnesota Extension", url: "https://extension.umn.edu/dairy-nutrition/ruminant-digestive-system" };
+const BRITANNICA_CHICKEN: Source = { id: "britannica_kids_chicken", title: "Chicken — Britannica Kids", url: "https://kids.britannica.com/students/article/chicken/603794" };
+const NYAITC_SHEEP: Source = { id: "nyaitc_sheep", title: "Sheep — New York Agriculture in the Classroom", url: "https://newyork.agclassroom.org/resources/agmap/agproducts/sheep" };
+const AZAITC_WOOL: Source = { id: "azaitc_wool", title: "Sheep and wool lesson — Arizona Agriculture in the Classroom", url: "https://arizona.agclassroom.org/matrix/lessons/133" };
+const NOAA_DOLPHIN: Source = { id: "noaa_dolphin", title: "Is a dolphin a fish? — NOAA Ocean Service", url: "https://oceanservice.noaa.gov/facts/dolphin.html" };
+const BRITANNICA_OCTOPUS: Source = { id: "britannica_kids_octopus", title: "Octopus — Britannica Kids", url: "https://kids.britannica.com/students/article/octopus/276161" };
+const NATGEO_OCTOPUS: Source = { id: "natgeo_octopus", title: "Octopuses 101 — National Geographic", url: "https://www.nationalgeographic.com/animals/invertebrates/facts/octopus-facts" };
+const SEATTLE_SEA_STAR: Source = { id: "seattle_aquarium_sea_star", title: "Sea star — Seattle Aquarium", url: "https://seattleaquarium.org/?p=2768" };
+const BC_LIFE_CYCLE: Source = { id: "butterfly_conservation_life_cycle", title: "Life cycle of butterflies and moths — Butterfly Conservation (UK)", url: "https://www.butterfly-conservation.org/discover-and-learn/activities-and-resources/life-cycle-of-butterflies-and-moths" };
+const AMNH_METAMORPHOSIS: Source = { id: "amnh_metamorphosis", title: "Butterfly metamorphosis — American Museum of Natural History", url: "https://www.amnh.org/exhibitions/butterflies/metamorphosis" };
+const SFE_POLLINATORS: Source = { id: "sfe_pollinators", title: "The power of pollinators — SF Environment", url: "https://sfenvironment.org/files/fliers/files/sfe_ed_g-3_the_power_of_pollinators.pdf" };
+const YALE_EARTHWORMS: Source = { id: "yale_teachers_soil", title: "Nature-inspired solutions — Yale National Initiative curriculum unit", url: "https://teachers.yale.edu/curriculum/units/2023/5/2/7" };
+
 export const WORLDS: Record<WorldId, WorldDef> = {
   classroom: {
     id: "classroom",
@@ -146,6 +159,39 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         ],
         hint: "",
         explain: "The forest floor is dark and damp, and leaves that fall there rot quickly.",
+      },
+      q_wool_recall: {
+        id: "q_wool_recall", skill: "science.animals.farm_products",
+        prompt: "Quick check, no hints: which farm animal gives us wool?",
+        options: [
+          { id: "sheep", label: "A sheep", correct: true, keywords: ["sheep", "lamb"] },
+          { id: "hen", label: "A hen", correct: false, keywords: ["hen", "chicken"] },
+          { id: "pig", label: "A pig", correct: false, keywords: ["pig"] },
+        ],
+        hint: "",
+        explain: "Sheep give us wool. It is cut off once a year, then washed and spun into yarn.",
+      },
+      q_mammal_recall: {
+        id: "q_mammal_recall", skill: "science.animals.ocean_mammals",
+        prompt: "Quick check, no hints: a dolphin breathes air with lungs. Is a dolphin a fish or a mammal?",
+        options: [
+          { id: "mammal", label: "A mammal", correct: true, keywords: ["mammal"] },
+          { id: "fish", label: "A fish", correct: false, keywords: ["fish"] },
+          { id: "insect", label: "An insect", correct: false, keywords: ["insect", "bug"] },
+        ],
+        hint: "",
+        explain: "A dolphin is a mammal. It breathes air through the blowhole on top of its head.",
+      },
+      q_cycle_recall: {
+        id: "q_cycle_recall", skill: "science.lifecycles.butterfly",
+        prompt: "Quick check, no hints: what comes out of a chrysalis?",
+        options: [
+          { id: "butterfly", label: "A butterfly", correct: true, keywords: ["butterfl"] },
+          { id: "egg", label: "An egg", correct: false, keywords: ["egg"] },
+          { id: "worm", label: "A worm", correct: false, keywords: ["worm"] },
+        ],
+        hint: "",
+        explain: "A caterpillar makes a chrysalis, and a butterfly comes out of it.",
       },
     },
     facts: [],
@@ -341,6 +387,231 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       { id: "tiger_swim", text: "Sumatran tigers have webbing between their toes, which makes them good swimmers.", sourceId: RA_SUMATRAN_TIGER.id },
     ],
     sources: [NATGEO_RAINFOREST, NATGEO_KIDS_RAINFOREST, ADW_TARSIER, BRITANNICA_TARSIER, RA_SUMATRAN_TIGER],
+    reviewStatus: "pending human review",
+  },
+  farm: {
+    id: "farm",
+    title: "Farm",
+    subject: "science",
+    // No goWords (lesson 112): a place world; the tutor picks it from bestFor.
+    bestFor: "farms and farm animals (cow, pig, sheep, horse, goat, hen, dog, rabbit), what farm animals give us (milk, eggs, wool), how cows chew the cud: the child stands in a pretend farmyard and taps the animals",
+    simulationNotice: "Pretend farm",
+    environment: "place",
+    framing: "outdoor",
+    background: "#d6ebf5",
+    transit: "fade",
+    helmet: false,
+    arrivalSpot: "yard",
+    actions: ["run", "jump", "hop", "sit", "clap"],
+    spots: { yard: [-0.15, -0.6], cow_side: [-1.0, -1.3], hen_side: [1.0, -1.0], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "crate" },
+    place: {
+      ground: "#7fae4f",
+      props: [
+        { id: "barn", prim: { shape: "tower", color: "clay" }, x: -3.2, z: -5.4, h: 3.6 },
+        { id: "tree", prim: { shape: "tree", color: "leaf" }, x: 3.8, z: -5.6, h: 5 },
+        { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: -5.2, z: -3.4, h: 4.4 },
+        { id: "cow", asset: "tp_cow", x: -1.7, z: -2.2, h: 1.15, rotY: 0.5 },
+        { id: "horse", asset: "tp_horse", x: -0.3, z: -3.8, h: 1.35, rotY: 0.2 },
+        { id: "sheep", asset: "tp_sheep", x: 1.6, z: -2.6, h: 0.7, rotY: -0.5 },
+        { id: "goat", asset: "tp_goat", x: 2.7, z: -3.4, h: 0.75, rotY: -0.7 },
+        { id: "pig", asset: "tp_pig", x: -2.6, z: -1.0, h: 0.55, rotY: 0.8 },
+        { id: "hen", asset: "tp_chicken", x: 1.25, z: -1.1, h: 0.35, rotY: -0.4 },
+        { id: "dog", asset: "tp_dog", x: 2.3, z: -1.4, h: 0.5, rotY: -0.8 },
+        { id: "rabbit", asset: "tp_rabbit", x: -0.9, z: -1.5, h: 0.3, rotY: 0.3 },
+      ],
+    },
+    targets: {
+      cow: "a cow", horse: "a horse", sheep: "a woolly sheep", goat: "a goat", pig: "a pig", hen: "a hen", dog: "a farm dog",
+      rabbit: "a rabbit", barn: "the barn", tree: "a tree", ground: "the grassy farmyard",
+    },
+    interactive: {
+      cow: {
+        label: "Cow",
+        inspect: { title: "The cow", body: "Cows eat grass. Later they bring some back up and chew it again.", factIds: ["cow_stomach", "cow_cud"], hint: "Watch its mouth.", closeLabel: "Close" },
+      },
+      hen: {
+        label: "Hen",
+        inspect: { title: "The hen", body: "A hen is a female chicken. Hens lay eggs.", factIds: ["hen_eggs"], hint: "Where are the eggs?", closeLabel: "Close" },
+      },
+      sheep: {
+        label: "Sheep",
+        inspect: { title: "The sheep", body: "Its thick coat is wool. Farmers cut it off once a year.", factIds: ["sheep_shear", "wool_yarn"], hint: "Feel the fluffy coat.", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_eggs: {
+        id: "q_eggs", skill: "science.animals.farm_products",
+        prompt: "Which farm animal lays eggs?",
+        options: [
+          { id: "hen", label: "The hen", correct: true, keywords: ["hen", "chicken"] },
+          { id: "cow", label: "The cow", correct: false, keywords: ["cow"] },
+          { id: "sheep", label: "The sheep", correct: false, keywords: ["sheep"] },
+        ],
+        hint: "It is a bird with feathers.",
+        explain: "The hen lays eggs. Cows give us milk and sheep give us wool.",
+      },
+    },
+    facts: [
+      { id: "cow_stomach", text: "A cow has one stomach with four parts: the rumen, the reticulum, the omasum and the abomasum.", sourceId: UMN_RUMINANT.id },
+      { id: "cow_cud", text: "When cows rest, they bring up soft wads of food called cud and chew them again. This helps them digest grass.", sourceId: UMN_RUMINANT.id },
+      { id: "hen_eggs", text: "A hen can lay about 250 eggs a year. Hens lay eggs even without a rooster; those are the eggs people eat.", sourceId: BRITANNICA_CHICKEN.id },
+      { id: "sheep_shear", text: "Sheep that grow wool are shorn at least once a year, usually in spring. Their thick coat keeps them warm in winter.", sourceId: NYAITC_SHEEP.id },
+      { id: "wool_yarn", text: "After shearing, wool is washed, combed, spun into yarn and woven into cloth.", sourceId: AZAITC_WOOL.id },
+    ],
+    sources: [UMN_RUMINANT, BRITANNICA_CHICKEN, NYAITC_SHEEP, AZAITC_WOOL],
+    reviewStatus: "pending human review",
+  },
+  ocean: {
+    id: "ocean",
+    title: "Under the sea",
+    subject: "science",
+    // No goWords (lesson 112). The tutor wears a helmet: nobody breathes under water.
+    bestFor: "the ocean and sea animals (dolphin, octopus, sea turtle, clownfish, jellyfish, sea star, crab, shark), how a dolphin breathes air, mammals and fish in the sea: the child stands on a pretend sea floor and taps the animals (animals from different oceans are shown together; say so)",
+    simulationNotice: "Pretend sea floor · animals from different oceans shown together",
+    environment: "place",
+    framing: "outdoor",
+    background: "#2b7fa8",
+    transit: "fade",
+    helmet: true,
+    arrivalSpot: "sand",
+    actions: ["jump", "hop", "sit", "clap"],
+    spots: { sand: [-0.15, -0.6], octopus_side: [-1.0, -1.2], dolphin_view: [0.9, -1.6], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "reef" },
+    place: {
+      ground: "#d8c48e",
+      props: [
+        { id: "rock", prim: { shape: "sphere", color: "stone" }, x: -3.0, z: -4.2, h: 1.4 },
+        { id: "rock_2", prim: { shape: "sphere", color: "stone" }, x: 3.4, z: -4.8, h: 1.8 },
+        { id: "seaweed", prim: { shape: "cone", color: "leaf" }, x: -2.2, z: -3.2, h: 1.6 },
+        { id: "seaweed_2", prim: { shape: "cone", color: "leaf" }, x: 2.6, z: -3.6, h: 1.3 },
+        { id: "dolphin", asset: "tp_dolphin", x: 1.6, z: -3.6, h: 0.9, y: 1.4, rotY: -0.9 },
+        { id: "shark", asset: "tp_shark", x: -1.4, z: -6.0, h: 1.0, y: 2.0, rotY: 1.2 },
+        { id: "turtle", asset: "tp_sea_turtle", x: -0.4, z: -3.2, h: 0.55, y: 0.9, rotY: 0.6 },
+        { id: "octopus", asset: "tp_octopus", x: -1.6, z: -1.8, h: 0.55, rotY: 0.5 },
+        { id: "clownfish", asset: "tp_clownfish", x: 0.9, z: -1.6, h: 0.28, y: 0.6, rotY: -0.5 },
+        { id: "jellyfish", asset: "tp_jellyfish", x: 2.4, z: -2.4, h: 0.5, y: 1.1, rotY: -0.3 },
+        { id: "sea_star", asset: "tp_starfish", x: 1.3, z: -0.9, h: 0.12, rotY: 0.2 },
+        { id: "crab", asset: "tp_crab", x: -2.3, z: -0.9, h: 0.22, rotY: 0.7 },
+        { id: "shell", asset: "tp_seashell", x: 0.4, z: -1.1, h: 0.12 },
+      ],
+    },
+    targets: {
+      dolphin: "a dolphin", shark: "a shark far away", turtle: "a sea turtle", octopus: "an octopus", clownfish: "a clownfish",
+      jellyfish: "a jellyfish", sea_star: "a sea star (starfish)", crab: "a crab", shell: "a seashell", rock: "a big rock",
+      seaweed: "seaweed", ground: "the sandy sea floor",
+    },
+    interactive: {
+      dolphin: {
+        label: "Dolphin",
+        inspect: { title: "The dolphin", body: "A dolphin lives in the sea, but it breathes air like you do.", factIds: ["dolphin_air", "dolphin_hair"], hint: "Look at the top of its head.", closeLabel: "Close" },
+      },
+      octopus: {
+        label: "Octopus",
+        inspect: { title: "The octopus", body: "An octopus has eight arms covered in suckers.", factIds: ["octopus_hearts", "octopus_arms"], hint: "Count its arms.", closeLabel: "Close" },
+      },
+      sea_star: {
+        label: "Sea star",
+        inspect: { title: "The sea star", body: "A sea star is not a fish. It can grow back a lost arm.", factIds: ["sea_star_regrow"], hint: "Count its arms.", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_dolphin_air: {
+        id: "q_dolphin_air", skill: "science.animals.ocean_mammals",
+        prompt: "How does a dolphin breathe?",
+        options: [
+          { id: "air", label: "It breathes air through a blowhole", correct: true, keywords: ["air", "blowhole", "lungs", "surface"] },
+          { id: "gills", label: "With gills, like a fish", correct: false, keywords: ["gill"] },
+          { id: "none", label: "It never breathes", correct: false, keywords: ["never", "doesn't", "does not"] },
+        ],
+        hint: "Dolphins swim up to the top of the water. Why?",
+        explain: "A dolphin breathes air with lungs, through the blowhole on top of its head. That is why it swims up to the surface.",
+      },
+    },
+    facts: [
+      { id: "dolphin_air", text: "Dolphins breathe air using lungs, not gills. They swim up to the surface to breathe through the blowhole on top of the head.", sourceId: NOAA_DOLPHIN.id },
+      { id: "dolphin_hair", text: "Like all mammals, dolphins have a tiny bit of hair, near the blowhole.", sourceId: NOAA_DOLPHIN.id },
+      { id: "octopus_hearts", text: "An octopus has three hearts: two move blood to the gills and one pumps it round the body.", sourceId: BRITANNICA_OCTOPUS.id },
+      { id: "octopus_arms", text: "An octopus has eight arms lined with hundreds of suckers, which it uses to touch and smell.", sourceId: NATGEO_OCTOPUS.id },
+      { id: "sea_star_regrow", text: "A sea star can grow back a lost arm if the middle of its body is not hurt. It can take a year or longer.", sourceId: SEATTLE_SEA_STAR.id },
+    ],
+    sources: [NOAA_DOLPHIN, BRITANNICA_OCTOPUS, NATGEO_OCTOPUS, SEATTLE_SEA_STAR],
+    reviewStatus: "pending human review",
+  },
+  garden: {
+    id: "garden",
+    title: "Garden",
+    subject: "science",
+    // No goWords (lesson 112).
+    bestFor: "gardens, minibeasts and insects (bee, butterfly, caterpillar, ladybird, ant, spider, snail, earthworm), the life cycle of a butterfly, how bees help flowers, living and non-living things: the child stands in a pretend garden and taps the small animals",
+    simulationNotice: "Pretend garden · animals shown bigger than life",
+    environment: "place",
+    framing: "outdoor",
+    background: "#dcefd0",
+    transit: "fade",
+    helmet: false,
+    arrivalSpot: "path",
+    actions: ["run", "jump", "hop", "sit", "clap"],
+    spots: { path: [-0.15, -0.6], flower_side: [-1.0, -1.2], leaf_side: [1.0, -1.1], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "bench" },
+    place: {
+      ground: "#6f9a45",
+      props: [
+        { id: "tree", prim: { shape: "tree", color: "leaf" }, x: -3.6, z: -5.2, h: 5.2 },
+        { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: 3.9, z: -5.8, h: 4.6 },
+        { id: "flowers", asset: "tp_flower_pot", x: -1.6, z: -2.0, h: 0.8, rotY: 0.4 },
+        { id: "flowers_2", asset: "tp_flower_pot", x: 2.2, z: -3.0, h: 0.7, rotY: -0.3 },
+        { id: "bee", asset: "tp_bee", x: -1.4, z: -1.9, h: 0.25, y: 0.9, rotY: 0.6 },
+        { id: "butterfly", asset: "tp_butterfly", x: 0.6, z: -2.6, h: 0.35, y: 1.0, rotY: -0.3 },
+        { id: "caterpillar", asset: "tp_caterpillar", x: 1.3, z: -1.2, h: 0.18, rotY: -0.6 },
+        { id: "leaf", asset: "tp_leaf", x: 1.6, z: -1.0, h: 0.12 },
+        { id: "snail", asset: "tp_snail", x: -2.4, z: -1.0, h: 0.28, rotY: 0.8 },
+        { id: "ladybird", asset: "tp_ladybug", x: 0.3, z: -1.0, h: 0.12, rotY: 0.3 },
+        { id: "ant", asset: "tp_ant", x: -0.6, z: -1.2, h: 0.1, rotY: 0.5 },
+        { id: "worm", asset: "tp_earthworm", x: -0.9, z: -0.9, h: 0.12, rotY: -0.2 },
+        { id: "spider", asset: "tp_spider", x: 2.6, z: -1.9, h: 0.22, rotY: -0.8 },
+        { id: "bird", asset: "tp_songbird", x: -3.4, z: -3.2, h: 0.35, y: 1.6, rotY: 0.6 },
+      ],
+    },
+    targets: {
+      bee: "a bee on the flowers", butterfly: "a butterfly", caterpillar: "a caterpillar", leaf: "a leaf", snail: "a snail",
+      ladybird: "a ladybird (ladybug)", ant: "an ant", worm: "an earthworm", spider: "a spider", bird: "a small bird",
+      flowers: "a pot of flowers", tree: "a tree", ground: "the garden soil and grass",
+    },
+    interactive: {
+      butterfly: {
+        label: "Butterfly",
+        inspect: { title: "The butterfly", body: "It was once a caterpillar. Now it has wings.", factIds: ["life_cycle", "chrysalis"], hint: "Look at its wings.", closeLabel: "Close" },
+      },
+      bee: {
+        label: "Bee",
+        inspect: { title: "The bee", body: "Bees visit flowers for sweet nectar and carry pollen from flower to flower.", factIds: ["bee_pollen"], hint: "Look at the flowers.", closeLabel: "Close" },
+      },
+      worm: {
+        label: "Earthworm",
+        inspect: { title: "The earthworm", body: "Earthworms live in the soil and help keep it healthy.", factIds: ["worm_soil"], hint: "Look at the soil.", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_chrysalis: {
+        id: "q_chrysalis", skill: "science.lifecycles.butterfly",
+        prompt: "A caterpillar makes a chrysalis. What comes out of it?",
+        options: [
+          { id: "butterfly", label: "A butterfly", correct: true, keywords: ["butterfl"] },
+          { id: "bee", label: "A bee", correct: false, keywords: ["bee"] },
+          { id: "snail", label: "A snail", correct: false, keywords: ["snail"] },
+        ],
+        hint: "Egg, caterpillar, chrysalis, then... something with wings.",
+        explain: "A butterfly comes out. Its life cycle goes egg, caterpillar, chrysalis, butterfly.",
+      },
+    },
+    facts: [
+      { id: "life_cycle", text: "Butterflies and moths grow in four stages: egg, caterpillar, pupa (a chrysalis) and adult.", sourceId: BC_LIFE_CYCLE.id },
+      { id: "chrysalis", text: "Inside the chrysalis, the caterpillar's body breaks down and forms again as wings, legs and the other parts of a butterfly.", sourceId: AMNH_METAMORPHOSIS.id },
+      { id: "bee_pollen", text: "Bees drink nectar from flowers and carry pollen to other flowers. This helps plants make foods such as peaches and almonds.", sourceId: SFE_POLLINATORS.id },
+      { id: "worm_soil", text: "Earthworms help keep soil healthy: they break down dead plants and their tunnels let water and air in.", sourceId: YALE_EARTHWORMS.id },
+    ],
+    sources: [BC_LIFE_CYCLE, AMNH_METAMORPHOSIS, SFE_POLLINATORS, YALE_EARTHWORMS],
     reviewStatus: "pending human review",
   },
 };

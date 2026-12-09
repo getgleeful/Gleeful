@@ -125,6 +125,10 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_monkey", name: "Monkey", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/monkey.glb", kb: 456, tags: ["mammal", "forest", "animal", "living"] },
   { id: "tp_lion", name: "Lion", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/lion.glb", kb: 447, tags: ["mammal", "savanna", "animal", "living"] },
   { id: "tp_lizard", name: "Gecko", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/lizard.glb", kb: 452, tags: ["reptile", "animal", "living"] },
+  { id: "tp_bear", name: "Bear", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/bear.glb", kb: 452, tags: ["animal", "mammal", "forest"] },
+  { id: "tp_zebra", name: "Zebra", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/zebra.glb", kb: 477, tags: ["animal", "mammal", "grassland"] },
+  { id: "tp_giraffe", name: "Giraffe", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/giraffe.glb", kb: 466, tags: ["animal", "mammal", "grassland"] },
+  { id: "tp_snail", name: "Snail", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/snail.glb", kb: 457, tags: ["animal", "garden"] },
 ];
 
 /**
