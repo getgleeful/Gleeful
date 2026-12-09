@@ -212,14 +212,14 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       },
       q_moon_recall: {
         id: "q_moon_recall", skill: "science.space.moon",
-        prompt: "Quick check, no hints: can you breathe the air on the Moon?",
+        prompt: "Quick check, no hints: there is no air on the Moon. What do astronauts breathe there?",
         options: [
-          { id: "no", label: "No, there is no air to breathe", correct: true, keywords: ["no", "not", "can't", "cannot", "helmet"] },
-          { id: "yes", label: "Yes, just like on Earth", correct: false, keywords: ["yes", "like earth"] },
-          { id: "night", label: "Only at night", correct: false, keywords: ["night"] },
+          { id: "bring", label: "Air they bring in their spacesuits", correct: true, keywords: ["bring", "suit", "spacesuit", "tank", "helmet", "backpack"] },
+          { id: "moon_air", label: "The Moon's own air", correct: false, keywords: ["moon's", "=moon"] },
+          { id: "nothing", label: "Nothing at all", correct: false, keywords: ["=nothing"] },
         ],
         hint: "",
-        explain: "There is no air to breathe on the Moon, so astronauts carry their own air.",
+        explain: "There is no air to breathe on the Moon, so astronauts bring their own air in their spacesuits."
       },
       q_island_recall: {
         id: "q_island_recall", skill: "geography.landforms.island",
@@ -247,7 +247,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         id: "q_amazon_recall", skill: "science.habitats.amazon",
         prompt: "Quick check, no hints: why does a sloth move so slowly?",
         options: [
-          { id: "energy", label: "To save energy", correct: true, keywords: ["energy", "tired", "save", "leaves"] },
+          { id: "energy", label: "To save energy", correct: true, keywords: ["energy", "save", "leaves"] },
           { id: "lazy", label: "Because it is lazy", correct: false, keywords: ["lazy"] },
           { id: "hurt", label: "Because its legs hurt", correct: false, keywords: ["hurt", "legs"] },
         ],
@@ -596,7 +596,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         options: [
           { id: "air", label: "It breathes air through a blowhole", correct: true, keywords: ["air", "blowhole", "lungs", "surface"] },
           { id: "gills", label: "With gills, like a fish", correct: false, keywords: ["gill"] },
-          { id: "none", label: "It never breathes", correct: false, keywords: ["never", "doesn't", "does not"] },
+          { id: "none", label: "It never breathes", correct: false, keywords: ["never", "doesn't"] },
         ],
         hint: "Dolphins swim up to the top of the water. Why?",
         explain: "A dolphin breathes air with lungs, through the blowhole on top of its head. That is why it swims up to the surface.",
@@ -694,7 +694,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "geography",
     // No goWords (lesson 112).
     bestFor: "deserts (what makes a desert: very little rain), hot and cold deserts, desert animals such as lizards, and the pyramids of Egypt seen across the Sahara: the child stands on pretend desert sand and taps what they see",
-    simulationNotice: "Pretend desert · the pyramids are shown far away",
+    simulationNotice: "Pretend desert · plants and places from different deserts shown together",
     environment: "place",
     framing: "outdoor",
     background: "#f3dcae",
@@ -858,8 +858,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         id: "q_island", skill: "geography.landforms.island",
         prompt: "What is an island?",
         options: [
-          { id: "around", label: "Land with water all around it", correct: true, keywords: ["around", "all sides", "surrounded"] },
-          { id: "one_side", label: "Land with water on one side", correct: false, keywords: ["one side"] },
+          { id: "around", label: "Land with water all around it", correct: true, keywords: ["around", "=sides", "surrounded"] },
+          { id: "one_side", label: "Land with water on one side", correct: false, keywords: ["=one"] },
           { id: "mountain", label: "A very tall mountain", correct: false, keywords: ["mountain", "tall"] },
         ],
         hint: "Look around. Where is the water?",
@@ -995,7 +995,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         id: "q_sloth", skill: "science.habitats.amazon",
         prompt: "Why does a sloth move so slowly?",
         options: [
-          { id: "energy", label: "To save energy", correct: true, keywords: ["energy", "save", "leaves", "tired"] },
+          { id: "energy", label: "To save energy", correct: true, keywords: ["energy", "save", "leaves"] },
           { id: "lazy", label: "Because it is lazy", correct: false, keywords: ["lazy"] },
           { id: "scared", label: "Because it is scared", correct: false, keywords: ["scared", "afraid"] },
         ],

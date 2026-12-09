@@ -1,3 +1,4 @@
+import { matchOptions } from "@/lib/brain/scriptedBrain";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -264,6 +265,18 @@ describe("worlds to build next: the tutor names a topic no world shows, and only
   it("is never noted on a sensitive topic", async () => {
     const { noteWorldGaps } = await run("tell me about the election", "Elections are how people choose leaders. Ask a grown-up at home about it.", "elections");
     expect(noteWorldGaps).not.toHaveBeenCalled();
+  });
+});
+
+describe("answer keywords grade only real answers (reviewer, 10 Dec)", () => {
+  const all = Object.values(WORLDS).flatMap((w) => Object.values(w.questions));
+  it("no keyword has a space (the grader splits a reply into single words, so a phrase can never match)", () => {
+    for (const q of all) for (const o of q.options) for (const k of o.keywords) expect(k.includes(" "), `${q.id}.${o.id}: "${k}"`).toBe(false);
+  });
+  it("a hedge is never graded as a right answer", () => {
+    for (const q of all) for (const t of ["no idea", "not sure", "I don't know", "nothing", "now what"]) {
+      expect(matchOptions(t, q).some((o) => o.correct), `${q.id}: "${t}"`).toBe(false);
+    }
   });
 });
 
