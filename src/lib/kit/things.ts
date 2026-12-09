@@ -19,7 +19,7 @@ export const KIT_THINGS: readonly KitThing[] = [
   T("moon_rock", "moon rocks", "ph_moon_rock_01"),
   T("plant", "plants", "ph_potted_plant_01", ["flower pot", "potted plant", "houseplant"]),
   T("tree_stump", "tree stumps", "ph_tree_stump_01", ["stump", "log"]),
-  T("clock", "clocks", "ph_wall_clock", ["wall clock"]),
+  T("clock", "clocks", "tp_clock_face", ["wall clock"]),
   T("alarm_clock", "alarm clocks", "ph_alarm_clock_01"),
   T("chair", "chairs", "ph_SchoolChair_01"),
   T("desk", "desks", "ph_SchoolDesk_01", ["table", "tables"]),
@@ -66,6 +66,13 @@ export const KIT_THINGS: readonly KitThing[] = [
   T("teddy_bear", "teddy bears", "tp_teddy_bear", ["teddy bear", "teddy bears", "teddy", "stuffed toy"]),
   T("cup", "cups", "tp_cup", ["cup", "cups", "mug", "mugs", "baso"]),
   T("coin", "coins", "tp_coin", ["coin", "coins", "peso", "pesos", "barya"]),
+  T("die", "dice", "tp_die", ["die", "dice", "dices"]),
+  T("dog", "dogs", "tp_dog", ["dog", "dogs", "puppy", "puppies", "aso"]),
+  T("cake", "cakes", "tp_cake", ["cake", "cakes", "birthday cake"]),
+  T("pizza", "pizzas", "tp_pizza", ["pizza", "pizzas"]),
+  T("horse", "horses", "tp_horse", ["horse", "horses", "pony", "ponies", "kabayo"]),
+  T("goat", "goats", "tp_goat", ["goat", "goats", "kambing"]),
+  T("cat", "cats", "tp_cat", ["cat", "cats", "kitten", "kittens", "pusa"]),
 ];
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();

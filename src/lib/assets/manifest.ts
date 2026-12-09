@@ -93,6 +93,15 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_teddy_bear", name: "Teddy bear", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/teddy-bear.glb", kb: 449, tags: ["toy", "object", "nonliving"] },
   { id: "tp_cup", name: "Cup", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/cup.glb", kb: 497, tags: ["kitchen", "object", "nonliving"] },
   { id: "tp_coin", name: "Coin", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/coin.glb", kb: 443, tags: ["money", "object", "nonliving"] },
+  { id: "tp_die", name: "Die", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/die.glb", kb: 462, tags: ["maths", "game", "chance", "nonliving"] },
+  { id: "tp_balance_scale", name: "Balance scale", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/balance-scale.glb", kb: 458, tags: ["maths", "measuring", "nonliving"] },
+  { id: "tp_clock_face", name: "Classroom clock", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/clock-face.glb", kb: 490, tags: ["maths", "time", "nonliving"] },
+  { id: "tp_dog", name: "Dog", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/dog.glb", kb: 464, tags: ["pet", "animal", "mammal", "living", "farm"] },
+  { id: "tp_cake", name: "Birthday cake", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/cake.glb", kb: 476, tags: ["food", "fractions"] },
+  { id: "tp_pizza", name: "Pizza", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/pizza.glb", kb: 481, tags: ["food", "fractions"] },
+  { id: "tp_horse", name: "Horse", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/horse.glb", kb: 466, tags: ["farm", "animal", "mammal", "living"] },
+  { id: "tp_goat", name: "Goat", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/goat.glb", kb: 455, tags: ["farm", "animal", "mammal", "living"] },
+  { id: "tp_cat", name: "Cat", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/cat.glb", kb: 462, tags: ["pet", "animal", "mammal", "living"] },
 ];
 
 /**
