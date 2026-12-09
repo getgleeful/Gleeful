@@ -31,6 +31,8 @@ export type ProviderFactory = (ev: VoiceEvents, info: SessionInfo) => VoiceProvi
 
 /** Longer than flushSoon's 1.2 s so a queued line always wins. */
 export const STRAND_GUARD_MS = 1600;
+/** How long after the show spot appears the tutor does the first one (time to walk over, and for the child to look). */
+export const KIT_DEMO_MS = 1600;
 
 class SessionController {
   private provider?: VoiceProvider;
@@ -252,7 +254,7 @@ class SessionController {
         case "showWidget": this.set({ widget: { id: ++this.seq, spec: c.spec }, kit: null }); break; // one teaching aid at a time
         case "hideWidget": this.set({ widget: null }); break;
         // The show table replaces any other teaching aid or leftover buttons: one thing to look at, one thing to do.
-        case "showThings": this.set({ kit: { id: ++this.seq, spec: c.kit, counted: 0, dealt: 0, placed: c.kit.move === "sort" ? c.kit.items.map(() => -1) : [], tries: 0, nudge: 0 }, widget: null, scene: null, choices: [], question: null }); break;
+        case "showThings": this.set({ kit: { id: ++this.seq, spec: c.kit, counted: 0, dealt: 0, placed: c.kit.move === "sort" ? c.kit.items.map(() => -1) : [], tries: 0, nudge: 0 }, widget: null, scene: null, choices: [], question: null }); this.kitDemo(turnId); break;
         case "hideThings": this.set({ kit: null }); break;
         case "showScene": this.set({ scene: { id: ++this.seq, frame: c.frame }, kit: null }); break;
         case "hideScene": this.set({ scene: null }); break;
@@ -692,6 +694,29 @@ class SessionController {
     this.dispatch({ type: "INTERRUPT" });
     this.flushSoon();
     this.guardStranded();
+  }
+
+  /**
+   * "I do, you do" (founder, 9 Dec 2026: "Do both"): the tutor walks to the world's show spot and does the FIRST one (the
+   * first tap, the first round dealt, the first thing sorted), then the child does the rest. Skipped when the child has
+   * already started, and never repeated for the same table. The app does the move, not the model, so it is always right.
+   */
+  private kitDemo(turnId: number) {
+    const k = this.s.kit;
+    const w = this.currentWorld();
+    if (!k || w === "transit") return;
+    // Never do the whole task for the child: a count of 1 or a share with one round leaves nothing for them (reviewer, 9 Dec).
+    const one = (k.spec.move === "count" && k.spec.n <= 1) || (k.spec.move === "share" && kitShareEach(k.spec) <= 1);
+    if ("show_spot" in WORLDS[w].spots) this.set({ directives: [...this.s.directives, { id: ++this.seq, turnId, command: { name: "moveTeacherTo", spot: "show_spot" } }] });
+    setTimeout(() => {
+      const now = this.s.kit;
+      if (one || !now || now.id !== k.id || now.demo) return;
+      if (now.counted || now.dealt || now.tries || now.placed.some((p) => p >= 0)) return; // the child got there first
+      const s = now.spec;
+      if (s.move === "count") this.set({ kit: { ...now, counted: 1, demo: true } });
+      else if (s.move === "share") this.set({ kit: { ...now, dealt: 1, demo: true } });
+      else this.set({ kit: { ...now, placed: now.placed.map((p, i) => (i === 0 ? s.items[0].bin : p)), demo: true } });
+    }, KIT_DEMO_MS);
   }
 
   /** The walk for writing on the board: only in a world that has a board to point at and a "board_side" spot to stand on. */

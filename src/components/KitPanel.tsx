@@ -21,6 +21,7 @@ export default function KitPanel() {
       <button className="ghost icon widget-close" aria-label="Clear the table" onClick={() => session.closeKit()}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" fill="none" /></svg>
       </button>
+      {kit.demo && <p className="kit-demo" data-testid="kit-demo">{name} did the first one. Your turn!</p>}
       {s.move === "count" && (
         <div className="widget-body">
           <p className="kit-say">Tap each one to count the {s.item.label}. <b data-testid="kit-count" aria-live="polite">{kit.counted}</b></p>

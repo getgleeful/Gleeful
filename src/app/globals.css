@@ -383,6 +383,7 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
 .widget.kit .kit-bins .ghost { flex:1 1 auto; max-width:100%; padding:6px 14px; line-height:1.15; font-weight:800; white-space:normal; overflow-wrap:anywhere; text-align:center; }
 .kit-num { font-family:var(--display); font-variation-settings:var(--display-axes); font-weight:650; font-size:1.08em; } /* the body font's zero has a slash, which a young child can read as another sign */
 @media (prefers-reduced-motion: reduce) { .widget.kit .widget-actions button { transition:none; } .widget.kit .widget-actions button:active { transform:none; } }
+.kit-demo { margin:0 0 4px; font-size:var(--t-s); font-weight:800; color:#2a9d8f; }
 .widget.kit .ghost:disabled, .widget.kit .primary:disabled { opacity:.5; }
 .widget-body { display:flex; flex-direction:column; gap:8px; padding-right:30px; }
 .widget-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }

@@ -5,7 +5,7 @@ import { recentFeedback, type FeedbackRow } from "@/lib/feedback/store";
 import { billingConfigured } from "@/lib/billing/store";
 import { DashboardView, PageHeader } from "./dashboard/DashboardView";
 import { FeedbackInbox } from "./dashboard/FeedbackInbox";
-import { topGaps, type GapRow } from "@/lib/kit/gaps";
+import { topGaps, topWorldGaps, type GapRow } from "@/lib/kit/gaps";
 import { KIT_THINGS } from "@/lib/kit/things";
 import "./dashboard/admin.css";
 
@@ -26,12 +26,15 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   let feedback: FeedbackRow[] = [];
   let gaps: GapRow[] | null = null;
   let dbProblem: string | null = null;
+  let worldGaps: GapRow[] | null = null;
+  let worldGapsProblem: string | null = null;
   let gapsProblem: string | null = null; // its own flag: a missing visuals table must never hide the feedback inbox
   if (billingConfigured()) {
     const kind = (e: unknown) => (e instanceof Error && e.message === "deadline" ? "timed out" : typeof (e as { code?: unknown })?.code === "string" ? `error ${(e as { code: string }).code}` : "error");
     // One at a time on the single connection, each with its own deadline, so a stuck one is named (no message text or values are shown).
     try { dash = await withDeadline(loadDashboard(range), 6000); } catch (e) { dbProblem = `numbers ${kind(e)}`; }
     try { gaps = await withDeadline(topGaps(60), 4000); } catch (e) { gapsProblem = kind(e); }
+    try { worldGaps = await withDeadline(topWorldGaps(60), 4000); } catch (e) { worldGapsProblem = kind(e); }
     try { feedback = await withDeadline(recentFeedback(50), 4000); } catch (e) { dbProblem = `${dbProblem ? dbProblem + "; " : ""}feedback ${kind(e)}`; } // never let a slow database hang the whole page
   }
   const v = s.voiceLanding;
@@ -54,6 +57,20 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
         </section>
       ) : <DashboardView d={dash} />}
 
+      <section className="ad-card" style={{ marginBottom: 16 }} aria-labelledby="a-wgaps" data-testid="panel-world-gaps">
+        <h2 id="a-wgaps">Worlds to build next</h2>
+        <p className="ad-empty">Topics children asked about that none of our worlds shows yet, most asked first. The tutor names the topic; nothing about who asked is stored.</p>
+        {worldGaps === null ? <p className="ad-empty" data-testid="world-gaps-off">{worldGapsProblem ? `The list could not be read just now (${worldGapsProblem}). If this is the first deploy, the world_gaps migration may not be applied yet.` : "Not available until the database connection works."}</p>
+          : worldGaps.length === 0 ? <p className="ad-empty">Nothing yet. This fills in as children ask about topics we have no world for.</p>
+          : (
+            <table className="ad-table" data-testid="world-gaps-table">
+              <thead><tr><th scope="col">Topic</th><th scope="col">Asked</th><th scope="col">Last</th><th scope="col">First</th></tr></thead>
+              <tbody>
+                {worldGaps.map((g) => <tr key={g.label}><th scope="row">{g.label}</th><td>{g.asks}</td><td>{g.lastAt.slice(0, 10)}</td><td>{g.firstAt.slice(0, 10)}</td></tr>)}
+              </tbody>
+            </table>
+          )}
+      </section>
       <section className="ad-card" style={{ marginBottom: 16 }} aria-labelledby="a-gaps" data-testid="panel-gaps">
         <h2 id="a-gaps">Visuals to build next</h2>
         <p className="ad-small">Things a tutor wanted to put on the show table that we have no picture of yet (the child saw a name card or plain counters instead). Most asked first. The library has {KIT_THINGS.length} things today.</p>

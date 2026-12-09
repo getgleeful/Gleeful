@@ -1,0 +1,106 @@
+"use client";
+import { useFrame, useLoader, type ThreeEvent } from "@react-three/fiber";
+import { Component, Suspense, useEffect, useMemo, useRef, type ComponentType, type ReactNode } from "react";
+import * as THREE from "three";
+import { useSession } from "@/lib/session/store";
+import { session } from "@/lib/session/controller";
+import { assetById } from "@/lib/assets/manifest";
+import { SafeGLTFLoader } from "@/lib/three/safeGltfLoader";
+import { WORLDS, type PlaceProp, type WorldId } from "@/lib/worlds/registry";
+import { primGeometry } from "./eraLoad";
+import { ContactShadow, fx, Highlight, useCanvasTexture, useRegister } from "./shared";
+
+/**
+ * THE WORLD BUILDER (founder, 9 Dec 2026: "New worlds. Every new topic!"). A world whose registry entry has a `place`
+ * is drawn here from data alone: a ground that fades into its sky, and props that are files from the asset manifest
+ * (fitted to their height in metres) or simple shapes from the fixed kit. No world-specific code: adding a world is a
+ * registry row (+ its props in the manifest, + its sourced facts). Files load only while the child is going to or is in
+ * that world, so twenty worlds cost nothing until visited.
+ */
+
+/** One broken or missing file shows nothing in its place; it never takes the rest of the scene down. */
+class PropBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
+/** A file from the manifest, fitted to `h` metres tall with its pivot at the bottom centre. */
+function FileProp({ asset, h }: { asset: string; h: number }) {
+  const a = assetById(asset);
+  if (!a?.file) throw new Error(`no file for ${asset}`); // caught by PropBoundary: nothing is drawn
+  const gltf = useLoader(SafeGLTFLoader, `/assets/${a.file}`);
+  const obj = useMemo(() => {
+    const o = gltf.scene.clone(true);
+    const box = new THREE.Box3().setFromObject(o);
+    const size = box.getSize(new THREE.Vector3());
+    o.scale.multiplyScalar(h / Math.max(size.y, 0.001));
+    const b2 = new THREE.Box3().setFromObject(o);
+    o.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
+    o.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } });
+    return o;
+  }, [gltf, h]);
+  return <primitive object={obj} />;
+}
+
+/** A simple shape from the kit (trees, rocks, water...): one mesh, vertex colours, no file. */
+function PrimProp({ p }: { p: NonNullable<PlaceProp["prim"]> }) {
+  const geo = useMemo(() => primGeometry(p.shape, p.color), [p.shape, p.color]);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), []);
+  useEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);
+  return <mesh geometry={geo} material={mat} castShadow />;
+}
+
+function Prop({ world, p }: { world: WorldId; p: PlaceProp }) {
+  const ref = useRegister(p.id); // pointAt / inviteTap find it by its target id
+  const tappable = p.id in WORLDS[world].interactive;
+  const down = (e: ThreeEvent<PointerEvent>) => {
+    if (fx.shown !== world || useSession.getState().transit) return; // hidden: never steal a tap meant for another world
+    e.stopPropagation();
+    session.tap(p.id);
+  };
+  return (
+    <group ref={ref} position={[p.x, p.y ?? 0, p.z]} rotation={[0, p.rotY ?? 0, 0]}>
+      <group scale={p.prim ? p.h : 1}>{p.prim ? <PrimProp p={p.prim} /> : <PropBoundary><Suspense fallback={null}><FileProp asset={p.asset!} h={p.h} /></Suspense></PropBoundary>}</group>
+      {!p.prim && !p.y && <ContactShadow position={[0, 0.004, 0]} size={[p.h * 0.9, p.h * 0.9]} />}
+      {tappable && (
+        <>
+          {/* A bigger invisible hit area for small fingers. */}
+          <mesh visible={false} position={[0, p.h / 2, 0]} onPointerDown={down}><boxGeometry args={[Math.max(0.5, p.h * 0.8), p.h, Math.max(0.5, p.h * 0.8)]} /></mesh>
+          <Highlight name={p.id} radius={Math.max(0.35, p.h * 0.45)} />
+        </>
+      )}
+    </group>
+  );
+}
+
+/** The ground: a wide disc whose colour fades into the sky at the edge, so there is no hard horizon line. */
+function Ground({ ground, sky }: { ground: string; sky: string }) {
+  const ref = useRegister<THREE.Mesh>("ground"); // "point at the ground" works in every built world
+  const tex = useCanvasTexture((ctx, w, h) => {
+    const r = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    r.addColorStop(0, ground); r.addColorStop(0.55, ground); r.addColorStop(0.97, sky); r.addColorStop(1, sky);
+    ctx.fillStyle = r; ctx.fillRect(0, 0, w, h);
+  }, 256, 256, [ground, sky]);
+  return <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[40, 64]} /><meshStandardMaterial map={tex} roughness={1} /></mesh>;
+}
+
+export function placeScene(id: WorldId): ComponentType {
+  function Place() {
+    const ref = useRef<THREE.Group>(null);
+    const def = WORLDS[id];
+    const place = def.place!;
+    // Load and draw only on the way there or while there (twenty worlds must not load twenty sets of files at start).
+    const wanted = useSession((s) => s.world === id || s.transit?.to === id);
+    useFrame(() => { if (ref.current) ref.current.visible = fx.shown === id; });
+    if (!wanted) return null;
+    return (
+      <group ref={ref} visible={false} name={`place_${id}`}>
+        <Ground ground={place.ground} sky={def.background} />
+        {place.props.map((p) => <Prop key={p.id} world={id} p={p} />)}
+      </group>
+    );
+  }
+  Place.displayName = `Place_${id}`;
+  return Place;
+}

@@ -5,10 +5,10 @@ import { describeKit, gapLabel, kitGaps, kitShareEach, kitShareLeft, kitToArgs, 
 import { KIT_THINGS, resolveThing, spriteFor } from "@/lib/kit/things";
 import { layoutKit, TABLE } from "@/lib/kit/layout";
 import { parseSceneCommand, toolsFor } from "@/lib/scene/commands";
-import { contextFor } from "@/lib/worlds/registry";
+import { contextFor, WORLDS } from "@/lib/worlds/registry";
 import { parseRequest } from "@/lib/brain/server/request";
 import { buildUserMessage, SAFETY_RULES } from "@/lib/brain/server/prompt";
-import { recordGaps, resetGapThrottleForTest, GAP_WRITES_PER_MINUTE } from "@/lib/kit/gaps";
+import { recordGaps, recordWorldGaps, resetGapThrottleForTest, GAP_WRITES_PER_MINUTE } from "@/lib/kit/gaps";
 import { assetById } from "@/lib/assets/manifest";
 import type { BrainRequest } from "@/lib/brain/protocol";
 import { handleBrain, makeDeps } from "@/lib/brain/server/handler";
@@ -84,20 +84,28 @@ describe("the three moves accept words and small whole numbers only", () => {
   });
 });
 
-describe("only the classroom has the show table, and only validated commands reach it", () => {
-  it("the tool is offered in the classroom and nowhere else", () => {
+describe("every world with a show spot has the moves, and only validated commands reach it", () => {
+  it("the tool is offered where a world has a station (classroom table, market counter, Mars rover tray), never while travelling", () => {
     const names = (w: Parameters<typeof contextFor>[0]) => toolsFor(contextFor(w)).map((t) => t.name);
-    expect(names("classroom")).toEqual(expect.arrayContaining(["showThings", "hideThings"]));
-    for (const w of ["mars", "market", "transit"] as const) expect(names(w)).not.toContain("showThings");
+    for (const w of ["classroom", "market", "mars"] as const) {
+      expect(names(w), w).toEqual(expect.arrayContaining(["showThings", "hideThings"]));
+      expect(WORLDS[w].station, w).toBeTruthy();
+      expect(WORLDS[w].spots.show_spot, w).toBeTruthy(); // the tutor walks here to do the first one
+    }
+    expect(names("transit")).not.toContain("showThings");
+    expect(new Set(Object.values(WORLDS).map((w) => w.station?.look)).size).toBe(4); // each world in its own style (classroom table, market counter, rover tray, rainforest log)
   });
-  it("a command for the table is refused outside the classroom and when its arguments are wrong", () => {
+  it("a command is refused while travelling and when its arguments are wrong", () => {
     expect(parseSceneCommand("showThings", SORT, contextFor("classroom")).ok).toBe(true);
-    expect(parseSceneCommand("showThings", SORT, contextFor("mars")).ok).toBe(false);
+    expect(parseSceneCommand("showThings", SORT, contextFor("market")).ok).toBe(true);
+    expect(parseSceneCommand("showThings", SORT, contextFor("transit")).ok).toBe(false);
     expect(parseSceneCommand("showThings", { move: "count", thing: "<b>", count: 3 }, contextFor("classroom")).ok).toBe(false);
     expect(parseSceneCommand("hideThings", {}, contextFor("classroom")).ok).toBe(true);
   });
-  it("the tutor is told when to use it, and not to give away what the table will show", () => {
-    expect(SAFETY_RULES).toMatch(/THE SHOW TABLE \(showThings, classroom only\) is your best tool/);
+  it("the tutor is told when to use it, to use the world's own things, that it does the first one, and not to give away the answer", () => {
+    expect(SAFETY_RULES).toMatch(/THE SHOW TABLE \(showThings: the table in the classroom, the counter in the market, the rover tray on Mars\) is your best tool/);
+    expect(SAFETY_RULES).toMatch(/use that world's own things/);
+    expect(SAFETY_RULES).toMatch(/does the FIRST one to show how/);
     expect(SAFETY_RULES).toMatch(/Do not give away the answer the table will show/);
     expect(SAFETY_RULES).toMatch(/\(0\) the show table \(showThings\)/);
   });
@@ -229,5 +237,63 @@ describe("the route notes what it could not show", () => {
   it("a note that throws never breaks the lesson", async () => {
     const res = await handleBrain(http(), makeDeps({ env: { apiKey: "test-key-not-real-0000", disabled: false }, parent: async () => ({ id: "parent_1", consented: true }), usage: new MemoryUsageStore(), fetchImpl: model({ move: "count", thing: "stickers", count: 4 }) as unknown as typeof fetch, log: () => {}, noteGaps: () => { throw new Error("boom"); } }));
     expect(res.status).toBe(200);
+  });
+});
+
+describe("worlds to build next: the tutor names a topic no world shows, and only that name is counted", () => {
+  const CHILD = { id: "11111111-2222-4333-8444-555555555555", name: "Rocky", grade: 3, interests: [] as string[] };
+  const body = (text: string) => ({ v: 1, learnerId: "learner_1", sessionId: "sess_1", tz: "Asia/Manila", world: "classroom", teacher: "leo", session: 1, input: { kind: "text", text }, hintsUsed: 0, history: [], skills: [] });
+  const http = (text: string) => new Request("https://gleeful.test/api/brain", { method: "POST", headers: { "content-type": "application/json", host: "gleeful.test", "x-forwarded-for": "203.0.113.22" }, body: JSON.stringify(body(text)) });
+  const model = (say: string, topic: unknown) => vi.fn(async () => new Response(JSON.stringify({ content: [{ type: "text", text: say }, { type: "tool_use", id: "t1", name: "wishWorld", input: { topic } }], usage: { input_tokens: 100, output_tokens: 20 } }), { status: 200 }));
+  const run = async (text: string, say: string, topic: unknown) => {
+    const noteWorldGaps = vi.fn();
+    const res = await handleBrain(http(text), makeDeps({ env: { apiKey: "test-key-not-real-0000", disabled: false }, parent: async () => ({ id: "parent_1", consented: true }), usage: new MemoryUsageStore(), fetchImpl: model(say, topic) as unknown as typeof fetch, log: () => {}, noteWorldGaps, children: async () => [CHILD] }));
+    return { noteWorldGaps, json: await res.json() };
+  };
+  it("is offered everywhere except while travelling, and accepts only a short plain topic", () => {
+    expect(toolsFor(contextFor("classroom")).map((t) => t.name)).toContain("wishWorld");
+    expect(toolsFor(contextFor("transit")).map((t) => t.name)).not.toContain("wishWorld");
+    expect(parseSceneCommand("wishWorld", { topic: "Volcanoes" }, contextFor("classroom"))).toEqual({ ok: true, command: { name: "wishWorld", topic: "volcanoes" } });
+    for (const bad of ["", "a b c d", "<b>", 7, "x".repeat(30)]) expect(parseSceneCommand("wishWorld", { topic: bad }, contextFor("classroom")).ok, String(bad)).toBe(false);
+  });
+  it("is noted with the family's children's names to skip, and never reaches the browser", async () => {
+    const { noteWorldGaps, json } = await run("how do volcanoes erupt", "Volcanoes erupt when hot melted rock pushes up. What do you think comes out?", "volcanoes");
+    expect(noteWorldGaps).toHaveBeenCalledWith(["volcanoes"], ["Rocky"]);
+    expect(JSON.stringify(json)).not.toMatch(/wishWorld/);
+  });
+  it("is never noted on a sensitive topic", async () => {
+    const { noteWorldGaps } = await run("tell me about the election", "Elections are how people choose leaders. Ask a grown-up at home about it.", "elections");
+    expect(noteWorldGaps).not.toHaveBeenCalled();
+  });
+});
+
+describe("worlds built from data are whole and safe (reviewer, 9 Dec)", () => {
+  it("every prop's file exists, and every target is a prop or the ground", () => {
+    for (const w of Object.values(WORLDS)) {
+      if (!w.place) continue;
+      const ids = new Set(w.place.props.map((p) => p.id));
+      for (const p of w.place.props) {
+        expect(!!p.asset !== !!p.prim, `${w.id}.${p.id}: a file or a shape`).toBe(true);
+        if (p.asset) { const a = assetById(p.asset); expect(a?.file, `${w.id}.${p.id}`).toBeTruthy(); expect(fs.existsSync(path.join(process.cwd(), "public/assets", a!.file)), `${w.id}.${p.id}`).toBe(true); }
+      }
+      for (const t of Object.keys(w.targets)) expect(ids.has(t) || t === "ground", `${w.id} target ${t}`).toBe(true);
+      for (const i of Object.keys(w.interactive)) expect(ids.has(i), `${w.id} interactive ${i}`).toBe(true);
+      expect(w.environment).toBe("place");
+      expect(w.goWords, `${w.id}: a place world has no automatic trip words (lesson 112)`).toBeUndefined();
+    }
+  });
+  it("a topic about a person in the child's life is never stored", async () => {
+    const run = vi.fn(async (_l: string) => {});
+    recordWorldGaps(["my friend sam", "grandma maria", "kuya ben", "volcanoes"], [], { configured: () => true, run });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(run.mock.calls.map((c) => c[0])).toEqual(["volcanoes"]);
+  });
+  it("the two lists have separate write limits", async () => {
+    const a = vi.fn(async (_l: string) => {}), b = vi.fn(async (_l: string) => {});
+    const word = (i: number) => "thing " + "abcdefghijklmnopqrstuvwxyz"[i % 26] + "abcdefghijklmnopqrstuvwxyz"[Math.floor(i / 26)];
+    for (let i = 0; i < 40; i++) recordGaps([word(i)], [], { configured: () => true, run: a }, 5_000_000);
+    recordWorldGaps(["volcanoes"], [], { configured: () => true, run: b }, 5_000_000);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(a.mock.calls.length).toBe(GAP_WRITES_PER_MINUTE); expect(b).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,6 +3,7 @@ import type { WorldId } from "@/lib/worlds/registry";
 import Classroom from "./Classroom";
 import Mars, { groundHeight as marsGround } from "./Mars";
 import Market from "./Market";
+import { placeScene } from "./PlaceScene";
 
 /**
  * The ONLY place that knows which 3D scene draws which world. Adding a world:
@@ -15,6 +16,7 @@ export const WORLD_SCENES: Record<WorldId, ComponentType> = {
   classroom: Classroom,
   mars: Mars,
   market: Market,
+  rainforest: placeScene("rainforest"),
 };
 
 /** Terrain height under a point, for worlds with uneven ground. Flat if absent. */

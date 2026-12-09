@@ -69,7 +69,7 @@ function Rocks() {
     const col = new THREE.Color();
     for (let i = 0; i < count; i++) {
       let x = 0, z = 0;
-      do { x = (r() - 0.5) * 30; z = -r() * 26 + 3; } while (Math.hypot(x, z + 0.8) < 1.6 || Math.hypot(x - ROCK_POS.x, z - ROCK_POS.z) < 0.7);
+      do { x = (r() - 0.5) * 30; z = -r() * 26 + 3; } while (Math.hypot(x, z + 0.8) < 1.6 || Math.hypot(x - ROCK_POS.x, z - ROCK_POS.z) < 0.7 || (Math.abs(x - 0.1) < 1.4 && Math.abs(z - 1.05) < 0.8)); // ...and clear of the rover tray (registry station)
       const s = 0.04 + r() ** 3 * 0.42;
       o.position.set(x, groundHeight(x, z) + s * 0.25, z);
       o.rotation.set(r() * 3, r() * 3, r() * 3);

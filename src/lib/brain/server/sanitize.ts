@@ -113,7 +113,7 @@ export function unsafeOutput(text: string): boolean { return UNSAFE.some((re) =>
 
 export interface Block { type?: unknown; text?: unknown; name?: unknown; input?: unknown }
 
-export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean } = {}): { segments: Segment[]; dropped: number; moderated: number } | null {
+export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean } = {}): { segments: Segment[]; dropped: number; moderated: number; wishes: string[] } | null {
   if (!Array.isArray(blocks)) return null;
   const segments: Segment[] = [];
   const pending: Action[] = [];
@@ -126,6 +126,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   let widgets = 0;
   let scenes = 0;
   let acts = 0;
+  const wishes: string[] = [];
 
   const attach = (a: Action) => {
     if (total >= LIMITS.maxActionsPerReply) { dropped++; return; }
@@ -187,6 +188,11 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
         attach({ name: "showWidget", args: widgetToArgs(cmd.spec) });
         continue;
       }
+      if (cmd.name === "wishWorld") {
+        // Nothing on screen: a note for our team that this topic needs a world. Never on a sensitive topic.
+        if (!opts.sensitive && !sensitiveTopic(cmd.topic) && !unsafeOutput(cmd.topic) && wishes.length < 2) wishes.push(cmd.topic);
+        continue;
+      }
       if (cmd.name === "showThings") {
         // One teaching aid per reply (a table or a widget, not both). Its words pass the same output filter as speech, and
         // it goes back on the wire in the tool's own argument shape so the browser validates it again (tests/kit.test.ts).
@@ -227,7 +233,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
       segments.unshift({ say: def.environment === "planet_surface" ? `Remember, this is a simulation, not the real ${def.title}.` : "Remember, this is a pretend place for practice." });
     }
   }
-  return { segments, dropped, moderated };
+  return { segments, dropped, moderated, wishes };
 }
 
 /**

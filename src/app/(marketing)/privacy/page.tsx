@@ -23,7 +23,7 @@ export default function Privacy() {
       <main id="main" className="lp-section">
         <div className="lp-wrap lp-wrap-narrow">
           <h1 className="lp-h2">Privacy notice</h1>
-          <p className="lp-lede">Early-access version, 8 December 2026. Gleeful is a test product, so this says what is true today and what we must finish before real families use it.</p>
+          <p className="lp-lede">Early-access version, 9 December 2026. Gleeful is a test product, so this says what is true today and what we must finish before real families use it.</p>
 
           <h2>Today</h2>
           <ul>
@@ -45,6 +45,8 @@ export default function Privacy() {
 
           <h2>How we count what happens in the product</h2>
           <p>To learn what works and what breaks, our server keeps a short list of plain events. Each one is a fixed word with a date: a parent signed up, gave permission, added a child, sent a message to the live teacher on a given day, or opened the checkout; or that an error happened (the teacher or the voice failed). A parent event carries a random account ID (not your e-mail) and, for a sign-up only, the campaign tags and referring website described above. Error events carry no ID at all. We never put a child&apos;s name, nickname, answers, questions, what the tutor said, an e-mail address or a network address in these events. They are counted in aggregate in the founder&apos;s private admin page and are kept while they are useful to run the service. To have the events linked to your account deleted, write to the privacy contact below and we will delete them by account ID.</p>
+
+          <p>We also keep two short lists, so we know what to build next: the names of things the tutor wanted to show but had no picture of (for example &quot;dog&quot;), and the topics children asked about that none of our pretend worlds shows yet (for example &quot;volcanoes&quot;). Each entry is only a short name chosen by the tutor, how many times it came up, and when. It says nothing about who asked: no child, parent, session or message is attached, and names of people are not kept.</p>
 
           <h2>Parental consent</h2>
           <p>A parent must read and agree to a plain-language permission before adding a child or before the AI tutor answers that family. They can withdraw it at any time in the parent area, which turns the AI tutor off for them. The wording is versioned, and a change to it asks for permission again.</p>

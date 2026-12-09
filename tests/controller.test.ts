@@ -1,3 +1,4 @@
+import { KIT_DEMO_MS } from "@/lib/session/controller";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VoiceEvents, VoiceProvider, SessionInfo } from "@/lib/voice/provider";
 import type { BrainInput } from "@/lib/brain/types";
@@ -453,6 +454,34 @@ describe("the show table (count, share, sort)", () => {
     const sorts = p.events.filter((e) => e.kind === "kit" && e.move === "sort");
     expect(sorts).toHaveLength(1);
     expect(sorts[0]).toMatchObject({ tries: 99 });
+  });
+  it("I do, you do: the tutor walks to the show spot and does the first one, unless the child already started", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", { move: "share", thing: "apples", count: 12, groups: 3 }]]);
+    expect(s().directives.at(-1)?.command).toEqual({ name: "moveTeacherTo", spot: "show_spot" });
+    vi.advanceTimersByTime(KIT_DEMO_MS + 10);
+    expect(s().kit).toMatchObject({ dealt: 1, demo: true });
+    session.sendText("again");
+    p.reply("r2", [["showThings", SORT]]);
+    vi.advanceTimersByTime(KIT_DEMO_MS + 10);
+    expect(s().kit).toMatchObject({ placed: [0, -1], demo: true }); // the first thing, in its right group (from the tutor's own table)
+    session.sendText("more");
+    p.reply("r3", [["showThings", { move: "count", thing: "apples", count: 5 }]]);
+    session.kitTap(); session.kitTap();
+    vi.advanceTimersByTime(KIT_DEMO_MS + 10);
+    expect(s().kit).toMatchObject({ counted: 2 }); expect(s().kit?.demo).toBeFalsy();
+  });
+  it("the tutor never does the whole task: no demo when there is only one step", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["showThings", { move: "count", thing: "apples", count: 1 }]]);
+    vi.advanceTimersByTime(KIT_DEMO_MS + 10);
+    expect(s().kit).toMatchObject({ counted: 0 }); expect(s().kit?.demo).toBeFalsy();
+    session.sendText("again");
+    p.reply("r2", [["showThings", { move: "share", thing: "apples", count: 5, groups: 3 }]]);
+    vi.advanceTimersByTime(KIT_DEMO_MS + 10);
+    expect(s().kit).toMatchObject({ dealt: 0 }); expect(s().kit?.demo).toBeFalsy();
   });
   it("the table is cleared when the lesson leaves the classroom or ends", async () => {
     const { session, s, p } = await load();

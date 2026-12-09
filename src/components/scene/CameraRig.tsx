@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useSession } from "@/lib/session/store";
 import { fx } from "./shared";
 import { actors } from "./TeacherActor";
+import { stationOf } from "./KitTable";
 import { CAMS, isCamId } from "@/lib/story/eras";
 
 /**
@@ -58,6 +59,7 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
     const cam = camera as THREE.PerspectiveCamera;
     const portrait = size.width / size.height < 0.9;
     const s = useSession.getState();
+    let st: ReturnType<typeof stationOf> = null;
     const onboarding = s.status === "disconnected";
     const era = fx.eraOn;
     const fov = era ? pick(ERA_FOV, portrait) + fx.warp * 9 : portrait ? 60 : fx.shot === "space" ? 46 : 42; // the warp punches the field of view
@@ -108,13 +110,14 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
         pos.set(tx * o.followX + o.offsetX, ty + o.camY, tz + pick(o.camZ, portrait));
         look.set(tx * o.lookFollowX, ty + o.lookY, tz + o.lookZ);
       }
-    } else if (s.kit && s.world === "classroom" && !s.transit) {
-      // As close as the screen's width allows with the whole table in view (a narrow phone stands further back than a wide window).
+    } else if (s.kit && !s.transit && (st = stationOf(s.world))) {
+      // As close as the screen's width allows with the whole station in view (a narrow phone stands further back than a wide window).
+      // Same framing in every world, measured from where that world's station stands (classroom table, market counter, rover tray).
       const o = SHOT.kit;
       const half = Math.atan(Math.tan((fov * Math.PI) / 360) * (size.width / size.height));
       const dist = Math.max(o.minDist, o.halfWidth / Math.tan(half));
-      pos.set(o.x, pick(o.camY, portrait), o.tableZ + dist);
-      look.set(o.x, pick(o.lookY, portrait), o.lookZ);
+      pos.set(st.x, st.y + pick(o.camY, portrait), st.z + dist);
+      look.set(st.x, st.y + pick(o.lookY, portrait), st.z - (o.tableZ - o.lookZ));
     } else {
       const o = SHOT.classroom;
       pos.set(tx * pick(o.followX, portrait), pick(o.camY, portrait), pick(o.camZ, portrait) + (tz + o.depthOrigin) * o.depthFollow);

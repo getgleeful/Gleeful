@@ -8,6 +8,8 @@ import { layoutKit, TABLE, type Mat, type Placed } from "@/lib/kit/layout";
 import type { KitItem, KitSpec } from "@/lib/kit/spec";
 import { kitThingById, spriteFor } from "@/lib/kit/things";
 import { ContactShadow, useCanvasTexture } from "./shared";
+import { WORLDS, type Station } from "@/lib/worlds/registry";
+import { WORLD_GROUND } from "./worlds";
 
 /**
  * The show table (src/lib/kit/spec.ts): a real table in the classroom, in front of the tutor, where the things the lesson is
@@ -15,8 +17,14 @@ import { ContactShadow, useCanvasTexture } from "./shared";
  * the child, so any number of them is cheap on a phone); a thing we have no model of yet is a labelled card. Positions come
  * from src/lib/kit/layout.ts. Nothing here comes from the model except validated words and small whole numbers.
  */
-export const KIT_TABLE_POS: [number, number, number] = [-0.1, 0, 0.55];
 const WOOD = "#c98f52", WOOD_DARK = "#9a6a3a", MATS = ["#ff5e8a", "#2a9d8f", "#ffb627", "#6c8cff", "#9b6bd6", "#f08a4b"];
+/** How each kind of station looks: its top, legs and what a group sits in (a mat, a basket, a sample bin). */
+const LOOK = {
+  table: { top: WOOD, leg: WOOD_DARK, group: "mat" },
+  stall: { top: "#e8c58e", leg: "#8a5a2b", group: "basket" },
+  rover: { top: "#b9c2cc", leg: "#5b6470", group: "bin" },
+  log: { top: "#8a6a45", leg: "#5e4630", group: "mat" },
+} as const;
 
 /** A plane that always faces the camera, standing on its bottom edge. */
 function useFaceCamera() {
@@ -102,12 +110,30 @@ function Thing({ p, item, nudge, onTap, calm, many }: { p: Placed; item: KitItem
   );
 }
 
-function MatDisc({ m, i }: { m: Mat; i: number }) {
+function MatDisc({ m, i, group }: { m: Mat; i: number; group: "mat" | "basket" | "bin" }) {
   const face = useFaceCamera();
+  const tone = m.pile ? "#fff8ea" : MATS[i % MATS.length];
   return (
     <group position={[m.x, 0.004, m.z]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[m.r, 40]} /><meshStandardMaterial color={m.pile ? "#fff8ea" : MATS[i % MATS.length]} roughness={0.9} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]}><ringGeometry args={[m.r * 0.86, m.r * 0.93, 40]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.7} /></mesh>
+      {group === "mat" || m.pile ? (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[m.r, 40]} /><meshStandardMaterial color={tone} roughness={0.9} /></mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]}><ringGeometry args={[m.r * 0.86, m.r * 0.93, 40]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.7} /></mesh>
+        </>
+      ) : group === "basket" ? (
+        // A woven basket: a low open bowl with a thick rim and a coloured cloth inside, so groups still tell apart by colour.
+        <>
+          <mesh position={[0, 0.035, 0]}><cylinderGeometry args={[m.r, m.r * 0.82, 0.07, 28, 1, true]} /><meshStandardMaterial color="#b07a3f" roughness={0.95} side={THREE.DoubleSide} /></mesh>
+          <mesh position={[0, 0.07, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[m.r, 0.016, 8, 32]} /><meshStandardMaterial color="#8a5a2b" roughness={0.9} /></mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]}><circleGeometry args={[m.r * 0.82, 28]} /><meshStandardMaterial color={tone} roughness={0.9} /></mesh>
+        </>
+      ) : (
+        // A sample bin on the rover tray: a square metal tray with a coloured band.
+        <>
+          <mesh position={[0, 0.03, 0]}><boxGeometry args={[m.r * 1.8, 0.06, m.r * 1.5]} /><meshStandardMaterial color="#8d97a3" metalness={0.4} roughness={0.5} /></mesh>
+          <mesh position={[0, 0.062, 0]}><boxGeometry args={[m.r * 1.62, 0.006, m.r * 1.32]} /><meshStandardMaterial color={tone} roughness={0.8} /></mesh>
+        </>
+      )}
       {m.label && (
         // A standing name sign behind the mat, so the group's name is read like a label on a shelf.
         <group position={[0, 0, -m.r * 0.75]}>
@@ -120,12 +146,12 @@ function MatDisc({ m, i }: { m: Mat; i: number }) {
   );
 }
 
-function Things({ spec, kit, calm }: { spec: KitSpec; kit: { counted: number; dealt: number; placed: number[]; nudge: number }; calm: boolean }) {
+function Things({ spec, kit, calm, group, top }: { spec: KitSpec; kit: { counted: number; dealt: number; placed: number[]; nudge: number }; calm: boolean; group: "mat" | "basket" | "bin"; top: number }) {
   const { things, mats } = useMemo(() => layoutKit(spec, kit), [spec, kit.counted, kit.dealt, kit.placed]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = spec.move === "sort" ? spec.items : [spec.item];
   return (
-    <group position={[0, TABLE.top + 0.031, 0]}>
-      {mats.map((m, i) => <MatDisc key={m.key} m={m} i={mats[0]?.pile ? i - 1 : i} />)}
+    <group position={[0, top + 0.031, 0]}>
+      {mats.map((m, i) => <MatDisc key={m.key} m={m} i={mats[0]?.pile ? i - 1 : i} group={group} />)}
       {things.map((p) => (
         <Suspense key={p.key} fallback={null}>
           <Thing p={p} item={items[p.itemIndex]} nudge={kit.nudge} calm={calm} many={spec.move !== "sort"} onTap={spec.move === "count" ? () => session.kitTap() : spec.move === "share" ? () => session.kitDeal() : undefined} />
@@ -135,20 +161,46 @@ function Things({ spec, kit, calm }: { spec: KitSpec; kit: { counted: number; de
   );
 }
 
+/** The station's place in the current world (registry `station`), standing on that world's ground. */
+export function stationOf(world: string): (Station & { y: number }) | null {
+  const def = world in WORLDS ? WORLDS[world as keyof typeof WORLDS] : null;
+  const st = def?.station;
+  if (!st) return null;
+  const g = WORLD_GROUND[def!.id];
+  if (!g) return { ...st, y: 0 };
+  // On uneven ground stand at the LOWEST corner: the legs on higher ground go a little into the dust instead of hanging in the air.
+  const hx = TABLE.w / 2, hz = TABLE.d / 2;
+  return { ...st, y: Math.min(g(st.x, st.z), g(st.x - hx, st.z - hz), g(st.x + hx, st.z - hz), g(st.x - hx, st.z + hz), g(st.x + hx, st.z + hz)) };
+}
+
+/** A market counter has a striped cloth hanging at the front, so it reads as a stall at a glance. */
+function StallCloth() {
+  const tex = useCanvasTexture((ctx, w, h) => {
+    for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? "#fff6e6" : "#e4573d"; ctx.fillRect((i * w) / 12, 0, w / 12 + 1, h); }
+    ctx.fillStyle = "rgba(0,0,0,.12)"; ctx.fillRect(0, h - 6, w, 6);
+  }, 256, 64, []);
+  return <mesh position={[0, TABLE.top - 0.12, TABLE.d / 2 + 0.006]}><planeGeometry args={[TABLE.w + 0.02, 0.24]} /><meshStandardMaterial map={tex} roughness={0.95} /></mesh>;
+}
+
 export default function KitTable({ calm }: { calm: boolean }) {
   const kit = useSession((s) => s.kit);
   const world = useSession((s) => s.world);
   const transit = useSession((s) => s.transit);
-  if (!kit || world !== "classroom" || transit) return null;
+  const st = stationOf(world);
+  if (!kit || !st || transit) return null;
+  const look = LOOK[st.look];
+  const top = TABLE.top; // same height everywhere, so the camera frames every world's station the same way
   const legX = TABLE.w / 2 - 0.12, legZ = TABLE.d / 2 - 0.1;
   return (
-    <group position={KIT_TABLE_POS} name="show_table">
+    <group position={[st.x, st.y, st.z]} name="show_table">
       <ContactShadow position={[0, 0.005, 0]} size={[TABLE.w + 0.5, TABLE.d + 0.5]} />
-      <mesh position={[0, TABLE.top, 0]} castShadow receiveShadow><boxGeometry args={[TABLE.w, 0.06, TABLE.d]} /><meshStandardMaterial color={WOOD} roughness={0.75} /></mesh>
+      <mesh position={[0, top, 0]} castShadow receiveShadow><boxGeometry args={[TABLE.w, 0.06, TABLE.d]} /><meshStandardMaterial color={look.top} roughness={st.look === "rover" ? 0.45 : 0.75} metalness={st.look === "rover" ? 0.35 : 0} /></mesh>
+      {st.look === "rover" && <mesh position={[0, top + 0.035, TABLE.d / 2 - 0.01]}><boxGeometry args={[TABLE.w, 0.02, 0.02]} /><meshStandardMaterial color="#ffb627" /></mesh>}
       {[[-legX, -legZ], [legX, -legZ], [-legX, legZ], [legX, legZ]].map(([x, z], i) => (
-        <mesh key={i} position={[x, TABLE.top / 2 - 0.015, z]} castShadow><boxGeometry args={[0.07, TABLE.top - 0.03, 0.07]} /><meshStandardMaterial color={WOOD_DARK} roughness={0.85} /></mesh>
+        <mesh key={i} position={[x, top / 2 - 0.015, z]} castShadow><boxGeometry args={[0.07, top - 0.03, 0.07]} /><meshStandardMaterial color={look.leg} roughness={0.85} /></mesh>
       ))}
-      <Things key={kit.id} spec={kit.spec} kit={kit} calm={calm} />
+      {st.look === "stall" && <StallCloth />}
+      <Things key={kit.id} spec={kit.spec} kit={kit} calm={calm} group={look.group} top={top} />
     </group>
   );
 }

@@ -58,6 +58,8 @@ export interface Deps {
    * build next. `skip` = words never to keep (the child's first name). Fire and forget; must never throw.
    */
   noteGaps?: (labels: string[], skip: string[]) => void;
+  /** Topics with no world yet, named by the tutor (wishWorld): counted for /admin "Worlds to build next". */
+  noteWorldGaps?: (labels: string[], skip: string[]) => void;
   fetchImpl: typeof fetch;
   env: BrainEnv;
   now: () => number;
@@ -284,7 +286,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   if (reply.moderated) d.log("moderated", { count: reply.moderated }); // a count only, never the text
   if (story) {
     // The story is the question: no second question, widget or trip beside it, and no picture unless a beat uses it.
-    const keep = (a: { name: string }) => !(a.name === "askQuestion" || a.name === "offerChoices" || a.name === "showWidget" || a.name === "openWorld" || (a.name === "showScene" && !storyScene));
+    const keep = (a: { name: string }) => !(a.name === "askQuestion" || a.name === "offerChoices" || a.name === "showWidget" || a.name === "showThings" || a.name === "openWorld" || (a.name === "showScene" && !storyScene));
     for (const s of reply.segments) if (s.actions) { s.actions = s.actions.filter(keep); if (!s.actions.length) delete s.actions; }
     d.log("story", { part, beats: story.beats.length, pause: story.pause ? 1 : 0, check: story.check ? 1 : 0 }); // counts only
   }
@@ -293,6 +295,8 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     const gaps: string[] = [];
     for (const s of reply.segments) for (const a of s.actions ?? []) if (a.name === "showThings") { const k = parseKit(a.args); if (k.ok) gaps.push(...kitGaps(k.spec)); }
     if (gaps.length) { d.log("kit_gap", { count: gaps.length }); d.noteGaps?.(gaps, (kids ? await kids : []).flatMap((c) => c.name.split(" "))); }
+    // Worlds to build next: a topic the tutor said no world shows yet (wishWorld, never sent to the browser). Not on sensitive turns.
+    if (reply.wishes.length && !sensitive) { d.log("world_gap", { count: reply.wishes.length }); d.noteWorldGaps?.(reply.wishes, (kids ? await kids : []).flatMap((c) => c.name.split(" "))); }
   } catch { /* never breaks a lesson */ }
   const body: BrainResponse = { segments: reply.segments, ...(story ? { story } : {}), model: hard ? "hard" : "default" };
   if (activeNoted) await activeNoted; // already settled in practice; bounded by its own short deadline

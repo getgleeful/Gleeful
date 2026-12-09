@@ -76,7 +76,7 @@ export interface SessionStore {
    * `dealt` = rounds dealt, one thing to each group per round (share), `placed[i]` = the group item i was put in, or -1 (sort),
    * `tries` = wrong tries, `nudge` changes on each wrong try so the picture can shake. `id` changes for each new table.
    */
-  kit: { id: number; spec: KitSpec; counted: number; dealt: number; placed: number[]; tries: number; nudge: number } | null;
+  kit: { id: number; spec: KitSpec; counted: number; dealt: number; placed: number[]; tries: number; nudge: number; demo?: boolean } | null;
   /** The story picture on screen (a validated frame), if the teacher showed one. */
   scene: { id: number; frame: StoryFrame } | null;
   /** The landing story's current visual (a flag or a card from the fixed table), drawn in the classroom. `key` changes with each one. Never anything the model drew. */

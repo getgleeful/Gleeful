@@ -20,6 +20,7 @@ const TOPUPS = "20261204075230_billing_topups.sql";
 const INTERVAL = "20261204080952_billing_interval.sql";
 const PROVCOLS = "20261208010000_billing_provider_columns.sql";
 const GAPS = "20261208220021_visual_gaps.sql";
+const WORLD_GAPS = "20261209092805_world_gaps.sql";
 const CAP = "cap"; // not a migration: src/lib/events/cap.ts
 const OUT = path.join(ROOT, "scripts/out/mutants");
 const FILES = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith(".sql")).sort();
@@ -152,6 +153,17 @@ const MUTANTS = [
   ["gaps: capitals and digits allowed", "check (label ~ '^[a-z]{2,20}(", "check (label ~ '^[A-Za-z0-9]{2,20}(", null, GAPS],
   ["gaps: a who-asked column appears", null, null, (b) => b + "\nalter table public.visual_gaps add column parent_id uuid;\n", GAPS],
   ["gaps: zero counts allowed", "check (asks >= 1)", "check (true)", null, GAPS],
+  // "worlds to build next" (20261209092805): every weakening must turn tests/db/worldGaps.test.ts red.
+  ["world gaps: RLS off", "alter table public.world_gaps enable row level security;", "", null, WORLD_GAPS],
+  ["world gaps: browser roles keep default access", "revoke all on table public.world_gaps from public, anon, authenticated;", "revoke all on table public.world_gaps from public;", null, WORLD_GAPS],
+  ["world gaps: parents may read the list", "revoke all on table public.world_gaps from public, anon, authenticated;", "revoke all on table public.world_gaps from public, anon, authenticated;\ngrant select on public.world_gaps to authenticated;\ncreate policy \"oops\" on public.world_gaps for select to authenticated using (true);", null, WORLD_GAPS],
+  ["world gaps: writer may delete", "grant select, insert on table public.world_gaps to billing_writer;", "grant select, insert, delete on table public.world_gaps to billing_writer;\ncreate policy \"oops\" on public.world_gaps for delete to billing_writer using (true);", null, WORLD_GAPS],
+  ["world gaps: writer may update every column", "grant update (asks, last_at) on table public.world_gaps to billing_writer;", "grant update on table public.world_gaps to billing_writer;", null, WORLD_GAPS],
+  ["world gaps: any text allowed as a label", "check (label ~ '^[a-z]{2,20}( [a-z]{2,20}){0,2}$')", "check (length(label) > 0)", null, WORLD_GAPS],
+  ["world gaps: longer labels allowed", "( [a-z]{2,20}){0,2}$')", "( [a-z]{2,20}){0,3}$')", null, WORLD_GAPS],
+  ["world gaps: capitals and digits allowed", "check (label ~ '^[a-z]{2,20}(", "check (label ~ '^[A-Za-z0-9]{2,20}(", null, WORLD_GAPS],
+  ["world gaps: a who-asked column appears", null, null, (b) => b + "\nalter table public.world_gaps add column parent_id uuid;\n", WORLD_GAPS],
+  ["world gaps: zero counts allowed", "check (asks >= 1)", "check (true)", null, WORLD_GAPS],
 ];
 const TESTS = process.env.RLS_TESTS || "tests/db";
 // Baseline: the unmutated migration must PASS, otherwise every mutant is "killed" for free.

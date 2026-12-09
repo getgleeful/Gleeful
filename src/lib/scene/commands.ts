@@ -7,7 +7,7 @@ import { parseWidget, WIDGET_KINDS, type WidgetSpec } from "@/lib/widgets/spec";
 import { FIGURES } from "@/lib/assets/figures";
 import { frameToArgs, parseFrame, propIds, figureIds, SETTING_IDS, MAX_PROPS, PLACEMENTS, VIEWS, type StoryFrame } from "@/lib/scene/frame";
 import { isWorldId, WORLD_IDS, type CommandContext, type WorldId } from "@/lib/worlds/registry";
-import { KIT_LIMITS, KIT_MOVES, parseKit, type KitSpec } from "@/lib/kit/spec";
+import { gapLabel, KIT_LIMITS, KIT_MOVES, parseKit, type KitSpec } from "@/lib/kit/spec";
 
 export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands", "cheer", "laugh"] as const;
 export type Gesture = (typeof GESTURES)[number];
@@ -41,7 +41,8 @@ export type SceneCommand =
   | { name: "showScene"; frame: StoryFrame }
   | { name: "hideScene" }
   | { name: "showThings"; kit: KitSpec }
-  | { name: "hideThings" };
+  | { name: "hideThings" }
+  | { name: "wishWorld"; topic: string };
 
 export type ParseResult = { ok: true; command: SceneCommand } | { ok: false; error: string };
 
@@ -124,12 +125,17 @@ export function parseSceneCommand(name: unknown, args: unknown, ctx: CommandCont
     case "hideScene":
       return { ok: true, command: { name } };
     case "showThings": {
-      if (ctx.world !== "classroom") return { ok: false, error: "the show table is in the classroom" };
+      if (!ctx.station) return { ok: false, error: "there is no show spot here" };
       const k = parseKit(args);
       return k.ok ? { ok: true, command: { name, kit: k.spec } } : { ok: false, error: k.error };
     }
     case "hideThings":
       return { ok: true, command: { name } };
+    case "wishWorld": {
+      if (ctx.world === "transit") return { ok: false, error: "not while travelling" };
+      const topic = gapLabel(typeof args.topic === "string" ? args.topic : "");
+      return topic ? { ok: true, command: { name, topic } } : { ok: false, error: "topic: 1 to 3 short plain words" };
+    }
     default:
       return { ok: false, error: `unknown command ${name.slice(0, 40)}` };
   }
@@ -190,9 +196,9 @@ export function toolsFor(ctx: CommandContext) {
       }, ["setting", "era"]));
     tools.push(tool("hideScene", "Take the pretend picture off the screen.", {}, []));
   }
-  if (ctx.world === "classroom") {
+  if (ctx.station) {
     tools.push(tool("showThings",
-      "Put real things on the show table in front of you so the child can SEE and DO the idea (visual learning). Three moves. count: N of one thing, the child taps each to count. share: N of one thing dealt into equal groups, one each per tap (division, fair shares, remainders). sort: 2 to " + KIT_LIMITS.sortItems + " different things, each belonging to one of 2 or 3 named groups (living / nonliving, heavy / light, noun / verb...); the app knows the right group from your bin numbers and never shows them. Name things in plain everyday words (apple, dog, rock, toy car): a thing we have no picture of is shown as a name card (sort) or plain counters (count, share), so any topic works. The app reports what the child did and whether it was right.",
+      "Put real things on the show spot in front of you (the classroom table, the market counter, the rover tray on Mars) so the child can SEE and DO the idea (visual learning). You walk over and do the first one to show how; the child does the rest. Three moves. count: N of one thing, the child taps each to count. share: N of one thing dealt into equal groups, one each per tap (division, fair shares, remainders). sort: 2 to " + KIT_LIMITS.sortItems + " different things, each belonging to one of 2 or 3 named groups (living / nonliving, heavy / light, noun / verb...); the app knows the right group from your bin numbers and never shows them. Name things in plain everyday words (apple, dog, rock, toy car): a thing we have no picture of is shown as a name card (sort) or plain counters (count, share), so any topic works. The app reports what the child did and whether it was right.",
       {
         move: { type: "string", enum: [...KIT_MOVES] },
         thing: { type: "string", description: "count and share: what the things are, one or two everyday words, e.g. apples, stickers" },
@@ -204,6 +210,9 @@ export function toolsFor(ctx: CommandContext) {
       }, ["move"]));
     tools.push(tool("hideThings", "Clear the show table.", {}, []));
   }
+  if (ctx.world !== "transit") tools.push(tool("wishWorld",
+    "Nothing appears on screen. Call it in the same reply as your answer when the child asks about a learning topic that NONE of the worlds shows (see openWorld), with the topic in 1 to 3 plain words (volcanoes, farm animals, human heart). It tells our team which world to build next. Never for worries, people's private lives or sensitive topics.",
+    { topic: { type: "string", description: "1 to 3 plain lower-case words, e.g. volcanoes" } }, ["topic"]));
   if (ctx.world !== "transit") tools.push(tool("openWorld", "Travel to a prepared world.", { world: { type: "string", enum: WORLD_IDS.filter((w) => w !== ctx.world) } }, ["world"]));
   return tools;
 }

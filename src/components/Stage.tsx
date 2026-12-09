@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import Space from "./scene/Space";
 import { WORLD_SCENES } from "./scene/worlds";
+import KitTable from "./scene/KitTable";
 import { WORLD_IDS, WORLDS } from "@/lib/worlds/registry";
 import TeacherActor from "./scene/TeacherActor";
 import TeacherLoadingNote from "./scene/TeacherLoadingNote";
@@ -211,6 +212,7 @@ export default function Stage({ onQuality, flash, loadingNote = true }: { onQual
       <Lights />
       {WORLD_IDS.map((id) => { const Scene = WORLD_SCENES[id]; return <Scene key={id} />; })}
       <Space />
+      <KitTable calm={reduced} />{/* the show spot of whichever world we are in (classroom, market, Mars) */}
       <TeacherActor id="leo" reducedMotion={reduced} />
       <TeacherActor id="mia" reducedMotion={reduced} />
       <EraScene reducedMotion={reduced} />

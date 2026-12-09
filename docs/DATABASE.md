@@ -54,3 +54,6 @@ Migration: `supabase/migrations/20261112051808_init_learning_schema.sql`. Local 
 
 ## Visuals we could not show: `visual_gaps` (9 Dec 2026)
 `supabase/migrations/20261208220021_visual_gaps.sql`. One row per object name the tutor asked the show table for that has no picture: `label` (primary key, checked: lower-case letters, up to three short words), `asks`, `first_at`, `last_at`. No person, session or sentence. RLS on with no policies; browser roles (`anon`, `authenticated`) have nothing; `billing_writer` (server only) may select, insert, and update `asks` and `last_at`. Written by `src/lib/kit/gaps.ts` (capped at 5,000 labels and 30 writes a minute per server instance), read by `/admin`. Tests: `tests/db/visualGaps.test.ts`; 10 planted holes in `scripts/mutate-rls.mjs`.
+
+## Worlds to build next: `world_gaps` (9 Dec 2026)
+`supabase/migrations/20261209092805_world_gaps.sql`: the same shape and rules as `visual_gaps` (label = a topic the tutor named, asks, first_at, last_at). Writer `recordWorldGaps` in `src/lib/kit/gaps.ts`, reader `/admin` "Worlds to build next". Tests `tests/db/worldGaps.test.ts`; 10 mutants.
