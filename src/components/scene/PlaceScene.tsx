@@ -75,14 +75,14 @@ function Prop({ world, p }: { world: WorldId; p: PlaceProp }) {
 }
 
 /** The ground: a wide disc whose colour fades into the sky at the edge, so there is no hard horizon line. */
-function Ground({ ground, sky }: { ground: string; sky: string }) {
+function Ground({ ground, sky, radius = 40 }: { ground: string; sky: string; radius?: number }) {
   const ref = useRegister<THREE.Mesh>("ground"); // "point at the ground" works in every built world
   const tex = useCanvasTexture((ctx, w, h) => {
     const r = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     r.addColorStop(0, ground); r.addColorStop(0.55, ground); r.addColorStop(0.97, sky); r.addColorStop(1, sky);
     ctx.fillStyle = r; ctx.fillRect(0, 0, w, h);
   }, 256, 256, [ground, sky]);
-  return <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[40, 64]} /><meshStandardMaterial map={tex} roughness={1} /></mesh>;
+  return <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[radius, 64]} /><meshStandardMaterial map={tex} roughness={1} /></mesh>;
 }
 
 /** Under water (Place.water): haze in the world's own colour, and bubbles drifting up. Clears only its own fog. */
@@ -121,7 +121,7 @@ export function placeScene(id: WorldId): ComponentType {
     if (!wanted) return null;
     return (
       <group ref={ref} visible={false} name={`place_${id}`}>
-        <Ground ground={place.ground} sky={def.background} />
+        <Ground ground={place.ground} sky={def.background} radius={place.radius} />
         {place.props.map((p) => <Prop key={p.id} world={id} p={p} />)}
         {place.water && <Water id={id} color={def.background} />}
       </group>

@@ -74,7 +74,7 @@ describe("brain route: happy path", () => {
     expect(names).toContain("writeOnBoard");
     expect(names).not.toContain("inviteTap"); // classroom has nothing tappable
     const ow = sent.tools.find((t: { name: string }) => t.name === "openWorld");
-    expect(ow.input_schema.properties.world.enum).toEqual(["mars", "market", "rainforest", "farm", "ocean", "garden"]);
+    expect(ow.input_schema.properties.world.enum).toEqual(["mars", "market", "rainforest", "farm", "ocean", "garden", "desert", "moon", "island"]);
     expect(sent.tools.slice(0, -1)).toEqual(toolsFor(contextFor("classroom")));
     expect(sent.tools.at(-1).name).toBe("tellStory"); // story mode is offered on a typed question (src/lib/learn/story.ts)
   });

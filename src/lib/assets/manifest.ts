@@ -130,6 +130,10 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_giraffe", name: "Giraffe", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/giraffe.glb", kb: 466, tags: ["animal", "mammal", "grassland"] },
   { id: "tp_snail", name: "Snail", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/snail.glb", kb: 457, tags: ["animal", "garden"] },
   { id: "tp_monarch", name: "Monarch butterfly", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/monarch.glb", kb: 496, tags: ["animal", "insect", "garden"] },
+  { id: "tp_coral_reef", name: "Coral reef", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/coral-reef.glb", kb: 475, tags: ["ocean", "coral"] },
+  { id: "tp_seahorse", name: "Seahorse", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/seahorse.glb", kb: 463, tags: ["animal", "fish", "ocean"] },
+  { id: "tp_barn", name: "Barn", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/barn.glb", kb: 459, tags: ["farm", "building"] },
+  { id: "tp_friendly_shark", name: "Shark", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/friendly-shark.glb", kb: 459, tags: ["animal", "fish", "ocean"] },
 ];
 
 /**

@@ -93,7 +93,7 @@ describe("every world with a show spot has the moves, and only validated command
       expect(WORLDS[w].spots.show_spot, w).toBeTruthy(); // the tutor walks here to do the first one
     }
     expect(names("transit")).not.toContain("showThings");
-    expect(new Set(Object.values(WORLDS).map((w) => w.station?.look)).size).toBe(7); // each world in its own style (classroom table, market counter, rover tray, rainforest log, farm crate, reef rock, garden bench)
+    expect(new Set(Object.values(WORLDS).map((w) => w.station?.look)).size).toBe(Object.values(WORLDS).filter((w) => w.station).length); // each world in its own style
   });
   it("a command is refused while travelling and when its arguments are wrong", () => {
     expect(parseSceneCommand("showThings", SORT, contextFor("classroom")).ok).toBe(true);

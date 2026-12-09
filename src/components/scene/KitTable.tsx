@@ -27,6 +27,9 @@ const LOOK = {
   crate: { top: "#d9b26a", leg: "#9c7438", group: "basket" },
   reef: { top: "#9aa7ad", leg: "#5f6b72", group: "mat" },
   bench: { top: "#5f9e6e", leg: "#3d6b49", group: "mat" },
+  rug: { top: "#c4553a", leg: "#7a4a2a", group: "basket" },
+  lander: { top: "#d9b24a", leg: "#8c8f99", group: "bin" },
+  driftwood: { top: "#b9a68a", leg: "#7d6b55", group: "mat" },
 } as const;
 
 /** A plane that always faces the camera, standing on its bottom edge. */

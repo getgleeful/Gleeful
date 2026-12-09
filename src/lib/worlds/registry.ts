@@ -8,7 +8,7 @@
  */
 import type { Action } from "@/lib/scene/commands";
 
-export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden";
+export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden" | "desert" | "moon" | "island";
 export type Environment = "classroom" | "planet_surface" | "market" | "place";
 /** How the camera frames a world: indoors (close) or outdoors (higher, wider). */
 export type Framing = "indoor" | "outdoor";
@@ -25,7 +25,7 @@ export interface Interactive { label: string; inspect: { title: string; body: st
  * a table in the classroom, a market counter with baskets, a rover tray with sample bins on Mars (founder, 9 Dec 2026:
  * "not just the table, we want this to be as immersive as we can"). The tutor walks to `show_spot` (one of `spots`) behind it.
  */
-export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" }
+export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" | "rug" | "lander" | "driftwood" }
 
 /**
  * A world drawn by the WORLD BUILDER (src/components/scene/PlaceScene.tsx) from data alone (founder, 9 Dec 2026: "New
@@ -38,7 +38,8 @@ export interface PlaceProp {
   prim?: { shape: "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower"; color: "sand" | "stone" | "clay" | "leaf" | "sea" | "cloth" | "wood" | "sun" };
 }
 /** `water`: the world is under water: a blue-green haze that thickens with distance, and slow rising bubbles. */
-export interface Place { ground: string; props: PlaceProp[]; water?: boolean }
+/** `radius`: how far the ground reaches, in metres (default 40); an island is small, with sea all round. */
+export interface Place { ground: string; props: PlaceProp[]; water?: boolean; radius?: number }
 
 export interface WorldDef {
   id: WorldId;
@@ -110,6 +111,14 @@ const BC_LIFE_CYCLE: Source = { id: "butterfly_conservation_life_cycle", title: 
 const AMNH_METAMORPHOSIS: Source = { id: "amnh_metamorphosis", title: "Butterfly metamorphosis — American Museum of Natural History", url: "https://www.amnh.org/exhibitions/butterflies/metamorphosis" };
 const SFE_POLLINATORS: Source = { id: "sfe_pollinators", title: "The power of pollinators — SF Environment", url: "https://sfenvironment.org/files/fliers/files/sfe_ed_g-3_the_power_of_pollinators.pdf" };
 const YALE_EARTHWORMS: Source = { id: "yale_teachers_soil", title: "Nature-inspired solutions — Yale National Initiative curriculum unit", url: "https://teachers.yale.edu/curriculum/units/2023/5/2/7" };
+const NATGEO_DESERT: Source = { id: "natgeo_edu_desert", title: "Desert — National Geographic Education", url: "https://education.nationalgeographic.org/resource/desert/" };
+const NATGEO_DESERTS_EXPLAINED: Source = { id: "natgeo_edu_deserts_explained", title: "Deserts, explained — National Geographic Education", url: "https://education.nationalgeographic.org/resource/deserts-explained/" };
+const NATGEO_COLD_DESERTS: Source = { id: "natgeo_edu_deserts", title: "Deserts (cold deserts) — National Geographic Education", url: "https://education.nationalgeographic.org/resource/deserts/" };
+const STARCHILD_MOON: Source = { id: "nasa_starchild_moon", title: "The Moon: Earth's Satellite — NASA StarChild", url: "https://starchild.gsfc.nasa.gov/docs/StarChild/solar_system_level1/moon.html" };
+const PLANETARY_MOON: Source = { id: "planetary_moon", title: "The Moon — The Planetary Society", url: "https://planetary.org/moon" };
+const NATGEO_ISLAND: Source = { id: "natgeo_edu_island", title: "Island — National Geographic Education", url: "https://education.nationalgeographic.org/resource/island/" };
+const BRITANNICA_ISLAND: Source = { id: "britannica_island", title: "Island — Britannica", url: "https://www.britannica.com/science/island" };
+const NOAA_TURTLE_HATCH: Source = { id: "noaa_turtle_hatch", title: "How do baby sea turtles hatch? — NOAA Ocean Service", url: "https://oceanservice.noaa.gov/facts/turtle-hatch.html" };
 
 export const WORLDS: Record<WorldId, WorldDef> = {
   classroom: {
@@ -182,6 +191,39 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         ],
         hint: "",
         explain: "A dolphin is a mammal. It breathes air through the blowhole on top of its head.",
+      },
+      q_desert_recall: {
+        id: "q_desert_recall", skill: "geography.biomes.desert",
+        prompt: "Quick check, no hints: the biggest desert on Earth is covered in ice. Which desert is it?",
+        options: [
+          { id: "antarctica", label: "Antarctica", correct: true, keywords: ["antarctic"] },
+          { id: "sahara", label: "The Sahara", correct: false, keywords: ["sahara"] },
+          { id: "gobi", label: "The Gobi", correct: false, keywords: ["gobi"] },
+        ],
+        hint: "",
+        explain: "Antarctica is the biggest desert. A desert is a place with very little rain or snow, hot or cold.",
+      },
+      q_moon_recall: {
+        id: "q_moon_recall", skill: "science.space.moon",
+        prompt: "Quick check, no hints: can you breathe the air on the Moon?",
+        options: [
+          { id: "no", label: "No, there is no air to breathe", correct: true, keywords: ["no", "not", "can't", "cannot", "helmet"] },
+          { id: "yes", label: "Yes, just like on Earth", correct: false, keywords: ["yes", "like earth"] },
+          { id: "night", label: "Only at night", correct: false, keywords: ["night"] },
+        ],
+        hint: "",
+        explain: "There is no air to breathe on the Moon, so astronauts carry their own air.",
+      },
+      q_island_recall: {
+        id: "q_island_recall", skill: "geography.landforms.island",
+        prompt: "Quick check, no hints: what do we call a group of islands?",
+        options: [
+          { id: "archipelago", label: "An archipelago", correct: true, keywords: ["archipelago"] },
+          { id: "continent", label: "A continent", correct: false, keywords: ["continent"] },
+          { id: "desert", label: "A desert", correct: false, keywords: ["desert"] },
+        ],
+        hint: "",
+        explain: "A group of islands is called an archipelago.",
       },
       q_cycle_recall: {
         id: "q_cycle_recall", skill: "science.lifecycles.butterfly",
@@ -409,7 +451,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     place: {
       ground: "#7fae4f",
       props: [
-        { id: "barn", prim: { shape: "tower", color: "clay" }, x: -3.2, z: -5.4, h: 3.6 },
+        { id: "barn", asset: "tp_barn", x: -3.0, z: -5.6, h: 3.4, rotY: 0.35 },
         { id: "tree", prim: { shape: "tree", color: "leaf" }, x: 3.8, z: -5.6, h: 5 },
         { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: -5.2, z: -3.4, h: 4.4 },
         { id: "cow", asset: "tp_cow", x: -1.7, z: -2.2, h: 1.15, rotY: 0.5 },
@@ -468,7 +510,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     title: "Under the sea",
     subject: "science",
     // No goWords (lesson 112). The tutor wears a helmet: nobody breathes under water.
-    bestFor: "the ocean and sea animals (dolphin, octopus, sea turtle, clownfish, jellyfish, sea star, crab), how a dolphin breathes air, mammals and fish in the sea: the child stands on a pretend sea floor and taps the animals (animals from different oceans are shown together; say so)",
+    bestFor: "the ocean and sea animals (dolphin, octopus, sea turtle, clownfish, jellyfish, sea star, crab, seahorse, shark, coral), how a dolphin breathes air, mammals and fish in the sea: the child stands on a pretend sea floor and taps the animals (animals from different oceans are shown together; say so)",
     simulationNotice: "Pretend sea floor · animals from different oceans shown together",
     environment: "place",
     framing: "outdoor",
@@ -485,6 +527,10 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       props: [
         { id: "rock", prim: { shape: "sphere", color: "stone" }, x: -3.0, z: -4.2, h: 1.4 },
         { id: "rock_2", prim: { shape: "sphere", color: "stone" }, x: 3.4, z: -4.8, h: 1.8 },
+        { id: "coral", asset: "tp_coral_reef", x: -2.0, z: -2.9, h: 0.9, rotY: 0.4 },
+        { id: "coral_2", asset: "tp_coral_reef", x: 2.5, z: -3.3, h: 0.75, rotY: -1.2 },
+        { id: "shark", asset: "tp_friendly_shark", x: -1.2, z: -6.2, h: 0.9, y: 2.1, rotY: 1.3 },
+        { id: "seahorse", asset: "tp_seahorse", x: 2.9, z: -1.7, h: 0.32, y: 0.4, rotY: -0.6 },
         { id: "dolphin", asset: "tp_dolphin", x: 1.6, z: -3.6, h: 0.9, y: 1.4, rotY: -0.9 },
         { id: "turtle", asset: "tp_sea_turtle", x: -0.4, z: -3.2, h: 0.55, y: 0.9, rotY: 0.6 },
         { id: "octopus", asset: "tp_octopus", x: -1.6, z: -1.8, h: 0.55, rotY: 0.5 },
@@ -496,7 +542,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       ],
     },
     targets: {
-      dolphin: "a dolphin", turtle: "a sea turtle", octopus: "an octopus", clownfish: "a clownfish",
+      dolphin: "a dolphin", shark: "a shark far away", seahorse: "a seahorse", coral: "a coral reef", turtle: "a sea turtle", octopus: "an octopus", clownfish: "a clownfish",
       jellyfish: "a jellyfish", sea_star: "a sea star (starfish)", crab: "a crab", shell: "a seashell", rock: "a big rock",
       ground: "the sandy sea floor",
     },
@@ -611,6 +657,192 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       { id: "worm_soil", text: "Earthworms help keep soil healthy: they break down dead plants and their tunnels let water and air in.", sourceId: YALE_EARTHWORMS.id },
     ],
     sources: [BC_LIFE_CYCLE, AMNH_METAMORPHOSIS, SFE_POLLINATORS, YALE_EARTHWORMS],
+    reviewStatus: "pending human review",
+  },
+  desert: {
+    id: "desert",
+    title: "Desert",
+    subject: "geography",
+    // No goWords (lesson 112).
+    bestFor: "deserts (what makes a desert: very little rain), hot and cold deserts, desert animals such as lizards, and the pyramids of Egypt seen across the Sahara: the child stands on pretend desert sand and taps what they see",
+    simulationNotice: "Pretend desert · the pyramids are shown far away",
+    environment: "place",
+    framing: "outdoor",
+    background: "#f3dcae",
+    transit: "fade",
+    helmet: false,
+    arrivalSpot: "dune",
+    actions: ["run", "jump", "hop", "sit", "clap"],
+    spots: { dune: [-0.15, -0.6], lizard_side: [1.0, -1.1], palm_side: [-1.1, -1.3], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "rug" },
+    place: {
+      ground: "#e3c27f",
+      props: [
+        { id: "pyramid", asset: "tp_eg_pyramid", x: 5.0, z: -32, h: 10, rotY: 0.3 },
+        { id: "pyramid_2", asset: "tp_eg_pyramid", x: 13, z: -36, h: 7, rotY: -0.2 },
+        { id: "sphinx", asset: "tp_eg_sphinx", x: -4.5, z: -11, h: 2.2, rotY: 0.6 },
+        { id: "palm", asset: "tp_eg_palm_tree", x: -2.4, z: -2.8, h: 3.0, rotY: 0.2 },
+        { id: "palm_2", asset: "tp_eg_palm_tree", x: -3.4, z: -3.6, h: 2.5, rotY: 1.4 },
+        { id: "rock", prim: { shape: "sphere", color: "sand" }, x: 2.6, z: -3.4, h: 0.9 },
+        { id: "lizard", asset: "tp_lizard", x: 1.3, z: -1.3, h: 0.16, rotY: -0.6 },
+      ],
+    },
+    targets: {
+      pyramid: "a pyramid far away", sphinx: "the Great Sphinx far away", palm: "a palm tree at a small oasis", rock: "a sandy rock",
+      lizard: "a lizard", ground: "the dry desert sand",
+    },
+    interactive: {
+      lizard: {
+        label: "Lizard",
+        inspect: { title: "A desert lizard", body: "Many desert animals have ways to keep cool and use less water.", factIds: ["desert_rain"], hint: "Where could it hide from the sun?", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_desert: {
+        id: "q_desert", skill: "geography.biomes.desert",
+        prompt: "What makes a place a desert?",
+        options: [
+          { id: "rain", label: "It gets very little rain", correct: true, keywords: ["rain", "dry", "water"] },
+          { id: "sand", label: "It is covered in sand", correct: false, keywords: ["sand"] },
+          { id: "hot", label: "It is always hot", correct: false, keywords: ["hot", "sun"] },
+        ],
+        hint: "Some deserts are cold, and some have hardly any sand. What do all of them share?",
+        explain: "A desert is a place that gets very little rain or snow: less than 25 centimetres a year. Deserts can be hot or cold.",
+      },
+    },
+    facts: [
+      { id: "desert_rain", text: "All deserts are dry. Most experts call a place a desert if it gets no more than 25 centimetres (10 inches) of rain or snow a year.", sourceId: NATGEO_DESERT.id },
+      { id: "desert_driest", text: "The Atacama Desert in Chile is the driest place on Earth. Some weather stations there have never recorded rain.", sourceId: NATGEO_DESERT.id },
+      { id: "desert_everywhere", text: "Deserts cover more than one fifth of Earth's land, and there are deserts on every continent.", sourceId: NATGEO_DESERTS_EXPLAINED.id },
+      { id: "desert_cold", text: "The largest desert on Earth is Antarctica. It is also the coldest desert.", sourceId: NATGEO_COLD_DESERTS.id },
+    ],
+    sources: [NATGEO_DESERT, NATGEO_DESERTS_EXPLAINED, NATGEO_COLD_DESERTS],
+    reviewStatus: "pending human review",
+  },
+  moon: {
+    id: "moon",
+    title: "The Moon",
+    subject: "science",
+    // No goWords (lesson 112). Helmet on: there is no air to breathe.
+    bestFor: "the Moon: no air, craters, astronauts' footprints, seeing Earth from the Moon: the child stands on the pretend Moon and taps the rocket, the astronaut and Earth in the sky",
+    simulationNotice: "Pretend Moon · a simulation, not the real Moon",
+    environment: "place",
+    framing: "outdoor",
+    background: "#0c0f1f",
+    transit: "fade",
+    helmet: true,
+    arrivalSpot: "plain",
+    actions: ["jump", "hop", "sit", "clap"],
+    spots: { plain: [-0.15, -0.6], rocket_side: [1.1, -1.4], rock_side: [-1.0, -1.2], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "lander" },
+    place: {
+      ground: "#9d9ea4",
+      props: [
+        { id: "earth", prim: { shape: "sphere", color: "sea" }, x: -5, z: -24, h: 3.2, y: 4.2 },
+        { id: "rocket", asset: "tp_rocket", x: 3.2, z: -5.2, h: 3.2, rotY: -0.3 },
+        { id: "astronaut", asset: "tp_astronaut", x: -2.0, z: -3.2, h: 1.5, rotY: 0.5 },
+        { id: "rock", prim: { shape: "sphere", color: "stone" }, x: -1.4, z: -1.6, h: 0.45 },
+        { id: "rock_2", prim: { shape: "sphere", color: "stone" }, x: 1.9, z: -2.2, h: 0.6 },
+        { id: "rock_3", prim: { shape: "sphere", color: "stone" }, x: -4.0, z: -6.0, h: 1.2 },
+      ],
+    },
+    targets: {
+      earth: "planet Earth in the black sky", rocket: "a rocket", astronaut: "an astronaut in a spacesuit", rock: "a grey Moon rock",
+      ground: "the grey, dusty Moon ground",
+    },
+    interactive: {
+      earth: {
+        label: "Earth",
+        inspect: { title: "Earth from the Moon", body: "That blue ball is our home, Earth. The sky here is black because there is no air.", factIds: ["moon_air", "moon_same_side"], hint: "Look up.", closeLabel: "Close" },
+      },
+      rock: {
+        label: "Moon rock",
+        inspect: { title: "Moon rock and dust", body: "Space rocks hit the Moon and made holes called craters.", factIds: ["moon_craters", "moon_footprints"], hint: "Look at the ground.", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_footprints: {
+        id: "q_footprints", skill: "science.space.moon",
+        prompt: "Footprints on the Moon stay there for a very long time. Why?",
+        options: [
+          { id: "wind", label: "No wind or rain wipes them away", correct: true, keywords: ["wind", "rain", "air", "weather", "water"] },
+          { id: "glue", label: "The ground is sticky like glue", correct: false, keywords: ["glue", "sticky"] },
+          { id: "stamp", label: "Astronauts stamp very hard", correct: false, keywords: ["stamp", "hard"] },
+        ],
+        hint: "On a beach, what wipes footprints away? Is that on the Moon?",
+        explain: "The Moon has no air, so there is no wind or rain to wipe footprints away.",
+      },
+    },
+    facts: [
+      { id: "moon_air", text: "There is no air to breathe on the Moon, so astronauts bring their own.", sourceId: STARCHILD_MOON.id },
+      { id: "moon_craters", text: "The Moon has many craters: holes made when space objects hit it at high speed.", sourceId: STARCHILD_MOON.id },
+      { id: "moon_visited", text: "The Moon is the only place in our solar system, other than Earth, where humans have been.", sourceId: STARCHILD_MOON.id },
+      { id: "moon_same_side", text: "We always see the same side of the Moon from Earth.", sourceId: STARCHILD_MOON.id },
+      { id: "moon_footprints", text: "With no wind or water on the Moon, the Apollo astronauts' footprints have not been wiped away.", sourceId: PLANETARY_MOON.id },
+    ],
+    sources: [STARCHILD_MOON, PLANETARY_MOON],
+    reviewStatus: "pending human review",
+  },
+  island: {
+    id: "island",
+    title: "Island",
+    subject: "geography",
+    // No goWords (lesson 112).
+    bestFor: "islands and islets (land with water all around), beaches, sea turtles laying eggs in the sand, crabs and shells: the child stands on a small pretend island with the sea all round",
+    simulationNotice: "Pretend island",
+    environment: "place",
+    framing: "outdoor",
+    background: "#6fc3d8",
+    transit: "fade",
+    helmet: false,
+    arrivalSpot: "beach",
+    actions: ["run", "jump", "hop", "sit", "clap"],
+    spots: { beach: [-0.15, -0.6], turtle_side: [1.0, -1.2], palm_side: [-1.1, -1.4], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "driftwood" },
+    place: {
+      ground: "#ecd59c",
+      radius: 11,
+      props: [
+        { id: "palm", asset: "tp_eg_palm_tree", x: -2.4, z: -3.0, h: 3.4, rotY: 0.3 },
+        { id: "palm_2", asset: "tp_eg_palm_tree", x: -3.6, z: -1.6, h: 2.8, rotY: 1.8 },
+        { id: "palm_3", asset: "tp_eg_palm_tree", x: 3.2, z: -4.2, h: 3.0, rotY: -0.8 },
+        { id: "turtle", asset: "tp_sea_turtle", x: 1.4, z: -1.6, h: 0.35, rotY: -0.7 },
+        { id: "crab", asset: "tp_crab", x: -1.1, z: -1.0, h: 0.2, rotY: 0.6 },
+        { id: "shell", asset: "tp_seashell", x: 0.5, z: -1.0, h: 0.12, rotY: 0.4 },
+        { id: "boat", prim: { shape: "boat", color: "wood" }, x: 5.5, z: -9.5, h: 0.9, rotY: -0.5 },
+      ],
+    },
+    targets: {
+      palm: "a coconut palm", turtle: "a sea turtle on the sand", crab: "a crab", shell: "a seashell", boat: "a little boat on the sea",
+      ground: "the sandy beach of the island",
+    },
+    interactive: {
+      turtle: {
+        label: "Sea turtle",
+        inspect: { title: "The sea turtle", body: "Sea turtles live in the sea, but mothers come onto the beach to lay their eggs.", factIds: ["turtle_eggs", "turtle_hatch"], hint: "Look at the sand.", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_island: {
+        id: "q_island", skill: "geography.landforms.island",
+        prompt: "What is an island?",
+        options: [
+          { id: "around", label: "Land with water all around it", correct: true, keywords: ["around", "all sides", "surrounded"] },
+          { id: "one_side", label: "Land with water on one side", correct: false, keywords: ["one side"] },
+          { id: "mountain", label: "A very tall mountain", correct: false, keywords: ["mountain", "tall"] },
+        ],
+        hint: "Look around. Where is the water?",
+        explain: "An island is land with water all around it.",
+      },
+    },
+    facts: [
+      { id: "island_what", text: "An island is a body of land surrounded by water. Continents are surrounded by water too, but they are too big to be called islands.", sourceId: NATGEO_ISLAND.id },
+      { id: "island_biggest", text: "Greenland is the largest island. Australia, the smallest continent, is more than three times bigger than Greenland.", sourceId: NATGEO_ISLAND.id },
+      { id: "archipelago", text: "Islands can be in oceans, seas, lakes or rivers. A group of islands is called an archipelago.", sourceId: BRITANNICA_ISLAND.id },
+      { id: "turtle_eggs", text: "A mother sea turtle crawls up the beach and digs a nest in the sand with her back flippers. She lays up to 100 eggs.", sourceId: NOAA_TURTLE_HATCH.id },
+      { id: "turtle_hatch", text: "The eggs stay in the warm sand for about 60 days. Warmer sand makes more girl turtles; cooler sand makes more boys.", sourceId: NOAA_TURTLE_HATCH.id },
+    ],
+    sources: [NATGEO_ISLAND, BRITANNICA_ISLAND, NOAA_TURTLE_HATCH],
     reviewStatus: "pending human review",
   },
 };

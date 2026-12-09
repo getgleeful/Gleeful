@@ -20,6 +20,9 @@ export const WORLD_SCENES: Record<WorldId, ComponentType> = {
   farm: placeScene("farm"),
   ocean: placeScene("ocean"),
   garden: placeScene("garden"),
+  desert: placeScene("desert"),
+  moon: placeScene("moon"),
+  island: placeScene("island"),
 };
 
 /** Terrain height under a point, for worlds with uneven ground. Flat if absent. */
