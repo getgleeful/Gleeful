@@ -61,8 +61,13 @@ function Prop({ world, p }: { world: WorldId; p: PlaceProp }) {
   };
   return (
     <group ref={ref} position={[p.x, p.y ?? 0, p.z]} rotation={[0, p.rotY ?? 0, 0]}>
-      <group scale={p.prim ? p.h : 1}>{p.prim ? <PrimProp p={p.prim} /> : <PropBoundary><Suspense fallback={null}><FileProp asset={p.asset!} h={p.h} /></Suspense></PropBoundary>}</group>
-      {!p.prim && !p.y && <ContactShadow position={[0, 0.004, 0]} size={[p.h * 0.9, p.h * 0.9]} />}
+      {/* The shadow sits inside the file's boundary and Suspense, so a missing or broken file leaves no orphan shadow (tester, 10 Dec). */}
+      {p.prim ? <group scale={p.h}><PrimProp p={p.prim} /></group> : (
+        <PropBoundary><Suspense fallback={null}>
+          <FileProp asset={p.asset!} h={p.h} />
+          {!p.y && <ContactShadow position={[0, 0.004, 0]} size={[p.h * 0.9, p.h * 0.9]} />}
+        </Suspense></PropBoundary>
+      )}
       {tappable && (
         <>
           {/* A bigger invisible hit area for small fingers. */}
@@ -75,14 +80,20 @@ function Prop({ world, p }: { world: WorldId; p: PlaceProp }) {
 }
 
 /** The ground: a wide disc whose colour fades into the sky at the edge, so there is no hard horizon line. */
-function Ground({ ground, sky, radius = 40 }: { ground: string; sky: string; radius?: number }) {
+function Ground({ ground, sky, radius = 40, sea }: { ground: string; sky: string; radius?: number; sea?: string }) {
   const ref = useRegister<THREE.Mesh>("ground"); // "point at the ground" works in every built world
   const tex = useCanvasTexture((ctx, w, h) => {
     const r = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    r.addColorStop(0, ground); r.addColorStop(0.55, ground); r.addColorStop(0.97, sky); r.addColorStop(1, sky);
+    const edge = sea ?? sky; // an island's sand fades into its sea, other ground into the sky
+    r.addColorStop(0, ground); r.addColorStop(sea ? 0.8 : 0.55, ground); r.addColorStop(0.97, edge); r.addColorStop(1, edge);
     ctx.fillStyle = r; ctx.fillRect(0, 0, w, h);
-  }, 256, 256, [ground, sky]);
-  return <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[radius, 64]} /><meshStandardMaterial map={tex} roughness={1} /></mesh>;
+  }, 256, 256, [ground, sky, sea]);
+  return (
+    <>
+      <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[radius, 64]} /><meshStandardMaterial map={tex} roughness={1} /></mesh>
+      {sea && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}><circleGeometry args={[60, 64]} /><meshStandardMaterial color={sea} roughness={0.35} /></mesh>}
+    </>
+  );
 }
 
 /** Under water (Place.water): haze in the world's own colour, and bubbles drifting up. Clears only its own fog. */
@@ -98,10 +109,11 @@ function Water({ id, color }: { id: WorldId; color: string }) {
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     return g;
   }, []);
+  const calm = useMemo(() => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, []);
   useFrame((_, dt) => {
     const on = fx.shown === id;
     if (on) scene.fog = fog; else if (scene.fog === fog) scene.fog = null;
-    if (!on) return; // hidden: no buffer uploads
+    if (!on || calm) return; // hidden: no buffer uploads; reduced motion: the bubbles stay still (tester, 10 Dec)
     const p = geo.attributes.position as THREE.BufferAttribute, a = p.array as Float32Array;
     for (let i = 0; i < a.length; i += 3) { a[i + 1] += dt * 0.35; if (a[i + 1] > 5) a[i + 1] -= 5; }
     p.needsUpdate = true;
@@ -121,7 +133,7 @@ export function placeScene(id: WorldId): ComponentType {
     if (!wanted) return null;
     return (
       <group ref={ref} visible={false} name={`place_${id}`}>
-        <Ground ground={place.ground} sky={def.background} radius={place.radius} />
+        <Ground ground={place.ground} sky={def.background} radius={place.radius} sea={place.sea} />
         {place.props.map((p) => <Prop key={p.id} world={id} p={p} />)}
         {place.water && <Water id={id} color={def.background} />}
       </group>

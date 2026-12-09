@@ -39,7 +39,7 @@ export interface PlaceProp {
 }
 /** `water`: the world is under water: a blue-green haze that thickens with distance, and slow rising bubbles. */
 /** `radius`: how far the ground reaches, in metres (default 40); an island is small, with sea all round. */
-export interface Place { ground: string; props: PlaceProp[]; water?: boolean; radius?: number }
+export interface Place { ground: string; props: PlaceProp[]; water?: boolean; radius?: number; /** Sea colour all round a small ground (an island). */ sea?: string }
 
 export interface WorldDef {
   id: WorldId;
@@ -712,14 +712,13 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "sphinx", asset: "tp_eg_sphinx", x: -4.5, z: -11, h: 2.2, rotY: 0.6 },
         { id: "palm", asset: "tp_eg_palm_tree", x: -2.4, z: -2.8, h: 3.0, rotY: 0.2 },
         { id: "palm_2", asset: "tp_eg_palm_tree", x: -3.4, z: -3.6, h: 2.5, rotY: 1.4 },
-        { id: "rock", prim: { shape: "sphere", color: "sand" }, x: 2.6, z: -3.4, h: 0.9 },
         { id: "lizard", asset: "tp_lizard", x: 1.3, z: -1.3, h: 0.16, rotY: -0.6 },
         { id: "cactus", asset: "tp_cactus", x: 3.4, z: -4.6, h: 2.2, rotY: -0.3 },
         { id: "cactus_2", asset: "tp_cactus", x: -5.5, z: -7.5, h: 2.6, rotY: 0.8 },
       ],
     },
     targets: {
-      pyramid: "a pyramid far away", sphinx: "the Great Sphinx far away", palm: "a palm tree at a small oasis", rock: "a sandy rock",
+      pyramid: "a pyramid far away", sphinx: "the Great Sphinx far away", palm: "a palm tree at a small oasis",
       lizard: "a lizard", cactus: "a tall cactus", ground: "the dry desert sand",
     },
     interactive: {
@@ -832,7 +831,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     station: { x: -0.1, z: 0.55, look: "driftwood" },
     place: {
       ground: "#ecd59c",
-      radius: 11,
+      radius: 8,
+      sea: "#2f9cc4",
       props: [
         { id: "palm", asset: "tp_eg_palm_tree", x: -2.4, z: -3.0, h: 3.4, rotY: 0.3 },
         { id: "palm_2", asset: "tp_eg_palm_tree", x: -3.6, z: -1.6, h: 2.8, rotY: 1.8 },
@@ -840,7 +840,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "turtle", asset: "tp_sea_turtle", x: 1.4, z: -1.6, h: 0.35, rotY: -0.7 },
         { id: "crab", asset: "tp_crab", x: -1.1, z: -1.0, h: 0.2, rotY: 0.6 },
         { id: "shell", asset: "tp_seashell", x: 0.5, z: -1.0, h: 0.12, rotY: 0.4 },
-        { id: "boat", prim: { shape: "boat", color: "wood" }, x: 5.5, z: -9.5, h: 0.9, rotY: -0.5 },
+        { id: "boat", prim: { shape: "boat", color: "wood" }, x: 4.5, z: -11.5, h: 0.9, rotY: -0.5 },
       ],
     },
     targets: {
