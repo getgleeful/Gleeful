@@ -406,15 +406,11 @@ describe("model output is untrusted", () => {
     expect(buildReply("nope", "mars", { kind: "text", text: "x" })).toBeNull();
     expect(buildReply([null, 5, { type: "image" }], "mars", { kind: "text", text: "x" })).toBeNull();
   });
-  it("arriving on a simulated world always says it is a simulation, even if the model forgets", () => {
-    const r = buildReply([text("Welcome! Tap the rock.")], "mars", { kind: "world_ready", world: "mars" })!;
-    expect(r.segments[0].say).toMatch(/simulation/i);
-    const ok = buildReply([text("This is a simulation of Mars. Tap the rock.")], "mars", { kind: "world_ready", world: "mars" })!;
-    expect(ok.segments).toHaveLength(1);
-    expect(buildReply([text("Back in class!")], "classroom", { kind: "world_ready", world: "classroom" })!.segments).toHaveLength(1);
-    // Said once is enough (founder, 10 Dec 2026): the model's own "pretend sea" is not followed by a second notice.
-    expect(buildReply([text("Welcome to our pretend sea, Gaddi! Look at the dolphin.")], "ocean", { kind: "world_ready", world: "ocean" })!.segments).toHaveLength(1);
-    expect(buildReply([text("Welcome to the sea! Look at the dolphin.")], "ocean", { kind: "world_ready", world: "ocean" })!.segments[0].say).toMatch(/pretend/i);
+  it("arriving adds no pretend-place notice (founder, 10 Dec 2026); the prompt still forbids calling it real", () => {
+    const r = buildReply([text("Welcome to the sea, Gaddi! Look at the dolphin.")], "ocean", { kind: "world_ready", world: "ocean" })!;
+    expect(r.segments).toHaveLength(1);
+    expect(r.segments[0].say).not.toMatch(/pretend|simulat/i);
+    expect(buildSystem(req({ world: "ocean" }))).toMatch(/never say or suggest it is the real place/);
   });
   it("route: malformed or empty model output is a 502, not a broken lesson", async () => {
     for (const content of [[], null, "x", [{ type: "text", text: "<<>>" }], [{ type: "tool_use", name: "bash", input: {} }]]) {

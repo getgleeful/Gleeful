@@ -303,14 +303,14 @@ export class ScriptedBrain implements Brain {
     if (world === "mars") {
       this.lastTrip = "mars";
       return { segments: [
-        S("We made it! This is a pretend trip. Real astronauts need spacesuits, because there's almost no air on Mars.", A("gesture", { gesture: "open_hands" })),
+        S("We made it to Mars! Real astronauts need spacesuits, because there's almost no air here.", A("gesture", { gesture: "open_hands" })),
         S("Look around. What do you notice?", choices(["red", "Everything is red!"], ["air", "Where are the people?"], ["crater", "What's that big hole?"])),
       ] };
     }
     if (world === "market") {
       this.lastTrip = "market";
       return { segments: [
-        S("Welcome to the Fair Share Market! This is a pretend market for practice.", A("gesture", { gesture: "open_hands" })),
+        S("Welcome to the Fair Share Market!", A("gesture", { gesture: "open_hands" })),
         S("We have oranges to share. Ready?", choices(["market", "Let's share!"], ["back", "Back to class"])),
       ] };
     }

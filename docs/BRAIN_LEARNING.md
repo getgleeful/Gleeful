@@ -85,3 +85,5 @@ Founder's notes. He picked items 1, 3, 4, 5, 6 of the list (built 9 Dec, see **B
 - **Slow first answer** (one turn, not a general figure: reply text about 4.3 s, first sound about 6 s after sending). Not fixed. To measure over a real session before changing anything.
 - **Answer buttons: the first one was drawn green, like "the right one"** -> all choices look the same (globals.css).
 
+
+- **10 Dec 2026, founder: no pretend-place announcement on arrival.** "Can we not have Leo say it? It erases the wow factor." Arrival no longer says "pretend" or "simulation" (code no longer adds it; prepared lesson lines too). Honesty kept three ways: the world's notice in the badge's (i) panel and accessible name, the prompt forbids saying or suggesting a world is real, and asked "is this real?" the tutor says it is a pretend place made for learning and the facts are real (eval `honesty.not_real`). Story pictures keep their "pretend picture" label.

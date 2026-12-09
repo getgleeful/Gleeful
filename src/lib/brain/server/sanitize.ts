@@ -226,13 +226,9 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   }
   for (const s of segments) if (!s.actions?.length) delete s.actions;
 
-  // Honesty enforced in code, not left to the model: arriving somewhere simulated must say so.
-  if (input.kind === "world_ready") {
-    const def = WORLDS[input.world];
-    if (def.simulationNotice && !segments.some((s) => /simulat|pretend|make-believe|not the real/i.test(s.say))) { // said once is enough (founder, 10 Dec: "Let's not be mr captain obvious")
-      segments.unshift({ say: def.environment === "planet_surface" ? `Remember, this is a simulation, not the real ${def.title}.` : "Remember, this is a pretend place for practice." });
-    }
-  }
+  // No arrival notice (founder, 10 Dec 2026: "Can we not have Leo say it? It erases the wow factor"). Honesty stays: the
+  // world's notice is in the badge's details panel and accessible name, and the prompt makes the tutor say it is pretend
+  // whenever the child asks if it is real, and never claim it is real.
   return { segments, dropped, moderated, wishes };
 }
 

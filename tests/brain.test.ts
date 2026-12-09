@@ -36,10 +36,10 @@ describe("scripted brain (not AI): the Mars field trip", () => {
     expect(names(r)).toContain("openWorld");
     allValid(r, "classroom");
   });
-  it("on arrival says it is a simulation and that people need spacesuits", () => {
+  it("on arrival says people need spacesuits, without announcing it is pretend (founder, 10 Dec 2026: no wow-killer)", () => {
     const r = new ScriptedBrain().respond({ kind: "world_ready", world: "mars" }, ctx("mars"));
     const said = r.segments.map((s) => s.say).join(" ");
-    expect(said).toMatch(/pretend/i);
+    expect(said).not.toMatch(/pretend|simulat/i);
     expect(said).toMatch(/spacesuit/i);
     allValid(r, "mars");
   });
@@ -160,13 +160,13 @@ describe("tester R4-1: skill labels are prototype-safe", () => {
 });
 
 describe("scripted brain (not AI): the Fair Share Market (division)", () => {
-  it("'sharing' in class → goes to the market; arrival is labelled pretend", () => {
+  it("'sharing' in class → goes to the market; arrival does not announce it is pretend (founder, 10 Dec 2026)", () => {
     const b = new ScriptedBrain();
     const r = b.respond({ kind: "text", text: "I have homework on sharing equally" }, ctx("classroom"));
     expect(actions(r).find((a) => a.name === "openWorld")?.args).toEqual({ world: "market" });
     allValid(r, "classroom");
     const a = b.respond({ kind: "world_ready", world: "market" }, ctx("market"));
-    expect(a.segments.map((s) => s.say).join(" ")).toMatch(/pretend/i);
+    expect(a.segments.map((s) => s.say).join(" ")).not.toMatch(/pretend|simulat/i);
     allValid(a, "market");
   });
   it("invites a tap on the crate, the tap asks q_share, a wrong answer gets a hint, the right one is recorded with it", () => {
