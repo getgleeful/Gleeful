@@ -112,6 +112,13 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_ladybug", name: "Ladybug", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/ladybug.glb", kb: 451, tags: ["insect", "garden", "animal", "living"] },
   { id: "tp_carabao", name: "Carabao", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/carabao.glb", kb: 457, tags: ["farm", "philippines", "animal", "mammal", "living"] },
   { id: "tp_rabbit", name: "Rabbit", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/rabbit.glb", kb: 442, tags: ["pet", "farm", "animal", "mammal", "living"] },
+  { id: "tp_sea_turtle", name: "Sea turtle", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/sea-turtle.glb", kb: 479, tags: ["ocean", "reptile", "animal", "living"] },
+  { id: "tp_dolphin", name: "Dolphin", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/dolphin.glb", kb: 443, tags: ["ocean", "mammal", "animal", "living"] },
+  { id: "tp_octopus", name: "Octopus", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/octopus.glb", kb: 457, tags: ["ocean", "animal", "living"] },
+  { id: "tp_starfish", name: "Starfish", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/starfish.glb", kb: 446, tags: ["ocean", "animal", "living"] },
+  { id: "tp_crab", name: "Crab", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/crab.glb", kb: 456, tags: ["ocean", "beach", "animal", "living"] },
+  { id: "tp_owl", name: "Owl", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/owl.glb", kb: 460, tags: ["bird", "night", "animal", "living"] },
+  { id: "tp_clownfish", name: "Clownfish", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/clownfish.glb", kb: 464, tags: ["ocean", "fish", "animal", "living"] },
 ];
 
 /**
