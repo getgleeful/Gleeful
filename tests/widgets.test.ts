@@ -168,9 +168,9 @@ describe("the scripted lesson can drive the widgets (no AI needed)", () => {
     const req = { v: 1, learnerId: "l", sessionId: "s", tz: "Asia/Manila", world: "classroom", teacher: "leo", session: 1, hintsUsed: 3, history: [], skills: [], input: { kind: "widget", widget: "number_line", value: "1/4", target: "3/4" } } as BrainRequest;
     expect(isHardTurn(req)).toBe(false);
   });
-  it("the greeting offers fraction bars", () => {
+  it("the greeting offers a board tool (fraction bars or the number line, picked at random)", () => {
     const b = new ScriptedBrain();
-    expect(JSON.stringify(b.respond({ kind: "session_start" }, ctx()))).toMatch(/fractions/);
+    expect(JSON.stringify(b.respond({ kind: "session_start" }, ctx()))).toMatch(/fractions|numberline/);
   });
 });
 

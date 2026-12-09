@@ -1,3 +1,4 @@
+import { pickStarters } from "./starters";
 import type { Action, Brain, BrainContext, BrainInput, BrainReply, Segment } from "./types";
 import type { Action as ActId } from "@/lib/scene/commands";
 import { contextFor, WORLDS, type Question } from "@/lib/worlds/registry";
@@ -12,6 +13,8 @@ import { matches } from "@/lib/widgets/spec";
  */
 const A = (name: string, args: Record<string, unknown> = {}): Action => ({ name, args });
 const S = (say: string, ...actions: Action[]): Segment => ({ say, actions });
+/** AI starter buttons (lib/brain/starters.ts) the prepared lesson can still answer if the AI drops mid-lesson. */
+const SCRIPTED_ALIAS: Record<string, string> = { s_mars: "mars", s_share: "market", s_fractions: "fractions", s_numberline: "numberline" };
 const choices = (...c: [string, string][]) => A("offerChoices", { choices: c.map(([id, label]) => ({ id, label })) });
 
 const INTENTS: [string, RegExp][] = [
@@ -57,6 +60,8 @@ const RECALL: Record<string, string> = { "science.mars.red_color": "q_red_recall
 
 export class ScriptedBrain implements Brain {
   readonly kind = "scripted" as const;
+  /** Random source for the opening topic buttons (tests pass a fixed one). */
+  constructor(private rnd: () => number = Math.random) {}
   private pending: { q: Question; hints: number } | null = null;
   private sawRock = false;
   private sawCrate = false;
@@ -83,7 +88,7 @@ export class ScriptedBrain implements Brain {
       case "widget": return this.widget(input.value, input.target, ctx);
       // Only the AI tutor puts things on the show table, so a table move that reaches the prepared lesson means the AI could not answer just now.
       case "kit": return { segments: [S(input.value === input.expect || input.move === "sort" ? "Nice work! You got it." : "Good try. Have one more look and count again.", A("gesture", { gesture: input.value === input.expect || input.move === "sort" ? "thumbs_up" : "nod" }))] };
-      case "choice": return this.intent(input.id, input.label, ctx);
+      case "choice": return this.intent(SCRIPTED_ALIAS[input.id] ?? input.id, input.label, ctx); // an AI starter the prepared lesson also knows
       case "text": {
         if (this.pending) {
           let hits = matchOptions(input.text, this.pending.q);
@@ -139,14 +144,14 @@ export class ScriptedBrain implements Brain {
       const back = RETURN_HELLOS[ctx.profile.sessions % RETURN_HELLOS.length];
       return { segments: [
         S(back.hi(who), A("gesture", { gesture: "wave" })),
-        S(back.ask, choices(["mars", "Mars (science)"], ["market", "Sharing equally (math)"], ["fractions", "Fraction bars"])),
+        S(back.ask, A("offerChoices", { choices: pickStarters(ctx.profile, !!ctx.aiStarters, this.rnd) })),
       ] };
     }
     // The hello a child hears first. With a saved first name it is personal; without one it still reads as a real hello.
     const hi = ctx.childName ? `Hi ${ctx.childName}!` : "Hi there!";
     return { segments: [
       S(`${hi} I'm ${n}, and I'm so glad you're here.`, A("gesture", { gesture: "wave" })),
-      S("What would you like to learn about today?", choices(["mars", "Mars (science)"], ["market", "Sharing equally (math)"], ["fractions", "Fraction bars"])),
+      S("What would you like to learn about today?", A("offerChoices", { choices: pickStarters(ctx.profile, !!ctx.aiStarters, this.rnd) })),
     ] };
   }
 

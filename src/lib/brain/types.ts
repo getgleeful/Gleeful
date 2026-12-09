@@ -41,6 +41,8 @@ export interface BrainContext {
   /** The child's first name from the parent's saved profile (never from the lesson), when a signed-in parent's child is learning. */
   childName?: string;
   profile: LearnerProfile;
+  /** The AI tutor is answering this lesson, so the opening topic buttons may offer any starter (lib/brain/starters.ts). */
+  aiStarters?: boolean;
   /** Session number (1 = first ever). Lets a brain tell "a few minutes later" from "another day". */
   session: number;
   record(attempt: Omit<LearnerProfile["attempts"][number], "at" | "session">): void;

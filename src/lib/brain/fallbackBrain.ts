@@ -21,7 +21,11 @@ export class FallbackBrain implements Brain {
     // leaving the teacher standing idle for seconds while the model writes a greeting.
     // The script spoke, so the badge says so; it flips to AI when the model answers a turn.
     const mine = ++this.seq;
-    if (input.kind === "session_start") { this.last = this.fallback.kind; return this.fallback.respond(input, ctx); }
+    if (input.kind === "session_start") {
+      this.last = this.fallback.kind;
+      // The AI will answer what the child picks, so the opening buttons may offer any topic (founder, 10 Dec 2026).
+      return this.fallback.respond(input, this.primary.kind === "model" && this.now() >= this.skipUntil ? { ...ctx, aiStarters: true } : ctx);
+    }
     if (this.now() >= this.skipUntil) {
       try {
         const r = await this.primary.respond(input, ctx);
