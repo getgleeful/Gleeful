@@ -699,11 +699,13 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "palm_2", asset: "tp_eg_palm_tree", x: -3.4, z: -3.6, h: 2.5, rotY: 1.4 },
         { id: "rock", prim: { shape: "sphere", color: "sand" }, x: 2.6, z: -3.4, h: 0.9 },
         { id: "lizard", asset: "tp_lizard", x: 1.3, z: -1.3, h: 0.16, rotY: -0.6 },
+        { id: "cactus", asset: "tp_cactus", x: 3.4, z: -4.6, h: 2.2, rotY: -0.3 },
+        { id: "cactus_2", asset: "tp_cactus", x: -5.5, z: -7.5, h: 2.6, rotY: 0.8 },
       ],
     },
     targets: {
       pyramid: "a pyramid far away", sphinx: "the Great Sphinx far away", palm: "a palm tree at a small oasis", rock: "a sandy rock",
-      lizard: "a lizard", ground: "the dry desert sand",
+      lizard: "a lizard", cactus: "a tall cactus", ground: "the dry desert sand",
     },
     interactive: {
       lizard: {
@@ -886,11 +888,13 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "tree", prim: { shape: "tree", color: "leaf" }, x: 4.2, z: -4.2, h: 2.8 },
         { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: -5.4, z: -3.0, h: 2.6 },
         { id: "dog", asset: "tp_dog", x: 1.2, z: -1.2, h: 0.45, rotY: -0.5 },
+        { id: "skyscraper", asset: "tp_skyscraper", x: 3.0, z: -14, h: 11, rotY: 0.2 },
+        { id: "bench", asset: "tp_park_bench", x: 3.4, z: -3.0, h: 0.7, rotY: -0.9 },
       ],
     },
     targets: {
       buildings: "tall city buildings: flats, a shop and offices", bus: "a yellow school bus", traffic_light: "a traffic light",
-      tree: "a tree in the city", dog: "a dog out for a walk", ground: "the city square",
+      tree: "a tree in the city", skyscraper: "a very tall skyscraper", bench: "a park bench", dog: "a dog out for a walk", ground: "the city square",
     },
     interactive: {
       traffic_light: {
