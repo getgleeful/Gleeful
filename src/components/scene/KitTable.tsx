@@ -31,6 +31,7 @@ const LOOK = {
   lander: { top: "#d9b24a", leg: "#8c8f99", group: "bin" },
   driftwood: { top: "#b9a68a", leg: "#7d6b55", group: "mat" },
   cart: { top: "#f2efe6", leg: "#c0392b", group: "basket" },
+  vine: { top: "#6d7f3c", leg: "#4a3a26", group: "mat" },
 } as const;
 
 /** A plane that always faces the camera, standing on its bottom edge. */

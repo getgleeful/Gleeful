@@ -140,6 +140,10 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_cactus", name: "Saguaro cactus", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/cactus.glb", kb: 446, tags: ["plant", "desert"] },
   { id: "tp_park_bench", name: "Park bench", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/park-bench.glb", kb: 434, tags: ["city", "park"] },
   { id: "tp_skyscraper", name: "Skyscraper", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/skyscraper.glb", kb: 508, tags: ["city", "building"] },
+  { id: "tp_macaw", name: "Scarlet macaw", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/macaw.glb", kb: 474, tags: ["animal", "bird", "jungle"] },
+  { id: "tp_toucan", name: "Toco toucan", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/toucan.glb", kb: 449, tags: ["animal", "bird", "jungle"] },
+  { id: "tp_sloth", name: "Three-toed sloth", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/sloth.glb", kb: 492, tags: ["animal", "mammal", "jungle"] },
+  { id: "tp_jaguar", name: "Jaguar", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/jaguar.glb", kb: 478, tags: ["animal", "mammal", "jungle"] },
 ];
 
 /**

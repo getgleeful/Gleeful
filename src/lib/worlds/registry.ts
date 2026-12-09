@@ -8,7 +8,7 @@
  */
 import type { Action } from "@/lib/scene/commands";
 
-export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden" | "desert" | "moon" | "island" | "city";
+export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden" | "desert" | "moon" | "island" | "city" | "jungle";
 export type Environment = "classroom" | "planet_surface" | "market" | "place";
 /** How the camera frames a world: indoors (close) or outdoors (higher, wider). */
 export type Framing = "indoor" | "outdoor";
@@ -25,7 +25,7 @@ export interface Interactive { label: string; inspect: { title: string; body: st
  * a table in the classroom, a market counter with baskets, a rover tray with sample bins on Mars (founder, 9 Dec 2026:
  * "not just the table, we want this to be as immersive as we can"). The tutor walks to `show_spot` (one of `spots`) behind it.
  */
-export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" | "rug" | "lander" | "driftwood" | "cart" }
+export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" | "rug" | "lander" | "driftwood" | "cart" | "vine" }
 
 /**
  * A world drawn by the WORLD BUILDER (src/components/scene/PlaceScene.tsx) from data alone (founder, 9 Dec 2026: "New
@@ -122,6 +122,10 @@ const NOAA_TURTLE_HATCH: Source = { id: "noaa_turtle_hatch", title: "How do baby
 const NATGEO_URBAN: Source = { id: "natgeo_edu_urban", title: "Urban area — National Geographic Education", url: "https://education.nationalgeographic.org/resource/urban-area/" };
 const NATGEO_RURAL: Source = { id: "natgeo_edu_rural", title: "Rural area — National Geographic Education", url: "https://education.nationalgeographic.org/resource/rural-area/" };
 const LIVESCIENCE_TRAFFIC: Source = { id: "livescience_traffic_light", title: "Who invented the traffic light? — Live Science", url: "https://www.livescience.com/57231-who-invented-the-traffic-light.html" };
+const WWF_AMAZON: Source = { id: "wwf_amazon_facts", title: "What animals live in the Amazon? — WWF", url: "https://www.worldwildlife.org/stories/what-animals-live-in-the-amazon-and-8-other-amazon-facts" };
+const WWF_SLOTH: Source = { id: "wwf_sloth", title: "Why are sloths slow? — WWF", url: "https://www.worldwildlife.org/resources/facts/why-are-sloths-slow-and-6-other-sloth-facts/" };
+const NZOO_SLOTH: Source = { id: "nzoo_sloth", title: "Why are sloths so slow? — Smithsonian's National Zoo", url: "https://www.nationalzoo.si.edu/node/11358" };
+const NATGEO_JAGUAR: Source = { id: "natgeo_jaguar", title: "Jaguar — National Geographic", url: "https://www.nationalgeographic.com/animals/mammals/facts/jaguar" };
 
 export const WORLDS: Record<WorldId, WorldDef> = {
   classroom: {
@@ -238,6 +242,17 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         ],
         hint: "",
         explain: "That is a rural area, often called the country. A city with many people close together is urban.",
+      },
+      q_amazon_recall: {
+        id: "q_amazon_recall", skill: "science.habitats.amazon",
+        prompt: "Quick check, no hints: why does a sloth move so slowly?",
+        options: [
+          { id: "energy", label: "To save energy", correct: true, keywords: ["energy", "tired", "save", "leaves"] },
+          { id: "lazy", label: "Because it is lazy", correct: false, keywords: ["lazy"] },
+          { id: "hurt", label: "Because its legs hurt", correct: false, keywords: ["hurt", "legs"] },
+        ],
+        hint: "",
+        explain: "Sloths eat leaves that give very little energy, so they move slowly to save it.",
       },
       q_cycle_recall: {
         id: "q_cycle_recall", skill: "science.lifecycles.butterfly",
@@ -926,6 +941,76 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       { id: "traffic_first", text: "The first traffic signal stood in London in 1868. It used gas lamps, and a police officer worked it.", sourceId: LIVESCIENCE_TRAFFIC.id },
     ],
     sources: [NATGEO_URBAN, NATGEO_RURAL, LIVESCIENCE_TRAFFIC],
+    reviewStatus: "pending human review",
+  },
+  jungle: {
+    id: "jungle",
+    title: "Amazon jungle",
+    subject: "science",
+    // No goWords (lesson 112).
+    bestFor: "the Amazon jungle (rainforest) in South America and its animals: sloths, jaguars, scarlet macaws, toucans, monkeys, snakes, tree frogs; why sloths are slow; the biggest rainforest on Earth: the child stands on a pretend Amazon jungle floor and taps the animals",
+    simulationNotice: "Pretend Amazon jungle",
+    environment: "place",
+    framing: "outdoor",
+    background: "#bfdab0",
+    transit: "fade",
+    helmet: false,
+    arrivalSpot: "trail",
+    actions: ["run", "jump", "hop", "sit", "clap"],
+    spots: { trail: [-0.15, -0.6], sloth_side: [-1.0, -1.3], jaguar_view: [1.0, -1.5], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "vine" },
+    place: {
+      ground: "#55733a",
+      props: [
+        { id: "tree", prim: { shape: "tree", color: "leaf" }, x: -3.8, z: -4.4, h: 7 },
+        { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: 3.9, z: -5.0, h: 7.6 },
+        { id: "tree_3", prim: { shape: "tree", color: "leaf" }, x: 0.6, z: -8.0, h: 8.4 },
+        { id: "tree_4", prim: { shape: "tree", color: "leaf" }, x: -6.5, z: -7.5, h: 6.5 },
+        { id: "palm", asset: "tp_eg_palm_tree", x: 2.6, z: -2.6, h: 2.6, rotY: 1.1 },
+        { id: "sloth", asset: "tp_sloth", x: -1.9, z: -2.4, h: 0.7, y: 1.3, rotY: 0.4 },
+        { id: "macaw", asset: "tp_macaw", x: 1.7, z: -3.0, h: 0.45, y: 1.9, rotY: -0.5 },
+        { id: "toucan", asset: "tp_toucan", x: -3.0, z: -3.6, h: 0.45, y: 2.1, rotY: 0.6 },
+        { id: "monkey", asset: "tp_monkey", x: 3.3, z: -4.2, h: 0.6, y: 2.4, rotY: -0.6 },
+        { id: "jaguar", asset: "tp_jaguar", x: 2.0, z: -1.6, h: 0.75, rotY: -0.8 },
+        { id: "snake", asset: "tp_snake", x: -1.2, z: -1.1, h: 0.18, rotY: 0.5 },
+        { id: "frog", asset: "tp_tree_frog", x: 0.9, z: -1.0, h: 0.16, rotY: -0.3 },
+      ],
+    },
+    targets: {
+      sloth: "a sloth hanging from a branch", macaw: "a scarlet macaw", toucan: "a toucan", monkey: "a monkey up in a tree",
+      jaguar: "a jaguar", snake: "a snake", frog: "a tree frog", tree: "a tall jungle tree", ground: "the damp jungle floor",
+    },
+    interactive: {
+      sloth: {
+        label: "Sloth",
+        inspect: { title: "The sloth", body: "Sloths live high in the trees and move very slowly.", factIds: ["sloth_slow", "sloth_week"], hint: "Watch how it hangs.", closeLabel: "Close" },
+      },
+      jaguar: {
+        label: "Jaguar",
+        inspect: { title: "The jaguar", body: "The jaguar is the biggest cat in the Americas. It is not afraid of water.", factIds: ["jaguar_big", "jaguar_swim"], hint: "Look at its spots.", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_sloth: {
+        id: "q_sloth", skill: "science.habitats.amazon",
+        prompt: "Why does a sloth move so slowly?",
+        options: [
+          { id: "energy", label: "To save energy", correct: true, keywords: ["energy", "save", "leaves", "tired"] },
+          { id: "lazy", label: "Because it is lazy", correct: false, keywords: ["lazy"] },
+          { id: "scared", label: "Because it is scared", correct: false, keywords: ["scared", "afraid"] },
+        ],
+        hint: "Sloths eat leaves. Do leaves give a lot of energy or a little?",
+        explain: "Sloths eat leaves that give very little energy, so they move slowly to save energy.",
+      },
+    },
+    facts: [
+      { id: "amazon_biggest", text: "The Amazon is the world's largest rainforest and river system, and the place with the most kinds of living things on Earth.", sourceId: WWF_AMAZON.id },
+      { id: "sloth_slow", text: "Sloths eat leaves that are low in energy, so they move slowly to save energy.", sourceId: WWF_SLOTH.id },
+      { id: "sloth_week", text: "Sloths live high in the trees, often upside down. A sloth usually climbs down only about once a week, to poop.", sourceId: NZOO_SLOTH.id },
+      { id: "jaguar_big", text: "Jaguars are the only big cat in the Americas, and the third biggest cat in the world after tigers and lions.", sourceId: NATGEO_JAGUAR.id },
+      { id: "jaguar_swim", text: "Unlike many cats, jaguars do not avoid water. They are good swimmers and catch fish and turtles.", sourceId: NATGEO_JAGUAR.id },
+    ],
+    sources: [WWF_AMAZON, WWF_SLOTH, NZOO_SLOTH, NATGEO_JAGUAR],
     reviewStatus: "pending human review",
   },
 };
