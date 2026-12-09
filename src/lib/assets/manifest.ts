@@ -119,6 +119,12 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_crab", name: "Crab", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/crab.glb", kb: 456, tags: ["ocean", "beach", "animal", "living"] },
   { id: "tp_owl", name: "Owl", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/owl.glb", kb: 460, tags: ["bird", "night", "animal", "living"] },
   { id: "tp_clownfish", name: "Clownfish", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/clownfish.glb", kb: 464, tags: ["ocean", "fish", "animal", "living"] },
+  { id: "tp_snake", name: "Snake", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/snake.glb", kb: 475, tags: ["reptile", "animal", "living"] },
+  { id: "tp_bat", name: "Fruit bat", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/bat.glb", kb: 444, tags: ["mammal", "night", "animal", "living"] },
+  { id: "tp_penguin", name: "Penguin", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/penguin.glb", kb: 460, tags: ["bird", "ocean", "animal", "living"] },
+  { id: "tp_monkey", name: "Monkey", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/monkey.glb", kb: 456, tags: ["mammal", "forest", "animal", "living"] },
+  { id: "tp_lion", name: "Lion", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/lion.glb", kb: 447, tags: ["mammal", "savanna", "animal", "living"] },
+  { id: "tp_lizard", name: "Gecko", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/lizard.glb", kb: 452, tags: ["reptile", "animal", "living"] },
 ];
 
 /**
