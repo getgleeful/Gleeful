@@ -101,7 +101,7 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_pizza", name: "Pizza", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/pizza.glb", kb: 481, tags: ["food", "fractions"] },
   { id: "tp_horse", name: "Horse", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/horse.glb", kb: 466, tags: ["farm", "animal", "mammal", "living"] },
   { id: "tp_goat", name: "Goat", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/goat.glb", kb: 455, tags: ["farm", "animal", "mammal", "living"] },
-  { id: "tp_cat", name: "Cat", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/cat.glb", kb: 462, tags: ["pet", "animal", "mammal", "living"] },
+  { id: "tp_cat", name: "Cat", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/tabby-cat.glb", kb: 462, tags: ["pet", "animal", "mammal", "living"] },
 ];
 
 /**
