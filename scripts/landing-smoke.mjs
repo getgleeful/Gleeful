@@ -67,7 +67,7 @@ async function open(path, { stub = "live", rm = false, post = null, voice = "off
   page.on("request", (r) => {
     const u = new URL(r.url());
     const json = (status, body) => r.respond({ status, contentType: "application/json", body: JSON.stringify(body) });
-    if (u.pathname.startsWith("/audio/")) return r.respond({ status: 404, body: "" }); // the recorded greeting is exercised by greeting-break.mjs; here a missing file proves the browser-voice fallback
+    if (u.pathname.startsWith("/audio/")) return r.respond({ status: 404, body: "" }); // the recorded greeting is exercised by greeting-break.mjs; here a missing file proves there is NO computer-voice fallback
     if (u.pathname === "/api/voice") {
       if (r.method() === "GET") { posts.voiceGet++; return json(200, voice === "landing" ? { configured: true, public: false, landing: true } : { configured: false, public: false, landing: false }); }
       posts.voice++; return json(429, { error: "daily_limit" });
@@ -212,7 +212,8 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   await page.close();
 }
 
-// 5c. Spoken reply: ElevenLabs offered but refused (pool used up) -> the browser voice speaks; Stop silences it; Voice off keeps it quiet.
+// 5c. ElevenLabs offered but refused (pool used up) -> NO computer voice (10 Dec 2026: the tutor's voice is the only voice); the words
+// show and nothing pretends to talk (no Stop button); the Mute voice toggle still works; Voice off keeps it quiet.
 {
   const { page, errors, posts } = await open("/", { voice: "landing", speech: "fake", grown: true });
   await meet(page); await page.waitForSelector('[data-testid="choose-teacher"]', { timeout: 15000 });
@@ -220,19 +221,14 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   await page.waitForSelector("#class-q");
   await sleep(500); // the voice probe answers
   await page.waitForFunction(() => (window.__spoken || []).some((t) => /Want to find out why Mars is red/.test(t)), { timeout: 8000 }).catch(() => {}); // the voice list can take up to 1.2 s to load
-  check("the opener is spoken with the free browser voice and never calls ElevenLabs", (await page.evaluate(() => window.__spoken)).some((t) => /What do you want to learn today/.test(t)) && posts.voice === 0, `voice posts=${posts.voice}`);
+  check("the opener never calls ElevenLabs and never uses the computer voice (recorded file missing here)", (await page.evaluate(() => window.__spoken)).length === 0 && posts.voice === 0, `voice posts=${posts.voice}`);
   await page.click('[data-testid="taste-chips"] .lp-chip');
   await page.waitForFunction(() => document.querySelector('[data-testid="taste-reply"]')?.textContent?.includes("answer 1"), { timeout: 15000 }).catch(() => {});
-  await page.waitForSelector('[data-testid="taste-stop"]', { timeout: 15000 }).catch(() => {});
-  await sleep(1500);
+  await sleep(2500);
   check("ElevenLabs was tried once for the landing (stubbed refusal)", posts.voice >= 1, `voice posts=${posts.voice}`);
-  check("after the refusal the free browser voice speaks the reply", (await page.evaluate(() => window.__spoken)).some((t) => /answer 1/.test(t)));
-  check("a visible Stop button while the tutor talks", !!(await page.$('[data-testid="taste-stop"]')));
+  check("after the refusal: no computer voice, the reply is shown as words", (await page.evaluate(() => window.__spoken)).length === 0 && /answer 1/.test(await page.$eval('[data-testid="taste-reply"]', (e) => e.textContent).catch(() => "")));
+  check("nothing pretends to talk: no Stop button when no sound plays", !(await page.$('[data-testid="taste-stop"]')));
   await page.screenshot({ path: `${OUT}${TAG}-speaking.png` });
-  const c0 = await page.evaluate(() => window.__cancels);
-  await page.$eval('[data-testid="taste-stop"]', (e) => e.click()).catch(() => {});
-  await sleep(300);
-  check("Stop silences the voice and hides itself", !(await page.$('[data-testid="taste-stop"]')) && (await page.evaluate(() => window.__cancels)) > c0);
   await page.click('[data-testid="taste-mute"]');
   check("voice toggle: one constant name ('Mute voice'), aria-pressed=true once pressed (state is not in the label)", (await page.$eval('[data-testid="taste-mute"]', (e) => e.getAttribute("aria-pressed") + "|" + e.textContent.trim())) === "true|Mute voice");
   await page.click('[data-testid="taste-mute"]');
@@ -287,7 +283,7 @@ for (const [p, re] of [["/pricing", /US\$29[\s\S]*US\$79/], ["/faq", /Questions 
   const lastTurnBtn = await page.$('[data-testid="taste-choices"] .lp-chip');
   if (lastTurnBtn) { await lastTurnBtn.click(); await page.waitForFunction(() => document.querySelector('[data-testid="taste-reply"]')?.textContent?.includes("answer 3"), { timeout: 15000 }).catch(() => {}); await sleep(1500); }
   await page.waitForFunction(() => (window.__spoken || []).length >= 1, { timeout: 8000 }).catch(() => {}); // speech can start late under load
-  check("yes: the next reply is spoken (ElevenLabs tried once, then the browser voice, as before)", posts.voice >= 1 && (await spoken()) >= 1, `voice=${posts.voice} spoken=${await spoken()}`);
+  check("yes: the next reply tries the tutor's voice (ElevenLabs) and never the computer voice", posts.voice >= 1 && (await spoken()) === 0, `voice=${posts.voice} spoken=${await spoken()}`);
   check("no console errors through the grown-up step", real(errors).length === 0, real(errors).slice(0, 2).join("|"));
   await page.close();
 }

@@ -84,14 +84,25 @@ describe("one voice per visit", () => {
     expect(said.length).toBe(12);
     expect(voices()).toEqual(["tutor"]);
   });
-  it("the tutor's voice never works: the computer voice from the start, and it stays (no switching back)", async () => {
-    const { said } = await lesson(10, ["fail", "fail", "ok", "ok", "ok", "ok"]);
+  it("the tutor's voice never works: every line shown as words, and no computer voice at all", async () => {
+    const { said } = await lesson(10, Array(200).fill("fail"));
     expect(said.length).toBe(20);
-    expect(voices()).toEqual(["computer"]);
+    expect(heard).toEqual([]);
   });
   it("a first line that fails once then works: the tutor's voice only", async () => {
     const { said } = await lesson(10, ["fail", "ok"]);
     expect(said.length).toBe(20);
     expect(voices()).toEqual(["tutor"]);
+  });
+});
+
+describe("no computer voice anywhere a child or parent goes", () => {
+  it("only the internal voice lab may call the browser's built-in voice", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const hits: string[] = [];
+    const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(f) && /speechSynthesis\.speak\(|new SpeechSynthesisUtterance/.test(readFileSync(p, "utf8"))) hits.push(p); } };
+    walk("src");
+    expect(hits).toEqual([join("src", "app", "voice-lab", "page.tsx")]);
   });
 });

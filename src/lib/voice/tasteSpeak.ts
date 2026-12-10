@@ -1,12 +1,11 @@
 /**
  * The landing taste's voice: speaks one tutor reply aloud. Browser only.
  *
- * - Default: the free built-in browser voice (speechSynthesis), the same voice picker the lesson's scripted mode uses
- *   (`voiceFor`). Placeholder quality; voices differ by device.
+ * - The ONLY voice is the tutor's own (ElevenLabs). The computer's built-in voice is never used (10 Dec 2026). With no
+ *   tutor voice for a line (no pool, refusal, error, `browserOnly`), the line ends with no sound and the caller shows the words.
  * - ElevenLabs first when the server offers the landing pool (`elevenLandingAvailable()`; founder decision 21 Nov:
  *   at most 5,000 characters a day across all landing visitors, plus the per-address bucket, through /api/voice and
- *   all its guards). Pool used up, no key, refusal or any error: the rest of the line, and every later line this
- *   visit, falls back silently to the free browser voice.
+ *   all its guards).
  * - The mouth follows a loudness-like envelope while sound is playing (re-synced on each word boundary). It is NOT lip
  *   sync. If the voice never starts, the mouth does not move: no pretend speech.
  * - stop() silences everything; no callback fires after stop().
@@ -14,7 +13,7 @@
 import type { TeacherId } from "@/lib/teacher/rig";
 import { elevenLandingAvailable, chunkText, speakElevenLine, type ElevenLine } from "./elevenSpeak";
 import { prefetchEleven, type Prefetched } from "./elevenPlayer";
-import { loadVoices, ttsAvailable, voiceFor } from "./speech";
+import { ttsAvailable } from "./speech";
 
 /** The next story beat's audio, fetched while the current beat plays (ElevenLabs landing pool only; one line at a time). */
 let warm: { text: string; teacher: TeacherId; h: Prefetched } | null = null;
@@ -66,31 +65,15 @@ export function speakTaste(text: string, teacher: TeacherId, ev: TasteVoiceEvent
   const begin = () => { if (!live() || began) return; began = true; speaking = true; t0 = performance.now(); ev.onStart(); };
   const end = () => { if (!live()) return; done = true; speaking = false; timers.forEach(clearTimeout); ev.onEnd(began); };
 
-  const browser = async (line: string) => {
-    if (!ttsAvailable()) { queueMicrotask(end); return; }
-    await loadVoices();
-    if (!live()) return;
-    try {
-      const u = new SpeechSynthesisUtterance(line);
-      const v = voiceFor(teacher);
-      if (v.voice) u.voice = v.voice;
-      u.pitch = v.pitch; u.rate = v.rate; u.lang = v.voice?.lang ?? "en-US";
-      u.onstart = begin;
-      u.onboundary = () => { if (live()) t0 = performance.now(); };
-      u.onend = end;
-      u.onerror = end;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch { end(); return; }
-    timers.push(setTimeout(() => { if (!began) { try { window.speechSynthesis.cancel(); } catch {} end(); } }, START_GUARD_MS));
-    timers.push(setTimeout(end, Math.max(4000, line.length * 90) + 9000)); // never hang
-  };
+  // No computer voice, ever (Kiko, 10 Dec 2026: "remove other voices so we're fully safe"). A line the tutor's voice cannot play ends
+  // with no sound (onEnd(false)); the caller shows the words and its "sound" note.
+  const browser = (_line: string) => { queueMicrotask(end); };
 
   const code = opts.browserOnly ? null : elevenLandingAvailable();
   if (code) {
     let fellBack = false;
-    const fallback = (rest: string) => { if (!live() || fellBack) return; fellBack = true; eleven?.stop(); void browser(rest); };
-    timers.push(setTimeout(() => { if (!began) fallback(text); }, 6000));
+    const fallback = (rest: string) => { if (!live() || fellBack) return; fellBack = true; eleven?.stop(); browser(rest); };
+    timers.push(setTimeout(() => { if (!began) fallback(text); }, 10_000));
     const pre = warm && warm.text === text && warm.teacher === teacher ? warm.h : undefined;
     if (pre) warm = null; else cancelPrefetch(); // a different line is starting: a held one is no longer wanted
     eleven = speakElevenLine(text, teacher, code, {
@@ -98,7 +81,7 @@ export function speakTaste(text: string, teacher: TeacherId, ev: TasteVoiceEvent
       onEnd: end,
       onFail: (spokeAny, rest) => { if (spokeAny && !rest.trim()) end(); else fallback(rest); },
     }, pre);
-  } else void browser(text);
+  } else browser(text);
 
   return {
     stop() {

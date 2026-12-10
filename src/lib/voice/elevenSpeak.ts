@@ -22,13 +22,14 @@ export const elevenHardOff = () => offUntil === Infinity;
 let publicVoice = false;
 let landingVoice = false;
 let probed = false;
-/** Asks the server once whether the public taste is switched on. Until it answers, the browser voice is used. */
+let probing: Promise<void> = Promise.resolve();
+/** Asks the server once whether the public taste is switched on. Callers may await it (the same answer for every caller). */
 export function probeVoice(f: typeof fetch = (...a) => fetch(...a)): Promise<void> {
-  if (probed) return Promise.resolve();
+  if (probed) return probing;
   probed = true;
-  return f(ELEVEN_ENDPOINT, { method: "GET", cache: "no-store", credentials: "same-origin" })
+  return (probing = f(ELEVEN_ENDPOINT, { method: "GET", cache: "no-store", credentials: "same-origin" })
     .then(async (r) => { if (r.ok) { const j = (await r.json()) as { configured?: unknown; public?: unknown; landing?: unknown }; publicVoice = j.configured === true && j.public === true; landingVoice = j.configured === true && j.landing === true; } })
-    .catch(() => { /* cannot tell: browser voice */ });
+    .catch(() => { /* cannot tell: words only */ }));
 }
 /** True when this visit may use ElevenLabs for the lesson voice: a passcode, or the public taste when the server offers it. */
 export function elevenAvailable(): string | null {
@@ -51,7 +52,7 @@ export function elevenLandingAvailable(): string | null {
 }
 export function disableEleven(ms: number = Infinity) { offUntil = Math.max(offUntil, Date.now() + ms); }
 /** For tests. */
-export function resetEleven() { offUntil = 0; publicVoice = false; landingVoice = false; probed = false; }
+export function resetEleven() { probing = Promise.resolve(); offUntil = 0; publicVoice = false; landingVoice = false; probed = false; }
 
 /** Split at sentence ends into pieces of at most `max` characters; a single over-long sentence is split at spaces. */
 export function chunkText(text: string, max = ELEVEN_MAX_CHARS): string[] {

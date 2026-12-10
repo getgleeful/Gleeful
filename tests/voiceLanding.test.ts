@@ -86,7 +86,7 @@ describe("landing voice in the browser: silent fallback to the free voice", () =
     await m.probeVoice(vi.fn(async () => Response.json({ configured: true, landing: false })) as unknown as typeof fetch);
     expect(m.elevenLandingAvailable()).toBeNull();
   });
-  it("an ElevenLabs failure hands the line to the browser voice", async () => {
+  it("an ElevenLabs failure ends the line with no sound: never the computer voice (10 Dec 2026)", async () => {
     vi.doMock("@/lib/voice/elevenSpeak", () => ({
       elevenLandingAvailable: () => "landing",
       speakElevenLine: (_t: string, _te: string, _c: string, cb: { onFail: (s: boolean, rest: string) => void }) => { queueMicrotask(() => cb.onFail(false, "Hello from Leo.")); return { stop() {} }; },
@@ -99,9 +99,9 @@ describe("landing voice in the browser: silent fallback to the free voice", () =
     const ev = { onStart: vi.fn(), onEnd: vi.fn() };
     speakTaste("Hello from Leo.", "leo", ev);
     await new Promise((r) => setTimeout(r, 20));
-    expect(spoken).toEqual(["Hello from Leo."]);
-    expect(ev.onStart).toHaveBeenCalledTimes(1);
-    expect(ev.onEnd).toHaveBeenCalledWith(true);
+    expect(spoken).toEqual([]);
+    expect(ev.onStart).not.toHaveBeenCalled();
+    expect(ev.onEnd).toHaveBeenCalledWith(false);
   });
   it("no speech synthesis and no pool: onEnd runs AFTER speakTaste returns, so a callback may read the returned handle", async () => {
     vi.doMock("@/lib/voice/elevenSpeak", () => ({ elevenLandingAvailable: () => null, speakElevenLine: vi.fn() }));
