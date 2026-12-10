@@ -319,3 +319,18 @@ describe("a pending question's answer wins over the act intent", () => {
     expect(names(r)).toContain("act");
   });
 });
+
+describe("practice 10 Dec 2026: 'take me to the market' from the Moon looped", () => {
+  it("the prepared lesson travels from any world to the market, to Mars and back to class", () => {
+    for (const w of ["moon", "ocean"] as WorldId[]) {
+      if (!(w in WORLDS)) continue;
+      const m = new ScriptedBrain().respond({ kind: "text", text: "take me to the market" }, ctx(w));
+      expect(actions(m)).toContainEqual({ name: "openWorld", args: { world: "market" } });
+      allValid(m, w);
+      const mars = new ScriptedBrain().respond({ kind: "text", text: "go to mars" }, ctx(w));
+      expect(actions(mars)).toContainEqual({ name: "openWorld", args: { world: "mars" } });
+      const back = new ScriptedBrain().respond({ kind: "text", text: "back to class" }, ctx(w));
+      expect(actions(back)).toContainEqual({ name: "openWorld", args: { world: "classroom" } });
+    }
+  });
+});

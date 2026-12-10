@@ -1,7 +1,7 @@
 /**
  * One tutor line through ElevenLabs, for the lesson. Split into chunks the route accepts (<= 300 chars, at sentence
  * ends), played one after another. Used only for a tester (passcode present) and only while the server accepts it:
- * the first refusal or error switches ElevenLabs off for the rest of this page visit and the caller falls back to the
+ * a refusal or error pauses ElevenLabs (45 s for a slow line or server error, the whole visit for a 403 or a used-up taste) and the caller falls back to the
  * built-in browser voice. Browser only.
  */
 import { getTesterCode } from "@/lib/brain/tester";
@@ -9,7 +9,14 @@ import { ELEVEN_ENDPOINT, ELEVEN_MAX_CHARS, LANDING_VOICE, PUBLIC_VOICE, type El
 import { speakEleven, type ElevenPlayback, type Prefetched } from "./elevenPlayer";
 import { perfMark } from "@/lib/telemetry/perfOverlay";
 
-let off = false;
+/**
+ * Paused until this time (ms). A slow line or a passing server error pauses the tutor's own voice for a short while, then it is tried
+ * again (practice 10 Dec 2026: one slow line switched Leo to the computer's voice for the rest of the lesson). A hard refusal (403, or
+ * the public taste used up) stays off for this visit.
+ */
+let offUntil = 0;
+export const ELEVEN_RETRY_MS = 45_000;
+const isOff = () => Date.now() < offUntil;
 let publicVoice = false;
 let landingVoice = false;
 let probed = false;
@@ -23,7 +30,7 @@ export function probeVoice(f: typeof fetch = (...a) => fetch(...a)): Promise<voi
 }
 /** True when this visit may use ElevenLabs for the lesson voice: a passcode, or the public taste when the server offers it. */
 export function elevenAvailable(): string | null {
-  if (off) return null;
+  if (isOff()) return null;
   const code = getTesterCode();
   if (code) return code;
   if (!probed) void probeVoice();
@@ -34,15 +41,15 @@ export function elevenAvailable(): string | null {
  * answers, or after any refusal or error (the pool is used up, no key, upstream down), null: the browser voice speaks.
  */
 export function elevenLandingAvailable(): string | null {
-  if (off) return null;
+  if (isOff()) return null;
   const code = getTesterCode();
   if (code) return code;
   if (!probed) void probeVoice();
   return landingVoice ? LANDING_VOICE : null;
 }
-export function disableEleven() { off = true; }
+export function disableEleven(ms: number = Infinity) { offUntil = Math.max(offUntil, Date.now() + ms); }
 /** For tests. */
-export function resetEleven() { off = false; publicVoice = false; landingVoice = false; probed = false; }
+export function resetEleven() { offUntil = 0; publicVoice = false; landingVoice = false; probed = false; }
 
 /** Split at sentence ends into pieces of at most `max` characters; a single over-long sentence is split at spaces. */
 export function chunkText(text: string, max = ELEVEN_MAX_CHARS): string[] {
@@ -74,7 +81,7 @@ export const chunkDeadlineMs = (piece: string) => 12_000 + piece.length * 90;
 /**
  * Plays `text` as chunks. `onFirstSound` fires once, at the first queued audio of the first chunk. `onEnd` fires after the
  * last chunk finished (or a later chunk stalled past its deadline). `onFail(spokeAny, rest)` fires on a refusal or error:
- * `rest` is the text not yet spoken (the whole line if nothing was). A 403, 503 or network error switches ElevenLabs off
+ * `rest` is the text not yet spoken (the whole line if nothing was). A 403 switches ElevenLabs off for the visit; a 503, network error or stall pauses it for 45 s
  * for this visit; a 429 (rate limit) does not. Never fires after stop().
  */
 export function speakElevenLine(
@@ -100,10 +107,13 @@ export function speakElevenLine(
       ]);
       clearTimeout(timer);
       if (stopped) return;
-      if (res === "late") { pb.stop(); disableEleven(); if (spoke) cb.onEnd(); else cb.onFail(false, chunks.join(" ")); return; }
+      if (res === "late") { pb.stop(); disableEleven(ELEVEN_RETRY_MS); if (spoke) cb.onEnd(); else cb.onFail(false, chunks.join(" ")); return; }
       if (res.result === "stopped") return;
       if (res.result !== "ended") {
-        if (!(res.result === "refused" && res.status === 429 && code !== PUBLIC_VOICE && code !== LANDING_VOICE)) disableEleven(); // a public taste that ran out stays off for this visit, so later lines do not wait on a refusal
+        const publicOut = res.result === "refused" && res.status === 429 && (code === PUBLIC_VOICE || code === LANDING_VOICE);
+        const hard = res.result === "refused" && (res.status === 403 || res.status === 401);
+        if (publicOut || hard) disableEleven();
+        else if (!(res.result === "refused" && res.status === 429)) disableEleven(ELEVEN_RETRY_MS);
         cb.onFail(spoke, chunks.slice(i).join(" "));
         return;
       }

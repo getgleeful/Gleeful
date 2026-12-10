@@ -101,7 +101,9 @@ function parseInput(v: unknown, ctx: ReturnType<typeof contextFor>): WireInput |
     }
     case "kit": {
       // What the child did on the show table. Numbers are small whole numbers; words are the tutor's own labels, checked again as plain words.
-      if (ctx.world !== "classroom") return null;
+      // Any world with a show table (the table moved to every world on 9 Dec; a classroom-only check here made the Moon's sorting
+      // game a 400, which paused the AI for 5 minutes and looped the prepared lesson: practice 10 Dec 2026).
+      if (!ctx.station) return null;
       if (v.move !== "count" && v.move !== "share" && v.move !== "sort") return null;
       const n = (x: unknown, lo: number, hi: number) => (typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi ? x : null);
       const thing = kitWord(v.thing, KIT_LIMITS.word), value = n(v.value, 0, 99), expect = n(v.expect, 0, 99);

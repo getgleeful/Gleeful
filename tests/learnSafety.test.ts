@@ -219,3 +219,22 @@ describe("pretend weather and a frightened child", () => {
     expect(names(buildReply(blocks, "garden", input, {}))).toContain("setWeather");
   });
 });
+
+describe("a trip the model starts with no words first", () => {
+  const input = { kind: "text", text: "take me to the market" } as const;
+  it("keeps the trip and the line said after it", () => {
+    const r = buildReply([tool("openWorld", { world: "market" }), text("Let's go to the market!")], "moon", input);
+    expect(r?.segments[0].say).toBe("Let's go to the market!");
+    expect(names(r)).toEqual(["openWorld"]);
+  });
+  it("a bare trip still goes, with a short line", () => {
+    const r = buildReply([tool("openWorld", { world: "market" })], "moon", input);
+    expect(names(r)).toEqual(["openWorld"]);
+    expect(r?.segments[0].say).toBeTruthy();
+  });
+  it("nothing after the first line of a trip: no actions in the old world", () => {
+    const r = buildReply([text("Off we go!"), tool("openWorld", { world: "market" }), text("More"), tool("gesture", { gesture: "wave" })], "moon", input);
+    expect(names(r)).toEqual(["openWorld"]);
+    expect(r?.segments.length).toBe(1);
+  });
+});

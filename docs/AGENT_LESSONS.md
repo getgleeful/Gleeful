@@ -299,3 +299,8 @@ Rules for entries:
 - **A module-level audio engine tied to an effect cleanup restarts on every change.** Use an unmount-only cleanup for engine state, keep queued one-shots so they can be stopped, and do not cache a failed load. Pinned by `tests/weatherSound.test.ts` (fake AudioContext).
 - **A picture that hides an effect must also end it** (showScene now clears weather), or its clock keeps running while hidden.
 - **Overlay tints over a canvas must be contrast-tested against the board text** (storm and fog both fell below 4.5:1 and were lightened). 1px WebGL lines vanish on a light scene, so pair them with a CSS cue (wind streaks).
+
+## Practice 10 Dec 2026 (evening)
+- **When a feature moves to more places, grep the server's input checks for the old place.** The show table moved to every world on 9 Dec, but request.ts still refused table reports outside the classroom. Test: every world with a station must accept a table report (tests/kit.test.ts).
+- **A per-request error must never pause the AI for the whole lesson.** `bad_request` was a 5-minute skip code; only account or budget codes pause it now.
+- **A fallback that gives up for the whole visit turns one hiccup into a broken lesson.** The tutor's own voice now pauses 45 s and retries instead.

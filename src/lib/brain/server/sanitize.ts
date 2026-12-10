@@ -140,8 +140,9 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   };
 
   for (const raw of blocks.slice(0, 24)) {
-    if (travelling) break;
     const b = raw as Block;
+    // After a trip starts, only words may follow (a line said as they leave); no more actions in the old world.
+    if (travelling && (!b || b.type !== "text" || segments.length)) break;
     if (!b || typeof b !== "object") { dropped++; continue; }
     if (b.type === "text") {
       let say = sanitizeSay(b.text);
@@ -217,6 +218,9 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
       if (name === "openWorld") { w = "transit"; travelling = true; }
     } else dropped++;
   }
+  // A trip with no words at all ("openWorld" alone) still goes: one short line, so the child is never stuck (practice 10 Dec 2026:
+  // "take me to the market" came back as a bare openWorld, the reply was thrown away, and the lesson looped on the prepared script).
+  if (!segments.length && travelling && pending.length) segments.push({ say: "Here we go!", actions: pending.splice(0) });
   if (!segments.length) return null;
   // Sensitive topic (war, disputed place, religion, politics): the words stay, the picture goes. Decided on the request
   // (opts.sensitive) AND on the reply itself, so a model that brings the topic up on its own gets no figure or scene either.

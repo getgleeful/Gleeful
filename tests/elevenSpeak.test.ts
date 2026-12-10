@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { chunkDeadlineMs, chunkText, disableEleven, elevenAvailable, resetEleven, speakElevenLine } from "@/lib/voice/elevenSpeak";
+import { chunkDeadlineMs, chunkText, disableEleven, ELEVEN_RETRY_MS, elevenAvailable, resetEleven, speakElevenLine } from "@/lib/voice/elevenSpeak";
 
 describe("chunkText", () => {
   it("keeps a short line whole", () => expect(chunkText("Hello! Where should we go today?")).toEqual(["Hello! Where should we go today?"]));
@@ -67,6 +67,24 @@ describe("lesson voice gating", () => {
     speakElevenLine("Hi there.", "leo", "code", { onFirstSound: vi.fn(), onEnd: vi.fn(), onFail });
     await vi.advanceTimersByTimeAsync(chunkDeadlineMs("Hi there.") + 10);
     expect(onFail).toHaveBeenCalledWith(false, "Hi there.");
+    vi.useRealTimers();
+    resetEleven();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("practice 10 Dec 2026: Leo's voice switched to the computer voice mid-lesson", () => {
+  it("a slow line or a server error pauses the tutor's voice briefly, then it is tried again", () => {
+    resetEleven();
+    vi.useFakeTimers();
+    vi.stubGlobal("sessionStorage", { getItem: () => "code" });
+    disableEleven(ELEVEN_RETRY_MS);
+    expect(elevenAvailable()).toBeNull();
+    vi.advanceTimersByTime(ELEVEN_RETRY_MS + 1);
+    expect(elevenAvailable()).toBe("code");
+    disableEleven(); // a hard refusal stays off
+    vi.advanceTimersByTime(10 * ELEVEN_RETRY_MS);
+    expect(elevenAvailable()).toBeNull();
     vi.useRealTimers();
     resetEleven();
     vi.unstubAllGlobals();

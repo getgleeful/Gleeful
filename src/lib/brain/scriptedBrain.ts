@@ -192,8 +192,10 @@ export class ScriptedBrain implements Brain {
             S("Sharing! Let's go to the market and share some oranges.", A("moveTeacherTo", { spot: "center" }), A("gesture", { gesture: "open_hands" })),
             S("Here we go!", A("openWorld", { world: "market" })),
           ] };
-        if (onMars) return this.viaClass("The market is back through our classroom.");
-        return { segments: [S("Hold on, we're on our way!")] };
+        if (ctx.world === "transit") return { segments: [S("Hold on, we're on our way!")] };
+        // Any other world (the Moon, the ocean, a new world ...): go straight there, never "on our way" with no trip (practice 10 Dec 2026).
+        this.pending = null;
+        return { segments: [S("Sharing! Let's go to the market and share some oranges. Here we go!", A("gesture", { gesture: "open_hands" }), A("openWorld", { world: "market" }))] };
       case "mars":
       case "yes":
         if (ctx.world === "market") { if (intent === "yes") { this.pending = null; return this.inviteCrate(); } return this.viaClass("Mars is a space trip, and our rocket rug is in the classroom."); }
@@ -203,7 +205,9 @@ export class ScriptedBrain implements Brain {
             S("Mars! Instead of just talking about it, let's go and see it.", A("moveTeacherTo", { spot: "center" }), A("gesture", { gesture: "open_hands" })),
             S("Stay on the rug with me. Here we go!", A("openWorld", { world: "mars" })),
           ] };
-        return { segments: [S("Hold on, we're on our way!")] };
+        if (ctx.world === "transit" || intent === "yes") return { segments: [S("Hold on, we're on our way!")] };
+        this.pending = null;
+        return { segments: [S("Mars! Let's go and see it. Here we go!", A("gesture", { gesture: "open_hands" }), A("openWorld", { world: "mars" }))] };
       case "red":
         if (ctx.world === "market") { this.pending = null; return this.inviteCrate(); }
         if (!onMars)
@@ -245,7 +249,7 @@ export class ScriptedBrain implements Brain {
           this.pending = null;
           return { segments: [S("Time to head back to class. Let's go!", A("gesture", { gesture: "wave" }), A("openWorld", { world: "classroom" }))] };
         }
-        if (!onMars) return { segments: [S("We're already in the classroom."), this.nudge(ctx)] };
+        if (ctx.world === "classroom") return { segments: [S("We're already in the classroom."), this.nudge(ctx)] };
         this.pending = null;
         return { segments: [S("Time to head back to class. Hold on!", A("gesture", { gesture: "wave" }), A("openWorld", { world: "classroom" }))] };
     }
