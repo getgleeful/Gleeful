@@ -17,6 +17,8 @@ import { perfMark } from "@/lib/telemetry/perfOverlay";
 let offUntil = 0;
 export const ELEVEN_RETRY_MS = 45_000;
 const isOff = () => Date.now() < offUntil;
+/** Switched off for the rest of this visit (a 403, or the public taste used up), not just paused. */
+export const elevenHardOff = () => offUntil === Infinity;
 let publicVoice = false;
 let landingVoice = false;
 let probed = false;

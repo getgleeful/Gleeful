@@ -7,7 +7,7 @@ import { currentChild } from "@/lib/brain/reach";
 import { LOOKS } from "@/lib/teacher/rig";
 import { learnerStore, type LearnerStore } from "@/lib/learner/store";
 import { emptyProfile, type LearnerProfile } from "@/lib/learner/profile";
-import { elevenAvailable, speakElevenLine, type ElevenLine } from "./elevenSpeak";
+import { elevenAvailable, elevenHardOff, speakElevenLine, type ElevenLine } from "./elevenSpeak";
 import { listenOnce, recognitionAvailable, ttsAvailable, voiceFor, loadVoices } from "./speech";
 
 /**
@@ -37,6 +37,14 @@ export class ScriptedProvider implements VoiceProvider {
   private cancelListen?: (() => void) & { stop?: () => void };
   private speakingNow = false;
   private elevenLine?: ElevenLine;
+  /**
+   * Once the tutor's own voice has spoken in this visit, it is the only voice for the rest of it (Kiko, 10 Dec 2026: "make sure no
+   * voice switches"). A line that fails is tried once more; if that fails too, it is shown as words with no sound, never read by the
+   * computer's voice. The next line tries the tutor's voice again.
+   */
+  private tutorVoice: string | null = null;
+  /** The tutor's voice never worked in this visit and the computer voice took over: it stays the voice for the rest of the visit. */
+  private browserVoice = false;
 
   /** The brain is injected: ScriptedBrain today, a model-backed brain later. */
   private profile: LearnerProfile = emptyProfile();
@@ -168,38 +176,48 @@ export class ScriptedProvider implements VoiceProvider {
   }
 
   private speak(run: Run, text: string, onBegin: () => void, onEnd: () => void) {
-    // Private testers (passcode present) hear the line in ElevenLabs. Any refusal or error falls back to the
-    // browser voice below, for this line and every later one in this visit.
-    const code = elevenAvailable();
-    if (code) {
-      let began = false, finished = false;
-      const guard = setTimeout(() => { if (!began) fallback(text, false); }, 6000); // never hang on a slow or silent response
-      run.timers.push(guard);
-      const fallback = (rest: string = text, alreadyBegun = false) => {
-        if (finished || run.cancelled) return;
-        finished = true;
-        clearTimeout(guard);
-        line?.stop();
-        this.speakBrowser(run, rest, alreadyBegun ? () => {} : onBegin, onEnd);
-      };
-      let line: ElevenLine | undefined;
-      line = this.elevenLine = speakElevenLine(text, this.info.teacher, code, {
-        onFirstSound: () => { if (run.cancelled || finished) return; began = true; clearTimeout(guard); onBegin(); },
-        onEnd: () => { if (run.cancelled || finished) return; finished = true; onEnd(); },
-        onFail: (spokeAny, rest) => fallback(rest, spokeAny),
-      });
-      return;
-    }
-    this.speakBrowser(run, text, onBegin, onEnd);
+    // One voice per visit. If the tutor's own voice works, it is the only voice from then on (see `tutorVoice`). If it fails twice
+    // before it ever worked, the computer voice takes over for the whole visit (so a child is never left in silence), never back and forth.
+    const code = this.browserVoice ? null : elevenAvailable() ?? this.tutorVoice;
+    if (!code) return this.speakBrowser(run, text, onBegin, onEnd);
+    if (!elevenAvailable() && elevenHardOff()) return this.speakBrowser(run, text, onBegin, onEnd, true); // the tutor's voice is gone for this visit: words only, no other voice
+    this.speakTutor(run, text, code, onBegin, onEnd, 0);
   }
 
-  private speakBrowser(run: Run, text: string, onBegin: () => void, onEnd: () => void) {
+  private speakTutor(run: Run, text: string, code: string, onBegin: () => void, onEnd: () => void, attempt: number, begunAlready = false) {
+    let began = begunAlready, sounded = false, finished = false; // began: the line is on screen; sounded: this attempt made sound
+    const locked = () => this.tutorVoice !== null;
+    // Never hang on a slow or silent response. Once the tutor's voice is known to work, give it longer before giving up on the line.
+    const guard = setTimeout(() => { if (!sounded) fallback(text, began, true); }, locked() ? 12_000 : 6000);
+    run.timers.push(guard);
+    const fallback = (rest: string = text, alreadyBegun = false, timedOut = false) => {
+      if (finished || run.cancelled) return;
+      finished = true;
+      clearTimeout(guard);
+      line?.stop();
+      if (!locked()) {
+        if (attempt === 0 && !timedOut && rest.trim()) return this.speakTutor(run, rest, code, onBegin, onEnd, 1, alreadyBegun);
+        this.browserVoice = true; // one voice per visit: from here on it is the computer's
+        return this.speakBrowser(run, rest, alreadyBegun ? () => {} : onBegin, onEnd);
+      }
+      if (attempt === 0 && !timedOut && !elevenHardOff() && rest.trim()) return this.speakTutor(run, rest, code, onBegin, onEnd, 1, alreadyBegun); // one more try, same voice
+      this.speakBrowser(run, rest, alreadyBegun ? () => {} : onBegin, onEnd, true); // words on screen, no other voice
+    };
+    let line: ElevenLine | undefined;
+    line = this.elevenLine = speakElevenLine(text, this.info.teacher, code, {
+      onFirstSound: () => { if (run.cancelled || finished) return; this.tutorVoice = code; sounded = true; if (!began) { began = true; onBegin(); } clearTimeout(guard); },
+      onEnd: () => { if (run.cancelled || finished) return; finished = true; clearTimeout(guard); if (!began) { began = true; onBegin(); } onEnd(); },
+      onFail: (spokeAny, rest) => fallback(rest, spokeAny || began),
+    });
+  }
+
+  private speakBrowser(run: Run, text: string, onBegin: () => void, onEnd: () => void, mute = false) {
     let begun = false, ended = false, silent = false;
     let estTimer: ReturnType<typeof setTimeout> | undefined;
     const b = () => { if (!begun) { begun = true; onBegin(); } };
     const e = () => { if (!ended && begun) { ended = true; onEnd(); } };
     const est = Math.max(1100, text.length * 60);
-    if (ttsAvailable()) {
+    if (!mute && ttsAvailable()) {
       try {
         const u = new SpeechSynthesisUtterance(text);
         const v = voiceFor(this.info.teacher);
@@ -229,7 +247,7 @@ export class ScriptedProvider implements VoiceProvider {
       b();
       estTimer = setTimeout(e, est);
       run.timers.push(estTimer);
-    }, ttsAvailable() ? 2500 : 0));
+    }, !mute && ttsAvailable() ? 2500 : 0));
     run.timers.push(setTimeout(() => { b(); e(); }, est + 9000)); // never hang
   }
 
