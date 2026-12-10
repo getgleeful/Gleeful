@@ -304,3 +304,4 @@ Rules for entries:
 - **When a feature moves to more places, grep the server's input checks for the old place.** The show table moved to every world on 9 Dec, but request.ts still refused table reports outside the classroom. Test: every world with a station must accept a table report (tests/kit.test.ts).
 - **A per-request error must never pause the AI for the whole lesson.** `bad_request` was a 5-minute skip code; only account or budget codes pause it now.
 - **A fallback that gives up for the whole visit turns one hiccup into a broken lesson.** The tutor's own voice now pauses 45 s and retries instead.
+- **"Entitled" is not "paid".** Trial and sandbox accounts pass entitlement too. Any allowance meant for payers checks the subscription status; any per-user allowance stays a bounded bucket so one account (or a script) cannot drain a shared ceiling (voice, 10 Dec 2026).

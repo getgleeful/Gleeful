@@ -16,8 +16,8 @@ import { ELEVEN_MAX_CHARS, ELEVEN_RATE_HEADER, ELEVEN_SAMPLE_RATE, ELEVEN_TEACHE
  */
 export const ELEVEN_LIMITS = {
   perIpPerMinute: 20,
-  /** Default and absolute ceiling of characters spoken per day, whole deployment. Matches the 30k credit cap on the key. */
-  dailyCharsDefault: 30_000,
+  /** Default and absolute ceiling of characters spoken per day, whole deployment. The credit limit on the ElevenLabs key (set in their dashboard) is the real ceiling. */
+  dailyCharsDefault: 100_000, // 10 Dec 2026: room for several families with hours; the ElevenLabs account's credit limit is the real ceiling
   dailyCharsMax: 100_000,
   /** Per tester (master code counts as one tester, each invite as its own). */
   testerDailyCharsDefault: 6_000,
@@ -53,6 +53,8 @@ export interface ElevenEnv {
   key: string | undefined; disabled: boolean; dailyChars: number; testerDailyChars: number; model: string; voices: Record<ElevenTeacher, string>;
   /** ELEVEN_PUBLIC=on: visitors without a passcode get a small taste (per address), and consenting signed-in parents a larger one. Off by default. */
   publicOn: boolean; anonIpDailyChars: number; parentDailyChars: number; anonPoolDailyChars: number;
+  /** A family with hours (plan or trial): a generous daily voice bucket, never more than a third of the site ceiling. */
+  hoursParentDailyChars: number;
   /**
    * Landing taste voice (founder decision 21 Nov): ON whenever a key is set, unless ELEVEN_LANDING=off. Anonymous
    * landing visitors share ONE daily pool (ELEVEN_LANDING_DAILY_CHARS, default and hard cap 5,000; counted per warm
@@ -80,7 +82,8 @@ export function readElevenEnv(env: Record<string, string | undefined> = process.
     voices: { leo: pick("leo"), mia: pick("mia") },
     publicOn: (env.ELEVEN_PUBLIC ?? "").trim().toLowerCase() === "on",
     anonIpDailyChars: capped(env.ELEVEN_ANON_IP_CHARS, 700, 2_000),
-    parentDailyChars: capped(env.ELEVEN_PARENT_CHARS, 10_000, 10_000), // 10 Dec 2026, Kiko OK: about 10 minutes of the tutor talking a day (~20 min of lesson), the code maximum
+    parentDailyChars: capped(env.ELEVEN_PARENT_CHARS, 10_000, 10_000),
+    hoursParentDailyChars: capped(env.ELEVEN_HOURS_PARENT_CHARS, 30_000, 50_000), // 10 Dec 2026, Kiko OK: about 10 minutes of the tutor talking a day (~20 min of lesson), the code maximum
     anonPoolDailyChars: capped(env.ELEVEN_ANON_POOL_CHARS, 6_000, 20_000),
     landingOn: (env.ELEVEN_LANDING ?? "").trim().toLowerCase() !== "off",
     landingDailyChars: capped(env.ELEVEN_LANDING_DAILY_CHARS, ELEVEN_LIMITS.landingDailyCharsMax, ELEVEN_LIMITS.landingDailyCharsMax),
@@ -134,7 +137,11 @@ async function gate(req: Request, d: ElevenDeps): Promise<Response | Who> {
     let p: ParentAccess | null = null;
     try { p = await d.parent(req); } catch { /* treated as not signed in */ }
     if (p?.consented && p.entitled === false) return fail(402, "subscription_required"); // signed in but no plan: not the anonymous pool either
-    if (p?.consented) return { principal: `parent:${p.id}`, cap: d.env.parentDailyChars };
+    // A family with hours (plan or trial; Kiko, 10 Dec 2026: "tie it to the hours"): entitlement above already refuses a family whose
+    // hours ran out (402). Their daily voice bucket is set far above real use (~1 hour of the tutor talking, ~2 hours of lesson a day)
+    // so it never cuts a real lesson short, yet one family (or a script calling /api/voice directly) can never drain the site ceiling
+    // for everyone else (review 10 Dec 2026). Billing off (no hours to count): the smaller daily cap.
+    if (p?.consented) return { principal: `parent:${p.id}`, cap: p.usage ? Math.min(d.env.hoursParentDailyChars, Math.floor(d.env.dailyChars / 3)) : d.env.parentDailyChars };
   }
   if (req.headers.get(PUBLIC_HEADER) === "public") return { principal: `anon:${ip}`, cap: d.env.anonIpDailyChars, pool: "anon-pool" };
   return fail(403, "tester_required");

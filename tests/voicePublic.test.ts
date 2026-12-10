@@ -5,7 +5,7 @@ import { handleVoice, makeElevenDeps, readElevenEnv, voiceStatus } from "@/lib/t
 vi.mock("server-only", () => ({}));
 
 const pcm = () => new Response(new Uint8Array([1, 0, 2, 0]), { status: 200 });
-const make = (extra: Record<string, string> = {}, parent?: () => Promise<{ id: string; consented: boolean } | null>, brain: Record<string, string> = {}) =>
+const make = (extra: Record<string, string> = {}, parent?: () => Promise<{ id: string; consented: boolean; entitled?: boolean; usage?: { email: string; periodEnd: string } } | null>, brain: Record<string, string> = {}) =>
   makeElevenDeps({ env: readElevenEnv({ ELEVENLABS_API_KEY: "k", ...extra }), brainEnv: readEnv(brain), fetchImpl: vi.fn(async () => pcm()) as unknown as typeof fetch, parent });
 const post = (headers: Record<string, string> = {}, text = "Hello there, friend!", ip = "1.1.1.1") =>
   new Request("http://localhost/api/voice", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip, ...headers }, body: JSON.stringify({ text, teacher: "mia" }) });
@@ -39,6 +39,23 @@ describe("public voice taste", () => {
     const no = make({ ELEVEN_PUBLIC: "on", ELEVEN_ANON_IP_CHARS: "10" }, async () => ({ id: "p2", consented: false }));
     expect((await handleVoice(post(PUB), no)).status).toBe(429);
     expect((await handleVoice(post(), no)).status).toBe(403);
+  });
+  it("a family with hours (plan or trial) gets a generous voice bucket, never enough to drain the site; out of hours gets 402 (10 Dec 2026)", async () => {
+    const usage = { email: "a@b.c", periodEnd: "2026-12-31" };
+    const fam = (id: string) => async () => ({ id, consented: true, entitled: true, usage });
+    const env = { ELEVEN_PUBLIC: "on", ELEVEN_PARENT_CHARS: "30", ELEVEN_HOURS_PARENT_CHARS: "100", ELEVEN_DAILY_CHARS: "600" };
+    const a = make(env, fam("pa"));
+    for (let i = 0; i < 5; i++) expect((await handleVoice(post(), a)).status).toBe(200); // 100 chars: past the old 30 per-family cap
+    expect((await handleVoice(post(), a)).status).toBe(429); // the family bucket (100) stops a script before the site ceiling
+    // one family cannot use more than a third of the site ceiling, whatever the env says
+    const big = make({ ...env, ELEVEN_HOURS_PARENT_CHARS: "50000", ELEVEN_DAILY_CHARS: "90" }, fam("pb"));
+    expect((await handleVoice(post(), big)).status).toBe(200); // 20 <= 30
+    expect((await handleVoice(post(), big)).status).toBe(429); // 40 > 90/3
+    const noBilling = make({ ELEVEN_PUBLIC: "on", ELEVEN_PARENT_CHARS: "30" }, async () => ({ id: "p8", consented: true }));
+    expect((await handleVoice(post(), noBilling)).status).toBe(200);
+    expect((await handleVoice(post(), noBilling)).status).toBe(429); // billing off: the smaller daily cap
+    const out = make({ ELEVEN_PUBLIC: "on" }, async () => ({ id: "p9", consented: true, entitled: false }));
+    expect((await handleVoice(post(), out)).status).toBe(402); // hours used up: no voice
   });
   it("a failing parent lookup is treated as signed out", async () => {
     const d = make({ ELEVEN_PUBLIC: "on" }, async () => { throw new Error("db"); });
