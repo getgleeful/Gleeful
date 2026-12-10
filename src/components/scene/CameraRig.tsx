@@ -6,6 +6,7 @@ import { useSession } from "@/lib/session/store";
 import { fx } from "./shared";
 import { actors } from "./TeacherActor";
 import { stationOf } from "./KitTable";
+import { diagramOnStage } from "@/lib/kit/diagramStage";
 import { CAMS, isCamId } from "@/lib/story/eras";
 
 /**
@@ -110,7 +111,7 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
         pos.set(tx * o.followX + o.offsetX, ty + o.camY, tz + pick(o.camZ, portrait));
         look.set(tx * o.lookFollowX, ty + o.lookY, tz + o.lookZ);
       }
-    } else if (s.kit && !s.transit && (st = stationOf(s.world))) {
+    } else if ((s.kit || (s.widget?.spec.kind === "diagram" && diagramOnStage(s.widget.spec, s.world, s))) && !s.transit && (st = stationOf(s.world))) {
       // As close as the screen's width allows with the whole station in view (a narrow phone stands further back than a wide window).
       // Same framing in every world, measured from where that world's station stands (classroom table, market counter, rover tray).
       const o = SHOT.kit;

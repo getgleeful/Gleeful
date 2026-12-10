@@ -146,6 +146,18 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_jaguar", name: "Jaguar", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/jaguar.glb", kb: 478, tags: ["animal", "mammal", "jungle"] },
   { id: "tp_pyramid", name: "Pyramid", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/pyramid.glb", kb: 439, tags: ["desert", "egypt", "history"] },
   { id: "tp_earth", name: "Planet Earth", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/earth.glb", kb: 471, tags: ["space", "earth"] },
+  { id: "tp_bulb", name: "Light bulb", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/bulb.glb", kb: 462, tags: ["circuit", "electricity", "science"] },
+  { id: "tp_switch", name: "Switch", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/switch.glb", kb: 467, tags: ["circuit", "electricity", "science"] },
+  { id: "tp_chrysalis", name: "Chrysalis", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/chrysalis.glb", kb: 466, tags: ["life cycle", "insect", "science"] },
+  { id: "tp_sun", name: "Sun", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/sun.glb", kb: 461, tags: ["weather", "energy", "science"] },
+  { id: "tp_cloud", name: "Cloud", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/cloud.glb", kb: 428, tags: ["weather", "water cycle", "science"] },
+  { id: "tp_rain_cloud", name: "Rain cloud", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/rain-cloud.glb", kb: 423, tags: ["weather", "water cycle", "science"] },
+  { id: "tp_water_drop", name: "Water drop", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/water-drop.glb", kb: 432, tags: ["water cycle", "science"] },
+  { id: "tp_sprout", name: "Sprout", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/sprout.glb", kb: 463, tags: ["plant", "life cycle", "science"] },
+  { id: "tp_ice", name: "Ice cube", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/ice.glb", kb: 439, tags: ["states of matter", "water cycle", "science"] },
+  { id: "tp_flame", name: "Flame", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/flame.glb", kb: 446, tags: ["fire", "heat", "science"] },
+  { id: "tp_battery", name: "Battery", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/battery.glb", kb: 458, tags: ["circuit", "electricity", "science"] },
+  { id: "tp_seed", name: "Seed", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/seed.glb", kb: 484, tags: ["plant", "life cycle", "science"] },
 ];
 
 /**

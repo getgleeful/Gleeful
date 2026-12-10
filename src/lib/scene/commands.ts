@@ -184,7 +184,7 @@ export function toolsFor(ctx: CommandContext) {
         lines: { type: "array", items: { type: "object", properties: { m: { type: "number" }, b: { type: "number" } }, required: ["m", "b"] }, description: "graph: up to 2 lines y = m x + b" },
         layout: { type: "string", enum: ["chain", "cycle", "loop"], description: "diagram: how the parts join" },
         title: { type: "string", description: "diagram: a short title (max 40 chars)" },
-        parts: { type: "array", items: { type: "object", properties: { icon: { type: "string", description: `one of: ${Object.keys(DIAGRAM_ICONS).join(", ")}; or a show-table picture id` }, label: { type: "string", description: "max 18 chars" }, off: { type: "boolean" } }, required: ["icon", "label"] }, description: "diagram: 2 to 6 parts in order" },
+        parts: { type: "array", items: { type: "object", properties: { icon: { type: "string", description: `one of: ${Object.keys(DIAGRAM_ICONS).join(", ")}; or a show-table picture id such as chrysalis, sprout, seed, water_drop, rain_cloud, flame, ice (they stand on the table in 3D)` }, label: { type: "string", description: "max 18 chars" }, off: { type: "boolean" } }, required: ["icon", "label"] }, description: "diagram: 2 to 6 parts in order" },
         gap: { type: "integer", description: "diagram: the link to show broken, counted from 0 (link k joins part k to part k+1)" },
       }, ["widget"]));
     tools.push(tool("hideWidget", "Take the teaching aid off the screen.", {}, []));

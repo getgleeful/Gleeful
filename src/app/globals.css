@@ -498,3 +498,16 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
 @media (prefers-reduced-motion: no-preference) { .usage-fill { transition:width .3s ease; } }
 .parent .topup-pick { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
 .parent .interval-toggle a[aria-current="true"] { text-decoration:underline; text-underline-offset:4px; }
+
+/* A diagram standing on the show table: the panel is only the names, in order (src/components/scene/KitTable.tsx draws the 3D one). */
+.widget.widget-slim { padding-block: 8px; }
+.dg3-caption { display: grid; gap: 4px; justify-items: center; }
+.dg3-caption .dg-title { margin: 0; }
+.dg3-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin: 0; padding: 0; list-style: none; counter-reset: dg3; }
+.dg3-list li { counter-increment: dg3; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; }
+.dg3-list li + li::before { content: "→"; content: "→" / ""; color: #4a5063; font-weight: 700; }
+.dg3-list li.dg3-off { color: #4a5063; } /* never opacity: faded navy on cream falls under 4.5:1 */
+.dg3-note { font-weight: 600; font-size: 0.8rem; }
+.dg3-back { margin: 0; color: #4a5063; font-weight: 700; font-size: 0.85rem; }
+.dg3-gap { margin: 0; color: #b3202f; font-weight: 700; font-size: 0.9rem; }
+@media (max-width: 560px) { .dg3-list li { font-size: 1rem; } .dg3-caption .dg-title { font-size: 1rem; } }

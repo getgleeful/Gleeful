@@ -107,6 +107,18 @@ export const KIT_THINGS: readonly KitThing[] = [
   T("toucan", "toucans", "tp_toucan", ["toucan", "toucans"]),
   T("sloth", "sloths", "tp_sloth", ["sloth", "sloths"]),
   T("jaguar", "jaguars", "tp_jaguar", ["jaguar", "jaguars"]),
+  T("bulb", "bulbs", "tp_bulb", ["bulb", "bulbs", "lightbulb"]),
+  T("switch", "switches", "tp_switch", ["switch", "switches"]),
+  T("chrysalis", "chrysalises", "tp_chrysalis", ["chrysalis", "chrysalises", "pupa"]),
+  T("sun", "suns", "tp_sun", ["sun", "suns"]),
+  T("cloud", "clouds", "tp_cloud", ["cloud", "clouds"]),
+  T("rain_cloud", "rain clouds", "tp_rain_cloud", ["raincloud", "rainclouds", "rain"]),
+  T("water_drop", "water drops", "tp_water_drop", ["waterdrop", "waterdrops", "droplet", "droplets", "raindrop", "raindrops"]),
+  T("sprout", "sprouts", "tp_sprout", ["sprout", "sprouts", "seedling", "seedlings"]),
+  T("ice", "ice cubes", "tp_ice", ["ice", "icecube", "icecubes"]),
+  T("flame", "flames", "tp_flame", ["flame", "flames", "fire"]),
+  T("battery", "batteries", "tp_battery", ["battery", "batteries"]),
+  T("seed", "seeds", "tp_seed", ["seed", "seeds"]),
 ];
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();

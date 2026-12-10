@@ -5,6 +5,7 @@ import { session } from "@/lib/session/controller";
 import { LOOKS } from "@/lib/teacher/rig";
 import { DIAGRAM_ICONS, describeWidget, formatFraction, formatValue, targetString, type DiagramSpec, type FractionBarsSpec, type GraphSpec, type NumberLineSpec, type WidgetSpec } from "@/lib/widgets/spec";
 import { kitThingById, spriteFor } from "@/lib/kit/things";
+import { diagramOnStage } from "@/lib/kit/diagramStage";
 
 /**
  * The on-screen teaching widget (docs/SCENE_KIT_SPEC.md). Plain SVG/HTML on top of the 3D scene: cheap on phones,
@@ -14,14 +15,19 @@ import { kitThingById, spriteFor } from "@/lib/kit/things";
 export default function WidgetPanel() {
   const w = useSession((s) => s.widget);
   const teacher = useSession((s) => s.teacher);
+  const world = useSession((s) => s.world);
+  const transit = useSession((s) => s.transit);
+  const scene = useSession((s) => s.scene);
   if (!w) return null;
   const name = teacher ? LOOKS[teacher].name : "the teacher";
+  // A diagram with pictures of our own stands on the show table in 3D (KitTable.tsx); this panel then only names the parts in order.
+  const onStage = w.spec.kind === "diagram" && diagramOnStage(w.spec, world, { transit, scene });
   return (
-    <section className="widget" data-testid="widget" data-kind={w.spec.kind} aria-label={describeWidget(w.spec)}>
+    <section className={onStage ? "widget widget-slim" : "widget"} data-testid="widget" data-kind={w.spec.kind} aria-label={describeWidget(w.spec)}>
       <button className="ghost icon widget-close" aria-label="Close this" onClick={() => session.closeWidget()}>
         <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" fill="none" /></svg>
       </button>
-      {w.spec.kind === "number_line" ? <NumberLine key={w.id} spec={w.spec} name={name} /> : w.spec.kind === "graph" ? <Graph key={w.id} spec={w.spec} /> : w.spec.kind === "diagram" ? <Diagram key={w.id} spec={w.spec} /> : <FractionBars key={w.id} spec={w.spec} name={name} />}
+      {w.spec.kind === "number_line" ? <NumberLine key={w.id} spec={w.spec} name={name} /> : w.spec.kind === "graph" ? <Graph key={w.id} spec={w.spec} /> : w.spec.kind === "diagram" ? (onStage ? <DiagramCaption key={w.id} spec={w.spec} /> : <Diagram key={w.id} spec={w.spec} />) : <FractionBars key={w.id} spec={w.spec} name={name} />}
     </section>
   );
 }
@@ -182,6 +188,23 @@ function inset(a: P, b: P, r: number): [P, P] {
 function Head({ from, to }: { from: P; to: P }) {
   const a = Math.atan2(to[1] - from[1], to[0] - from[0]) * (180 / Math.PI);
   return <path d="M0 0L-10 -5.5L-10 5.5z" transform={`translate(${to[0]} ${to[1]}) rotate(${a})`} className="dg-arrowhead" style={{ fill: "#2b2f3a" }} />;
+}
+
+/** The names of the parts in reading order, under the 3D diagram on the table (also what a screen reader gets). */
+function DiagramCaption({ spec }: { spec: DiagramSpec }) {
+  const links = spec.layout === "chain" ? spec.parts.length - 1 : spec.parts.length;
+  const gapFrom = spec.gap !== undefined && spec.gap < links ? spec.parts[spec.gap].label : null;
+  const gapTo = spec.gap !== undefined && spec.gap < links ? spec.parts[(spec.gap + 1) % spec.parts.length].label : null;
+  return (
+    <div className="widget-body dg3-caption" data-testid="diagram-3d" data-layout={spec.layout}>
+      {spec.title && <p className="dg-title">{spec.title}</p>}
+      <ol className="dg3-list">
+        {spec.parts.map((p, i) => <li key={i} className={p.off ? "dg3-off" : undefined}>{p.label}{p.off && <span className="dg3-note"> (not working)</span>}</li>)}
+      </ol>
+      {spec.layout === "cycle" && spec.parts.length > 1 && <p className="dg3-back">Then back to {spec.parts[0].label}, and round again</p>}
+      {gapFrom && <p className="dg3-gap" data-testid="diagram-gap"><span aria-hidden>✗ </span>Broken link between {gapFrom} and {gapTo}</p>}
+    </div>
+  );
 }
 
 function Diagram({ spec }: { spec: DiagramSpec }) {
