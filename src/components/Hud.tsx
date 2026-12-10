@@ -109,6 +109,7 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
       <nav className="start-links" aria-label="For grown-ups">
         <a href="/parent">For parents</a>
         <a href="/privacy">Privacy</a>
+        {child && <SignOutLink />}
       </nav>
     </div>
   );
@@ -225,6 +226,7 @@ export default function Hud() {
   const [typing, setTyping] = useState(false);
   const [showWords, setShowWords] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const signedIn = useChild((s) => !!s.child); // a parent account with a child is signed in; a visitor has nothing to sign out of
   // Lesson time left, for the grown-up: read when the lesson menu opens. No price, date or button reaches the child.
   const [usage, setUsage] = useState<ChildUsage | null>(null);
   useEffect(() => {
@@ -322,6 +324,7 @@ export default function Hud() {
           {notice && <p>{notice}</p>}
           {usage && <UsageMeter compact fraction={usage.fraction} level={usage.level} label={usage.label} testId="hud-usage" />}
           {usage?.note && <p className="fine" data-testid="hud-usage-note">{usage.note}</p>}
+          {signedIn && <nav className="start-links info-links" aria-label="For grown-ups"><a href="/parent">For parents</a><SignOutLink /></nav>}
           <button className="ghost small" onClick={() => setInfoOpen(false)}>Close</button>
         </div>
       )}
@@ -390,5 +393,17 @@ export default function Hud() {
         </footer>
       )}
     </div>
+  );
+}
+
+/**
+ * Sign out from the lesson (Kiko, 10 Dec 2026: "inside /learn I can't find a way how to sign out"). The same POST form as the
+ * parent area (/auth/sign-out: POST only, same-origin only, goes home). Shown only to a signed-in parent, in the grown-up links.
+ */
+function SignOutLink() {
+  return (
+    <form action="/auth/sign-out" method="post" className="signout-form">
+      <button type="submit" className="link-btn" data-testid="learn-signout">Sign out</button>
+    </form>
   );
 }

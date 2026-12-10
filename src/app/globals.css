@@ -106,6 +106,10 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .start .fine { margin-top:2px; color:#4A5470; max-width:46ch; }
 .start-links { display:flex; justify-content:center; gap:6px; margin-top:-8px; }
 .start-links a { min-height:44px; padding:0 10px; display:inline-flex; align-items:center; color:var(--ink-app); font-weight:700; font-size:var(--t-s); text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
+.start-links .signout-form { display:inline-flex; margin:0; }
+.start-links .link-btn { min-height:44px; padding:0 10px; display:inline-flex; align-items:center; background:none; border:0; cursor:pointer; color:var(--ink-app); font:inherit; font-weight:700; font-size:var(--t-s); text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
+.start-links .link-btn:focus-visible { outline:3px solid var(--night); outline-offset:0; border-radius:8px; }
+.badge-info .info-links { justify-content:flex-start; margin:4px 0 0 -10px; }
 .start-links a:focus-visible { outline:3px solid var(--night); outline-offset:0; border-radius:8px; }
 /* Two or more children on a phone: the question sits on the chips' row and the pictures are shorter, so the card stays below the tutors' faces in the room. */
 @media (max-width:600px) and (orientation:portrait) { .who-q { width:auto; margin-right:2px; } .start:has(.who) .teacher-card .portrait { aspect-ratio:16/9; } .start:has(.who) .teacher-card .face { object-position:50% 20%; transform:scale(.85); transform-origin:50% 100%; } }
