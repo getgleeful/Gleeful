@@ -65,3 +65,10 @@ One-off asset budget (not per minute; never in COGS):
 IF a tutor generated a model live (NOT recommended): headroom at the 55% floor with all optimizations on, at the full cap, is about $4.58/month (Solo) and $3.52/month (Family) = about 20 and 15 rapid models a month. At the 65% target there is none for Family: Family is already 59.5% at its 40 h cap, below the 65% target. Live generation also breaks the rule that the brain only triggers validated commands, and takes tens of seconds per model.
 Safe live alternative: a pre-built library (cache hit = $0), plus an overnight "request a model" queue with a per-child monthly cap.
 No per-minute figure changes; `config/pricing.json` untouched.
+
+## Real stack with the tutor's voice on ElevenLabs (10 Dec 2026, ESTIMATE)
+The model above assumes Cartesia + Deepgram + LiveKit. What runs today: the browser's own speech recognition (free), no LiveKit, Haiku brain, and the tutor's voice on ElevenLabs `eleven_v4_turbo` at a list price of $0.04 per 1,000 characters (elevenlabs.io/pricing/api, checked 10 Dec 2026; about 1 minute of speech per 1,000 characters). Tutor talks 50% of the lesson (existing assumption), payment fees 5%.
+- Cost: about $0.021 per lesson minute, $1.26 per lesson hour. ElevenLabs is ~95% of it.
+- At each plan's full cap: Solo $29 / 10 h: ~52% margin. Solo annual $25: ~45%. Family $79 / 40 h: ~31%. Family annual $70.83: ~24%. All under the 55% floor AT THE CAP; real families may use far less (measure in the soft launch).
+- Credits: ElevenLabs plans include credits (Creator $22 ~121k, Pro $99 ~600k, Scale $299 ~1.8M a month, from their pricing page); Turbo may count 0.5 credit per character on self-serve plans (unconfirmed for our account). One Solo family at its cap needs ~300k characters a month.
+- Per-family voice cap raised from 3,000 to 10,000 characters a day (about 10 minutes of the tutor talking, ~20 minutes of lesson; Kiko OK 10 Dec). Site ceiling stays 30,000 a day and the credit cap on the key stays the real ceiling. If ELEVEN_PARENT_CHARS is set in Vercel, it overrides the default.

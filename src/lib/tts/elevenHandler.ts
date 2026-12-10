@@ -80,7 +80,7 @@ export function readElevenEnv(env: Record<string, string | undefined> = process.
     voices: { leo: pick("leo"), mia: pick("mia") },
     publicOn: (env.ELEVEN_PUBLIC ?? "").trim().toLowerCase() === "on",
     anonIpDailyChars: capped(env.ELEVEN_ANON_IP_CHARS, 700, 2_000),
-    parentDailyChars: capped(env.ELEVEN_PARENT_CHARS, 3_000, 10_000),
+    parentDailyChars: capped(env.ELEVEN_PARENT_CHARS, 10_000, 10_000), // 10 Dec 2026, Kiko OK: about 10 minutes of the tutor talking a day (~20 min of lesson), the code maximum
     anonPoolDailyChars: capped(env.ELEVEN_ANON_POOL_CHARS, 6_000, 20_000),
     landingOn: (env.ELEVEN_LANDING ?? "").trim().toLowerCase() !== "off",
     landingDailyChars: capped(env.ELEVEN_LANDING_DAILY_CHARS, ELEVEN_LIMITS.landingDailyCharsMax, ELEVEN_LIMITS.landingDailyCharsMax),
