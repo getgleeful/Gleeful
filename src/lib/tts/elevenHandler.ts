@@ -5,6 +5,7 @@ import { TESTER_HEADER, testerPrincipal, hasTesterAccess, clientIp, readBody } f
 import type { ParentAccess } from "@/lib/brain/server/handler";
 import { crossOrigin } from "@/lib/http/request";
 import { recordEvent as countEvent } from "@/lib/admin/events";
+import { makeVoiceCache, VOICE_CACHE_LIMITS, voiceCacheKey, type VoiceCache } from "./voiceCache";
 import { ELEVEN_MAX_CHARS, ELEVEN_RATE_HEADER, ELEVEN_SAMPLE_RATE, ELEVEN_TEACHERS, isElevenTeacher, type ElevenTeacher } from "./elevenVoices";
 
 /**
@@ -102,11 +103,13 @@ export interface ElevenDeps {
   perTester: Map<string, { day: string; chars: number }>;
   /** Characters spent today by anonymous addresses ("anon:<ip>") plus the shared "anon-pool" row. Its own table. */
   anon: Map<string, { day: string; chars: number }>;
+  /** Store and replay: audio of lines already spoken by this instance (src/lib/tts/voiceCache.ts). */
+  cache: VoiceCache;
   /** Signed-in parent with consent on file (same resolver as /api/brain). Absent = no parent access. */
   parent?: (req: Request) => Promise<ParentAccess | null>;
 }
 export function makeElevenDeps(over: Partial<ElevenDeps> & Pick<ElevenDeps, "env" | "brainEnv">): ElevenDeps {
-  return { fetchImpl: fetch, now: () => Date.now(), ipLimiter: new RateLimiter(ELEVEN_LIMITS.perIpPerMinute, 60_000), spent: { day: "", chars: 0 }, perTester: new Map(), anon: new Map(), ...over };
+  return { fetchImpl: fetch, now: () => Date.now(), ipLimiter: new RateLimiter(ELEVEN_LIMITS.perIpPerMinute, 60_000), spent: { day: "", chars: 0 }, perTester: new Map(), anon: new Map(), cache: makeVoiceCache(), ...over };
 }
 
 const fail = (status: number, code: string, headers: Record<string, string> = {}) =>
@@ -161,6 +164,15 @@ export async function handleVoice(req: Request, d: ElevenDeps): Promise<Response
   const say = text.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
   if (!say || say.length > ELEVEN_MAX_CHARS) return fail(400, "bad_request");
 
+  // Store and replay: the same voice saying the same words again costs nothing, so it is served before any spend bucket is touched
+  // (the gate above, including the per-address rate limit, still applies). The key is a hash; the words are never kept.
+  const cacheKey = say.length <= VOICE_CACHE_LIMITS.maxLineChars ? voiceCacheKey(d.env.voices[teacher], d.env.model, ELEVEN_SAMPLE_RATE, say) : null;
+  const kept = cacheKey ? d.cache.get(cacheKey) : null;
+  if (kept) {
+    countEvent("voice", "cache_hit");
+    return new Response(kept as unknown as BodyInit, { status: 200, headers: { "content-type": "application/octet-stream", [ELEVEN_RATE_HEADER]: String(ELEVEN_SAMPLE_RATE), "cache-control": "no-store", "x-content-type-options": "nosniff" } }); // no "hit" header: a visitor must not be able to probe which lines were spoken before
+  }
+
   const day = new Date(now).toISOString().slice(0, 10);
   if (d.spent.day !== day) d.spent = { day, chars: 0 };
   // Per-tester ceiling first (so one tester cannot use the whole site's budget), then the site ceiling.
@@ -210,13 +222,24 @@ export async function handleVoice(req: Request, d: ElevenDeps): Promise<Response
     if (Number(r.headers.get("content-length") ?? 0) > ELEVEN_LIMITS.maxAudioBytes) { done(); ctl.abort(); countEvent("voice", "upstream_error"); return fail(502, "upstream_error"); }
 
     let seen = 0;
+    let keep: Uint8Array[] | null = cacheKey ? [] : null; // a copy for the cache, dropped if the line is too long or the stream breaks
     const limited = r.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, c) {
         seen += chunk.byteLength;
-        if (seen > ELEVEN_LIMITS.maxAudioBytes) { done(); ctl.abort(); c.error(new Error("audio_too_long")); return; }
+        if (seen > ELEVEN_LIMITS.maxAudioBytes) { keep = null; done(); ctl.abort(); c.error(new Error("audio_too_long")); return; }
+        if (keep) { if (seen > VOICE_CACHE_LIMITS.maxLineBytes) keep = null; else keep.push(chunk.slice()); }
         c.enqueue(chunk);
       },
-      flush() { done(); },
+      // Only a line that streamed to its end is kept (flush is not called when the stream errors or is cancelled).
+      flush() {
+        done();
+        if (keep && cacheKey && seen > 0 && seen % 2 === 0) {
+          const all = new Uint8Array(seen); let o = 0;
+          for (const k of keep) { all.set(k, o); o += k.byteLength; }
+          d.cache.put(cacheKey, all);
+          countEvent("voice", "cache_store");
+        }
+      },
     }));
     return new Response(limited, {
       status: 200,

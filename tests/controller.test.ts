@@ -312,7 +312,9 @@ describe("session controller", () => {
     p.ev.onAudioStart("a1", 0);
     session.interrupt(); // Stop before the arrival's choices appear
     vi.advanceTimersByTime(2000);
-    // No Mars prompt yet: ask for a short nudge rather than reviving classroom choices.
+    expect(p.events.at(-1)).not.toEqual({ kind: "resume" }); // Stop means quiet: no nudge 1.6 s later (practice, 10 Dec 2026)
+    vi.advanceTimersByTime(7000);
+    // No Mars prompt yet: after the quiet, ask for a short nudge rather than reviving classroom choices.
     expect(p.events.at(-1)).toEqual({ kind: "resume" });
     expect(s().choices.find((c) => c.id === "x")).toBeUndefined();
   });
@@ -493,9 +495,35 @@ describe("the show table (count, share, sort)", () => {
 });
 
 describe("pretend weather", () => {
+  /** Weather only happens outdoors (11 Dec 2026): walk to the garden first. */
+  const outside = (session: { sendText(t: string): void; transitEvent(e: "arrived"): void }, p: Fake) => {
+    session.sendText("let's go outside");
+    p.reply("go", [["openWorld", { world: "garden" }]]);
+    session.transitEvent("arrived");
+    p.reply("arrived");
+  };
+  it("no weather indoors: the classroom refuses it", async () => {
+    const { session, s, p } = await load();
+    session.sendText("what is rain like?");
+    p.reply("r1", [["setWeather", { weather: "rain" }]]);
+    expect(s().weather).toBeNull();
+    expect(s().rejectedCommands).toBe(1);
+  });
+  it("it stays a little longer while the tutor is still talking, but never past the cap", async () => {
+    const { WEATHER_AUTO_CLEAR_MS, WEATHER_MAX_MS } = await import("@/lib/weather/spec");
+    const { session, s, p } = await load();
+    outside(session, p);
+    session.sendText("rain?");
+    p.reply("r1", [["setWeather", { weather: "rain" }]], false); // still speaking
+    vi.advanceTimersByTime(WEATHER_AUTO_CLEAR_MS + 2000);
+    expect(s().weather?.kind).toBe("rain");
+    vi.advanceTimersByTime(WEATHER_MAX_MS - WEATHER_AUTO_CLEAR_MS);
+    expect(s().weather).toBeNull();
+  });
   it("setWeather turns it on, a newer one replaces it and restarts the clock, it switches itself off, and the child can close it", async () => {
     const { WEATHER_AUTO_CLEAR_MS } = await import("@/lib/weather/spec");
     const { session, s, p } = await load();
+    outside(session, p);
     session.sendText("what is snow like?");
     p.reply("r1", [["setWeather", { weather: "snow" }]]);
     expect(s().weather?.kind).toBe("snow");
@@ -514,6 +542,7 @@ describe("pretend weather", () => {
   });
   it("clear switches it off, an invalid kind changes nothing, and travelling ends it", async () => {
     const { session, s, p } = await load();
+    outside(session, p);
     session.sendText("storm");
     p.reply("r1", [["setWeather", { weather: "storm" }]]);
     expect(s().weather?.kind).toBe("storm");
@@ -531,6 +560,7 @@ describe("pretend weather", () => {
   });
   it("what the child closed stays closed for the next replies, but another kind is fine", async () => {
     const { session, s, p } = await load();
+    outside(session, p);
     session.sendText("storm");
     p.reply("r1", [["setWeather", { weather: "storm" }]]);
     session.closeWeather();
@@ -550,6 +580,7 @@ describe("pretend weather", () => {
   });
   it("a story picture ends the weather instead of hiding it with the clock still running", async () => {
     const { session, s, p } = await load();
+    outside(session, p);
     session.sendText("rain");
     p.reply("r1", [["setWeather", { weather: "rain" }]]);
     session.sendText("story");
@@ -558,3 +589,115 @@ describe("pretend weather", () => {
   });
 });
 
+
+describe("quick games", () => {
+  const QUIZ = { game: "quiz", title: "Plants", questions: [{ q: "What do plants drink?", options: ["Water", "Sand"], answer: 0 }, { q: "Where do roots grow?", options: ["Sky", "Soil"], answer: 1 }] };
+  const MATCH = { game: "match", title: "Homes", pairs: [{ a: "Bird", b: "Nest" }, { a: "Bee", b: "Hive" }, { a: "Fish", b: "Pond" }] };
+  it("the app runs the game and tells the tutor the score once, as one turn", async () => {
+    const { session, s, p } = await load();
+    session.sendText("let's play");
+    p.reply("r1", [["offerChoices", { choices: [{ id: "a", label: "A" }] }], ["playGame", QUIZ]]);
+    expect(s().game?.spec.kind).toBe("quiz");
+    expect(s().choices).toEqual([]); // the game takes the floor
+    session.gamePick(1); // wrong: try again, no turn sent
+    expect(s().game?.play.wrong).toEqual([1]);
+    session.gamePick(0);
+    expect(s().game?.play.solved).toBe(true);
+    vi.advanceTimersByTime(1200);
+    expect(s().game?.play.round).toBe(1);
+    session.gamePick(1);
+    vi.advanceTimersByTime(1200);
+    expect(s().game?.play.done).toBe(true);
+    expect(p.events.filter((e) => e.kind === "game")).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(p.events.filter((e) => e.kind === "game")).toEqual([{ kind: "game", game: "quiz", title: "Plants", score: 1, total: 2, tries: 1 }]);
+    session.gameTell(); session.gameTell();
+    vi.advanceTimersByTime(20_000);
+    expect(p.events.filter((e) => e.kind === "game").length).toBe(1); // never twice
+    p.reply("r2");
+    session.sendText("what next?");
+    expect(s().game).toBeNull(); // the finished game leaves when the child moves on
+  });
+  it("a game the child closed does not come straight back", async () => {
+    const { session, s, p } = await load();
+    session.sendText("play");
+    p.reply("r1", [["playGame", QUIZ]]);
+    session.closeGame();
+    session.sendText("hmm");
+    p.reply("r2", [["playGame", QUIZ]]);
+    expect(s().game).toBeNull();
+    session.sendText("a"); p.reply("r3");
+    session.sendText("b"); p.reply("r4");
+    session.sendText("ok let's play");
+    p.reply("r5", [["playGame", QUIZ]]);
+    expect(s().game).not.toBeNull();
+  });
+  it("waits for the tutor to stop talking before it reports", async () => {
+    const { session, s, p } = await load();
+    session.sendText("play");
+    p.reply("r1", [["playGame", MATCH]], false); // still speaking
+    for (const i of [0, 1, 2]) { session.gameHold(i); session.gameJoin(i); }
+    expect(s().game?.play.done).toBe(true);
+    vi.advanceTimersByTime(3000);
+    expect(p.events.filter((e) => e.kind === "game").length).toBe(0);
+    p.ev.onAudioStop("r1");
+    vi.advanceTimersByTime(2000);
+    expect(p.events.filter((e) => e.kind === "game")).toEqual([{ kind: "game", game: "match", title: "Homes", score: 3, total: 3, tries: 0 }]);
+  });
+  it("an invalid game is rejected; closing or travelling clears it; another aid replaces it", async () => {
+    const { session, s, p } = await load();
+    session.sendText("play");
+    p.reply("r1", [["playGame", { game: "quiz", questions: [] }]]);
+    expect(s().game).toBeNull();
+    expect(s().rejectedCommands).toBe(1);
+    session.sendText("play");
+    p.reply("r2", [["playGame", QUIZ]]);
+    session.sendText("show");
+    p.reply("r4", [["showWidget", { widget: "number_line", min: 0, max: 10, step: 1 }]]);
+    expect(s().game).toBeNull(); expect(s().widget).not.toBeNull();
+    session.sendText("play");
+    p.reply("r5", [["playGame", QUIZ]]);
+    expect(s().widget).toBeNull();
+    session.sendText("go");
+    p.reply("r6", [["openWorld", { world: "mars" }]]);
+    expect(s().game).toBeNull();
+  });
+});
+
+describe("practice 10 Dec 2026: the mic and Stop felt clunky", () => {
+  it("Stop means quiet: the tutor does not start talking again right after it, only one gentle nudge much later", async () => {
+    const { STOP_QUIET_MS } = await import("@/lib/session/controller");
+    const { session, p } = await load();
+    session.sendText("tell me about rust");
+    p.reply("r1", [], false); // speaking, nothing on screen to tap
+    session.interrupt();
+    vi.advanceTimersByTime(STOP_QUIET_MS - 500);
+    expect(p.events.filter((e) => e.kind === "resume").length).toBe(0);
+    vi.advanceTimersByTime(1000);
+    expect(p.events.filter((e) => e.kind === "resume").length).toBe(1);
+  });
+  it("Stop still puts unanswered buttons back at once, silently", async () => {
+    const { session, s, p } = await load();
+    session.sendText("hi");
+    p.reply("r1", [["offerChoices", { choices: [{ id: "a", label: "Rust" }, { id: "b", label: "Paint" }] }]], false);
+    session.interrupt();
+    vi.advanceTimersByTime(2000);
+    expect(s().choices.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(p.events.filter((e) => e.kind === "resume").length).toBe(0);
+  });
+  it("a second mic tap right after 'done talking' does not start a new recording or cut the answer off", async () => {
+    const { session, p } = await load();
+    (p as unknown as { stopListening: () => void }).stopListening = () => { p.calls.push("stopListen"); };
+    session.talk();
+    p.ev.onUserSpeechStart(0);
+    session.talk(); // done talking
+    p.ev.onUserSpeechStop(1, 1);
+    const before = p.calls.filter((c) => c === "listen").length;
+    session.talk(); // the double tap
+    expect(p.calls.filter((c) => c === "listen").length).toBe(before);
+    expect(p.calls.filter((c) => c === "interrupt").length).toBe(1); // only the one from the first tap
+    vi.advanceTimersByTime(2000);
+    session.talk(); // later, a real new tap works
+    expect(p.calls.filter((c) => c === "listen").length).toBe(before + 1);
+  });
+});

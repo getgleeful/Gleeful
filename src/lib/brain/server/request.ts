@@ -4,6 +4,7 @@ import { ID_RE, SNAKE_RE, type BrainRequest, type WireInput, type WireSkillStatu
 import { LIMITS } from "./config";
 import { cleanText } from "@/lib/scene/commands";
 import { parseValue } from "@/lib/widgets/spec";
+import { GAME_KINDS, GAME_LIMITS, gameText, type GameKind } from "@/lib/game/spec";
 import { CHILD_ID_RE } from "@/lib/learner/child";
 import { KIT_LIMITS, kitWord } from "@/lib/kit/spec";
 import { contextFor, isWorldId, WORLDS, type WorldId } from "@/lib/worlds/registry";
@@ -122,6 +123,15 @@ function parseInput(v: unknown, ctx: ReturnType<typeof contextFor>): WireInput |
         out.tries = tries; out.bins = bins as string[];
       }
       return out;
+    }
+    case "game": {
+      // The end of a quick game: small whole numbers and the tutor's own short title, cut again to plain words.
+      if (ctx.world === "transit") return null;
+      if (typeof v.game !== "string" || !(GAME_KINDS as readonly string[]).includes(v.game)) return null;
+      const n = (x: unknown, lo: number, hi: number) => (typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi ? x : null);
+      const total = n(v.total, 1, 5), score = n(v.score, 0, 5), tries = n(v.tries, 0, 99), title = gameText(v.title, GAME_LIMITS.title);
+      if (total === null || score === null || tries === null || score > total || !title) return null;
+      return { kind: "game", game: v.game as GameKind, title, score, total, tries };
     }
     default: return null;
   }

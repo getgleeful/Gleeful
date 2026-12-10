@@ -11,6 +11,7 @@ import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import type { WireInput } from "../protocol";
 import { widgetToArgs } from "@/lib/widgets/spec";
 import { kitToArgs } from "@/lib/kit/spec";
+import { gameToArgs, gameWords, shuffleGame } from "@/lib/game/spec";
 import { frameToArgs } from "@/lib/scene/frame";
 import { sensitiveTopic } from "@/lib/safety/sensitive";
 
@@ -113,7 +114,7 @@ export function unsafeOutput(text: string): boolean { return UNSAFE.some((re) =>
 
 export interface Block { type?: unknown; text?: unknown; name?: unknown; input?: unknown }
 
-export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean; distress?: boolean } = {}): { segments: Segment[]; dropped: number; moderated: number; wishes: string[] } | null {
+export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean; distress?: boolean } = {}): { segments: Segment[]; dropped: number; moderated: number; wishes: string[]; /** The request or the reply itself touches a sensitive topic: no code-added words, no trimming. */ careful: boolean } | null {
   if (!Array.isArray(blocks)) return null;
   const segments: Segment[] = [];
   const pending: Action[] = [];
@@ -127,6 +128,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   let scenes = 0;
   let acts = 0;
   let weathers = 0;
+  let games = 0;
   const wishes: string[] = [];
 
   const attach = (a: Action) => {
@@ -204,6 +206,17 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
         attach({ name: "showThings", args: kitToArgs(cmd.kit) });
         continue;
       }
+      if (cmd.name === "playGame") {
+        // A quick game is a teaching aid too: one per reply, its words pass the same output filter as speech, never on a sensitive
+        // topic or for a frightened child (stars and cheers do not belong there), and it travels in the tool's own argument shape so
+        // the browser validates it again.
+        const words = gameWords(cmd.game);
+        if (widgets >= 1 || opts.sensitive || opts.distress || sensitiveTopic(words.join(" ")) || words.some((x) => unsafeOutput(x) || (/[\p{L}\p{N}]/u.test(x) && (sanitizeSay(x, 120) ?? "").replace(/\s+/g, "") !== x.replace(/\s+/g, "")))) { dropped++; continue; } // the second test: anything the speech filter would cut (a link, an address) refuses the whole game
+        widgets++;
+        games++;
+        attach({ name: "playGame", args: gameToArgs(shuffleGame(cmd.game)) }); // the right answer is never always first
+        continue;
+      }
       if (cmd.name === "setWeather") {
         // Pretend weather is a picture of an idea: one per reply, never on a sensitive topic (a real storm that hurt people is not a show).
         if (opts.sensitive || opts.distress || weathers >= 1) { dropped++; continue; } // distress: a frightened child or a real storm in progress gets comfort, never a scary show
@@ -224,23 +237,76 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   if (!segments.length) return null;
   // Sensitive topic (war, disputed place, religion, politics): the words stay, the picture goes. Decided on the request
   // (opts.sensitive) AND on the reply itself, so a model that brings the topic up on its own gets no figure or scene either.
-  if (opts.sensitive || segments.some((s) => sensitiveTopic(s.say))) {
+  // A game takes the floor: no answer buttons or prepared question beside it (the game is the next step).
+  if (games) for (const s of segments) if (s.actions) { const kept = s.actions.filter((a) => a.name !== "offerChoices" && a.name !== "askQuestion"); dropped += s.actions.length - kept.length; s.actions = kept; }
+  const careful = !!opts.sensitive || segments.some((s) => sensitiveTopic(s.say));
+  if (careful) {
     for (const s of segments) {
       if (!s.actions) continue;
-      const kept = s.actions.filter((a) => a.name !== "showScene" && a.name !== "showThings" && a.name !== "setWeather");
+      const kept = s.actions.filter((a) => a.name !== "showScene" && a.name !== "showThings" && a.name !== "setWeather" && a.name !== "playGame");
       dropped += s.actions.length - kept.length;
       s.actions = kept;
     }
     // A picture from an earlier turn must not stay next to this answer either.
-    if (w !== "transit") (segments[0].actions ??= []).unshift({ name: "hideScene", args: {} }, { name: "hideThings", args: {} });
+    if (w !== "transit") (segments[0].actions ??= []).unshift({ name: "hideScene", args: {} }, { name: "hideThings", args: {} }, { name: "endGame", args: {} });
   }
   for (const s of segments) if (!s.actions?.length) delete s.actions;
 
   // No arrival notice (founder, 10 Dec 2026: "Can we not have Leo say it? It erases the wow factor"). Honesty stays: the
   // world's notice is in the badge's details panel and accessible name, and the prompt makes the tutor say it is pretend
   // whenever the child asks if it is real, and never claim it is real.
-  return { segments, dropped, moderated, wishes };
+  return { segments, dropped, moderated, wishes, careful };
 }
+
+/**
+ * The tutor talks less (founder, 11 Dec 2026). When all the spoken parts together run past `max`, whole sentences are kept from the
+ * start while they fit, and the LAST question is always kept (the child's next step), so the cut never ends mid-sentence or drops
+ * the question. Actions of a part that loses all its words move to the nearest kept part. Returns how many sentences were cut.
+ */
+export function trimReply(reply: { segments: Segment[] }, max: number = LIMITS.maxReplyChars): number {
+  const total = reply.segments.reduce((n, s) => n + s.say.length, 0);
+  if (total <= max) return 0;
+  const parts = reply.segments.flatMap((s, seg) => s.say.split(/(?<=[.!?\uFF1F])\s+/).filter(Boolean).map((text) => ({ seg, text })));
+  if (parts.length <= 1) return 0;
+  let lastQ = -1;
+  parts.forEach((p, i) => { if (/[?\uFF1F]/.test(p.text)) lastQ = i; });
+  // Always kept, whatever the length: the last question (the child's next step), the honest "I am an AI, not a person" sentence,
+  // and the "talk to a grown-up you trust" line. The trim must never be the filter that deletes a safety sentence (review, 11 Dec 2026).
+  const keep = new Set<number>();
+  let used = 0;
+  parts.forEach((p, i) => { if (i === lastQ || DISCLOSES.test(p.text) || SAFE_REDIRECT.includes(p.text)) { keep.add(i); used += p.text.length + 1; } });
+  for (let i = 0; i < parts.length; i++) {
+    if (keep.has(i)) continue;
+    if (used + parts[i].text.length + 1 > max && i > 0) break; // the first sentence always stays
+    keep.add(i); used += parts[i].text.length + 1;
+  }
+  const cut = parts.length - keep.size;
+  if (!cut) return 0;
+  const says = reply.segments.map((_, seg) => parts.filter((p, i) => p.seg === seg && keep.has(i)).map((p) => p.text).join(" "));
+  const out: Segment[] = [];
+  let orphan: Action[] = [];
+  reply.segments.forEach((s, i) => {
+    if (says[i]) { out.push({ say: says[i], ...(orphan.length || s.actions?.length ? { actions: [...orphan, ...(s.actions ?? [])] } : {}) }); orphan = []; }
+    else if (s.actions?.length) { if (out.length) (out[out.length - 1].actions ??= []).push(...s.actions); else orphan.push(...s.actions); }
+  });
+  if (orphan.length && out.length) (out[out.length - 1].actions ??= []).push(...orphan);
+  if (!out.length) return 0;
+  reply.segments.splice(0, reply.segments.length, ...out);
+  return cut;
+}
+
+/** What gives the child a next step: a question in the words, or an action that asks for one. */
+const NEXT_STEP_ACTIONS = new Set(["offerChoices", "askQuestion", "inviteTap", "showThings", "playGame", "openWorld"]);
+/**
+ * A dead end (practice, 10 Dec 2026: "Let me show you a pretend thunderstorm." and then nothing): the reply asks nothing and gives
+ * the child nothing to tap or do. A widget with a target counts as something to do; a picture alone does not.
+ */
+export function lacksNextStep(reply: { segments: Segment[] }): boolean {
+  if (reply.segments.some((s) => /[?\uFF1F]/.test(s.say))) return false;
+  return !reply.segments.some((s) => s.actions?.some((a) => NEXT_STEP_ACTIONS.has(a.name) || (a.name === "showWidget" && ((a.args as { target?: unknown }).target !== undefined || (a.args as { target_num?: unknown }).target_num !== undefined))));
+}
+/** Last resort when a retry still ended on nothing: one short question, so the child always knows it is their turn. */
+export const NEXT_STEP_FALLBACK = "What do you think?";
 
 /**
  * Answer buttons with no question (founder, 9 Dec 2026: "gave me choices again and I'm lost, I don't even know what those

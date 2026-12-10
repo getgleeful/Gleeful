@@ -26,7 +26,8 @@ describe("pretend weather: the validated command", () => {
   });
   it("the tool lists only the kinds this world allows, and is absent where none is allowed", () => {
     const tool = (w: Parameters<typeof contextFor>[0]) => toolsFor(contextFor(w)).find((t) => t.name === "setWeather");
-    expect((tool("market")!.input_schema.properties as { weather: { enum: string[] } }).weather.enum).toEqual([...WEATHER_KINDS, "clear"]);
+    expect(tool("classroom")).toBeUndefined(); expect(tool("market")).toBeUndefined(); // indoors: step outside first
+    expect((tool("garden")!.input_schema.properties as { weather: { enum: string[] } }).weather.enum).toEqual([...WEATHER_KINDS, "clear"]);
     expect((tool("mars")!.input_schema.properties as { weather: { enum: string[] } }).weather.enum).toEqual(["wind", "clear"]);
     expect(tool("moon")).toBeUndefined();
     expect(tool("ocean")).toBeUndefined();
@@ -49,7 +50,7 @@ describe("pretend weather: limits and honesty", () => {
   });
   it("every world either shows weather or is on the no-weather list on purpose", () => {
     const none = WORLD_IDS.filter((w) => weatherAllowed(w).length === 0);
-    expect(none.sort()).toEqual(["moon", "ocean"]);
+    expect(none.sort()).toEqual(["classroom", "market", "moon", "ocean"]); // indoors, no air, under water
   });
 });
 

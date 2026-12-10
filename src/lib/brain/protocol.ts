@@ -28,6 +28,11 @@ export type WireInput =
    * (sort). Words are the labels the tutor chose, re-validated on the server.
    */
   | { kind: "kit"; move: "count" | "share" | "sort"; thing: string; value: number; expect: number; groups?: number; left?: number; tries?: number; bins?: string[] }
+  /**
+   * The child finished a quick game (src/lib/game/spec.ts). The app ran it and marked it from the tutor's own spec: `score` answers
+   * right on the first try out of `total`, `tries` wrong taps in all. `title` is the tutor's own short title, re-validated on the server.
+   */
+  | { kind: "game"; game: "quiz" | "true_false" | "odd_one_out" | "match"; title: string; score: number; total: number; tries: number }
   | { kind: "resume" }
   /** The child tapped "Yes, tell me more" at a story pause. `topic` is the pause's own topic (2 to 4 plain words); it counts as one normal turn. */
   | { kind: "more"; topic: string };

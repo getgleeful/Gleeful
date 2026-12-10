@@ -88,6 +88,7 @@ export class ScriptedBrain implements Brain {
       case "widget": return this.widget(input.value, input.target, ctx);
       // Only the AI tutor puts things on the show table, so a table move that reaches the prepared lesson means the AI could not answer just now.
       case "kit": return { segments: [S(input.value === input.expect || input.move === "sort" ? "Nice work! You got it." : "Good try. Have one more look and count again.", A("gesture", { gesture: input.value === input.expect || input.move === "sort" ? "thumbs_up" : "nod" }))] };
+      case "game": return { segments: [S(input.score >= input.total ? "You got them all. Great playing!" : "Nice playing! You kept going until you got each one.", A("gesture", { gesture: "thumbs_up" })), this.nudge(ctx)] };
       case "choice": return this.intent(SCRIPTED_ALIAS[input.id] ?? input.id, input.label, ctx); // an AI starter the prepared lesson also knows
       case "text": {
         if (this.pending) {

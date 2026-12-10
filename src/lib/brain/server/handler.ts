@@ -19,7 +19,7 @@ import { RateLimiter, SessionCounter, type UsageStore } from "./limits";
 import { curriculumContext } from "@/lib/curriculum/retrieve";
 import { buildSystem, buildUserMessage, isHardTurn, historyFlavor, isSensitiveRequest, isDistressRequest, modelFor } from "./prompt";
 import { parseRequest } from "./request";
-import { buildReply, choicesLackQuestion, dropChoices } from "./sanitize";
+import { buildReply, choicesLackQuestion, dropChoices, lacksNextStep, NEXT_STEP_FALLBACK, trimReply } from "./sanitize";
 import { extractLearnStory, STORY_TOOL } from "./learnStory";
 import { OFFER_LABEL, offerEligible, questionFor, storyExpected, spokenSensitive } from "@/lib/safety/storyTopic";
 import { sensitiveTopic } from "@/lib/safety/sensitive";
@@ -235,6 +235,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   const qText = rawQ === undefined ? undefined : questionFor(rawQ, lastChild); // the story offer tap is judged together with the question it came from
   // Buttons need their question: if the first reply offers choices and asks nothing, it is asked once more with this note.
   const ASK_FIRST = "\n\n(Reminder: your last try offered choices without asking anything. If you offer choices, your LAST spoken sentence must be the question those choices answer, ending in a question mark. Otherwise offer no choices.)";
+  const NEXT_STEP = "\n\n(Reminder: your last try was a dead end: it asked nothing and gave the child nothing to do. Say at most two short sentences, then end with ONE question about what the child sees or thinks, ending in a question mark, or give them something to tap or do.)";
   let remind = "";
   for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     let up;
@@ -256,6 +257,13 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
       d.log("choices_no_question", { attempt: attempt + 1 }); // a count only
       if (attempt === 0) { reply = null; remind = ASK_FIRST; continue; } // one more try (the loop is capped at two calls)
       dropChoices(reply); // still nothing asked: keep the words, never show mystery buttons
+    }
+    // Never a dead end: a reply that asks nothing and gives nothing to do is asked for once more; if it still ends on nothing, one short
+    // question is added in code. Not for the mid-trip line (one line by design), nor a sensitive topic or an upset child (words first).
+    if (reply && !sensitive && !distress && !reply.careful && !reply.moderated && r.input.kind !== "transit_cruise" && lacksNextStep(reply) && !(storyOffered && Array.isArray(up.content) && up.content.some((b) => (b as { type?: unknown; name?: unknown })?.type === "tool_use" && (b as { name?: unknown }).name === STORY_TOOL.name))) { // a story card is its own next step
+      d.log("no_next_step", { attempt: attempt + 1 }); // a count only
+      if (attempt === 0) { reply = null; remind = NEXT_STEP; continue; }
+      reply.segments.push({ say: NEXT_STEP_FALLBACK });
     }
     if (reply && storyOffered) {
       const hasScene = reply.segments.some((s) => s.actions?.some((a) => a.name === "showScene"));
@@ -283,11 +291,12 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   }
   if (!reply) return fail(502, "bad_model_output");
   if (parentUsage && d.countTurn) { try { await d.countTurn(parentUsage); } catch { d.log("billing_count_error", { kind: 1 }); } }
+  if (!sensitive && !distress && !story && !reply.careful && !reply.moderated) { const cut = trimReply(reply); if (cut) d.log("reply_trimmed", { count: cut }); } // the tutor talks less: a count only
   if (reply.dropped) d.log("dropped_parts", { count: reply.dropped });
   if (reply.moderated) d.log("moderated", { count: reply.moderated }); // a count only, never the text
   if (story) {
     // The story is the question: no second question, widget or trip beside it, and no picture unless a beat uses it.
-    const keep = (a: { name: string }) => !(a.name === "askQuestion" || a.name === "offerChoices" || a.name === "showWidget" || a.name === "showThings" || a.name === "setWeather" || a.name === "openWorld" || (a.name === "showScene" && !storyScene));
+    const keep = (a: { name: string }) => !(a.name === "askQuestion" || a.name === "offerChoices" || a.name === "showWidget" || a.name === "showThings" || a.name === "setWeather" || a.name === "playGame" || a.name === "openWorld" || (a.name === "showScene" && !storyScene));
     for (const s of reply.segments) if (s.actions) { s.actions = s.actions.filter(keep); if (!s.actions.length) delete s.actions; }
     d.log("story", { part, beats: story.beats.length, pause: story.pause ? 1 : 0, check: story.check ? 1 : 0 }); // counts only
   }

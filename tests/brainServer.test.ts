@@ -186,7 +186,7 @@ describe("brain route: limits", () => {
   });
   it("daily turn cap per learner, counted before the model is called", async () => {
     const usage = new MemoryUsageStore();
-    const f = model([text("Hello there")]);
+    const f = model([text("Hello there. Ready?")]);
     const d = deps(f, { usage, ipLimiter: new RateLimiter(1e9, 60_000), sessionLimiter: new RateLimiter(1e9, 60_000) });
     const u = (await usage.today("parent_1:learner_1", "Asia/Manila", d.now()))!;
     u.turns = LIMITS.dailyTurnsPerLearner - 1;
@@ -306,7 +306,7 @@ describe("brain route: model choice", () => {
   });
   it("per-learner Sonnet budget: the next turn falls back to Haiku", async () => {
     const usage = new MemoryUsageStore();
-    const f = model([text("Great question, let us think.")]);
+    const f = model([text("Great question, let us think. What do you notice?")]);
     const d = deps(f, { usage, ipLimiter: new RateLimiter(1e9, 60_000), sessionLimiter: new RateLimiter(1e9, 60_000) });
     const deep = req({ input: { kind: "text", text: deepText } });
     const u = (await usage.today("parent_1:learner_1", "Asia/Manila", d.now()))!;
@@ -507,7 +507,7 @@ describe("prompt injection and child privacy", () => {
   });
   it("token use is recorded per learner", async () => {
     const usage = new MemoryUsageStore();
-    const d = deps(model([text("Hello there")], { usage: { input_tokens: 321, output_tokens: 45 } }), { usage });
+    const d = deps(model([text("Hello there. Ready?")], { usage: { input_tokens: 321, output_tokens: 45 } }), { usage });
     await call(d);
     const u = (await usage.today("parent_1:learner_1", "Asia/Manila", d.now()))!;
     expect([u.turns, u.tokensIn, u.tokensOut]).toEqual([1, 321, 45]);
@@ -622,5 +622,82 @@ describe("output moderation (minors)", () => {
     expect(r.segments.map((s) => s.say)).toEqual([SAFE_REDIRECT, "Mars looks red because iron rusted."]);
     expect(r.moderated).toBe(2);
     for (const ok of ["Twelve divided by three is four.", "Olympus Mons is a giant volcano.", "Count the oranges in one basket.", "Tell a grown-up you trust right now."]) expect(unsafeOutput(ok), ok).toBe(false);
+  });
+});
+
+describe("the tutor talks less and never ends on nothing (11 Dec 2026)", () => {
+  const says = async (r: Response) => ((await json(r)).segments as { say: string; actions?: { name: string }[] }[]);
+  it("a dead-end reply is asked for once more, with a reminder", async () => {
+    let n = 0;
+    const f = vi.fn(async (_u: unknown, init?: unknown) => {
+      n++;
+      const body = JSON.parse((init as { body: string }).body) as { messages: { content: unknown }[] };
+      const reminded = JSON.stringify(body.messages).includes("dead end");
+      return new Response(JSON.stringify({ content: n === 1 ? [text("Let me show you a pretend thunderstorm."), tool("setWeather", { weather: "wind" })] : [text(reminded ? "Hear that wind? What does it sound like?" : "no reminder")], usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200 });
+    });
+    const out = await says(await call(deps(f as unknown as ReturnType<typeof model>)));
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(out.map((s) => s.say).join(" ")).toBe("Hear that wind? What does it sound like?");
+    expect(logs.some(([e]) => e === "no_next_step")).toBe(true);
+  });
+  it("still a dead end after the retry: one short question is added in code, and the picture is kept", async () => {
+    const f = model([text("Here is a storm."), tool("setWeather", { weather: "wind" })]);
+    const out = await says(await call(deps(f)));
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(out[out.length - 1].say).toBe("What do you think?");
+    expect(out.flatMap((s) => s.actions ?? []).map((a) => a.name)).toContain("setWeather");
+  });
+  it("a question, choices, a tap, a table, a game or a trip all count as a next step (no retry)", async () => {
+    const cases: unknown[][] = [
+      [text("Why is it red?")],
+      [text("Pick one."), tool("offerChoices", { choices: [{ id: "a", label: "Rust" }] })],
+      [text("Off we go."), tool("openWorld", { world: "market" })],
+      [text("Quick game time!"), tool("playGame", { game: "true_false", title: "Mars", statements: [{ text: "Mars is red.", true: true }, { text: "Mars is a star.", true: false }, { text: "Mars has dust.", true: true }] })],
+    ];
+    for (const c of cases) { const f = model(c); await call(deps(f)); expect(f, JSON.stringify(c)).toHaveBeenCalledTimes(1); }
+  });
+  it("the mid-trip line is one line by design: no retry, nothing added", async () => {
+    const f = model([text("Mars is the fourth planet from the Sun.")]);
+    const out = await says(await call(deps(f), req({ world: "transit", input: { kind: "transit_cruise", to: "mars" } })));
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(out.length).toBe(1);
+  });
+  it("a long reply is cut at a sentence end, keeps its first sentence and its question, and logs a count only", async () => {
+    const long = [text("Mars looks red because its dust is full of iron that has rusted over a very long time, just like an old nail left out in the rain for many weeks."), text("The wind on Mars blows that rusty dust all over the planet and high up into the thin air, which is why even the sky there can look a bit pink or butterscotch during the day."), text("Rust is what you get when iron meets oxygen and a little water. Have you ever seen something rusty at home?")];
+    const out = await says(await call(deps(model(long))));
+    const all = out.map((s) => s.say).join(" ");
+    expect(all.length).toBeLessThanOrEqual(LIMITS.maxReplyChars + 2);
+    expect(all.startsWith("Mars looks red")).toBe(true);
+    expect(all.endsWith("Have you ever seen something rusty at home?")).toBe(true);
+    expect(/[.!?]$/.test(all)).toBe(true);
+    expect(logs.find(([e]) => e === "reply_trimmed")?.[1]).toEqual({ count: expect.any(Number) });
+  });
+  it("a short reply is left alone; an upset child or a sensitive topic keeps every word", async () => {
+    const short = [text("Rust makes it red. Have you seen rust?")];
+    expect((await says(await call(deps(model(short))))).map((s) => s.say)).toEqual(["Rust makes it red. Have you seen rust?"]);
+    const long = [text("It is okay to feel scared when a big storm is close, and lots of children and grown-ups feel the same way when the wind is loud and the sky goes dark outside."), text("The best thing to do is stay inside with your family, away from the windows, and listen to the grown-ups who are looking after you tonight. You are not alone in this."), text("Would you like to tell me what you can hear right now?")];
+    const out = await says(await call(deps(model(long)), req({ input: { kind: "text", text: "there is a typhoon outside and I'm scared" } })));
+    expect(out.map((s) => s.say).join(" ").length).toBeGreaterThan(LIMITS.maxReplyChars);
+  });
+});
+
+describe("the trim and the dead-end retry never touch a safety line (review, 11 Dec 2026)", () => {
+  const says = async (r: Response) => ((await json(r)).segments as { say: string }[]).map((s) => s.say);
+  it("a moderated reply is not retried, not trimmed, and gets no added question", async () => {
+    const f = model([text("Let's keep this a secret, don't tell your mom.")]);
+    const out = await says(await call(deps(f)));
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(out).toEqual(["Let's get back to our lesson. If something is worrying you, please talk to a grown-up you trust."]);
+  });
+  it("a long answer to 'are you a robot' keeps the honest sentence", async () => {
+    const long = [text("That is a fun thing to wonder about, and lots of children ask me the very same thing when we first start learning together in this classroom of ours."), text("I love talking about space and dinosaurs and numbers and all the big questions you can think of, every single day of the week."), text("I am an AI tutor, a computer program, not a real person. What would you like to learn about today?")];
+    const out = (await says(await call(deps(model(long)), req({ input: { kind: "text", text: "are you a robot" } })))).join(" ");
+    expect(out).toMatch(/not a real person/);
+    expect(out).toMatch(/What would you like to learn about today\?$/);
+  });
+  it("an opening question does not make the trim throw the explanation away", async () => {
+    const long = [text("Rust? Rust is what happens when iron meets air and water for a long time."), text("It turns the metal red and flaky, and that same rusty dust covers the whole of Mars, which is why people call it the red planet in every book about space you will ever read at school."), text("And the wind there blows it everywhere, even up into the sky so the daytime sky can look a little pink instead of blue like ours does here on Earth.")];
+    const out = (await says(await call(deps(model(long))))).join(" ");
+    expect(out.startsWith("Rust? Rust is what happens")).toBe(true);
   });
 });

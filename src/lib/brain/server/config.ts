@@ -21,6 +21,12 @@ export const LIMITS = {
   maxSkills: 10,
   maxSegments: 3,
   maxSayChars: 240,
+  /**
+   * All the spoken parts of one reply together (founder, 11 Dec 2026: the tutor should talk about a third of the lesson, not half;
+   * two short sentences and a question). The prompt asks for about 40 words; this is the hard backstop, cut at a sentence end in code.
+   * Not applied to a sensitive topic or an upset child, where the words matter more than the pace.
+   */
+  maxReplyChars: 360,
   maxActionsPerSegment: 3,
   maxActionsPerReply: 6,
   upstreamTimeoutMs: 12_000,

@@ -1,9 +1,10 @@
+import { WORLD_IDS } from "@/lib/worlds/registry";
 import { toolsFor } from "@/lib/scene/commands";
 import { contextFor } from "@/lib/worlds/registry";
 import { describe, expect, it, vi } from "vitest";
 import { handleBrain, makeDeps, type Deps } from "@/lib/brain/server/handler";
 import { MemoryUsageStore } from "@/lib/brain/server/limits";
-import { buildSystem, historyFlavor, isDistressRequest, isSensitiveRequest, SAFETY_RULES, STORY_RULES } from "@/lib/brain/server/prompt";
+import { buildSystem, buildUserMessage, historyFlavor, isDistressRequest, isSensitiveRequest, SAFETY_RULES, STORY_RULES } from "@/lib/brain/server/prompt";
 import { buildReply } from "@/lib/brain/server/sanitize";
 import { distressOrRealEvent, HISTORY_RULES, SENSITIVE_RULES, SOBER_RULES, sensitiveTopic, soberTopic, warTopic } from "@/lib/safety/sensitive";
 import { checkFitsFirstBeat, parseLearnStory, quickVersion } from "@/lib/learn/story";
@@ -58,13 +59,13 @@ describe("sensitive topics in /learn (code side)", () => {
   it("buildReply: a sensitive request drops the scene and figure but keeps the words, and clears an older picture", () => {
     const r = buildReply([text("Countries disagree about this sea."), tool("showScene", scene)], "classroom", { kind: "text", text: "west philippine sea" }, { sensitive: true })!;
     expect(r.segments[0].say).toBe("Countries disagree about this sea.");
-    expect(names(r)).toEqual(["hideScene", "hideThings"]);
+    expect(names(r)).toEqual(["hideScene", "hideThings", "endGame"]);
     expect(r.dropped).toBe(1);
   });
   it("buildReply: the show table obeys the same gate (no sorting or counting game on a sensitive topic), and an older table is cleared", () => {
     const sort = { move: "sort", bins: ["Right", "Wrong"], items: [{ thing: "apple", bin: 0 }, { thing: "rock", bin: 1 }] };
     const r = buildReply([text("Countries disagree about this sea."), tool("showThings", sort)], "classroom", { kind: "text", text: "west philippine sea" }, { sensitive: true })!;
-    expect(names(r)).toEqual(["hideScene", "hideThings"]);
+    expect(names(r)).toEqual(["hideScene", "hideThings", "endGame"]);
     // The model raising it by itself, in its words or only on the cards:
     expect(names(buildReply([text("The election result was close today."), tool("showThings", sort)], "classroom", { kind: "text", text: "sort things" })!)).not.toContain("showThings");
     expect(names(buildReply([text("Let us sort these."), tool("showThings", { ...sort, bins: ["Election", "Vote"] })], "classroom", { kind: "text", text: "sort things" })!)).not.toContain("showThings");
@@ -165,6 +166,8 @@ describe("every example quoted in docs and comments (examples are tests)", () =>
       [{ kind: "more", topic: "the Mongol empire" }, false],
       [{ kind: "kit", move: "sort", thing: "apples", value: 2, expect: 2, tries: 0, bins: ["Election", "Vote"] }, true],
       [{ kind: "kit", move: "count", thing: "apples", value: 3, expect: 3 }, false],
+      [{ kind: "game", game: "quiz", title: "The election vote", score: 1, total: 2, tries: 0 }, true],
+      [{ kind: "game", game: "quiz", title: "Plants", score: 1, total: 2, tries: 0 }, false],
     ];
     for (const [input, want] of inputs) expect(isSensitiveRequest(mk("", { input })), JSON.stringify(input)).toBe(want);
     const kinds: [BrainRequest["input"], boolean][] = [
@@ -236,5 +239,35 @@ describe("a trip the model starts with no words first", () => {
     const r = buildReply([text("Off we go!"), tool("openWorld", { world: "market" }), text("More"), tool("gesture", { gesture: "wave" })], "moon", input);
     expect(names(r)).toEqual(["openWorld"]);
     expect(r?.segments.length).toBe(1);
+  });
+});
+
+describe("weather happens outdoors (founder, 10 Dec 2026)", () => {
+  it("spots a child ASKING about weather: not a bare word, an answer, a name or another meaning (review, 11 Dec 2026)", async () => {
+    const { weatherAsked, weatherWorld } = await import("@/lib/weather/spec");
+    const yes: [string, string][] = [["what is a thunderstorm like?", "storm"], ["why does it rain", "rain"], ["how is snow made", "snow"], ["what makes the wind blow", "wind"], ["what is fog", "fog"], ["what is a heat wave", "heat"], ["show me lightning", "storm"], ["can we see rain", "rain"]];
+    for (const [t, k] of yes) expect(weatherAsked(t), t).toBe(k);
+    for (const t of ["Rain", "snow", "it is rain", "tell me the story of Snow White", "how do I wind up my toy car", "who is Lightning McQueen", "my dog Thunder is funny, what do dogs eat", "tell me about the rainforest", "what is a rainbow", "let's brainstorm", "how do windows work", "who was Napoleon", "what is 3 + 4", "does Mars have dust storms?", "what is a typhoon", "how do hurricanes form", "why is it 30 degrees and rain"])
+      expect(weatherAsked(t), t).toBeNull();
+    expect(weatherWorld("heat")).toBe("desert"); expect(weatherWorld("storm")).toBe("garden");
+  });
+  it("only a typed or spoken question from an indoor place sends the tutor outside, once per topic, never for a frightened child", () => {
+    const first = buildUserMessage(mk("what is a thunderstorm like?"));
+    expect(first).toMatch(/OUTDOORS/); expect(first).toMatch(/openWorld with world "garden"/);
+    expect(buildUserMessage(mk("what is a heat wave?"))).toMatch(/openWorld with world "desert"/);
+    expect(buildUserMessage(mk("why does it rain", { world: "market" }))).toMatch(/OUTDOORS/);
+    const again = buildUserMessage(mk("show me the thunderstorm", { history: [{ role: "child", text: "what is a thunderstorm like?" }] }));
+    expect(again).not.toMatch(/OUTDOORS/);
+    expect(buildUserMessage(mk("there is a storm outside and I'm scared, what is it"))).not.toMatch(/OUTDOORS/);
+    for (const w of WORLD_IDS.filter((x) => x !== "classroom" && x !== "market")) expect(buildUserMessage(mk("why does it rain", { world: w })), w).not.toMatch(/OUTDOORS/); // already out in a world: stay
+    expect(buildUserMessage(mk("", { input: { kind: "choice", id: "a", label: "What is rain?" } }))).not.toMatch(/OUTDOORS/); // a tapped answer is not a request
+  });
+  it("on arrival the app reminds the tutor which weather was asked for, only where that weather can be shown", () => {
+    const hist = [{ role: "child" as const, text: "what is a thunderstorm like?" }, { role: "teacher" as const, text: "Let's step outside." }];
+    expect(buildUserMessage(mk("", { world: "garden", input: { kind: "world_ready", world: "garden" }, history: hist }))).toMatch(/call setWeather with "storm" now/);
+    expect(buildUserMessage(mk("", { world: "moon", input: { kind: "world_ready", world: "moon" }, history: hist }))).not.toMatch(/setWeather/);
+    expect(buildUserMessage(mk("", { world: "garden", input: { kind: "world_ready", world: "garden" }, history: [{ role: "child", text: "show me bees" }] }))).not.toMatch(/setWeather with/);
+    const scared = [{ role: "child" as const, text: "I'm scared of thunder" }];
+    expect(buildUserMessage(mk("", { world: "garden", input: { kind: "world_ready", world: "garden" }, history: scared }))).not.toMatch(/setWeather with/);
   });
 });

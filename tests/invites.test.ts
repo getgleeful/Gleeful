@@ -91,7 +91,7 @@ describe("brain accepts an invite", () => {
     const { MemoryUsageStore } = await import("@/lib/brain/server/limits");
     const body = { v: 1, learnerId: "l1", sessionId: "s1", tz: "Asia/Manila", world: "mars", teacher: "leo", session: 1, input: { kind: "text", text: "why is it red?" }, hintsUsed: 0, history: [], skills: [] };
     const http = (code: string) => new Request("https://gleeful.test/api/brain", { method: "POST", headers: { "content-type": "application/json", host: "gleeful.test", "x-forwarded-for": "203.0.113.9", "x-gleeful-tester": code }, body: JSON.stringify(body) });
-    const f = vi.fn(async () => new Response(JSON.stringify({ content: [{ type: "text", text: "Iron rusted." }], usage: { input_tokens: 10, output_tokens: 5 } }), { status: 200 }));
+    const f = vi.fn(async () => new Response(JSON.stringify({ content: [{ type: "text", text: "Iron rusted. Why?" }], usage: { input_tokens: 10, output_tokens: 5 } }), { status: 200 }));
     const usage = new MemoryUsageStore();
     const mk = (raw: string) => makeDeps({ env: { ...readEnv({ TESTER_INVITES: raw }), apiKey: "test-key-not-real", disabled: false }, usage, fetchImpl: f as unknown as typeof fetch, log: () => {} });
     expect((await handleBrain(http(A), mk(RAW))).status).toBe(200);

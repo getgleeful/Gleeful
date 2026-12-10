@@ -26,6 +26,11 @@ export type BrainInput =
    */
   | { kind: "kit"; move: "count" | "share" | "sort"; thing: string; value: number; expect: number; groups?: number; left?: number; tries?: number; bins?: string[] }
   /** The child went quiet (Stop, failed mic) with nothing on screen: give one short nudge. */
+  /**
+   * The child finished a quick game (src/lib/game/spec.ts). The app ran it and marked it from the tutor's own spec: `score` answers
+   * right on the first try out of `total`, `tries` wrong taps in all. `title` is the tutor's own short title, re-validated on the server.
+   */
+  | { kind: "game"; game: "quiz" | "true_false" | "odd_one_out" | "match"; title: string; score: number; total: number; tries: number }
   | { kind: "resume" }
   /** "Yes, tell me more" at a story pause (a normal turn). */
   | { kind: "more"; topic: string };

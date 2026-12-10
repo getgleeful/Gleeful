@@ -305,3 +305,10 @@ Rules for entries:
 - **A per-request error must never pause the AI for the whole lesson.** `bad_request` was a 5-minute skip code; only account or budget codes pause it now.
 - **A fallback that gives up for the whole visit turns one hiccup into a broken lesson.** The tutor's own voice now pauses 45 s and retries instead.
 - **"Entitled" is not "paid".** Trial and sandbox accounts pass entitlement too. Any allowance meant for payers checks the subscription status; any per-user allowance stays a bounded bucket so one account (or a script) cannot drain a shared ceiling (voice, 10 Dec 2026).
+
+## Batch of four (11 Dec 2026, reviewer)
+- **A new trigger inserted before an old one skips the old one's guards.** The weather trip fired on a bare word ("Snow White", a tapped answer "Rain"). New triggers need the "child is ASKING about this" shape, text input only, a number guard and an other-meanings list; pinned by a trigger table test (tests/learnSafety.test.ts).
+- **Every post-processor must leave safety lines alone.** A trim, a retry or a code-added sentence skips moderated and sensitive replies and always keeps the AI disclosure and SAFE_REDIRECT (tests/brainServer.test.ts).
+- **Models put the right answer first.** Any model-written answer list is shuffled in code with the answer tracked (`shuffleGame`).
+- **A gate test by tool-name pattern (`show*`) misses differently named aids.** `playGame` is listed by name in the sensitive sweep, the story filter and the one-aid rule.
+- **What the child closes must stay closed** now also covers games.

@@ -66,7 +66,7 @@ export function validateEvent(code: unknown, ctx: EventContext = {}): ValidEvent
 
 /** Which stored event a server-side counter name maps to (src/lib/admin/events.ts), or null when it is not one we keep. */
 export function eventForServerCounter(source: string, event: string): EventCode | null {
-  if (source === "voice") return "voice_error";
+  if (source === "voice") return event === "upstream_error" ? "voice_error" : null; // cache hits and stores are counters, not errors
   if (source !== "brain" && source !== "taste") return null;
   if (event === "upstream_error" || event === "auth_error") return "brain_error";
   if (event === "bad_model_output") return "brain_fallback";

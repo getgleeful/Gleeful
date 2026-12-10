@@ -19,7 +19,7 @@ const req: BrainRequest = {
 const http = (headers: Record<string, string> = {}) => new Request("https://gleeful.test/api/brain", {
   method: "POST", headers: { "content-type": "application/json", host: "gleeful.test", "x-forwarded-for": "203.0.113.9", ...headers }, body: JSON.stringify(req),
 });
-const upstream = () => vi.fn(async () => new Response(JSON.stringify({ content: [{ type: "text", text: "Iron rusted." }], usage: { input_tokens: 10, output_tokens: 5 } }), { status: 200 }));
+const upstream = () => vi.fn(async () => new Response(JSON.stringify({ content: [{ type: "text", text: "Iron rusted. Why?" }], usage: { input_tokens: 10, output_tokens: 5 } }), { status: 200 }));
 const deps = (f: ReturnType<typeof upstream>, testerCode?: string) =>
   makeDeps({ env: { apiKey: "test-key-not-real", disabled: false, testerCode }, usage: new MemoryUsageStore(), fetchImpl: f as unknown as typeof fetch, log: () => {} });
 

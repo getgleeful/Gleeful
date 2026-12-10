@@ -10,6 +10,7 @@ import { chooseChild, probeBrain, useChild, useReach, type LessonChild } from "@
 import { probeVoice } from "@/lib/voice/elevenSpeak";
 import { PERSONA } from "@/lib/teacher/persona";
 import KitPanel from "./KitPanel";
+import GamePanel from "./GamePanel";
 import { playPreview, stopPreview } from "@/lib/voice/preview";
 import { actors } from "./scene/TeacherActor";
 import WidgetPanel from "./WidgetPanel";
@@ -351,6 +352,7 @@ export default function Hud() {
           <LearnStoryCard />
           <WidgetPanel />
           <KitPanel />
+          <GamePanel />
           <QuestionCard />
           {ask && <div className="caption ask" data-testid="ask"><b className="who">{name}</b><span className="say">{ask}</span></div>}
           {choices.length > 0 && !busy && (

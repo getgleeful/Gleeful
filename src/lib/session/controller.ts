@@ -9,7 +9,8 @@ import type { BrainInput } from "@/lib/brain/types";
 import type { TeacherId } from "@/lib/teacher/rig";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import { kitShareEach, kitShareLeft } from "@/lib/kit/spec";
-import { WEATHER_AUTO_CLEAR_MS } from "@/lib/weather/spec";
+import { gameHold, gameJoin, gameNext, gamePick, gameStart, gameTotal, type GamePlay, type GameSpec } from "@/lib/game/spec";
+import { WEATHER_AUTO_CLEAR_MS, WEATHER_MAX_MS } from "@/lib/weather/spec";
 import { safeVisualId } from "@/lib/story/visuals";
 import { eraShotFor } from "@/lib/story/eraStage";
 import { eraById, isCamId, MAX_PROPS_ON_STAGE, propOf } from "@/lib/story/eras";
@@ -32,6 +33,10 @@ export type ProviderFactory = (ev: VoiceEvents, info: SessionInfo) => VoiceProvi
 
 /** Longer than flushSoon's 1.2 s so a queued line always wins. */
 export const STRAND_GUARD_MS = 1600;
+/** After the child presses Stop (or the mic hears nothing), how long the tutor stays quiet before one gentle nudge. */
+export const STOP_QUIET_MS = 8_000;
+/** A mic tap this soon after "done talking" is treated as part of the same tap. */
+export const MIC_DONE_GUARD_MS = 1500;
 /** How long after the show spot appears the tutor does the first one (time to walk over, and for the child to look). */
 export const KIT_DEMO_MS = 1600;
 
@@ -155,7 +160,7 @@ class SessionController {
         if (this.strandTimer) clearTimeout(this.strandTimer);
         if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
         this.dispatch({ type: "DISCONNECTED" });
-        this.set({ listening: false, interim: "", choices: [], question: null, widget: null, kit: null, scene: null, weather: null, learn: null, invite: null, inspecting: null, transit: null, world: "classroom" });
+        this.set({ listening: false, interim: "", choices: [], question: null, widget: null, kit: null, game: null, scene: null, weather: null, learn: null, invite: null, inspecting: null, transit: null, world: "classroom" });
         this.stopWeather(); this.weatherClosed = undefined;
         if (detail) this.set({ banner: { kind: "error", text: `${detail} Tap Start to reconnect.` } });
       }
@@ -168,6 +173,7 @@ class SessionController {
     onUserInterim: (text) => this.set({ interim: text }),
     onUserSpeechStop: (t, utteranceEnd) => {
       this.set({ listening: false });
+      this.micDoneAt = performance.now(); // the words just arrived (the browser ended the recording by itself): a tap now is the same "done"
       if (this.s.conv.state !== "listening") return;
       this.dispatch({ type: "USER_SPEECH_STOP" });
       this.lastPrompt = undefined;
@@ -183,7 +189,7 @@ class SessionController {
       if (reason === "denied") this.set({ micAvailable: false, banner: { kind: "info", text: "The microphone is blocked. You can tap the answers or type instead." } });
       else if (reason === "no-speech") this.set({ banner: { kind: "info", text: "I didn't hear anything. Tap the mic and try again." } });
       else if (reason === "error") this.set({ banner: { kind: "info", text: "Voice input had a problem. You can tap the answers or type." } });
-      this.guardStranded();
+      this.guardStranded(true);
     },
     // A spoken question moves on too: put the inspected object back.
     onUserTranscript: (text) => { this.set({ interim: "", inspecting: null, question: null }); this.line("child", text, this.s.conv.turnId); },
@@ -256,10 +262,13 @@ class SessionController {
         case "offerChoices": this.set({ choices: c.choices, choicesTurn: turnId, question: null }); this.rememberPrompt(); break;
         case "askQuestion": this.set({ question: { id: c.questionId, world: this.s.world }, choices: [] }); this.rememberPrompt(); break;
         case "inviteTap": this.set({ invite: c.target }); this.rememberPrompt(); break;
-        case "showWidget": this.set({ widget: { id: ++this.seq, spec: c.spec }, kit: null }); break; // one teaching aid at a time
+        case "showWidget": this.set({ widget: { id: ++this.seq, spec: c.spec }, kit: null, game: null }); break; // one teaching aid at a time
+        // A quick game takes the floor: no other aid, picture or leftover buttons beside it. The app runs it and reports the score.
+        case "playGame": { if (turnId <= this.gameClosedTurn + 2) break; /* the child closed a game a moment ago */ const id = ++this.seq; this.set({ game: { id, spec: c.game, play: gameStart(c.game, id), told: false }, widget: null, kit: null, scene: null, choices: [], question: null, invite: null }); break; }
+        case "endGame": this.set({ game: null }); break;
         case "hideWidget": this.set({ widget: null }); break;
         // The show table replaces any other teaching aid or leftover buttons: one thing to look at, one thing to do.
-        case "showThings": this.set({ kit: { id: ++this.seq, spec: c.kit, counted: 0, dealt: 0, placed: c.kit.move === "sort" ? c.kit.items.map(() => -1) : [], tries: 0, nudge: 0 }, widget: null, scene: null, choices: [], question: null }); this.kitDemo(turnId); break;
+        case "showThings": this.set({ kit: { id: ++this.seq, spec: c.kit, counted: 0, dealt: 0, placed: c.kit.move === "sort" ? c.kit.items.map(() => -1) : [], tries: 0, nudge: 0 }, widget: null, game: null, scene: null, choices: [], question: null }); this.kitDemo(turnId); break;
         case "hideThings": this.set({ kit: null }); break;
         case "setWeather": {
           const k = this.weatherClosed;
@@ -267,7 +276,7 @@ class SessionController {
           this.setWeather(c.weather === "clear" ? null : c.weather);
           break;
         }
-        case "showScene": this.set({ scene: { id: ++this.seq, frame: c.frame }, kit: null, weather: null }); this.stopWeather(); break;
+        case "showScene": this.set({ scene: { id: ++this.seq, frame: c.frame }, kit: null, game: null, weather: null }); this.stopWeather(); break;
         case "hideScene": this.set({ scene: null }); break;
         case "openWorld": this.beginTransit(c.world); break;
       }
@@ -297,7 +306,15 @@ class SessionController {
     if (!kind) { this.set({ weather: null }); return; }
     const id = ++this.seq;
     this.set({ weather: { id, kind } });
-    this.weatherTimer = setTimeout(() => { if (this.s.weather?.id === id) this.set({ weather: null }); }, WEATHER_AUTO_CLEAR_MS);
+    // Off by itself after a while; if the tutor is still talking about it at that moment it stays a little longer, never past the cap.
+    const t0 = Date.now();
+    const off = (ms: number) => { this.weatherTimer = setTimeout(() => {
+      if (this.s.weather?.id !== id) return;
+      const st = this.s.conv.state;
+      if ((st === "speaking" || st === "thinking") && Date.now() - t0 < WEATHER_MAX_MS - 5_000) { off(5_000); return; }
+      this.set({ weather: null });
+    }, ms); };
+    off(WEATHER_AUTO_CLEAR_MS);
   }
   private stopWeather() { if (this.weatherTimer) clearTimeout(this.weatherTimer); this.weatherTimer = undefined; }
   closeWeather() {
@@ -314,7 +331,7 @@ class SessionController {
     const style = WORLDS[to].transit === "space_flight" && from === "classroom" ? "space_flight"
       : WORLDS[from].transit === "space_flight" && to === "classroom" ? "space_return" : "fade";
     const t0 = performance.now();
-    this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, kit: null, scene: null, weather: null, learn: null });
+    this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, kit: null, game: null, scene: null, weather: null, learn: null });
     this.stopWeather();
     // The 3D director normally lands the trip. If it can't (no WebGL, lost
     // context, tab hidden), land it anyway so the lesson can't get stuck.
@@ -377,7 +394,7 @@ class SessionController {
     if (this.s.status !== "disconnected" || !teacher) return;
     this.set({
       banner: null, status: "connecting", transcript: [], usage: { ...emptyUsage }, directives: [],
-      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, kit: null, scene: null, weather: null, learn: null,
+      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, kit: null, game: null, scene: null, weather: null, learn: null,
       invite: null, inspecting: null, listening: false, interim: "",
     });
     this.firstTurnDone = false;
@@ -422,6 +439,7 @@ class SessionController {
     this.lastPrompt = undefined;
     // Moving on (a choice, a new question): put the inspected object back.
     if (input.kind === "choice" || input.kind === "text") this.set({ inspecting: null, question: null });
+    if (this.s.game?.told && input.kind !== "game") this.set({ game: null }); // a finished game leaves when the child moves on
     this.dispatch({ type: "USER_TEXT" });
     const turnId = this.s.conv.turnId;
     this.line("child", label, turnId);
@@ -612,6 +630,49 @@ class SessionController {
   }
   closeScene() { this.set({ scene: null }); }
 
+  // ---------------------------------------------------------------- quick games (src/lib/game/spec.ts)
+  /** How long a right answer stays on screen before the next round. */
+  static readonly GAME_NEXT_MS = 1100;
+  /** Closing a game must not strand the child: the strand guard puts a prompt back if nothing else is on screen. */
+  closeGame() { if (this.s.game && !this.s.game.play.done) this.gameClosedTurn = this.s.conv.turnId; this.set({ game: null }); this.guardStranded(); }
+  /** The turn in which the child closed an unfinished game: the tutor may not start another one straight away. */
+  private gameClosedTurn = -99;
+  private gameStep(f: (spec: GameSpec, p: GamePlay) => GamePlay) {
+    const g = this.s.game;
+    if (!g || g.play.done) return;
+    const play = f(g.spec, g.play);
+    if (play === g.play) return;
+    this.set({ game: { ...g, play } });
+    if (play.done) this.gameTellSoon(g.id);
+    else if (play.solved) {
+      // A right answer shows for a moment, then the next round comes by itself (a game keeps moving).
+      const round = play.round;
+      setTimeout(() => { const now = this.s.game; if (now && now.id === g.id && now.play.solved && now.play.round === round) this.gameStep(gameNext); }, SessionController.GAME_NEXT_MS);
+    }
+  }
+  gamePick(i: number) { this.gameStep((s, p) => gamePick(s, p, i)); }
+  gameHold(a: number) { this.gameStep((s, p) => gameHold(s, p, a)); }
+  gameJoin(b: number) { this.gameStep((s, p) => gameJoin(s, p, b)); }
+  /** The game is over: tell the tutor the score, once, as one normal turn. If the tutor is mid-thought or talking, wait (a few times) so it is never lost. */
+  private gameTellSoon(id: number) {
+    const tell = (left: number) => setTimeout(() => {
+      const g = this.s.game;
+      if (!g || g.id !== id || g.told || !g.play.done) return;
+      const st = this.s.conv.state;
+      if ((st === "thinking" || st === "speaking") && left > 0) { tell(left - 1); return; }
+      this.gameTell();
+    }, 900);
+    tell(12);
+  }
+  /** Also the "Tell <tutor>" button on the result card, for when the automatic report could not go (offline, tutor busy). */
+  gameTell() {
+    const g = this.s.game;
+    if (!g || g.told || !g.play.done || this.s.conv.state === "thinking" || this.s.status !== "connected") return;
+    this.set({ game: { ...g, told: true } });
+    const total = gameTotal(g.spec);
+    this.userInput({ kind: "game", game: g.spec.kind, title: g.spec.title, score: Math.min(g.play.score, total), total, tries: g.play.tries }, `I finished the game: ${g.play.score} of ${total}`);
+  }
+
   // ------------------------------------------------- landing taste (no provider runs on the landing page)
   /** A voice that is not a provider (the landing's browser voice or ElevenLabs line) drives the mouth. Loudness-like envelope, not lip sync. */
   private tasteLevel: (() => number) | null = null;
@@ -695,18 +756,23 @@ class SessionController {
     this.userInput({ kind: "widget", widget, value, ...(target !== undefined ? { target } : {}) }, label);
   }
 
+  private micDoneAt = -1e9;
   /** Tap-to-talk. Tapping while the teacher talks interrupts him first. */
   talk() {
     if (!this.provider?.listenOnce || this.s.status !== "connected") return;
+    const nowMs = performance.now();
     if (this.s.listening) {
       // Tapping the mic again means "I'm done": hand over what was heard instead of throwing it away.
-      if (this.provider.stopListening) { this.provider.stopListening(); return; }
+      if (this.provider.stopListening) { this.micDoneAt = nowMs; this.provider.stopListening(); return; }
       this.provider.cancelListening?.();
       this.listenRequested = false;
       this.set({ listening: false, interim: "" });
       this.dispatch({ type: "LISTEN_CANCELLED" });
       return;
     }
+    // A second tap right after "done talking" (a double tap, or a tap while the words are still on their way) must not start a new
+    // recording and cut off the answer that is coming (practice, 10 Dec 2026: the mic felt clunky).
+    if (nowMs - this.micDoneAt < MIC_DONE_GUARD_MS) return;
     // Always silence the teacher, including a line that is about to start
     // (greeting / arrival) while the state still says idle.
     this.systemReplyPending = false;
@@ -721,7 +787,7 @@ class SessionController {
     this.provider?.interrupt();
     this.dispatch({ type: "INTERRUPT" });
     this.flushSoon();
-    this.guardStranded();
+    this.guardStranded(true);
   }
 
   /**
@@ -766,18 +832,21 @@ class SessionController {
    * is still empty, put back the unanswered prompt silently, or ask the brain
    * for a short nudge when there is none for this world.
    */
-  private guardStranded() {
+  private guardStranded(quiet = false, delay: number = STRAND_GUARD_MS) {
     if (this.strandTimer) clearTimeout(this.strandTimer);
     const turn = this.s.conv.turnId;
     this.strandTimer = setTimeout(() => {
       const s = this.s;
       if (s.status !== "connected" || s.conv.state !== "idle" || s.conv.turnId !== turn) return;
       if (s.listening || this.listenRequested || s.transit || this.queued.length || this.systemReplyPending) return;
-      if (s.choices.length || s.question || s.invite || s.inspecting || s.learn) return; // a story card (pause, check) is already asking
+      if (s.choices.length || s.question || s.invite || s.inspecting || s.learn || (s.game && !s.game.play.done)) return; // a game in play is the next step // a story card (pause, check) is already asking
       const p = this.lastPrompt;
       if (p && p.world === s.world) this.set({ choices: p.choices, choicesTurn: p.choicesTurn, question: p.question, invite: p.invite });
+      // Stop means quiet (practice, 10 Dec 2026: "I had to press the stop button a few times": the tutor started talking again 1.6 s
+      // after every Stop). After the child pressed Stop or a mic try heard nothing, the spoken nudge waits much longer.
+      else if (quiet) this.guardStranded(false, STOP_QUIET_MS - STRAND_GUARD_MS);
       else this.deliverSystem({ kind: "resume" });
-    }, STRAND_GUARD_MS);
+    }, delay);
   }
 
   /**

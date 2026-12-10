@@ -104,3 +104,4 @@ Console 50/80% alerts, ElevenLabs key spend cap + training opt-out, Honor X9b re
 - JS-off: Plans beat says "ask Leo or Mia 3 questions free, right here" while the hero says asking needs JavaScript (`TRIES_LIVE` in scenes.ts). Make the no-JS line true.
 - Add stage-e-smoke check for the real speak/duck/un-duck chain and a Plans-beat check in taste-unavailable mode.
 - Delete dead code: HeroScene.tsx, worlds3d.ts, Posters.tsx, chapters.ts (see reviewer note).
+- [ ] After the 11 Dec batch: measure the tutor's talk share and the voice cache hit rate in real sessions; durable voice cache for lines with no child's name (needs a privacy decision and a storage choice); add a line to the Privacy Notice if audio is ever kept beyond server memory; pre-record the fixed lines; tell the tutor when the child closed a game; listen test on a real phone (mic, Stop, weather sound).

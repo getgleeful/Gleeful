@@ -56,6 +56,12 @@ No child text stored or sent to training; no autonomous spend beyond caps; no ch
 - The brain may call `setWeather` (one of rain, snow, heat, wind, fog, storm, or clear) when the lesson is about weather, seasons, the water cycle or climate, or a child asks what a storm is like. Never on a sensitive topic, in a story, for a frightened child or a real storm, or after the child closed it. Always labelled "Pretend". Watch in practice sessions: does the tutor overuse it, call it with no reason, or promise rain when none is shown?
 - Tornadoes and hurricanes have no picture yet: explain in words and a diagram.
 
+## Talk less, play more (11 Dec 2026)
+- Target: the tutor talks about a third of the lesson. Two short sentences, then one question. Hard cap 360 characters per reply (code).
+- Quick games (playGame) after an idea is taught; one at a time; the app scores. Watch in practice: does the tutor start games too often or too early, are the answers right, does it react to the effort and move on?
+- Never a dead end: a reply with no question and nothing to do is retried once. Watch the `no_next_step` and `reply_trimmed` counters.
+- Weather questions indoors lead outside first (garden; desert for heat).
+
 ## Practice log (founder sessions with Leo and Mia; newest first)
 How this works (founder, 8 Dec 2026): after each practice session Kiko says what felt right or wrong; the chat lists the changes, most important first; Kiko picks; then we build. Every finding lands here as: what happened, the rule, where it is enforced. Never child text: describe the pattern, not the words.
 

@@ -7,6 +7,7 @@ import type { TeacherId } from "@/lib/teacher/rig";
 import type { WorldId } from "@/lib/worlds/registry";
 import type { WidgetSpec } from "@/lib/widgets/spec";
 import type { KitSpec } from "@/lib/kit/spec";
+import type { GamePlay, GameSpec } from "@/lib/game/spec";
 import type { StoryFrame } from "@/lib/scene/frame";
 import type { WeatherKind } from "@/lib/weather/spec";
 import type { CheckResult, LearnBeat, LearnCheck, LearnPause, LearnStory } from "@/lib/learn/story";
@@ -78,6 +79,8 @@ export interface SessionStore {
    * `tries` = wrong tries, `nudge` changes on each wrong try so the picture can shake. `id` changes for each new table.
    */
   kit: { id: number; spec: KitSpec; counted: number; dealt: number; placed: number[]; tries: number; nudge: number; demo?: boolean } | null;
+  /** The quick game on screen (src/lib/game/spec.ts): the tutor's validated content and where the child is in it. `told` = the score went to the tutor. */
+  game: { id: number; spec: GameSpec; play: GamePlay; told: boolean } | null;
   /** Pretend weather around the tutor (src/lib/weather/spec.ts), set only through the validated setWeather command. `id` changes on each set so a repeat restarts the auto-clear. */
   weather: { id: number; kind: WeatherKind } | null;
   /** The story picture on screen (a validated frame), if the teacher showed one. */
@@ -127,6 +130,7 @@ export const initialStore = (): SessionStore => ({
   question: null,
   widget: null,
   kit: null,
+  game: null,
   weather: null,
   scene: null,
   storyVisual: null,

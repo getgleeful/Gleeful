@@ -19,14 +19,46 @@ export const WEATHER_LABEL: Readonly<Record<WeatherKind, string>> = {
 /** It switches itself off after this long unless the tutor sets it again. */
 export const WEATHER_AUTO_CLEAR_MS = 90_000;
 
+/** Never longer than this, even while the tutor is still talking about it. */
+export const WEATHER_MAX_MS = 180_000;
+
+/** Indoor places: weather happens outside (founder, 10 Dec 2026: "Would be nice though if Leo was outside the room if it's weather that's being asked"). */
+export const WEATHER_INDOORS: readonly string[] = ["classroom", "market"];
 /**
- * Which weather a world can show without teaching something false. The Moon and the sea floor have none; Mars has only wind (dust),
- * not rain or snow clouds in a picture book sense. Every other place can show all six.
+ * Which weather a world can show without teaching something false. None indoors (the tutor steps outside first), none on the Moon or
+ * the sea floor; Mars has only wind (dust), not rain or snow clouds in a picture book sense. Every other outdoor place can show all six.
  */
 export function weatherAllowed(world: WorldId | "transit"): readonly WeatherKind[] {
-  if (world === "transit" || world === "moon" || world === "ocean") return [];
+  if (world === "transit" || world === "moon" || world === "ocean" || WEATHER_INDOORS.includes(world)) return [];
   if (world === "mars") return ["wind"];
   return WEATHER_KINDS;
+}
+
+/** Where the tutor goes to show a kind of weather: the desert for a hot sun, the garden for everything else. */
+export function weatherWorld(kind: WeatherKind): WorldId { return kind === "heat" ? "desert" : "garden"; }
+
+const ASKS: readonly [WeatherKind, RegExp][] = [
+  // Typhoons, hurricanes and tornadoes are left out on purpose: there is no pretend picture of them, so the tutor explains them in words.
+  ["storm", /\b(thunderstorms?|thunder|lightning|storms?)\b/],
+  ["snow", /\b(snow|snowing|snowy|snowfall|snowflakes?|blizzards?)\b/],
+  ["rain", /\b(rain|rains|raining|rainy|rainfall|raindrops?|drizzle|monsoons?)\b/],
+  ["fog", /\b(fog|foggy|mist|misty)\b/],
+  ["wind", /\b(wind|winds|windy|breeze|breezy)\b/],
+  ["heat", /\b(heat ?waves?|hot sun|scorching|droughts?)\b/],
+];
+/** The line must be ASKING about the weather, not answering with a word, naming a pet or a character, or using another meaning. */
+const ASKING = /\b(what|whats|why|how|where|when|show|see|hear|make|tell me|can we|can you|can i|could we|i want|i wanna|let s|lets|is it|does it|do you|explain|teach)\b/;
+const NOT_WEATHER = /\b(snow white|mcqueen|wind ?up|wind instruments?|wind (it|the|a|my)\b|storm ?troopers?|brain ?storm|named|called|my (dog|cat|pet|friend|brother|sister|teacher|toy|game)|movie|song|book|story|character|pokemon|minecraft|roblox|fortnite|dust storms?|sand ?storms?|solar (wind|storms?))\b/;
+/**
+ * Which pretend weather a child's typed or spoken line is asking to learn about, if any. Deliberately strict (review, 11 Dec 2026: a
+ * bare keyword dragged the child outside for "Snow White", "wind up my toy" and a one-word answer "Rain"): it needs a weather word as a
+ * whole word, the shape of a question or a request, no number (that is a sum or an answer), and none of the other meanings.
+ */
+export function weatherAsked(text: string): WeatherKind | null {
+  const t = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+  if (/\d/.test(t) || !ASKING.test(t) || NOT_WEATHER.test(t)) return null;
+  for (const [kind, re] of ASKS) if (re.test(t)) return kind;
+  return null;
 }
 
 /** How many particles each kind draws at full quality. Hard caps: a phone must stay smooth (the scene scales these down on small screens and in reduced motion). */

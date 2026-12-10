@@ -9,6 +9,7 @@ import { frameToArgs, parseFrame, propIds, figureIds, SETTING_IDS, MAX_PROPS, PL
 import { isWorldId, WORLD_IDS, type CommandContext, type WorldId } from "@/lib/worlds/registry";
 import { gapLabel, KIT_LIMITS, KIT_MOVES, parseKit, type KitSpec } from "@/lib/kit/spec";
 import { kitThingById } from "@/lib/kit/things";
+import { GAME_KINDS, GAME_LIMITS, parseGame, type GameSpec } from "@/lib/game/spec";
 import { isWeatherKind, WEATHER_KINDS, weatherAllowed, type WeatherKind } from "@/lib/weather/spec";
 
 export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands", "cheer", "laugh"] as const;
@@ -45,6 +46,8 @@ export type SceneCommand =
   | { name: "showThings"; kit: KitSpec }
   | { name: "hideThings" }
   | { name: "setWeather"; weather: WeatherKind | "clear" }
+  | { name: "playGame"; game: GameSpec }
+  | { name: "endGame" }
   | { name: "wishWorld"; topic: string };
 
 export type ParseResult = { ok: true; command: SceneCommand } | { ok: false; error: string };
@@ -140,6 +143,13 @@ export function parseSceneCommand(name: unknown, args: unknown, ctx: CommandCont
       const allowed = weatherAllowed(ctx.world);
       return allowed.includes(args.weather) ? { ok: true, command: { name, weather: args.weather } } : { ok: false, error: `weather here: ${list([...allowed])}` };
     }
+    case "playGame": {
+      if (ctx.world === "transit") return { ok: false, error: "no games while travelling" };
+      const g = parseGame(args);
+      return g.ok ? { ok: true, command: { name, game: g.spec } } : { ok: false, error: g.error };
+    }
+    case "endGame":
+      return { ok: true, command: { name } };
     case "wishWorld": {
       if (ctx.world === "transit") return { ok: false, error: "not while travelling" };
       const topic = gapLabel(typeof args.topic === "string" ? args.topic : "");
@@ -227,6 +237,18 @@ export function toolsFor(ctx: CommandContext) {
         items: { type: "array", items: { type: "object", properties: { thing: { type: "string" }, bin: { type: "integer", description: "which bin this thing belongs to: 0 is the first bin" } }, required: ["thing", "bin"] }, description: "sort: the things to sort, each a different everyday word" },
       }, ["move"]));
     tools.push(tool("hideThings", "Clear the show table.", {}, []));
+  }
+  if (ctx.world !== "transit") {
+    tools.push(tool("playGame",
+      "Start a QUICK GAME on screen that the child plays by tapping, after you have taught an idea and want them to practise or check it (about once every few minutes, never two in a row, never as the first thing on a new topic). You only supply the content; the app runs the game, marks every answer from what you give here and tells you the score at the end. quiz: 2 to 4 questions, each with 2 to 4 short answers and the position of the right one. true_false: 3 to 5 short statements, each marked true or false (mix them). odd_one_out: 2 to 4 rounds of 3 or 4 things where exactly one does not belong. match: 3 or 4 pairs to join (word and meaning, sum and answer, animal and home). Only things you have just taught or the child can work out; double-check every answer is really right and that exactly one option is right. Short plain words, no emoji. Say ONE short sentence to start it (\"Quick game time!\") and do not read the questions aloud or give answers away. Do not also offer choices or another teaching aid in the same reply.",
+      {
+        game: { type: "string", enum: [...GAME_KINDS] },
+        title: { type: "string", description: `what the game is about, max ${GAME_LIMITS.title} characters, e.g. "Living or not?"` },
+        questions: { type: "array", items: { type: "object", properties: { q: { type: "string", description: `max ${GAME_LIMITS.question} characters; odd_one_out may leave it out` }, options: { type: "array", items: { type: "string" }, description: `short answers, max ${GAME_LIMITS.option} characters each, all different` }, answer: { type: "integer", description: "position of the right option (odd_one_out: the one that does not belong); 0 is the first" } }, required: ["options", "answer"] }, description: "quiz and odd_one_out" },
+        statements: { type: "array", items: { type: "object", properties: { text: { type: "string" }, true: { type: "boolean" } }, required: ["text", "true"] }, description: "true_false" },
+        pairs: { type: "array", items: { type: "object", properties: { a: { type: "string" }, b: { type: "string" } }, required: ["a", "b"] }, description: `match: 3 or 4 pairs, max ${GAME_LIMITS.pair} characters each side` },
+      }, ["game"]));
+    tools.push(tool("endGame", "Take the quick game off the screen.", {}, []));
   }
   if (ctx.world !== "transit") tools.push(tool("wishWorld",
     "Nothing appears on screen. Call it in the same reply as your answer when the child asks about a learning topic that NONE of the worlds shows (see openWorld), with the topic in 1 to 3 plain words (volcanoes, farm animals, human heart). It tells our team which world to build next. Never for worries, people's private lives or sensitive topics.",
