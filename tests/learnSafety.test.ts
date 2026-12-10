@@ -3,9 +3,9 @@ import { contextFor } from "@/lib/worlds/registry";
 import { describe, expect, it, vi } from "vitest";
 import { handleBrain, makeDeps, type Deps } from "@/lib/brain/server/handler";
 import { MemoryUsageStore } from "@/lib/brain/server/limits";
-import { buildSystem, historyFlavor, isSensitiveRequest, SAFETY_RULES, STORY_RULES } from "@/lib/brain/server/prompt";
+import { buildSystem, historyFlavor, isDistressRequest, isSensitiveRequest, SAFETY_RULES, STORY_RULES } from "@/lib/brain/server/prompt";
 import { buildReply } from "@/lib/brain/server/sanitize";
-import { HISTORY_RULES, SENSITIVE_RULES, SOBER_RULES, sensitiveTopic, soberTopic, warTopic } from "@/lib/safety/sensitive";
+import { distressOrRealEvent, HISTORY_RULES, SENSITIVE_RULES, SOBER_RULES, sensitiveTopic, soberTopic, warTopic } from "@/lib/safety/sensitive";
 import { checkFitsFirstBeat, parseLearnStory, quickVersion } from "@/lib/learn/story";
 import type { BrainRequest } from "@/lib/brain/protocol";
 
@@ -197,5 +197,25 @@ describe("quick version and the chooser data (code, no model call)", () => {
     expect(quickVersion(off).check).toBeUndefined();
     expect(quickVersion(off).beats).toHaveLength(1);
     expect(withCheck.beats).toHaveLength(2); // the original is untouched
+  });
+});
+
+describe("pretend weather and a frightened child", () => {
+  it("flags fear and a real storm in progress, and allows plain curiosity", () => {
+    for (const t of ["there is a typhoon and I'm scared", "I'm scared of thunder", "the flood is outside our house right now", "may bagyo, natatakot ako", "a tornado is coming", "our town flooded and someone died"])
+      expect(distressOrRealEvent(t), t).toBe(true);
+    for (const t of ["what is a typhoon", "what is thunder", "why does it rain", "how do hurricanes form", "what is lightning made of", "what is the water cycle", "show me snow"])
+      expect(distressOrRealEvent(t), t).toBe(false);
+  });
+  it("the request looks at the child's last 3 lines too", () => {
+    const hist = [{ role: "child" as const, text: "I'm scared of the storm" }, { role: "teacher" as const, text: "It's okay." }];
+    expect(isDistressRequest(mk("what is thunder", { history: hist }))).toBe(true);
+    expect(isDistressRequest(mk("what is thunder"))).toBe(false);
+  });
+  it("setWeather is dropped for a distressed request, kept otherwise", () => {
+    const blocks = [text("Here is rain."), tool("setWeather", { weather: "storm" })];
+    const input = { kind: "text", text: "what is a storm" } as const;
+    expect(names(buildReply(blocks, "garden", input, { distress: true }))).not.toContain("setWeather");
+    expect(names(buildReply(blocks, "garden", input, {}))).toContain("setWeather");
   });
 });

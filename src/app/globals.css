@@ -511,3 +511,33 @@ html:has(.vlab), body:has(.vlab) { overflow:visible; height:auto; min-height:100
 .dg3-back { margin: 0; color: #4a5063; font-weight: 700; font-size: 0.85rem; }
 .dg3-gap { margin: 0; color: #b3202f; font-weight: 700; font-size: 0.9rem; }
 @media (max-width: 560px) { .dg3-list li { font-size: 1rem; } .dg3-caption .dg-title { font-size: 1rem; } }
+
+/* ---- Pretend weather (WeatherVeil.tsx; particles live in the 3D scene) ---- */
+.hud > .wx-veil, .hud > .wx-flash { position:absolute; inset:0; pointer-events:none; z-index:-1; } /* behind the buttons and cards, in front of the 3D scene */
+.wx-veil[data-kind="rain"] { background:linear-gradient(rgba(70,95,125,.16), rgba(90,110,135,.10)); }
+.wx-veil[data-kind="snow"] { background:linear-gradient(rgba(215,230,250,.16), rgba(235,243,255,.10)); }
+.wx-veil[data-kind="storm"] { background:linear-gradient(rgba(14,22,44,.34), rgba(30,42,68,.26)); } /* kept light enough that the board text stays >= 4.5:1 */
+.wx-veil[data-kind="heat"] { background:radial-gradient(circle at 88% 4%, rgba(255,226,130,.62), rgba(255,178,70,.22) 28%, rgba(255,160,50,.07) 58%, transparent 75%), rgba(255,150,40,.06); animation:wx-heat 7s ease-in-out infinite; }
+.wx-veil[data-kind="fog"] { background:linear-gradient(to top, rgba(236,241,246,.34), rgba(236,241,246,.22) 55%, rgba(236,241,246,.12)); } /* mist, not a white-out: the tutor and the board text stay crisp */
+.wx-veil[data-kind="fog"]::before, .wx-veil[data-kind="fog"]::after { content:""; position:absolute; left:-30%; right:-30%; height:34%; border-radius:50%; background:radial-gradient(ellipse at center, rgba(255,255,255,.34), transparent 70%); animation:wx-drift 26s ease-in-out infinite alternate; }
+.wx-veil[data-kind="fog"]::before { top:8%; }
+.wx-veil[data-kind="fog"]::after { top:66%; animation-duration:34s; animation-direction:alternate-reverse; }
+.wx-veil[data-kind="wind"] { background:linear-gradient(rgba(176,196,210,.10), rgba(176,196,210,.06)); overflow:hidden; }
+.wx-veil[data-kind="wind"]::before { content:""; position:absolute; inset:0; background:
+  linear-gradient(90deg, transparent, rgba(255,255,255,.85) 70%, transparent) 4% 24%/46% 3px no-repeat,
+  linear-gradient(90deg, transparent, rgba(255,255,255,.75) 70%, transparent) 52% 40%/38% 2px no-repeat,
+  linear-gradient(90deg, transparent, rgba(255,255,255,.85) 70%, transparent) 14% 58%/52% 3px no-repeat,
+  linear-gradient(90deg, transparent, rgba(255,255,255,.7) 70%, transparent) 58% 72%/34% 2px no-repeat,
+  linear-gradient(90deg, transparent, rgba(255,255,255,.8) 70%, transparent) 30% 86%/44% 3px no-repeat;
+  filter:drop-shadow(0 0 1px rgba(60,80,100,.55)); animation:wx-gust 3.4s linear infinite; }
+@keyframes wx-gust { from { transform:translateX(-60%); } to { transform:translateX(60%); } }
+.wx-flash { background:#fff; opacity:0; animation:wx-flash .9s ease-out; }
+@keyframes wx-flash { 0% { opacity:0; } 8% { opacity:.5; } 22% { opacity:.12; } 32% { opacity:.34; } 100% { opacity:0; } }
+@keyframes wx-heat { 0%,100% { opacity:.88; } 50% { opacity:1; } }
+@keyframes wx-drift { from { transform:translateX(-6%); } to { transform:translateX(6%); } }
+.wx-chip { position:absolute; left:50%; top:64px; transform:translateX(-50%); z-index:4; display:inline-flex; align-items:center; gap:4px; min-height:40px; padding:2px 4px 2px 14px; border-radius:999px; background:var(--paper-app); color:var(--night); font-weight:650; font-size:.9rem; box-shadow:0 4px 14px rgba(0,0,0,.18); white-space:nowrap; pointer-events:auto; }
+.wx-chip button { position:relative; display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:50%; background:transparent; color:inherit; cursor:pointer; }
+.wx-chip button::after { content:""; position:absolute; inset:-4px; } /* the tap area is 44px, the circle looks 36px */
+.wx-chip button svg { width:16px; height:16px; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; }
+.wx-chip button:focus-visible { outline:3px solid var(--night); outline-offset:1px; }
+@media (prefers-reduced-motion: reduce) { .wx-veil, .wx-veil::before, .wx-veil::after, .wx-flash { animation:none !important; } .wx-flash { display:none; } }

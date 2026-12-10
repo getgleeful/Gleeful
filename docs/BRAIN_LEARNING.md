@@ -52,6 +52,10 @@ Tiers: 3D character → credited public-domain portrait → name card with no fa
 ## Rules the loop never breaks
 No child text stored or sent to training; no autonomous spend beyond caps; no change to the "Kiko decides" list; every change reversible with one `git revert`; every claim in UI stays measured or labelled.
 
+## Pretend weather (10 Dec 2026)
+- The brain may call `setWeather` (one of rain, snow, heat, wind, fog, storm, or clear) when the lesson is about weather, seasons, the water cycle or climate, or a child asks what a storm is like. Never on a sensitive topic, in a story, for a frightened child or a real storm, or after the child closed it. Always labelled "Pretend". Watch in practice sessions: does the tutor overuse it, call it with no reason, or promise rain when none is shown?
+- Tornadoes and hurricanes have no picture yet: explain in words and a diagram.
+
 ## Practice log (founder sessions with Leo and Mia; newest first)
 How this works (founder, 8 Dec 2026): after each practice session Kiko says what felt right or wrong; the chat lists the changes, most important first; Kiko picks; then we build. Every finding lands here as: what happened, the rule, where it is enforced. Never child text: describe the pattern, not the words.
 

@@ -491,3 +491,70 @@ describe("the show table (count, share, sort)", () => {
     expect(s().kit).toBeNull();
   });
 });
+
+describe("pretend weather", () => {
+  it("setWeather turns it on, a newer one replaces it and restarts the clock, it switches itself off, and the child can close it", async () => {
+    const { WEATHER_AUTO_CLEAR_MS } = await import("@/lib/weather/spec");
+    const { session, s, p } = await load();
+    session.sendText("what is snow like?");
+    p.reply("r1", [["setWeather", { weather: "snow" }]]);
+    expect(s().weather?.kind).toBe("snow");
+    vi.advanceTimersByTime(WEATHER_AUTO_CLEAR_MS - 1000);
+    session.sendText("and rain?");
+    p.reply("r2", [["setWeather", { weather: "rain" }]]);
+    vi.advanceTimersByTime(WEATHER_AUTO_CLEAR_MS - 1000);
+    expect(s().weather?.kind).toBe("rain"); // the first timer must not clear the newer weather
+    vi.advanceTimersByTime(1500);
+    expect(s().weather).toBeNull();
+    session.sendText("again");
+    p.reply("r3", [["setWeather", { weather: "fog" }]]);
+    expect(s().weather?.kind).toBe("fog");
+    session.closeWeather();
+    expect(s().weather).toBeNull();
+  });
+  it("clear switches it off, an invalid kind changes nothing, and travelling ends it", async () => {
+    const { session, s, p } = await load();
+    session.sendText("storm");
+    p.reply("r1", [["setWeather", { weather: "storm" }]]);
+    expect(s().weather?.kind).toBe("storm");
+    session.sendText("tornado");
+    p.reply("r2", [["setWeather", { weather: "tornado" }]]);
+    expect(s().weather?.kind).toBe("storm");
+    session.sendText("wind");
+    p.reply("r3", [["setWeather", { weather: "clear" }]]);
+    expect(s().weather).toBeNull();
+    session.sendText("again");
+    p.reply("r4", [["setWeather", { weather: "rain" }]]);
+    session.sendText("go to mars");
+    p.reply("r5", [["openWorld", { world: "mars" }]]);
+    expect(s().weather).toBeNull();
+  });
+  it("what the child closed stays closed for the next replies, but another kind is fine", async () => {
+    const { session, s, p } = await load();
+    session.sendText("storm");
+    p.reply("r1", [["setWeather", { weather: "storm" }]]);
+    session.closeWeather();
+    expect(s().weather).toBeNull();
+    session.sendText("tell me more");
+    p.reply("r2", [["setWeather", { weather: "storm" }]]);
+    expect(s().weather).toBeNull(); // the tutor cannot put it straight back
+    session.sendText("what about snow");
+    p.reply("r3", [["setWeather", { weather: "snow" }]]);
+    expect(s().weather?.kind).toBe("snow");
+    session.sendText("a storm again please");
+    p.reply("r4", [["setWeather", { weather: "storm" }]]);
+    p.reply("r5", [["setWeather", { weather: "storm" }]]);
+    session.sendText("and again");
+    p.reply("r6", [["setWeather", { weather: "storm" }]]);
+    expect(s().weather?.kind).toBe("storm"); // a few turns later, the child asking again is honoured
+  });
+  it("a story picture ends the weather instead of hiding it with the clock still running", async () => {
+    const { session, s, p } = await load();
+    session.sendText("rain");
+    p.reply("r1", [["setWeather", { weather: "rain" }]]);
+    session.sendText("story");
+    p.reply("r2", [["showScene", { setting: "seaside", era: "Long ago", props: [], figure: "magellan" }]]);
+    expect(s().weather).toBeNull();
+  });
+});
+

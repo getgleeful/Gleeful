@@ -9,6 +9,7 @@ import type { BrainInput } from "@/lib/brain/types";
 import type { TeacherId } from "@/lib/teacher/rig";
 import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import { kitShareEach, kitShareLeft } from "@/lib/kit/spec";
+import { WEATHER_AUTO_CLEAR_MS } from "@/lib/weather/spec";
 import { safeVisualId } from "@/lib/story/visuals";
 import { eraShotFor } from "@/lib/story/eraStage";
 import { eraById, isCamId, MAX_PROPS_ON_STAGE, propOf } from "@/lib/story/eras";
@@ -55,6 +56,9 @@ class SessionController {
   /** The last thing the child was asked to answer or tap, per world, until they respond. */
   private lastPrompt?: { world: WorldId; choices: SessionStore["choices"]; choicesTurn: SessionStore["choicesTurn"]; question: SessionStore["question"]; invite: SessionStore["invite"] };
   private strandTimer?: ReturnType<typeof setTimeout>;
+  private weatherTimer?: ReturnType<typeof setTimeout>;
+  /** What the child switched off, and in which turn: the tutor may not switch the same kind straight back on (a closed storm stays closed). */
+  private weatherClosed?: { kind: string; turnId: number };
   /** The turn that asked for part 2 of a story ("Yes, tell me more"), so a failed answer can put the pause card back. */
   private moreTurn = -1;
 
@@ -151,7 +155,8 @@ class SessionController {
         if (this.strandTimer) clearTimeout(this.strandTimer);
         if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
         this.dispatch({ type: "DISCONNECTED" });
-        this.set({ listening: false, interim: "", choices: [], question: null, widget: null, kit: null, scene: null, learn: null, invite: null, inspecting: null, transit: null, world: "classroom" });
+        this.set({ listening: false, interim: "", choices: [], question: null, widget: null, kit: null, scene: null, weather: null, learn: null, invite: null, inspecting: null, transit: null, world: "classroom" });
+        this.stopWeather(); this.weatherClosed = undefined;
         if (detail) this.set({ banner: { kind: "error", text: `${detail} Tap Start to reconnect.` } });
       }
     },
@@ -256,7 +261,13 @@ class SessionController {
         // The show table replaces any other teaching aid or leftover buttons: one thing to look at, one thing to do.
         case "showThings": this.set({ kit: { id: ++this.seq, spec: c.kit, counted: 0, dealt: 0, placed: c.kit.move === "sort" ? c.kit.items.map(() => -1) : [], tries: 0, nudge: 0 }, widget: null, scene: null, choices: [], question: null }); this.kitDemo(turnId); break;
         case "hideThings": this.set({ kit: null }); break;
-        case "showScene": this.set({ scene: { id: ++this.seq, frame: c.frame }, kit: null }); break;
+        case "setWeather": {
+          const k = this.weatherClosed;
+          if (c.weather !== "clear" && k && k.kind === c.weather && turnId <= k.turnId + 2) break; // the child closed this one a moment ago
+          this.setWeather(c.weather === "clear" ? null : c.weather);
+          break;
+        }
+        case "showScene": this.set({ scene: { id: ++this.seq, frame: c.frame }, kit: null, weather: null }); this.stopWeather(); break;
         case "hideScene": this.set({ scene: null }); break;
         case "openWorld": this.beginTransit(c.world); break;
       }
@@ -279,6 +290,22 @@ class SessionController {
   };
 
   // ------------------------------------------------------------------ worlds
+  /** Pretend weather on, or off (null). It switches itself off after WEATHER_AUTO_CLEAR_MS, and the child can switch it off (closeWeather). */
+  private setWeather(kind: NonNullable<SessionStore["weather"]>["kind"] | null) {
+    if (this.weatherTimer) clearTimeout(this.weatherTimer);
+    this.weatherTimer = undefined;
+    if (!kind) { this.set({ weather: null }); return; }
+    const id = ++this.seq;
+    this.set({ weather: { id, kind } });
+    this.weatherTimer = setTimeout(() => { if (this.s.weather?.id === id) this.set({ weather: null }); }, WEATHER_AUTO_CLEAR_MS);
+  }
+  private stopWeather() { if (this.weatherTimer) clearTimeout(this.weatherTimer); this.weatherTimer = undefined; }
+  closeWeather() {
+    const k = this.s.weather?.kind;
+    if (k) this.weatherClosed = { kind: k, turnId: this.s.conv.turnId };
+    this.setWeather(null);
+  }
+
   private beginTransit(to: WorldId) {
     if (this.s.transit) return;
     const from = this.s.world;
@@ -287,7 +314,8 @@ class SessionController {
     const style = WORLDS[to].transit === "space_flight" && from === "classroom" ? "space_flight"
       : WORLDS[from].transit === "space_flight" && to === "classroom" ? "space_return" : "fade";
     const t0 = performance.now();
-    this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, kit: null, scene: null, learn: null });
+    this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, kit: null, scene: null, weather: null, learn: null });
+    this.stopWeather();
     // The 3D director normally lands the trip. If it can't (no WebGL, lost
     // context, tab hidden), land it anyway so the lesson can't get stuck.
     if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
@@ -349,7 +377,7 @@ class SessionController {
     if (this.s.status !== "disconnected" || !teacher) return;
     this.set({
       banner: null, status: "connecting", transcript: [], usage: { ...emptyUsage }, directives: [],
-      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, kit: null, scene: null, learn: null,
+      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, kit: null, scene: null, weather: null, learn: null,
       invite: null, inspecting: null, listening: false, interim: "",
     });
     this.firstTurnDone = false;

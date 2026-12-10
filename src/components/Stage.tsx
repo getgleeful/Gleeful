@@ -1,4 +1,5 @@
 "use client";
+import Weather from "./scene/Weather";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -218,6 +219,7 @@ export default function Stage({ onQuality, flash, loadingNote = true }: { onQual
       <EraScene reducedMotion={reduced} />
       <Director flash={flash} reducedMotion={reduced} />
       <CameraRig reducedMotion={reduced} />
+      <Weather calm={reduced} />{/* pretend weather, camera-attached particles (nothing unless the tutor set some) */}
       <ScreenTag />
       <Prewarm />
       {perf && <PerfProbe />}

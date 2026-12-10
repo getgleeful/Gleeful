@@ -17,7 +17,7 @@ import { LIMITS } from "./config";
 import { callAnthropic, UpstreamError } from "./anthropic";
 import { RateLimiter, SessionCounter, type UsageStore } from "./limits";
 import { curriculumContext } from "@/lib/curriculum/retrieve";
-import { buildSystem, buildUserMessage, isHardTurn, historyFlavor, isSensitiveRequest, modelFor } from "./prompt";
+import { buildSystem, buildUserMessage, isHardTurn, historyFlavor, isSensitiveRequest, isDistressRequest, modelFor } from "./prompt";
 import { parseRequest } from "./request";
 import { buildReply, choicesLackQuestion, dropChoices } from "./sanitize";
 import { extractLearnStory, STORY_TOOL } from "./learnStory";
@@ -219,6 +219,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   // Who the lesson is for comes from the parent's own account. The browser only points at one of that parent's children.
   const child = kids ? pickChild(await kids, r.child) : null;
   const sensitive = isSensitiveRequest(r);
+  const distress = isDistressRequest(r);
   // Story mode is offered for a typed or spoken question, a tapped suggestion and "Yes, tell me more", never in transit or on a sensitive topic.
   const storyOffered = !sensitive && r.world !== "transit" && (r.input.kind === "text" || r.input.kind === "choice" || r.input.kind === "more");
   const part: 1 | 2 = r.input.kind === "more" ? 2 : 1;
@@ -250,7 +251,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
       return fail(502, "upstream_failed");
     }
     await d.usage.addTokens(usage, up.usage.input, up.usage.output);
-    reply = buildReply(up.content, r.world, r.input, { sensitive });
+    reply = buildReply(up.content, r.world, r.input, { sensitive, distress });
     if (reply && choicesLackQuestion(reply)) {
       d.log("choices_no_question", { attempt: attempt + 1 }); // a count only
       if (attempt === 0) { reply = null; remind = ASK_FIRST; continue; } // one more try (the loop is capped at two calls)
@@ -286,7 +287,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   if (reply.moderated) d.log("moderated", { count: reply.moderated }); // a count only, never the text
   if (story) {
     // The story is the question: no second question, widget or trip beside it, and no picture unless a beat uses it.
-    const keep = (a: { name: string }) => !(a.name === "askQuestion" || a.name === "offerChoices" || a.name === "showWidget" || a.name === "showThings" || a.name === "openWorld" || (a.name === "showScene" && !storyScene));
+    const keep = (a: { name: string }) => !(a.name === "askQuestion" || a.name === "offerChoices" || a.name === "showWidget" || a.name === "showThings" || a.name === "setWeather" || a.name === "openWorld" || (a.name === "showScene" && !storyScene));
     for (const s of reply.segments) if (s.actions) { s.actions = s.actions.filter(keep); if (!s.actions.length) delete s.actions; }
     d.log("story", { part, beats: story.beats.length, pause: story.pause ? 1 : 0, check: story.check ? 1 : 0 }); // counts only
   }

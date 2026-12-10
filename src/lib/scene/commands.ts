@@ -9,6 +9,7 @@ import { frameToArgs, parseFrame, propIds, figureIds, SETTING_IDS, MAX_PROPS, PL
 import { isWorldId, WORLD_IDS, type CommandContext, type WorldId } from "@/lib/worlds/registry";
 import { gapLabel, KIT_LIMITS, KIT_MOVES, parseKit, type KitSpec } from "@/lib/kit/spec";
 import { kitThingById } from "@/lib/kit/things";
+import { isWeatherKind, WEATHER_KINDS, weatherAllowed, type WeatherKind } from "@/lib/weather/spec";
 
 export const GESTURES = ["wave", "nod", "thumbs_up", "shrug", "think", "open_hands", "cheer", "laugh"] as const;
 export type Gesture = (typeof GESTURES)[number];
@@ -43,6 +44,7 @@ export type SceneCommand =
   | { name: "hideScene" }
   | { name: "showThings"; kit: KitSpec }
   | { name: "hideThings" }
+  | { name: "setWeather"; weather: WeatherKind | "clear" }
   | { name: "wishWorld"; topic: string };
 
 export type ParseResult = { ok: true; command: SceneCommand } | { ok: false; error: string };
@@ -132,6 +134,12 @@ export function parseSceneCommand(name: unknown, args: unknown, ctx: CommandCont
     }
     case "hideThings":
       return { ok: true, command: { name } };
+    case "setWeather": {
+      if (args.weather === "clear") return { ok: true, command: { name, weather: "clear" } };
+      if (!isWeatherKind(args.weather)) return { ok: false, error: `weather must be one of ${WEATHER_KINDS.join(", ")} or clear` };
+      const allowed = weatherAllowed(ctx.world);
+      return allowed.includes(args.weather) ? { ok: true, command: { name, weather: args.weather } } : { ok: false, error: `weather here: ${list([...allowed])}` };
+    }
     case "wishWorld": {
       if (ctx.world === "transit") return { ok: false, error: "not while travelling" };
       const topic = gapLabel(typeof args.topic === "string" ? args.topic : "");
@@ -200,6 +208,11 @@ export function toolsFor(ctx: CommandContext) {
         ...(figs.length ? { figure: { type: "string", enum: figs, description: "Who the story is about. " + FIGURES.map((f) => f.id + (f.tier === "card" ? " (name card only, no picture)" : f.tier === "portrait" ? " (credited portrait)" : " (3D character)")).join(", ") }, placement: { type: "string", enum: [...PLACEMENTS], description: "Only moves a 3D character; no effect on a name card." }, view: { type: "string", enum: [...VIEWS], description: "closeup only zooms a 3D character; no effect on a name card." } } : {}),
       }, ["setting", "era"]));
     tools.push(tool("hideScene", "Take the pretend picture off the screen.", {}, []));
+  }
+  if (weatherAllowed(ctx.world).length) {
+    tools.push(tool("setWeather",
+      `Make it pretend-${weatherAllowed(ctx.world).join(" / ")} around you so the child can SEE the idea (only when the lesson is about weather, seasons, the water cycle or a place's climate, or the child asks what a storm, snow, heat or wind is like). One kind at a time; it switches itself off after about a minute and a half and when you travel (the child can also close it; leave it off then), and "clear" switches it off now. It is a pretend picture, never a live forecast, and never use it for a real disaster the child is worried about.`,
+      { weather: { type: "string", enum: [...weatherAllowed(ctx.world), "clear"] } }, ["weather"]));
   }
   if (ctx.station) {
     tools.push(tool("showThings",

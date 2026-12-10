@@ -291,3 +291,11 @@ Rules for entries:
 - **Dispose hand-made geometry, and no lights outside `Stage` (reviewer).** TubeGeometries built in `useMemo` are freed in an effect cleanup; the lit bulb's halo is a sprite, not a point light (a light that mounts and unmounts recompiles every shader).
 - **Cut broken-link stubs by length, not by point index (reviewer).** Index slices left empty or zero-length tubes on short links. `slicePath` cuts by arc length and returns nothing for a zero-length path. Enforced: "a broken link leaves a stub at each end".
 - **Never dim text with opacity; set a minimum card size in portrait (designer).** Name cards were unreadable on a 390 px phone; labels are drawn at full strength, wider cards in portrait, and a two-line label shrinks to fit the card's height as well as its width.
+
+## Pretend weather (10 Dec 2026, reviewer)
+- **A scary-by-design effect needs a code-side distress gate, not only a prompt line.** Thunder, a dark sky or flashes must never reach a frightened child or someone in a real storm. `distressOrRealEvent` (sensitive.ts) + `isDistressRequest` feed `buildReply({distress})`. Table-tested both ways ("I'm scared of thunder" dropped, "what is thunder" allowed). Reviewer checklist: does every new model-driven visual join the sensitive gate AND the distress gate?
+- **What the child closes must stay closed.** A close button on a model-driven effect needs memory: the controller ignores the same kind for 2 replies. Checklist line: "does closing it stick?" (weather done; widget and scene still to check).
+- **A licence test that matches a bare word passes on any row.** Assert the full path (`public/assets/audio/weather/rain.mp3`), and no `{a,b}` brace lists in ASSET_LICENSES.md.
+- **A module-level audio engine tied to an effect cleanup restarts on every change.** Use an unmount-only cleanup for engine state, keep queued one-shots so they can be stopped, and do not cache a failed load. Pinned by `tests/weatherSound.test.ts` (fake AudioContext).
+- **A picture that hides an effect must also end it** (showScene now clears weather), or its clock keeps running while hidden.
+- **Overlay tints over a canvas must be contrast-tested against the board text** (storm and fog both fell below 4.5:1 and were lightened). 1px WebGL lines vanish on a light scene, so pair them with a CSS cue (wind streaks).

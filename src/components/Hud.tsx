@@ -1,4 +1,5 @@
 "use client";
+import WeatherVeil from "./WeatherVeil";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session/store";
 import { session } from "@/lib/session/controller";
@@ -305,6 +306,8 @@ export default function Hud() {
           <button aria-label="Dismiss" onClick={() => useSession.setState({ banner: null })}>{Icon.close}</button>
         </div>
       )}
+
+      {live && <WeatherVeil />}
 
       {live && infoOpen && (
         <div className="badge-info" id="badge-info" role="region" aria-label="About this lesson" data-testid="badge-info">

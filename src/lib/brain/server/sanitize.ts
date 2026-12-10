@@ -113,7 +113,7 @@ export function unsafeOutput(text: string): boolean { return UNSAFE.some((re) =>
 
 export interface Block { type?: unknown; text?: unknown; name?: unknown; input?: unknown }
 
-export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean } = {}): { segments: Segment[]; dropped: number; moderated: number; wishes: string[] } | null {
+export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean; distress?: boolean } = {}): { segments: Segment[]; dropped: number; moderated: number; wishes: string[] } | null {
   if (!Array.isArray(blocks)) return null;
   const segments: Segment[] = [];
   const pending: Action[] = [];
@@ -126,6 +126,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   let widgets = 0;
   let scenes = 0;
   let acts = 0;
+  let weathers = 0;
   const wishes: string[] = [];
 
   const attach = (a: Action) => {
@@ -202,6 +203,11 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
         attach({ name: "showThings", args: kitToArgs(cmd.kit) });
         continue;
       }
+      if (cmd.name === "setWeather") {
+        // Pretend weather is a picture of an idea: one per reply, never on a sensitive topic (a real storm that hurt people is not a show).
+        if (opts.sensitive || opts.distress || weathers >= 1) { dropped++; continue; } // distress: a frightened child or a real storm in progress gets comfort, never a scary show
+        weathers++;
+      }
       if (cmd.name === "act") {
         if (acts >= 1) { dropped++; continue; } // one action at a time, enforced here
         acts++;
@@ -217,7 +223,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   if (opts.sensitive || segments.some((s) => sensitiveTopic(s.say))) {
     for (const s of segments) {
       if (!s.actions) continue;
-      const kept = s.actions.filter((a) => a.name !== "showScene" && a.name !== "showThings");
+      const kept = s.actions.filter((a) => a.name !== "showScene" && a.name !== "showThings" && a.name !== "setWeather");
       dropped += s.actions.length - kept.length;
       s.actions = kept;
     }

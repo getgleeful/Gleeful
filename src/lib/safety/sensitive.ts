@@ -206,3 +206,16 @@ export const HISTORY_RULES = `HISTORY OF A WAR OR CONQUEST: you may tell it as a
 /** Does the text name a group, a religion or an atrocity maker? Used only to withhold the story offer chip (stricter than the gates: a plain answer, no chip). */
 const GROUP_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${GROUP}|${BAD_SUBJECT})(?![\\p{L}\\p{N}])`, "iu");
 export const touchesGroupOrAtrocity = (t: string): boolean => any(GROUP_RE, t) || any(RELIGION, t) || any(SOBER, t);
+
+/**
+ * Distress or a real event in progress (10 Dec 2026, review of the pretend weather): a scary picture (dark sky, flashes, thunder) is never
+ * shown to a child who says they are frightened, or whose own storm, flood or quake is happening or just happened. This is NOT the
+ * sensitive-topic gate (that is about contested topics); it only stops a model-driven scary effect. English plus a few Filipino words; a brake,
+ * not a classifier, so "what is a typhoon?" and "what is thunder?" stay allowed. Whole-word matching, like the lists above.
+ */
+const FEAR = words(["scared", "afraid", "frightened", "terrified", "fear", "fearful", "panicking", "freaking out", "takot", "natatakot", "natakot", "kinakabahan"]);
+const DISASTER = words(["typhoon", "hurricane", "tornado", "twister", "flood", "flooding", "flooded", "earthquake", "tsunami", "storm", "thunder", "lightning", "cyclone", "bagyo", "baha", "lindol", "kidlat", "kulog"]);
+const REAL_NOW = words(["outside", "right now", "tonight", "happening", "is coming", "are coming", "our house", "my house", "our home", "my home", "our town", "died", "killed", "destroyed", "evacuat\\w*", "signal no", "no electricity", "power is out", "blackout"]);
+export function distressOrRealEvent(text: string): boolean {
+  return any(FEAR, text) || (any(DISASTER, text) && any(REAL_NOW, text));
+}
