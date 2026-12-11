@@ -19,7 +19,7 @@ import { RateLimiter, SessionCounter, type UsageStore } from "./limits";
 import { curriculumContext } from "@/lib/curriculum/retrieve";
 import { buildSystem, buildUserMessage, isHardTurn, historyFlavor, isSensitiveRequest, isDistressRequest, modelFor } from "./prompt";
 import { parseRequest } from "./request";
-import { buildReply, choicesLackQuestion, closeFarewell, dropChoices, lacksNextStep, NEXT_STEP_FALLBACK, trimReply } from "./sanitize";
+import { buildReply, choicesLackQuestion, closeFarewell, dropChoices, dropGameIntro, lacksNextStep, NEXT_STEP_FALLBACK, trimReply } from "./sanitize";
 import { FAREWELL_HINT, farewellLine, isFarewell } from "@/lib/brain/farewell";
 import { extractLearnStory, STORY_TOOL } from "./learnStory";
 import { OFFER_LABEL, offerEligible, questionFor, storyExpected, spokenSensitive } from "@/lib/safety/storyTopic";
@@ -239,6 +239,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   // Buttons need their question: if the first reply offers choices and asks nothing, it is asked once more with this note.
   const ASK_FIRST = "\n\n(Reminder: your last try offered choices without asking anything. If you offer choices, your LAST spoken sentence must be the question those choices answer, ending in a question mark. Otherwise offer no choices.)";
   const NEXT_STEP = "\n\n(Reminder: your last try was a dead end: it asked nothing and gave the child nothing to do. Say at most two short sentences, then end with ONE question about what the child sees or thinks, ending in a question mark, or give them something to tap or do.)";
+  const REPEAT_GAME = "\n\n(Reminder: the game in your last try was already played with this child, so it was not shown. Start a DIFFERENT game with a new first question, or skip the game and ask one question instead.)";
   let remind = "";
   for (let attempt = 0; attempt < 2 && !reply; attempt++) {
     let up;
@@ -256,7 +257,12 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     }
     await d.usage.addTokens(usage, up.usage.input, up.usage.output);
     reply = buildReply(up.content, r.world, r.input, { sensitive, distress, played: r.played });
-    if (reply?.repeats) d.log("game_repeat_dropped", { count: reply.repeats }); // a count only
+    if (reply?.repeats) {
+      d.log("game_repeat_dropped", { count: reply.repeats, attempt: attempt + 1 }); // a count only
+      // The game was refused but its "Quick game!" line would stay (tester, 12 Dec 2026): ask once more, then drop that line.
+      if (attempt === 0) { reply = null; remind = REPEAT_GAME; continue; }
+      dropGameIntro(reply);
+    }
     if (reply && !farewell && choicesLackQuestion(reply)) {
       d.log("choices_no_question", { attempt: attempt + 1 }); // a count only
       if (attempt === 0) { reply = null; remind = ASK_FIRST; continue; } // one more try (the loop is capped at two calls)

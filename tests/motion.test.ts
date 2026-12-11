@@ -54,3 +54,13 @@ describe("the Snowy Town (Gaddi, 11 Dec 2026: snow belongs in a snowy town, not 
     for (const it of Object.values(w.interactive)) for (const id of it.inspect.factIds) expect(w.facts.some((f) => f.id === id), id).toBe(true);
   });
 });
+
+describe("moving animals stay clear of the tutor (tester, 12 Dec 2026: the shark swam behind Leo's head on a phone)", () => {
+  it("no moving animal's path comes within 0.6 m (sideways) of the tutor's line of sight", async () => {
+    const { MOTION_REACH } = await import("@/lib/worlds/motion");
+    for (const w of Object.values(WORLDS)) for (const p of w.place?.props ?? []) {
+      if (!p.move) continue;
+      expect(Math.abs(p.x) - MOTION_REACH[p.move].r, `${w.id}.${p.id}`).toBeGreaterThanOrEqual(0.6);
+    }
+  });
+});

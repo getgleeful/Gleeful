@@ -737,7 +737,9 @@ describe("no repeat games (founder, 11 Dec 2026)", () => {
     const f = model([text("Quick game! Which is right?"), tool("playGame", oranges)]);
     const out = (await json(await call(deps(f), { ...req(), played }))).segments as { actions?: { name: string }[] }[];
     expect(out.flatMap((s) => s.actions ?? []).map((a) => a.name)).not.toContain("playGame");
-    expect(logs.find(([e]) => e === "game_repeat_dropped")?.[1]).toEqual({ count: 1 });
+    expect(f).toHaveBeenCalledTimes(2); // asked once more for a different game
+    expect((out as { say?: string }[]).map((s) => s.say).join(" ")).not.toMatch(/game/i); // no "Quick game!" left behind (tester, 12 Dec)
+    expect(logs.find(([e]) => e === "game_repeat_dropped")?.[1]).toEqual({ count: 1, attempt: 1 });
     expect(JSON.stringify(f.mock.calls[0])).toContain("<played_game>Sharing oranges");
   });
   it("a new game still plays", async () => {

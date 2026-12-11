@@ -327,6 +327,8 @@ export function dropChoices(reply: { segments: Segment[] }): void {
 
 /** What a goodbye reply may not carry: anything that asks the child to stay. */
 const FAREWELL_SAFE = /\b(safe|unsafe|hurt|grown[- ]?ups?|adults?|parents?|trust)\b/i;
+/** Asking the child for something without a question mark (tester, 12 Dec 2026: "Before you go, tell me one thing you remember."). */
+const FAREWELL_ASKS = /^\s*(can|could|would|will|do|does|did|is|are|what|which|who|where|when|why|how|shall)\b|\b(before you go|tell me|show me|name (a|an|one|the)|remind me|guess|one more|try to)\b/i;
 const FAREWELL_DROP = new Set(["offerChoices", "askQuestion", "inviteTap", "showThings", "playGame", "openWorld", "showWidget", "setWeather", "showScene"]);
 /**
  * The child said goodbye (founder, 12 Dec 2026): the tutor says goodbye back and asks nothing. Sentences that ask something and
@@ -339,7 +341,7 @@ export function closeFarewell(reply: { segments: Segment[] }, fallback: string):
   for (const s of reply.segments) {
     const parts = s.say.split(/(?<=[.!?？])\s+/).filter(Boolean);
     // Never removed: the honest AI line, and any line about safety or a trusted grown-up (review, 12 Dec 2026).
-    const kept = parts.filter((p) => !/[?？]/.test(p) || DISCLOSES.test(p) || SAFE_REDIRECT.includes(p) || FAREWELL_SAFE.test(p));
+    const kept = parts.filter((p) => !(/[?？]/.test(p) || FAREWELL_ASKS.test(p)) || DISCLOSES.test(p) || SAFE_REDIRECT.includes(p) || FAREWELL_SAFE.test(p));
     cut += parts.length - kept.length;
     const actions = s.actions?.filter((a) => !FAREWELL_DROP.has(a.name));
     const say = kept.join(" ");
@@ -349,4 +351,19 @@ export function closeFarewell(reply: { segments: Segment[] }, fallback: string):
   if (!out.length) out.push({ say: fallback });
   reply.segments.splice(0, reply.segments.length, ...out);
   return cut;
+}
+
+/** A refused game must not leave its announcement behind: sentences about a game, quiz or playing are removed; a part left with no words hands its actions to a neighbour. */
+export function dropGameIntro(reply: { segments: Segment[] }): void {
+  const out: Segment[] = [];
+  let orphan: Action[] = [];
+  for (const seg of reply.segments) {
+    const say = seg.say.split(/(?<=[.!?\uFF1F])\s+/).filter(Boolean).filter((p) => !/\b(games?|quiz|play|playing)\b/i.test(p)).join(" ");
+    const actions = [...orphan, ...(seg.actions ?? [])];
+    if (say) { out.push({ say, ...(actions.length ? { actions } : {}) }); orphan = []; }
+    else orphan = actions;
+  }
+  if (!out.length) out.push({ say: NEXT_STEP_FALLBACK });
+  if (orphan.length) (out[out.length - 1].actions ??= []).push(...orphan);
+  reply.segments.splice(0, reply.segments.length, ...out);
 }

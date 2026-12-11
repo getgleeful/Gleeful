@@ -428,7 +428,20 @@ class SessionController {
         if (this.s.status === "connected" && !this.s.banner) this.set({ banner: { kind: "info", text: breakText(min) } });
       }, min * 60_000);
     }
-    this.sessionCap = setTimeout(() => this.endAtCap(capText(pol), Date.now() + CAP_FINISH_LINE_MS), pol.capMin * 60_000);
+    const started = Date.now();
+    this.sessionCap = setTimeout(() => {
+      // The account check may answer after Start (tester, 12 Dec 2026): a family found by then gets the family limit from the same start.
+      const now = probeState();
+      const late = capPolicy({ signedIn: now.signedIn, consented: now.consented });
+      if (late.family && !pol.family) { this.extendToFamily(late, started); return; }
+      this.endAtCap(capText(pol), Date.now() + CAP_FINISH_LINE_MS);
+    }, pol.capMin * 60_000);
+  }
+
+  private extendToFamily(pol: ReturnType<typeof capPolicy>, started: number) {
+    const left = (min: number) => Math.max(0, started + min * 60_000 - Date.now());
+    if (pol.breakMin !== null) { const min = pol.breakMin; this.breakNudge = setTimeout(() => { if (this.s.status === "connected" && !this.s.banner) this.set({ banner: { kind: "info", text: breakText(min) } }); }, left(min)); }
+    this.sessionCap = setTimeout(() => this.endAtCap(capText(pol), Date.now() + CAP_FINISH_LINE_MS), left(pol.capMin));
   }
 
   /** Never cut the tutor off mid-sentence: let the line he is saying finish (up to 20 s), then end. */

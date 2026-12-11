@@ -322,3 +322,7 @@ Rules for entries:
 - **A filter that deletes tutor sentences must keep safety lines.** `closeFarewell` keeps the AI line, SAFE_REDIRECT and any sentence about safety or a trusted grown-up (tests/brainServer.test.ts "a goodbye never deletes a safety line").
 - **Data sent back from the browser is data.** The played-games list is worded "the app reports" in the prompt, and a bad saved entry is dropped, never a reason to refuse the whole turn.
 - **New browser storage keys go on the Privacy Notice** (gleeful.games.v1 added).
+- **(tester) "No question" means no ASK, not no "?".** `closeFarewell` also cuts command-style asks ("Before you go, tell me…") and unpunctuated questions.
+- **(tester) A refused action leaves its spoken announcement.** A repeat game is retried once, then its "Quick game!" line is removed; the test asserts the spoken words.
+- **(tester) Moving props must stay clear of the tutor.** Enforced: tests/motion.test.ts checks every moving prop's reach against the tutor's line of sight (|x| - reach ≥ 0.6 m).
+- **(tester) A policy read at Start must survive a late account check.** The cap re-checks when it fires and extends to the family limit from the same start.

@@ -23,11 +23,13 @@ class Fake implements VoiceProvider {
   submitToolResult() {}
 }
 
-async function load(family: boolean) {
+let familyNow = false;
+async function load(family: boolean, late = false) {
+  familyNow = family && !late;
   vi.resetModules();
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   vi.stubGlobal("navigator", { userAgent: "test" });
-  vi.doMock("@/lib/brain/reach", async (orig) => ({ ...(await orig<object>()), probeState: () => ({ configured: true, testerRequired: false, signedIn: family, consented: family, entitled: true }) }));
+  vi.doMock("@/lib/brain/reach", async (orig) => ({ ...(await orig<object>()), probeState: () => ({ configured: true, testerRequired: false, signedIn: familyNow, consented: familyNow, entitled: true }) }));
   const { session } = await import("@/lib/session/controller");
   const { useSession } = await import("@/lib/session/store");
   session.setProviderFactory((ev, info) => new Fake(ev, info));
@@ -71,6 +73,14 @@ describe("session cap policy", () => {
     expect(s().banner?.text).toMatch(/15-minute/);
   });
 
+  it("a family whose account check answered after Start still gets the family limit (tester, 12 Dec)", async () => {
+    const { s } = await load(true, true);
+    familyNow = true; // the check answers a moment later
+    vi.advanceTimersByTime(16 * 60_000);
+    expect(s().status).toBe("connected");
+    vi.advanceTimersByTime(30 * 60_000);
+    expect(s().banner?.text).toMatch(/45 minutes/);
+  });
   it("a stuck line cannot hold the lesson open forever", async () => {
     const { s, p } = await load(false);
     vi.advanceTimersByTime(15 * 60_000 - 1000);

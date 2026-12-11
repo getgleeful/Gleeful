@@ -149,7 +149,7 @@ function Snowfall({ id }: { id: WorldId }) {
     let seed = 11;
     const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const n = 700, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { pos[i * 3] = (r() - 0.5) * 16; pos[i * 3 + 1] = r() * 7; pos[i * 3 + 2] = -r() * 14 + 2.5; }
+    for (let i = 0; i < n; i++) { pos[i * 3] = (r() - 0.5) * 16; pos[i * 3 + 1] = r() * 7; pos[i * 3 + 2] = -r() * 14 + 0.3; } // none right at the camera (tester: big squares)
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     return g;
@@ -165,8 +165,14 @@ function Snowfall({ id }: { id: WorldId }) {
     }
     p.needsUpdate = true;
   });
+  // Round, soft flakes (a square point looked like a glitch: tester, 12 Dec 2026).
+  const flake = useCanvasTexture((ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.55, "rgba(255,255,255,0.9)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.clearRect(0, 0, w, h); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w / 2, h / 2, w / 2, 0, Math.PI * 2); ctx.fill();
+  }, 32, 32, []);
   useEffect(() => () => geo.dispose(), [geo]);
-  return <points geometry={geo}><pointsMaterial size={0.11} color="#ffffff" transparent opacity={0.95} depthWrite={false} /></points>;
+  return <points geometry={geo}><pointsMaterial map={flake} size={0.09} color="#ffffff" transparent alphaTest={0.05} depthWrite={false} /></points>;
 }
 
 export function placeScene(id: WorldId): ComponentType {

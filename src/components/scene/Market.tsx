@@ -164,7 +164,7 @@ function Stall() {
  */
 export const SIDE_STALLS = [
   { id: "bakery", label: "Bakery", x: -2.4, color: "#7fb7b0", sign: "#2a6f63", goods: [["tp_cookie", -0.38, 0.1], ["tp_cookie", -0.22, 0.1], ["tp_cupcake", 0.02, 0.17], ["tp_cupcake", 0.2, 0.17], ["tp_cake", 0.42, 0.24]] },
-  { id: "flower_stall", label: "Flowers", x: -3.7, color: "#f4a261", sign: "#b5523b", goods: [["tp_flower_pot", -0.35, 0.36], ["tp_flower_pot", 0, 0.42], ["tp_flower_pot", 0.35, 0.36]] },
+  { id: "flower_stall", label: "Flowers", x: -3.85, color: "#f4a261", sign: "#b5523b", goods: [["tp_flower_pot", -0.35, 0.36], ["tp_flower_pot", 0, 0.42], ["tp_flower_pot", 0.35, 0.36]] },
   { id: "toy_shop", label: "Toy Shop", x: 3.1, color: "#9ec5e8", sign: "#3d5a80", goods: [["tp_teddy_bear", -0.38, 0.3], ["tp_ball", -0.08, 0.16], ["tp_toy_car", 0.18, 0.12], ["tp_coin", 0.38, 0.09], ["tp_coin", 0.5, 0.09]] },
 ] as const;
 
