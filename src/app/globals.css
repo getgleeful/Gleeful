@@ -75,6 +75,20 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .start h1 { margin:0; font-family:var(--display); font-variation-settings:var(--display-axes); font-weight:650; font-size:clamp(1.7rem, 5.2vw, 2.1rem); line-height:1.1; letter-spacing:-.02em; color:var(--night); overflow-wrap:anywhere; }
 .start .lead { margin:-4px 0 0; font-size:var(--t-m); line-height:1.4; color:#3D4763; max-width:34ch; text-wrap:balance; }
 .start .fine { text-wrap:pretty; }
+/* Family profiles (Hud.tsx): big friendly tiles, one per child. An initial in a coloured circle; no photos of children. */
+.start.profiles { max-width:520px; padding-top:26px; }
+.profile-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(118px, 1fr)); gap:12px; width:100%; margin:6px 0 2px; }
+.profile { display:flex; flex-direction:column; align-items:center; gap:6px; min-height:150px; padding:14px 8px 12px; border-radius:20px; background:#fff; border:2px solid var(--rule); box-shadow:0 4px 0 var(--ledge); color:var(--night); cursor:pointer; font:inherit; }
+.profile:hover { border-color:var(--night); }
+.profile:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ledge); }
+.profile:focus-visible { outline:3px solid var(--night); outline-offset:3px; }
+.profile b { font-family:var(--display); font-variation-settings:var(--display-axes); font-weight:650; font-size:1.2rem; line-height:1.15; overflow-wrap:anywhere; }
+.profile small { color:#4A5470; font-weight:700; }
+.profile-face { display:grid; place-items:center; width:76px; height:76px; border-radius:50%; border:3px solid var(--night); font-family:var(--display); font-variation-settings:var(--display-axes); font-weight:700; font-size:2.2rem; color:var(--night); }
+.profile-face.c0 { background:#FFD166; } .profile-face.c1 { background:#9ADBC5; } .profile-face.c2 { background:#FFB3C7; } .profile-face.c3 { background:#A8D0F0; }
+.switch-child { min-height:44px; padding:0 12px; background:none; border:0; cursor:pointer; color:var(--ink-app); font:inherit; font-weight:700; font-size:var(--t-s); text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
+.switch-child:focus-visible { outline:3px solid var(--night); outline-offset:0; border-radius:8px; }
+@media (prefers-reduced-motion: reduce) { .profile:active { transform:none; } }
 .who { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; width:100%; }
 .who-q { font-weight:700; font-size:var(--t-s); color:var(--ink-app); width:100%; }
 .who button { min-height:44px; padding:0 16px; border-radius:14px; background:#fff; border:2px solid var(--rule); box-shadow:0 3px 0 var(--ledge); color:var(--night); font-family:var(--display); font-variation-settings:var(--display-axes); font-weight:650; font-size:1rem; }

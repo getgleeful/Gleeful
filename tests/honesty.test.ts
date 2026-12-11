@@ -141,12 +141,16 @@ describe("start screen: public wording, same facts", () => {
     expect(html(false)).toMatch(/Choose your tutor/);
     expect(html(false)).not.toMatch(/Hi, /);
   });
-  it("asks who is learning only when the parent has more than one child", () => {
-    expect(html(true, GADDI, [GADDI])).not.toMatch(/Who is learning/);
+  it("a family with more than one child first sees a profile screen; one child goes straight to the tutor pick", () => {
+    const one = html(true, GADDI, [GADDI]);
+    expect(one).not.toMatch(/learning today/); expect(one).toMatch(/data-testid="pick-leo"/);
     const two = html(true, null, [GADDI, GOLD]);
-    expect(two).toMatch(/Who is learning/);
+    expect(two).toMatch(/Who’s learning today\?/);
     expect(two).toMatch(/>Gaddi</); expect(two).toMatch(/>Gold</);
-    expect(two).toMatch(/Choose your tutor/); // nobody picked yet: no name is guessed
+    expect(two).toMatch(/data-testid="profile-0"/); expect(two).toMatch(/data-testid="profile-1"/);
+    expect(two).not.toMatch(/data-testid="pick-leo"/); // the tutor pick comes after
+    expect(two).not.toMatch(/Hi, /); // nobody picked yet: no name is guessed
+    expect(two).toMatch(/action="\/auth\/sign-out"/); // a grown-up can still sign out from here
   });
   it("each tutor button has a name a screen reader can say, and shows the tutor's real picture", () => {
     const h = html(true);

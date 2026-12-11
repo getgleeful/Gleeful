@@ -64,6 +64,9 @@ function Onboarding() {
   return <OnboardingView ai={ai} child={child} kids={kids} />;
 }
 
+/** The family already picked who is learning on this page load (module-level, so it survives the start screen coming back after a lesson). */
+let profileChosen = false;
+
 /** The start screen itself; `ai` = can this visitor reach the AI (see reach.ts). Exported for the honesty test. */
 export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; child?: LessonChild | null; kids?: LessonChild[] }) {
   const teacher = useSession((s) => s.teacher);
@@ -73,6 +76,29 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
     session.chooseTeacher(id);
     void playPreview(id, () => actors[id]?.animator.gestureNow("wave"));
   };
+  // Family plan (more than one child): first a profile screen, like the ones families know from TV apps (Kiko, 11 Dec 2026:
+  // "that netflix profiles would be nice for those on family plan"). Asked once per page load; "Not <name>? Switch" brings it back.
+  const [profiles, setProfiles] = useState(() => kids.length > 1 && !profileChosen);
+  useEffect(() => { if (kids.length > 1 && !profileChosen) setProfiles(true); }, [kids.length]); // the child list arrives after the first paint
+  if (profiles && kids.length > 1) return (
+    <div className="start profiles" data-testid="profiles">
+      <h1 data-testid="start-title">Who&rsquo;s learning today?</h1>
+      <div className="profile-grid" role="group" aria-label="Choose who is learning">
+        {kids.map((k, i) => (
+          <button key={k.id} type="button" className="profile" data-testid={`profile-${i}`} onClick={() => { chooseChild(k.id); profileChosen = true; setProfiles(false); }}>
+            <span className={`profile-face c${i % 4}`} aria-hidden>{Array.from(k.name.trim())[0]?.toUpperCase() ?? "?"}</span>
+            <b>{k.name}</b>
+            {k.grade >= 1 && <small>Grade {k.grade}</small>}
+          </button>
+        ))}
+      </div>
+      <nav className="start-links" aria-label="For grown-ups">
+        <a href="/parent">For parents</a>
+        <a href="/privacy">Privacy</a>
+        <SignOutLink />
+      </nav>
+    </div>
+  );
   const lead = child
     ? "Who would you like to learn with today?"
     : "Tap Leo or Mia to hear them say hi."; // whether they are AI is said in the small print below, where it is always true for this visitor
@@ -80,13 +106,8 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
     <div className="start" data-testid="onboarding">
       <h1 data-testid="start-title">{child ? `Hi, ${child.name}!` : "Choose your tutor"}</h1>
       <p className="lead">{lead}</p>
-      {kids.length > 1 && (
-        <div className="who" role="group" aria-label="Who is learning?" data-testid="who">
-          <span className="who-q">Who is learning?</span>
-          {kids.map((k) => (
-            <button key={k.id} type="button" className={child?.id === k.id ? "on" : ""} aria-pressed={child?.id === k.id} onClick={() => chooseChild(k.id)}>{k.name}</button>
-          ))}
-        </div>
+      {kids.length > 1 && child && (
+        <button type="button" className="switch-child" data-testid="switch-child" onClick={() => { stopPreview(); setProfiles(true); }}>Not {child.name}? Switch</button>
       )}
       <div className="pick">
         {TEACHERS.map((id) => (
