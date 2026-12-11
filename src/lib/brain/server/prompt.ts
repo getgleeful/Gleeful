@@ -219,7 +219,9 @@ export function buildUserMessage(req: BrainRequest): string {
   // The child already knows who is talking: only the very first line of a session may introduce the tutor.
   // A typed or spoken line keeps the one exception (asked who or what you are, answer honestly), so the AI disclosure can never be instructed away.
   const noIntro = req.input.kind === "session_start" ? "" : req.input.kind === "text" ? " Do not greet or introduce yourself; if (and only if) the child is asking who or what you are, say you are an AI tutor." : " Do not introduce yourself or say your name again; the child already knows you.";
-  return `${recent}NOW: ${describeInput(req.input, req)}${noIntro}${goThere(req)}`;
+  // No repeat games: the ones already played are listed so the tutor picks a new idea (founder, 11 Dec 2026).
+  const played = req.played?.length ? `\n\nQuick games already played with this child (if you start a game, it must be NEW: a different idea, different numbers and a different title; never reuse these questions):\n${req.played.map((g) => `- <played_game>${g}</played_game>`).join("\n")}` : "";
+  return `${recent}NOW: ${describeInput(req.input, req)}${noIntro}${goThere(req)}${played}`;
 }
 
 /**

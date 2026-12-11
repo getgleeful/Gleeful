@@ -729,3 +729,25 @@ describe("a goodbye gets a goodbye (founder, 12 Dec 2026)", () => {
     expect(out.map((s) => s.say).join(" ")).toMatch(/\?/);
   });
 });
+
+describe("no repeat games (founder, 11 Dec 2026)", () => {
+  const oranges = { game: "quiz", title: "Sharing oranges", questions: [{ q: "12 oranges are shared equally into 3 baskets. How many in each?", options: ["4", "3"], answer: 0 }, { q: "6 apples in 2 bags. How many in each?", options: ["3", "2"], answer: 0 }] };
+  const played = ["Sharing oranges :: 12 oranges are shared equally into 3 baskets. How many in each?"];
+  it("a game played before is refused (count logged), and the list reaches the brain as data", async () => {
+    const f = model([text("Quick game! Which is right?"), tool("playGame", oranges)]);
+    const out = (await json(await call(deps(f), { ...req(), played }))).segments as { actions?: { name: string }[] }[];
+    expect(out.flatMap((s) => s.actions ?? []).map((a) => a.name)).not.toContain("playGame");
+    expect(logs.find(([e]) => e === "game_repeat_dropped")?.[1]).toEqual({ count: 1 });
+    expect(JSON.stringify(f.mock.calls[0])).toContain("<played_game>Sharing oranges");
+  });
+  it("a new game still plays", async () => {
+    const f = model([text("Quick game!"), tool("playGame", { ...oranges, title: "Bakery share", questions: [{ q: "10 cookies on 2 plates. How many on each?", options: ["5", "2"], answer: 0 }, oranges.questions[1]] })]);
+    const out = (await json(await call(deps(f), { ...req(), played }))).segments as { actions?: { name: string }[] }[];
+    expect(out.flatMap((s) => s.actions ?? []).map((a) => a.name)).toContain("playGame");
+  });
+  it("a bad played list is refused", async () => {
+    expect((await call(deps(model([text("Hi?")])), { ...req(), played: "x" })).status).toBe(400);
+    expect((await call(deps(model([text("Hi?")])), { ...req(), played: Array(9).fill("a :: b") })).status).toBe(400);
+    expect((await call(deps(model([text("Hi?")])), { ...req(), played: [5] })).status).toBe(400);
+  });
+});

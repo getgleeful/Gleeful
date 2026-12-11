@@ -4,7 +4,7 @@ import { ID_RE, SNAKE_RE, type BrainRequest, type WireInput, type WireSkillStatu
 import { LIMITS } from "./config";
 import { cleanText } from "@/lib/scene/commands";
 import { parseValue } from "@/lib/widgets/spec";
-import { GAME_KINDS, GAME_LIMITS, gameText, type GameKind } from "@/lib/game/spec";
+import { GAME_KINDS, GAME_LIMITS, gameText, PLAYED_LIMITS, type GameKind } from "@/lib/game/spec";
 import { CHILD_ID_RE } from "@/lib/learner/child";
 import { KIT_LIMITS, kitWord } from "@/lib/kit/spec";
 import { contextFor, isWorldId, WORLDS, type WorldId } from "@/lib/worlds/registry";
@@ -55,6 +55,13 @@ export function parseRequest(raw: unknown): Parsed {
     skills.push({ skill: s.skill, status: s.status as WireSkillStatus });
   }
 
+  let played: string[] | undefined;
+  if (raw.played !== undefined) {
+    if (!Array.isArray(raw.played) || raw.played.length > PLAYED_LIMITS.count) return bad("played");
+    played = [];
+    for (const x of raw.played) { const t = gameText(x, PLAYED_LIMITS.sig); if (typeof x !== "string" || !t) return bad("played"); played.push(t); }
+  }
+
   if (raw.child !== undefined && (typeof raw.child !== "string" || !CHILD_ID_RE.test(raw.child))) return bad("child");
 
   return {
@@ -63,6 +70,7 @@ export function parseRequest(raw: unknown): Parsed {
       v: 1, learnerId: raw.learnerId, sessionId: raw.sessionId, tz: raw.tz,
       world: world as WorldId | "transit", teacher: raw.teacher, session: raw.session,
       input, hintsUsed: raw.hintsUsed, history, skills,
+      ...(played?.length ? { played } : {}),
       ...(typeof raw.child === "string" ? { child: raw.child.toLowerCase() } : {}),
     },
   };

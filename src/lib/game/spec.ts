@@ -196,3 +196,24 @@ export function gameStars(score: number, total: number): 1 | 2 | 3 {
   if (total > 0 && score >= total) return 3;
   return score * 2 >= total ? 2 : 1;
 }
+
+/**
+ * No repeat games (founder, 11 Dec 2026: the same "12 oranges into 3 baskets" quiz twice). A short plain signature of a game:
+ * its title and its first question (or first pair). Remembered on this device per child and sent back so the tutor picks
+ * something new; the server also refuses a game that matches one already played.
+ */
+export const PLAYED_LIMITS = { count: 8, sig: 140 } as const;
+export function gameSig(g: GameSpec): string {
+  // Odd one out always asks the same question, so its first set of things is what tells two games apart.
+  const first = g.kind === "match" ? `${g.pairs[0]?.a ?? ""} = ${g.pairs[0]?.b ?? ""}` : g.kind === "odd_one_out" ? (g.rounds[0]?.options ?? []).slice().sort().join(", ") : g.rounds[0]?.q ?? "";
+  return gameText(`${g.title.replace(/:+/g, " ")} :: ${first}`, PLAYED_LIMITS.sig); // "::" survives gameText, which the server applies again
+}
+const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** Same title, or same first question: the same game again. */
+export function playedBefore(g: GameSpec, played: readonly string[]): boolean {
+  const [t, f] = gameSig(g).split(" :: ").map(norm);
+  return played.some((sig) => {
+    const [pt, pf] = sig.split(" :: ").map(norm);
+    return (!!t && t === pt) || (!!f && f === pf);
+  });
+}

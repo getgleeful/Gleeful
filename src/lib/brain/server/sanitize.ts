@@ -11,7 +11,7 @@ import { contextFor, WORLDS, type WorldId } from "@/lib/worlds/registry";
 import type { WireInput } from "../protocol";
 import { widgetToArgs } from "@/lib/widgets/spec";
 import { kitToArgs } from "@/lib/kit/spec";
-import { gameToArgs, gameWords, shuffleGame } from "@/lib/game/spec";
+import { gameToArgs, gameWords, playedBefore, shuffleGame } from "@/lib/game/spec";
 import { frameToArgs } from "@/lib/scene/frame";
 import { sensitiveTopic } from "@/lib/safety/sensitive";
 
@@ -114,12 +114,13 @@ export function unsafeOutput(text: string): boolean { return UNSAFE.some((re) =>
 
 export interface Block { type?: unknown; text?: unknown; name?: unknown; input?: unknown }
 
-export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean; distress?: boolean } = {}): { segments: Segment[]; dropped: number; moderated: number; wishes: string[]; /** The request or the reply itself touches a sensitive topic: no code-added words, no trimming. */ careful: boolean } | null {
+export function buildReply(blocks: unknown, world: WorldId | "transit", input: WireInput, opts: { sensitive?: boolean; distress?: boolean; played?: readonly string[] } = {}): { segments: Segment[]; dropped: number; moderated: number; wishes: string[]; /** Games refused because they were played before. */ repeats: number; /** The request or the reply itself touches a sensitive topic: no code-added words, no trimming. */ careful: boolean } | null {
   if (!Array.isArray(blocks)) return null;
   const segments: Segment[] = [];
   const pending: Action[] = [];
   let w: WorldId | "transit" = world;
   let dropped = 0;
+  let repeats = 0;
   let moderated = 0;
   let total = 0;
   let travelling = false;
@@ -211,6 +212,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
         // topic or for a frightened child (stars and cheers do not belong there), and it travels in the tool's own argument shape so
         // the browser validates it again.
         const words = gameWords(cmd.game);
+        if (opts.played?.length && playedBefore(cmd.game, opts.played)) { dropped++; repeats++; continue; } // the same game again: never
         if (widgets >= 1 || opts.sensitive || opts.distress || sensitiveTopic(words.join(" ")) || words.some((x) => unsafeOutput(x) || (/[\p{L}\p{N}]/u.test(x) && (sanitizeSay(x, 120) ?? "").replace(/\s+/g, "") !== x.replace(/\s+/g, "")))) { dropped++; continue; } // the second test: anything the speech filter would cut (a link, an address) refuses the whole game
         widgets++;
         games++;
@@ -255,7 +257,7 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
   // No arrival notice (founder, 10 Dec 2026: "Can we not have Leo say it? It erases the wow factor"). Honesty stays: the
   // world's notice is in the badge's details panel and accessible name, and the prompt makes the tutor say it is pretend
   // whenever the child asks if it is real, and never claim it is real.
-  return { segments, dropped, moderated, wishes, careful };
+  return { segments, dropped, moderated, wishes, careful, repeats };
 }
 
 /**

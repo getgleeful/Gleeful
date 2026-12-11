@@ -255,7 +255,8 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
       return fail(502, "upstream_failed");
     }
     await d.usage.addTokens(usage, up.usage.input, up.usage.output);
-    reply = buildReply(up.content, r.world, r.input, { sensitive, distress });
+    reply = buildReply(up.content, r.world, r.input, { sensitive, distress, played: r.played });
+    if (reply?.repeats) d.log("game_repeat_dropped", { count: reply.repeats }); // a count only
     if (reply && !farewell && choicesLackQuestion(reply)) {
       d.log("choices_no_question", { attempt: attempt + 1 }); // a count only
       if (attempt === 0) { reply = null; remind = ASK_FIRST; continue; } // one more try (the loop is capped at two calls)

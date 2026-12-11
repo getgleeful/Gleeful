@@ -9,6 +9,7 @@
  * model never decides whether an answer was right and never writes evidence.
  */
 import type { Action, Brain, BrainContext, BrainInput, BrainReply, Segment } from "./types";
+import { playedGames, rememberGames } from "@/lib/game/played";
 import { BRAIN_ENDPOINT, type BrainRequest, type BrainResponse, type WireInput } from "./protocol";
 import { skillStatus } from "@/lib/learner/profile";
 import { CHECK_SKILL, parseLearnStory } from "@/lib/learn/story";
@@ -77,6 +78,8 @@ export class ClaudeBrain implements Brain {
   async respond(input: BrainInput, ctx: BrainContext): Promise<BrainReply> {
     const wire = toWire(input);
     const answer = input.kind === "answer" ? this.judge(input, ctx) : null;
+    const who = currentChild()?.id ?? ctx.profile.learnerId;
+    const played = playedGames(who);
     const req: BrainRequest = {
       v: 1,
       learnerId: ctx.profile.learnerId,
@@ -89,9 +92,12 @@ export class ClaudeBrain implements Brain {
       hintsUsed: answer?.prior ?? 0,
       history: this.history.slice(-MAX_HISTORY),
       skills: [...new Set(ctx.profile.attempts.map((a) => a.skill))].filter((s) => s !== CHECK_SKILL).slice(0, 10).map((skill) => ({ skill, status: skillStatus(ctx.profile.attempts, skill).kind })),
+
+      ...(played.length ? { played } : {}),
     };
 
     const reply = await this.call(req);
+    rememberGames(who, reply.segments.flatMap((s) => s.actions ?? []));
 
     // Only after a good reply (so a failed call that falls back to the script cannot record twice).
     const evidence = answer?.after();
