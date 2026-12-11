@@ -322,3 +322,27 @@ export function dropChoices(reply: { segments: Segment[] }): void {
   for (const s of reply.segments) if (s.actions) { s.actions = s.actions.filter((a) => a.name !== "offerChoices"); if (!s.actions.length) delete s.actions; }
 }
 
+
+/** What a goodbye reply may not carry: anything that asks the child to stay. */
+const FAREWELL_DROP = new Set(["offerChoices", "askQuestion", "inviteTap", "showThings", "playGame", "openWorld", "showWidget", "setWeather", "showScene"]);
+/**
+ * The child said goodbye (founder, 12 Dec 2026): the tutor says goodbye back and asks nothing. Sentences that ask something and
+ * actions that start something new are removed. The honest AI line is never removed. If nothing is left, `fallback` is said.
+ * Returns how many sentences were removed.
+ */
+export function closeFarewell(reply: { segments: Segment[] }, fallback: string): number {
+  let cut = 0;
+  const out: Segment[] = [];
+  for (const s of reply.segments) {
+    const parts = s.say.split(/(?<=[.!?？])\s+/).filter(Boolean);
+    const kept = parts.filter((p) => !/[?？]/.test(p) || DISCLOSES.test(p));
+    cut += parts.length - kept.length;
+    const actions = s.actions?.filter((a) => !FAREWELL_DROP.has(a.name));
+    const say = kept.join(" ");
+    if (say) out.push({ say, ...(actions?.length ? { actions } : {}) });
+    else if (actions?.length && out.length) (out[out.length - 1].actions ??= []).push(...actions);
+  }
+  if (!out.length) out.push({ say: fallback });
+  reply.segments.splice(0, reply.segments.length, ...out);
+  return cut;
+}

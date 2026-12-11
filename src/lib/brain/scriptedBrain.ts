@@ -1,4 +1,5 @@
 import { pickStarters } from "./starters";
+import { farewellLine, isFarewell } from "./farewell";
 import type { Action, Brain, BrainContext, BrainInput, BrainReply, Segment } from "./types";
 import type { Action as ActId } from "@/lib/scene/commands";
 import { contextFor, WORLDS, type Question } from "@/lib/worlds/registry";
@@ -104,6 +105,8 @@ export class ScriptedBrain implements Brain {
           // Anything else closes the open question (the card is cleared too).
           this.pending = null;
         }
+        // A goodbye gets a goodbye, with nothing more to answer (founder, 12 Dec 2026).
+        if (isFarewell(input.text)) return { segments: [S(farewellLine(), A("gesture", { gesture: "wave" }))] };
         const hit = INTENTS.find(([, re]) => re.test(input.text));
         return this.intent(hit ? hit[0] : "unknown", input.text, ctx);
       }

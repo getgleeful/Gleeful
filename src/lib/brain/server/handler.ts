@@ -19,7 +19,8 @@ import { RateLimiter, SessionCounter, type UsageStore } from "./limits";
 import { curriculumContext } from "@/lib/curriculum/retrieve";
 import { buildSystem, buildUserMessage, isHardTurn, historyFlavor, isSensitiveRequest, isDistressRequest, modelFor } from "./prompt";
 import { parseRequest } from "./request";
-import { buildReply, choicesLackQuestion, dropChoices, lacksNextStep, NEXT_STEP_FALLBACK, trimReply } from "./sanitize";
+import { buildReply, choicesLackQuestion, closeFarewell, dropChoices, lacksNextStep, NEXT_STEP_FALLBACK, trimReply } from "./sanitize";
+import { FAREWELL_HINT, farewellLine, isFarewell } from "@/lib/brain/farewell";
 import { extractLearnStory, STORY_TOOL } from "./learnStory";
 import { OFFER_LABEL, offerEligible, questionFor, storyExpected, spokenSensitive } from "@/lib/safety/storyTopic";
 import { sensitiveTopic } from "@/lib/safety/sensitive";
@@ -220,6 +221,8 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   const child = kids ? pickChild(await kids, r.child) : null;
   const sensitive = isSensitiveRequest(r);
   const distress = isDistressRequest(r);
+  // A goodbye gets a goodbye: no question, nothing new (founder, 12 Dec 2026). Never on a sensitive topic or for an upset child.
+  const farewell = !sensitive && !distress && r.input.kind === "text" && isFarewell(r.input.text);
   // Story mode is offered for a typed or spoken question, a tapped suggestion and "Yes, tell me more", never in transit or on a sensitive topic.
   const storyOffered = !sensitive && r.world !== "transit" && (r.input.kind === "text" || r.input.kind === "choice" || r.input.kind === "more");
   const part: 1 | 2 = r.input.kind === "more" ? 2 : 1;
@@ -242,7 +245,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     try {
       up = await callAnthropic({
         fetchImpl: d.fetchImpl, apiKey: d.env.apiKey, model: modelFor(hard),
-        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r), child }), user: buildUserMessage(r) + (attempt ? remind || REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
+        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r), child }), user: buildUserMessage(r) + (farewell ? FAREWELL_HINT : "") + (attempt ? remind || REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
       });
     } catch (e) {
       const err = e instanceof UpstreamError ? e : new UpstreamError("failed");
@@ -253,14 +256,14 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     }
     await d.usage.addTokens(usage, up.usage.input, up.usage.output);
     reply = buildReply(up.content, r.world, r.input, { sensitive, distress });
-    if (reply && choicesLackQuestion(reply)) {
+    if (reply && !farewell && choicesLackQuestion(reply)) {
       d.log("choices_no_question", { attempt: attempt + 1 }); // a count only
       if (attempt === 0) { reply = null; remind = ASK_FIRST; continue; } // one more try (the loop is capped at two calls)
       dropChoices(reply); // still nothing asked: keep the words, never show mystery buttons
     }
     // Never a dead end: a reply that asks nothing and gives nothing to do is asked for once more; if it still ends on nothing, one short
     // question is added in code. Not for the mid-trip line (one line by design), nor a sensitive topic or an upset child (words first).
-    if (reply && !sensitive && !distress && !reply.careful && !reply.moderated && r.input.kind !== "transit_cruise" && lacksNextStep(reply) && !(storyOffered && Array.isArray(up.content) && up.content.some((b) => (b as { type?: unknown; name?: unknown })?.type === "tool_use" && (b as { name?: unknown }).name === STORY_TOOL.name))) { // a story card is its own next step
+    if (reply && !farewell && !sensitive && !distress && !reply.careful && !reply.moderated && r.input.kind !== "transit_cruise" && lacksNextStep(reply) && !(storyOffered && Array.isArray(up.content) && up.content.some((b) => (b as { type?: unknown; name?: unknown })?.type === "tool_use" && (b as { name?: unknown }).name === STORY_TOOL.name))) { // a story card is its own next step
       d.log("no_next_step", { attempt: attempt + 1 }); // a count only
       if (attempt === 0) { reply = null; remind = NEXT_STEP; continue; }
       reply.segments.push({ say: NEXT_STEP_FALLBACK });
@@ -291,6 +294,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   }
   if (!reply) return fail(502, "bad_model_output");
   if (parentUsage && d.countTurn) { try { await d.countTurn(parentUsage); } catch { d.log("billing_count_error", { kind: 1 }); } }
+  if (farewell && !reply.careful && !reply.moderated) { story = undefined; const cut = closeFarewell(reply, farewellLine(child?.name)); d.log("farewell", { cut }); } // a count only
   if (!sensitive && !distress && !story && !reply.careful && !reply.moderated) { const cut = trimReply(reply); if (cut) d.log("reply_trimmed", { count: cut }); } // the tutor talks less: a count only
   if (reply.dropped) d.log("dropped_parts", { count: reply.dropped });
   if (reply.moderated) d.log("moderated", { count: reply.moderated }); // a count only, never the text

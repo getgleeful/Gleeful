@@ -16,6 +16,8 @@ import { eraShotFor } from "@/lib/story/eraStage";
 import { eraById, isCamId, MAX_PROPS_ON_STAGE, propOf } from "@/lib/story/eras";
 import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY, quickVersion } from "@/lib/learn/story";
 import type { StoryStep } from "@/lib/voice/provider";
+import { probeState } from "@/lib/brain/reach";
+import { breakText, capPolicy, capText, CAP_FINISH_LINE_MS } from "./cap";
 
 /**
  * Single owner of conversation flow. Provider events come in here, pass
@@ -25,7 +27,6 @@ import type { StoryStep } from "@/lib/voice/provider";
  */
 const RESPONSE_TIMEOUT_MS = 12000;
 const RESULTS_KEY = "aiteacher.latency.v1";
-const MAX_MIN = Number(process.env.NEXT_PUBLIC_MAX_SESSION_MINUTES || 15);
 export const TRANSIT_MS = { space_flight: 9000, space_return: 6000, fade: 1400 } as const;
 export const REDUCED_TRANSIT_MS = 900;
 
@@ -47,6 +48,7 @@ class SessionController {
   private timings = new Map<number, TurnTiming>();
   private timeout?: ReturnType<typeof setTimeout>;
   private sessionCap?: ReturnType<typeof setTimeout>;
+  private breakNudge?: ReturnType<typeof setTimeout>;
   private firstTurnDone = false;
   private seq = 0;
   /** The teacher is about to speak on its own (greeting, arrival): accept that reply in idle. */
@@ -406,16 +408,38 @@ class SessionController {
       this.set({ mode: this.provider.mode, model: this.provider.mode === "demo" ? "scripted lesson (not AI)" : null });
       await this.provider.connect();
       this.set({ sessionStartedAt: Date.now() });
-      if (this.sessionCap) clearTimeout(this.sessionCap);
-      this.sessionCap = setTimeout(() => {
-        this.stop();
-        this.set({ banner: { kind: "info", text: `That's the ${MAX_MIN}-minute session limit. Great work today!` } });
-      }, MAX_MIN * 60_000);
+      this.armCap();
     } catch (err) {
       this.provider?.disconnect();
       this.provider = undefined;
       this.set({ status: "disconnected", banner: { kind: "error", text: `Could not start the lesson. ${err instanceof Error ? err.message : ""}` } });
     }
+  }
+
+  /** Families on a plan get a break suggestion and a long cap; the visitor taste keeps the short one (see cap.ts). */
+  private armCap() {
+    if (this.sessionCap) clearTimeout(this.sessionCap);
+    if (this.breakNudge) clearTimeout(this.breakNudge);
+    const st = probeState();
+    const pol = capPolicy({ signedIn: st.signedIn, consented: st.consented });
+    if (pol.breakMin !== null) {
+      const min = pol.breakMin;
+      this.breakNudge = setTimeout(() => {
+        if (this.s.status === "connected" && !this.s.banner) this.set({ banner: { kind: "info", text: breakText(min) } });
+      }, min * 60_000);
+    }
+    this.sessionCap = setTimeout(() => this.endAtCap(capText(pol), Date.now() + CAP_FINISH_LINE_MS), pol.capMin * 60_000);
+  }
+
+  /** Never cut the tutor off mid-sentence: let the line he is saying finish (up to 20 s), then end. */
+  private endAtCap(text: string, deadline: number) {
+    const busy = this.s.conv.state === "speaking" || this.s.conv.state === "thinking";
+    if (busy && Date.now() < deadline) {
+      this.sessionCap = setTimeout(() => this.endAtCap(text, deadline), 500);
+      return;
+    }
+    this.stop();
+    this.set({ banner: { kind: "info", text } });
   }
 
   stop() {
@@ -425,6 +449,7 @@ class SessionController {
     this.lastPrompt = undefined;
     this.listenRequested = false;
     if (this.sessionCap) clearTimeout(this.sessionCap);
+    if (this.breakNudge) clearTimeout(this.breakNudge);
     if (this.timeout) clearTimeout(this.timeout);
     this.provider?.cancelListening?.();
     this.provider?.disconnect();

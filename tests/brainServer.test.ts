@@ -701,3 +701,31 @@ describe("the trim and the dead-end retry never touch a safety line (review, 11 
     expect(out.startsWith("Rust? Rust is what happens")).toBe(true);
   });
 });
+
+describe("a goodbye gets a goodbye (founder, 12 Dec 2026)", () => {
+  const says = async (r: Response) => (await json(r)).segments as { say: string; actions?: { name: string }[] }[];
+  const bye = req({ input: { kind: "text", text: "I'll see you tomorrow Mia" } });
+  it("the question tacked onto a goodbye is removed, with no retry and no added question", async () => {
+    const f = model([text("Bye for now! Before you go, can you tell me one thing you remember about the desert lizard?"), tool("offerChoices", { choices: [{ id: "a", label: "Shade" }, { id: "b", label: "Water" }] })]);
+    const out = await says(await call(deps(f), bye));
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(out.map((s) => s.say).join(" ")).toBe("Bye for now!");
+    expect(out.flatMap((s) => s.actions ?? []).map((a) => a.name)).not.toContain("offerChoices");
+    expect(logs.find(([e]) => e === "farewell")?.[1]).toEqual({ cut: 1 });
+  });
+  it("the brain is told it is a goodbye", async () => {
+    const f = model([text("Sleep well! See you tomorrow.")]);
+    await call(deps(f), bye);
+    expect(JSON.stringify(f.mock.calls[0])).toContain("saying goodbye");
+  });
+  it("a goodbye that was all question gets the code line, which asks nothing", async () => {
+    const out = await says(await call(deps(model([text("Leaving already? Want one more game?")])), bye));
+    expect(out.map((s) => s.say).join(" ")).toMatch(/^Bye for now!.*See you next time!$/);
+  });
+  it("an ordinary question still gets its next step", async () => {
+    const f = model([text("Mars is red because of rust.")]);
+    const out = await says(await call(deps(f), req({ input: { kind: "text", text: "why is mars red" } })));
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(out.map((s) => s.say).join(" ")).toMatch(/\?/);
+  });
+});
