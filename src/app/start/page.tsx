@@ -3,24 +3,11 @@ import { accountsAvailable } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { currentParent } from "@/lib/auth/parent";
 import { loadParentData } from "@/lib/auth/parentData";
-import { onboardingStep, STEP_NUMBER, STEP_TOTAL } from "@/lib/onboarding/step";
-import AppHeader from "@/components/app/AppHeader";
+import { onboardingStep, STEP_NUMBER } from "@/lib/onboarding/step";
+import { Shell } from "./StartShell";
 import { ChildStep, ConsentStep } from "./StartForms";
 
 export const dynamic = "force-dynamic";
-
-function Shell({ step, children }: { step?: number; children: React.ReactNode }) {
-  return (
-    <div className="lp lp-v2 ap">
-      <a className="lp-skip" href="#main">Skip to content</a>
-      <AppHeader signOut />
-      <main id="main" className="ap-main">
-        {step ? <p className="ap-step" data-testid="ap-step">Step {step} of {STEP_TOTAL}</p> : null}
-        {children}
-      </main>
-    </div>
-  );
-}
 
 /**
  * Parent set-up. One address, one screen at a time: which screen is decided here from what is saved (consent, children), so a parent
@@ -52,7 +39,7 @@ export default async function StartPage() {
     const returning = data.learners.length > 0;
     return (
       <Shell step={returning ? undefined : STEP_NUMBER.consent}>
-        <h1>{returning ? "We updated our permission wording" : "A quick grown-up check"}</h1>
+        <h1>{returning ? "We updated our permission wording" : <>A quick <span className="ap-nb">grown-up</span> check</>}</h1>
         <p className="ap-lede" data-testid="consent-lede">{returning
           ? "Your child can now pick a profile picture from our own set of pictures, and we store which one they pick. Because that is new, we need your OK again before the AI tutor carries on. Here is the full wording."
           : "Gleeful is for children, so we need your permission first. This is what you agree to."}</p>

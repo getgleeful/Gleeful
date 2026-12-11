@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/landing/SiteHeader";
 import { pageSeo } from "@/lib/seo/site";
+import { FootHills, InfoHero, InfoToc, type TocItem } from "@/components/landing/InfoPage";
 
 export const metadata: Metadata = {
   title: { absolute: "Privacy notice | Gleeful" },
@@ -15,17 +16,30 @@ const COLLECTED = [
   "The record of a parent's permission: which version of the wording they agreed to, and when they agreed or withdrew.",
 ];
 
+/** The contents list beside the text. Each id is an h2 below; tests/infoPages.test.ts reads this file and checks that they match. */
+const TOC: readonly TocItem[] = [
+  { id: "today", label: "Today" },
+  { id: "what-we-collect", label: "What we collect when a parent has an account" },
+  { id: "how-we-count", label: "How we count what happens in the product" },
+  { id: "parental-consent", label: "Parental consent" },
+  { id: "deleting-your-data", label: "Deleting your data" },
+  { id: "feedback", label: "Feedback" },
+  { id: "payments", label: "Payments" },
+  { id: "contact", label: "Contact" },
+];
+
 export default function Privacy() {
   return (
-    <div className="lp">
+    <div className="lp lp-v2 lp-info">
       <a className="lp-skip" href="#main">Skip to content</a>
-      <SiteHeader cta={{ label: "Try the demo", href: "/learn" }} />
-      <main id="main" className="lp-section">
-        <div className="lp-wrap lp-wrap-narrow">
-          <h1 className="lp-h2">Privacy notice</h1>
-          <p className="lp-lede">Early-access version, 9 December 2026. Gleeful is a test product, so this says what is true today and what we must finish before real families use it.</p>
+      <SiteHeader tone="night" cta={{ label: "Try the demo", href: "/learn" }} />
+      <main id="main">
+        <InfoHero tone="dusk" title="Privacy notice">Early-access version, 9 December 2026. Gleeful is a test product, so this says what is true today and what we must finish before real families use it.</InfoHero>
+        <div className="lp-wrap lp-ib">
+          <InfoToc items={TOC} />
+          <article className="lp-prose">
 
-          <h2>Today</h2>
+          <h2 id="today">Today</h2>
           <ul>
             <li>The demo lesson at /learn is scripted and needs no account. A visitor who only tries it gives Gleeful no personal data: there is no waitlist, tracking form or advertising. Our hosting provider (Vercel) keeps ordinary server logs, which include network addresses, under its own terms.</li>
             <li>The public pages (home, pricing, FAQ, about, terms, refunds and this notice) and the sign-in page use Vercel Web Analytics to count page views and visitors. It sets no cookie, stores nothing in your browser, builds no profile that follows you around other sites and shows no ads. It is not used in the lesson, the parent area or the feedback page.</li>
@@ -38,35 +52,37 @@ export default function Privacy() {
             <li>If the child turns the microphone on, their own browser's speech service turns speech into text. That service belongs to the browser's maker (for Chrome, Google) and may receive the audio under its own policy. The start screen says so. Typing works instead.</li>
           </ul>
 
-          <h2>What we collect when a parent has an account</h2>
+          <h2 id="what-we-collect">What we collect when a parent has an account</h2>
           <ul>{COLLECTED.map((c) => <li key={c}>{c}</li>)}</ul>
           <p>A child's voice and answers are personal data, and we treat them that way. Children never have their own accounts: a parent owns every child profile. Voice is not collected by Gleeful in this version.</p>
           <p>Accounts and profiles are stored with Supabase (database and sign-in), and the site is hosted on Vercel. When the AI tutor is on for a signed-in parent who has given permission, what the child types or taps in a lesson, together with the child&apos;s nickname, grade and interests, is sent to Anthropic (the Claude AI service) to write the tutor&apos;s reply. Gleeful does not save those messages.</p>
 
-          <h2>How we count what happens in the product</h2>
+          <h2 id="how-we-count">How we count what happens in the product</h2>
           <p>To learn what works and what breaks, our server keeps a short list of plain events. Each one is a fixed word with a date: a parent signed up, gave permission, added a child, sent a message to the live teacher on a given day, or opened the checkout; or that an error happened (the teacher or the voice failed). A parent event carries a random account ID (not your e-mail) and, for a sign-up only, the campaign tags and referring website described above. Error events carry no ID at all. We never put a child&apos;s name, nickname, answers, questions, what the tutor said, an e-mail address or a network address in these events. They are counted in aggregate in the founder&apos;s private admin page and are kept while they are useful to run the service. To have the events linked to your account deleted, write to the privacy contact below and we will delete them by account ID.</p>
 
           <p>We also keep two short lists, so we know what to build next: the names of things the tutor wanted to show but had no picture of (for example &quot;dog&quot;), and the topics children asked about that none of our pretend worlds shows yet (for example &quot;volcanoes&quot;). Each entry is only a short name chosen by the tutor, how many times it came up, and when. It says nothing about who asked: no child, parent, session or message is attached, and names of people are not kept.</p>
 
-          <h2>Parental consent</h2>
+          <h2 id="parental-consent">Parental consent</h2>
           <p>A parent must read and agree to a plain-language permission before adding a child or before the AI tutor answers that family. They can withdraw it at any time in the parent area, which turns the AI tutor off for them. The wording is versioned, and a change to it asks for permission again.</p>
           <p>This is early-access wording and has not yet been reviewed by a lawyer. Before real families use Gleeful widely we will have a lawyer confirm that this method satisfies COPPA (United States), GDPR-K (Europe) and the Philippine Data Privacy Act, and we will tighten it if they say it does not.</p>
 
-          <h2>Deleting your data</h2>
+          <h2 id="deleting-your-data">Deleting your data</h2>
           <p>In the parent area a parent can edit a child, or delete a child, which deletes that child&apos;s lesson history. Deleting a whole parent account deletes everything under it, including the permission record. A button for deleting the account and for exporting data in one step is not built yet. Until it is, ask us at the contact below and we will do it. Lesson history kept only in a browser can be cleared from the parent area on that device.</p>
 
-          <h2>Feedback</h2>
+          <h2 id="feedback">Feedback</h2>
           <p>If you send feedback from the feedback page, we store your message, the e-mail address if you give one, and the page you sent it from. Only the Gleeful founder reads it. Please do not write a child&apos;s name or other personal details in it. To have a message deleted, write to the privacy contact below and say roughly when you sent it. We delete feedback we no longer need.</p>
 
-          <h2>Payments</h2>
+          <h2 id="payments">Payments</h2>
           <p>Payments are handled by Dodo Payments, which is the merchant of record (it sells you the subscription and handles sales tax) and the payment processor. You enter your card on Dodo Payments&apos; own checkout page. Gleeful never sees, receives or stores your card details.</p>
           <p>To give your family access, Dodo Payments sends our server the e-mail you checked out with, the plan, its customer and subscription IDs, the payment ID of any one-time top-up (extra hours), and whether a trial started, a payment went through or failed, or the plan or a top-up was cancelled or refunded. We keep that with your plan and the estimated lesson time used. We never send Dodo Payments anything about your child. Dodo Payments handles your payment details under its own privacy policy.</p>
 
-          <h2>Contact</h2>
+          <h2 id="contact">Contact</h2>
           <p>Privacy contact email: <a href="mailto:privacy@getgleeful.com">privacy@getgleeful.com</a>.</p>
+          </article>
         </div>
       </main>
       <footer className="lp-foot">
+        <FootHills />
         <div className="lp-wrap lp-foot-row">
           <p className="lp-mark lp-mark-foot">gleeful</p>
           <nav aria-label="Footer"><a href="/">Home</a><a href="/faq">FAQ</a><a href="/about">About</a><a href="/terms">Terms of use</a><a href="/refunds">Refund policy</a><a href="/learn">Scripted demo</a></nav>

@@ -1,0 +1,41 @@
+import { DuskHomeScene, HeroBalloon, Host, MeadowScene } from "./InfoScenes";
+
+/**
+ * The shared frame of the long reading pages (/terms, /privacy), 11 Dec 2026: a picture hero with the page title, then the text in one
+ * readable column with a contents list beside it (above it on a phone). The words of each page are untouched; only the frame is new.
+ * Tone: "meadow" = daytime (dark header wordmark), "dusk" = evening (light header wordmark, pass tone="night" to SiteHeader).
+ */
+export type TocItem = { id: string; label: string };
+
+export function InfoHero({ tone, title, children }: { tone: "meadow" | "dusk"; title: string; children: React.ReactNode }) {
+  return (
+    <section className={`lp-ih lp-ih-${tone}`}>
+      {tone === "meadow" ? <MeadowScene uid="ih-m" /> : <DuskHomeScene uid="ih-d" />}
+      {tone === "meadow" ? <HeroBalloon /> : null}
+      <Host who="leo" className="lp-ih-host lp-ih-leo" sizes="(max-width: 700px) 84px, 200px" />
+      <Host who="mia" className="lp-ih-host lp-ih-mia" sizes="(max-width: 700px) 84px, 200px" />
+      <div className="lp-ih-in">
+        <h1 className="lp-ih-h1">{title}</h1>
+        <p className="lp-ih-lede">{children}</p>
+      </div>
+    </section>
+  );
+}
+
+export function InfoToc({ items }: { items: readonly TocItem[] }) {
+  return (
+    <nav className="lp-toc" aria-label="On this page">
+      <p className="lp-toc-h" aria-hidden="true">On this page</p>
+      <ol>{items.map((t) => <li key={t.id}><a href={`#${t.id}`}>{t.label}</a></li>)}</ol>
+    </nav>
+  );
+}
+
+/** A soft hill edge above the dark footer, so the page does not end on a straight line. */
+export function FootHills() {
+  return (
+    <svg className="lp-ih-foothills" viewBox="0 0 1440 56" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d="M0 40 C200 6 420 34 640 30 S1040 4 1240 26 S1400 38 1440 34 V56 H0Z" fill="#14213D" />
+    </svg>
+  );
+}

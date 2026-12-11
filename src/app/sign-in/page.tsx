@@ -6,8 +6,8 @@ import { safeNext } from "@/lib/auth/safeNext";
 import { MESSAGES } from "@/lib/auth/signin";
 import SignUpFlow from "./SignUpFlow";
 import AppHeader from "@/components/app/AppHeader";
+import { SETUP_LEAD, SETUP_STEPS as SETUP } from "@/lib/onboarding/step";
 
-const SETUP = ["Your parent account", "A quick grown-up check", "Add your child", "Start the 7-day trial"] as const;
 
 /**
  * Fonts, tokens and the main button come from the landing styles (loaded by this segment's layout) plus app.css; behaviour of the
@@ -27,7 +27,7 @@ function Shell({ children, steps = false }: { children: React.ReactNode; steps?:
         <AppHeader light />
         {steps && (
           <div className="ap-auth-steps">
-            <p className="ap-auth-steps-h">Four short steps, then your child meets their tutor.</p>
+            <p className="ap-auth-steps-h">{SETUP_LEAD}</p>
             <ol>{SETUP.map((t, i) => <li key={t} data-now={i === 0 ? "true" : undefined}><span aria-hidden="true">{i + 1}</span>{t}</li>)}</ol>
           </div>
         )}

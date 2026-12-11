@@ -51,7 +51,7 @@ Rule: pick the first unblocked item, build it with the agent workflow (tester + 
 - [ ] Pick the real Leo and Mia voices (still the stand-in ElevenLabs voices; `/api/voice` says `standInVoices: true`).
 
 ## Next
-- [ ] UI pass on /start and the consent screens (founder, 11 Dec 2026, from live test): the "We updated our permission wording" page is a long left-aligned wall of text with a 3-line heading and a narrow column. Founder may hand all pages (/start, /parent, /sign-in, privacy, terms) to the UI chat; do not build here unless asked. Words and consent flow stay as they are, only layout/typography.
+- [x] **(Done 11 Dec 2026, main: InfoScenes.tsx, InfoPage.tsx, info.css, StartShell.tsx.)** UI pass on /start, /terms and /privacy (founder, 11 Dec 2026, from live test; he then asked for it directly): the "We updated our permission wording" page was a long left-aligned wall of text with a 3-line heading and a narrow column. Still open: /parent and /sign-in were not part of this pass. Words and consent flow unchanged.
 - [ ] Math board for algebra/calculus live sessions (founder, 30 Nov, FB AI-blackboard reel): handwritten equation -> live graph -> child drags a slider -> curve moves, story beat before the check. Spec in docs/MATH_BOARD.md. Brain-driven (Haiku chooses equations, code validates + draws, safe parser); not started; needs Kiko's answers on first grade band and sliders-vs-handwriting.
 - [ ] Signed-in sidebar/burger; per-learner lesson summaries table (RLS, tests/db, mutant); privacy/consent update.
 - [ ] `brain_signals` aggregates table (after Kiko OKs what is logged).

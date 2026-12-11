@@ -16,4 +16,8 @@ export function onboardingStep(s: { consented: boolean; learners: number }): Onb
 
 /** "Step N of 4" shown above each screen. Step 1 is the account; step 4 is the card. */
 export const STEP_NUMBER: Record<Exclude<OnboardingStep, "done">, number> = { consent: 2, child: 3 };
-export const STEP_TOTAL = 4;
+
+/** The four set-up steps by name, in order. Shown beside the sign-in picture and beside the /start screens (the current one is marked). */
+export const SETUP_STEPS = ["Your parent account", "A quick grown-up check", "Add your child", "Start the 7-day trial"] as const;
+export const SETUP_LEAD = "Four short steps, then your child meets their tutor.";
+export const STEP_TOTAL = SETUP_STEPS.length;
