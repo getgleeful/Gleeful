@@ -65,6 +65,14 @@ No child text stored or sent to training; no autonomous spend beyond caps; no ch
 ## Practice log (founder sessions with Leo and Mia; newest first)
 How this works (founder, 8 Dec 2026): after each practice session Kiko says what felt right or wrong; the chat lists the changes, most important first; Kiko picks; then we build. Every finding lands here as: what happened, the rule, where it is enforced. Never child text: describe the pattern, not the words.
 
+### 11 Dec 2026 night, practice with Gaddi (signed in, real model)
+- Worked: Leo walked to the board when asked; the voice stayed Leo's the whole time; the mic worked first press; weather stopped by itself.
+- A goodbye must be a goodbye. Mia answered "I'll see you tomorrow" with a quiz question: our own "never a dead end" rule pushed her. Fix: goodbyes are detected (short, goodbye-shaped, not a question) and the question is removed in code. Lesson: every "always end with a question" rule needs its exceptions written down (goodbye, upset child, sensitive topic).
+- The same quiz twice ("12 oranges into 3 baskets"): the model leans on the world's one example. Fix: games already played are sent back and refused; each world lists 3-5 situations to vary.
+- A child notices a still animal at once ("the bird floating"). Places must feel alive: animals move.
+- Kids picture weather in a PLACE ("New York in winter, or the North Pole"). Snow now goes to a snowy town.
+- A hard 15-minute stop is a product decision, not a safety net, once a family pays for hours.
+
 ### 9 Dec 2026, the show table (built between practices)
 - Founder: "we're building for everybody". So the tutor gets moves (count, share, sort) that take any everyday thing, not one scene per topic. Rule in the prompt: the table comes before a widget or a picture, and the tutor must not give away what the table will show.
 - The app, not the model, decides right or wrong on the table and tells the tutor. When the child is wrong the tutor never receives the right number, so it cannot blurt it.
