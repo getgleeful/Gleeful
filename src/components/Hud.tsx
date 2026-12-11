@@ -60,9 +60,23 @@ export const MIC_FACT = "Gleeful does not record voice. When the mic is on, your
  */
 function Onboarding() {
   const ai = useReach((s) => s.ai);
+  const renew = useReach((s) => !!s.renew);
   const child = useChild((s) => s.child);
   const kids = useChild((s) => s.children);
   useEffect(() => { if (MODEL_BUILD) void probeBrain(); void probeVoice(); }, []); // the voice is asked early, so the first hello is not spoken before we know which voice may speak
+  if (renew) return (
+    // The permission wording changed since this parent agreed: no AI and no child names until a grown-up agrees again.
+    <div className="start" data-testid="renew-consent">
+      <h1 data-testid="start-title">Grown-up check</h1>
+      <p className="lead">We updated what we ask permission for. A grown-up needs to read it and agree again before the AI tutor carries on.</p>
+      <a className="primary start-renew" href="/start" data-testid="renew-go">Read and agree</a>
+      <nav className="start-links" aria-label="For grown-ups">
+        <a href="/parent">For parents</a>
+        <a href="/privacy">Privacy</a>
+        <SignOutLink />
+      </nav>
+    </div>
+  );
   return <OnboardingView ai={ai} child={child} kids={kids} />;
 }
 

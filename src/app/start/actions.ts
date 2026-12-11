@@ -8,7 +8,8 @@ import { addLearner, giveConsent, type ActionResult } from "@/app/parent/actions
 
 export async function agreeAndContinue(prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const r = await giveConsent(prev, fd);
-  if (r.ok) redirect("/start");
+  // A returning family goes back to the classroom; the only accepted value is the fixed word "learn" (never a path from the form).
+  if (r.ok) redirect(fd.get("then") === "learn" ? "/learn" : "/start");
   return r;
 }
 

@@ -100,6 +100,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .avatar-opt:focus-visible { outline:3px solid var(--night); outline-offset:3px; }
 .save-note { margin:0; font-size:var(--t-s); font-weight:700; color:#8a3b12; }
 @media (prefers-reduced-motion: reduce) { .avatar-opt:active { transform:none; } }
+.start-renew { display:flex; align-items:center; justify-content:center; width:100%; min-height:52px; text-decoration:none; }
 .switch-child { min-height:44px; padding:0 12px; background:none; border:0; cursor:pointer; color:var(--ink-app); font:inherit; font-weight:700; font-size:var(--t-s); text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
 .switch-child:focus-visible { outline:3px solid var(--night); outline-offset:0; border-radius:8px; }
 @media (prefers-reduced-motion: reduce) { .profile:active { transform:none; } }

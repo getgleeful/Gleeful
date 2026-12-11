@@ -14,17 +14,18 @@ function Problem({ r }: { r: ActionResult | null }) {
 }
 
 /** Step 2: the recorded permission wording, exactly as stored under CONSENT_VERSION, one box, one button. */
-export function ConsentStep() {
+export function ConsentStep({ then }: { then?: "learn" }) {
   const [res, act, pending] = useActionState<ActionResult | null, FormData>(agreeAndContinue as Act, null);
   return (
     <form action={act} className="ap-form" data-testid="consent-form">
+      {then === "learn" && <input type="hidden" name="then" value="learn" />}
       <ul className="ap-points">{CONSENT_POINTS.map((p) => <li key={p}>{p}</li>)}</ul>
       <label className="ap-check">
         <input type="checkbox" name="agree" required data-testid="consent-agree" />
         <span>{CONSENT_CHECKBOX}</span>
       </label>
       <Problem r={res} />
-      <button className="ap-btn" type="submit" disabled={pending} data-testid="consent-continue">{pending ? "One moment…" : "I agree, continue"}</button>
+      <button className="ap-btn" type="submit" disabled={pending} data-testid="consent-continue">{pending ? "One moment…" : then === "learn" ? "I agree, back to the classroom" : "I agree, continue"}</button>
     </form>
   );
 }

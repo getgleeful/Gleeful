@@ -48,11 +48,15 @@ export default async function StartPage() {
   if (step === "done") redirect("/parent");
 
   if (step === "consent") {
+    // A family that already has children agreed to an older wording: say plainly what changed, and go back to the classroom after.
+    const returning = data.learners.length > 0;
     return (
-      <Shell step={STEP_NUMBER.consent}>
-        <h1>A quick grown-up check</h1>
-        <p className="ap-lede">Gleeful is for children, so we need your permission first. This is what you agree to.</p>
-        <ConsentStep />
+      <Shell step={returning ? undefined : STEP_NUMBER.consent}>
+        <h1>{returning ? "We updated our permission wording" : "A quick grown-up check"}</h1>
+        <p className="ap-lede" data-testid="consent-lede">{returning
+          ? "Your child can now pick a profile picture from our own set of pictures, and we store which one they pick. Because that is new, we need your OK again before the AI tutor carries on. Here is the full wording."
+          : "Gleeful is for children, so we need your permission first. This is what you agree to."}</p>
+        <ConsentStep then={returning ? "learn" : undefined} />
         <p className="ap-fine">You can change or withdraw this any time in the parent area. <a href="/privacy">Privacy Notice</a> · <a href="/terms">Terms</a></p>
       </Shell>
     );

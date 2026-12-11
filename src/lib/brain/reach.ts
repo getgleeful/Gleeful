@@ -39,7 +39,8 @@ export function aiReachable(modelBuild: boolean, r: Reach): boolean {
 }
 
 /** What the screen shows. Starts false: the scripted (non-AI) copy until the probe says otherwise. */
-export const useReach = create<{ ai: boolean }>(() => ({ ai: false }));
+/** `renew`: a signed-in parent whose permission is not on file for the CURRENT wording (the wording changed): ask a grown-up to agree again. */
+export const useReach = create<{ ai: boolean; renew?: boolean }>(() => ({ ai: false }));
 
 /** A child as the lesson screen knows them: the parent's own saved first name and grade, sent by our server to the signed-in parent's browser. */
 export interface LessonChild { id: string; name: string; grade: number; avatar?: AvatarId | null }
@@ -97,7 +98,9 @@ export function noteEntitlementLost() { probe.entitled = false; }
 /** Recompute what the screen may claim (call after the probe, or after the tester code changes). */
 export function refreshReach(modelBuild = MODEL_BUILD) {
   const ai = aiReachable(modelBuild, { configured: probe.configured, testerRequired: probe.testerRequired, hasCode: !!getTesterCode(), signedIn: probe.signedIn, consented: probe.consented, entitled: probe.entitled });
-  if (useReach.getState().ai !== ai) useReach.setState({ ai });
+  const renew = probe.signedIn && !probe.consented && probe.configured === true;
+  const st = useReach.getState();
+  if (st.ai !== ai || !!st.renew !== renew) useReach.setState({ ai, renew });
 }
 
 /**

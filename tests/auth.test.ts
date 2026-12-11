@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { safeNext } from "@/lib/auth/safeNext";
 import { cleanCode, cleanEmail, cleanNickname, parseLearnerInput, passwordProblem, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth/validate";
@@ -246,7 +247,12 @@ describe("session claims and Supabase settings", () => {
 
 describe("consent wording", () => {
   const all = CONSENT_POINTS.join(" ");
-  it("the wording changed, so the version moved past the ones existing parents agreed to", () => { expect(CONSENT_VERSION).not.toBe("2026-11-14.v1"); expect(CONSENT_VERSION).not.toBe("2026-11-23.v1"); });
+  it("the wording changed, so the version moved past the ones existing parents agreed to", () => { expect(CONSENT_VERSION).not.toBe("2026-11-14.v1"); expect(CONSENT_VERSION).not.toBe("2026-11-23.v1"); expect(CONSENT_VERSION).not.toBe("2026-12-08.v1"); });
+  it("names the profile picture: a fixed set, no uploads (11 Dec 2026)", () => { expect(all).toMatch(/profile picture my child picks from Gleeful's own fixed set/); expect(all).toMatch(/cannot upload a picture/); });
+  it("a returning family goes back to the classroom after agreeing; only the fixed word is accepted", () => {
+    const src = fs.readFileSync("src/app/start/actions.ts", "utf8");
+    expect(src).toContain('redirect(fd.get("then") === "learn" ? "/learn" : "/start")');
+  });
   it("the version fits the database check", () => expect(CONSENT_VERSION).toMatch(CONSENT_VERSION_RE));
   it("says what a parent needs to know to agree: who, what is stored, the AI service, voice, withdrawal and deletion", () => {
     expect(all).toMatch(/parent or legal guardian/);

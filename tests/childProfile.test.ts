@@ -207,6 +207,18 @@ describe("the browser: who is learning", () => {
     await probeBrain(probe({ configured: true, signedIn: true, consented: false, children: [kid(GADDI)] }), "/api/brain", true);
     expect(useChild.getState().child).toBeNull();
   });
+  it("a signed-in parent whose permission is for an older wording is asked to agree again (11 Dec 2026); nobody else is", async () => {
+    const { useReach } = await import("@/lib/brain/reach");
+    resetReach();
+    await probeBrain(probe({ configured: true, signedIn: true, consented: false, children: [] }), "/api/brain", true);
+    expect(useReach.getState()).toMatchObject({ ai: false, renew: true });
+    resetReach();
+    await probeBrain(probe({ configured: true, signedIn: true, consented: true, children: [kid(GADDI)] }), "/api/brain", true);
+    expect(useReach.getState().renew).toBe(false);
+    resetReach();
+    await probeBrain(probe({ configured: true, signedIn: false, consented: false }), "/api/brain", true);
+    expect(useReach.getState().renew).toBe(false); // a visitor is not asked
+  });
 });
 
 describe("the opening hello", () => {

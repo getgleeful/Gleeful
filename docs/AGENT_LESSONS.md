@@ -312,3 +312,6 @@ Rules for entries:
 - **Models put the right answer first.** Any model-written answer list is shuffled in code with the answer tracked (`shuffleGame`).
 - **A gate test by tool-name pattern (`show*`) misses differently named aids.** `playGame` is listed by name in the sensitive sweep, the story filter and the one-aid rule.
 - **What the child closes must stay closed** now also covers games.
+
+## Avatars (11 Dec 2026, reviewer)
+- **Consent text that lists stored fields makes every new learner column a consent decision.** State "consent bump or founder waiver" before writing the migration; a bump needs the re-agree path (the /learn "Grown-up check" and /start returning copy) in the same change, or every family silently loses the AI.
