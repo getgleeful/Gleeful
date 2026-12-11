@@ -57,3 +57,5 @@ Migration: `supabase/migrations/20261112051808_init_learning_schema.sql`. Local 
 
 ## Worlds to build next: `world_gaps` (9 Dec 2026)
 `supabase/migrations/20261209092805_world_gaps.sql`: the same shape and rules as `visual_gaps` (label = a topic the tutor named, asks, first_at, last_at). Writer `recordWorldGaps` in `src/lib/kit/gaps.ts`, reader `/admin` "Worlds to build next". Tests `tests/db/worldGaps.test.ts`; 10 mutants.
+
+`20261211014936_learner_avatar.sql` adds `learners.avatar text` (null, or ONE id from a fixed list of 16 of our own pictures; CHECK constraint; never free text, an upload or a URL) and a column grant `update (avatar)`. Owner-only RLS from the first migration covers it. Written by the server action `src/app/learn/avatarAction.ts` as the signed-in parent (consent checked); read by `src/lib/auth/children.ts`, which falls back to the old column list if the column is missing (code 42703). Tests: tests/db/avatar.test.ts, tests/avatars.test.ts; four mutants in scripts/mutate-rls.mjs.

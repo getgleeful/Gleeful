@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const COLLECTED = [
-  "Your child's nickname, grade (kindergarten is grade 0), language and chosen teacher. Never a surname, birth date, school, photo or location.",
+  "Your child's nickname, grade (kindergarten is grade 0), language and chosen teacher, and, if your child picks one, a profile picture chosen from our own fixed set of pictures (we store only which picture). Never a surname, birth date, school, photo or location.",
   "Up to 5 interests a parent picks from a fixed list (for example animals, space or football), and, if the parent chooses to give it, how to say the child's name (a respelling the parent types, like GAD-dee). A child never types these. The tutor uses the nickname, grade and interests to greet your child by name and to fit lessons and examples to them. The name respelling is stored for the voice and is not used yet.",
   "What happened in a lesson: which questions were asked and answered, whether a hint helped, and when. This feeds the parent view.",
   "A parent's sign-in email (and, if they choose a password, a password that only the sign-in service can check; we never see it in plain form).",

@@ -12,6 +12,7 @@ const INIT = "20261112051808_init_learning_schema.sql";
 const KINDERGARTEN = "20261113071456_learners_allow_kindergarten.sql";
 const CONSENT = "20261113083000_parental_consent.sql";
 const INTERESTS = "20261123064826_learner_interests_name_say.sql";
+const AVATAR = "20261211014936_learner_avatar.sql";
 const BILLING = "20261123120000_billing.sql";
 const BSTATS = "20261123150000_billing_stats_feedback.sql";
 const APPEV = "20261123210909_app_events.sql";
@@ -70,6 +71,11 @@ const MUTANTS = [
   ["name_say: no length cap", "char_length(name_say) between 1 and 40", "char_length(name_say) >= 1", null, INTERESTS],
   ["new columns not updatable by the parent", "grant update (interests, name_say) on table public.learners to authenticated;", "", null, INTERESTS],
   ["update grant widened to every column (new migration)", "grant update (interests, name_say) on table public.learners to authenticated;", "grant update on table public.learners to authenticated;", null, INTERESTS],
+  // learner avatar (20261211014936): every weakening must turn tests/db/avatar.test.ts red.
+  ["avatar: any text allowed", null, null, (b) => b.replace(/avatar is null or avatar in \([\s\S]*?\)\n\);/, "true\n);"), AVATAR],
+  ["avatar: an extra id slipped onto the list", "'clownfish','astronaut'", "'clownfish','astronaut','dragon'", null, AVATAR],
+  ["avatar: column not updatable by the parent", "grant update (avatar) on table public.learners to authenticated;", "", null, AVATAR],
+  ["avatar: update grant widened to every column", "grant update (avatar) on table public.learners to authenticated;", "grant update on table public.learners to authenticated;", null, AVATAR],
   // billing (20261123120000): every weakening must turn tests/db/billing.test.ts red.
   ["billing: subscriptions RLS off", "alter table public.subscriptions  enable row level security;", "", null, BILLING],
   ["billing: usage RLS off", "alter table public.billing_usage  enable row level security;", "", null, BILLING],

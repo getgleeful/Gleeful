@@ -6,7 +6,9 @@ import { session } from "@/lib/session/controller";
 import { LOOKS, type TeacherId } from "@/lib/teacher/rig";
 import { WORLDS } from "@/lib/worlds/registry";
 import { MODEL_BUILD } from "@/lib/brain/mode";
-import { chooseChild, probeBrain, useChild, useReach, type LessonChild } from "@/lib/brain/reach";
+import { chooseChild, probeBrain, setChildAvatar, useChild, useReach, type LessonChild } from "@/lib/brain/reach";
+import { AVATARS, avatarLabel, avatarSrc, type AvatarId } from "@/lib/learner/avatars";
+import { saveAvatar } from "@/app/learn/avatarAction";
 import { probeVoice } from "@/lib/voice/elevenSpeak";
 import { PERSONA } from "@/lib/teacher/persona";
 import KitPanel from "./KitPanel";
@@ -80,13 +82,43 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
   // "that netflix profiles would be nice for those on family plan"). Asked once per page load; "Not <name>? Switch" brings it back.
   const [profiles, setProfiles] = useState(() => kids.length > 1 && !profileChosen);
   useEffect(() => { if (kids.length > 1 && !profileChosen) setProfiles(true); }, [kids.length]); // the child list arrives after the first paint
+  // The child's own picture (11 Dec 2026): picked from our fixed set, saved on the account so it follows them to any device.
+  const [picking, setPicking] = useState(false);
+  const [saveNote, setSaveNote] = useState("");
+  const saveSeq = useRef(0);
+  // Keyboard and screen readers: each of the three start screens announces itself when it appears.
+  const title = useRef<HTMLHeadingElement>(null);
+  const screen = picking ? "avatars" : profiles && kids.length > 1 ? "profiles" : "tutors";
+  const firstScreen = useRef(true);
+  useEffect(() => { if (firstScreen.current) { firstScreen.current = false; return; } title.current?.focus({ preventScroll: true }); }, [screen]);
+  const pickAvatar = (id: AvatarId) => {
+    if (!child) return;
+    setChildAvatar(child.id, id); // shown at once
+    setPicking(false); setSaveNote("");
+    const n = ++saveSeq.current; // only the latest pick may report (two quick picks can answer out of order)
+    const failed = () => { if (n === saveSeq.current) setSaveNote("We couldn't save your picture just now. It will show here until you leave."); };
+    void saveAvatar(child.id, id).then((ok) => { if (!ok) failed(); }).catch(failed);
+  };
+  if (picking && child) return (
+    <div className="start profiles avatars" data-testid="avatars">
+      <h1 data-testid="start-title" ref={title} tabIndex={-1}>Pick your picture, {child.name}!</h1>
+      <div className="avatar-grid" role="group" aria-label="Choose a picture">
+        {AVATARS.map((a) => (
+          <button key={a.id} type="button" className={`avatar-opt${child.avatar === a.id ? " on" : ""}`} data-testid={`avatar-${a.id}`} aria-label={a.label} aria-pressed={child.avatar === a.id} onClick={() => pickAvatar(a.id)}>
+            <img src={avatarSrc(a.id)} alt="" width={96} height={96} draggable={false} />
+          </button>
+        ))}
+      </div>
+      <button type="button" className="switch-child" data-testid="avatar-skip" onClick={() => setPicking(false)}>{child.avatar ? "Keep my picture" : "Not now"}</button>
+    </div>
+  );
   if (profiles && kids.length > 1) return (
     <div className="start profiles" data-testid="profiles">
-      <h1 data-testid="start-title">Who&rsquo;s learning today?</h1>
+      <h1 data-testid="start-title" ref={title} tabIndex={-1}>Who&rsquo;s learning today?</h1>
       <div className="profile-grid" role="group" aria-label="Choose who is learning">
         {kids.map((k, i) => (
-          <button key={k.id} type="button" className="profile" data-testid={`profile-${i}`} onClick={() => { chooseChild(k.id); profileChosen = true; setProfiles(false); }}>
-            <span className={`profile-face c${i % 4}`} aria-hidden>{Array.from(k.name.trim())[0]?.toUpperCase() ?? "?"}</span>
+          <button key={k.id} type="button" className="profile" data-testid={`profile-${i}`} onClick={() => { chooseChild(k.id); profileChosen = true; setProfiles(false); if (!k.avatar) setPicking(true); /* first time: pick a picture */ }}>
+            <Face child={k} i={i} />
             <b>{k.name}</b>
             {k.grade >= 1 && <small>Grade {k.grade}</small>}
           </button>
@@ -104,11 +136,16 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
     : "Tap Leo or Mia to hear them say hi."; // whether they are AI is said in the small print below, where it is always true for this visitor
   return (
     <div className="start" data-testid="onboarding">
-      <h1 data-testid="start-title">{child ? `Hi, ${child.name}!` : "Choose your tutor"}</h1>
+      <h1 data-testid="start-title" ref={title} tabIndex={-1}>{child ? `Hi, ${child.name}!` : "Choose your tutor"}</h1>
       <p className="lead">{lead}</p>
-      {kids.length > 1 && child && (
-        <button type="button" className="switch-child" data-testid="switch-child" onClick={() => { stopPreview(); setProfiles(true); }}>Not {child.name}? Switch</button>
+      {child && (
+        <div className="me" data-testid="me">
+          <Face child={child} i={Math.max(0, kids.findIndex((k) => k.id === child.id))} small />
+          <button type="button" className="switch-child" data-testid="change-avatar" onClick={() => { stopPreview(); setPicking(true); }}>{child.avatar ? "Change picture" : "Pick your picture"}</button>
+          {kids.length > 1 && <button type="button" className="switch-child" data-testid="switch-child" onClick={() => { stopPreview(); setProfiles(true); }}>Not {child.name}? Switch</button>}
+        </div>
       )}
+      {saveNote && <p className="save-note" role="status" data-testid="avatar-note">{saveNote}</p>}
       <div className="pick">
         {TEACHERS.map((id) => (
           <button key={id} type="button" className={`teacher-card ${id} ${teacher === id ? "on" : ""}`} data-testid={`pick-${id}`} onClick={() => pick(id)} aria-pressed={teacher === id} aria-label={`${LOOKS[id].name}. ${TAGLINE[id]}`}>
@@ -429,4 +466,11 @@ function SignOutLink() {
       <button type="submit" className="link-btn" data-testid="learn-signout">Sign out</button>
     </form>
   );
+}
+
+/** A child's face on the start screen: the picture they picked (one of ours), or the first letter of their name in a coloured circle. */
+function Face({ child, i, small = false }: { child: LessonChild; i: number; small?: boolean }) {
+  return child.avatar
+    ? <span className={`profile-face pic${small ? " small" : ""}`}><img src={avatarSrc(child.avatar)} alt={small ? `${child.name}'s picture: ${avatarLabel(child.avatar)}` : ""} width={small ? 56 : 96} height={small ? 56 : 96} draggable={false} /></span>
+    : <span className={`profile-face c${i % 4}${small ? " small" : ""}`} aria-hidden>{Array.from(child.name.trim())[0]?.toUpperCase() ?? "?"}</span>;
 }

@@ -4,6 +4,7 @@
  * Client-safe: types and pure helpers only.
  */
 import { gradeLabel, isValidGrade } from "./grades";
+import { isAvatarId, type AvatarId } from "./avatars";
 import { interestLabel, isInterestId, MAX_INTERESTS } from "./interests";
 
 export interface ChildInfo {
@@ -14,6 +15,8 @@ export interface ChildInfo {
   grade: number;
   /** Ids from the fixed list in interests.ts. */
   interests: string[];
+  /** The profile picture the child picked (an id from avatars.ts), or null. Shown on the start screen only; the tutor never sees it. */
+  avatar?: AvatarId | null;
 }
 
 export const CHILD_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,11 +40,11 @@ export function childDisplayName(nickname: unknown): string | null {
 }
 
 /** One learner row as ChildInfo, or null when it has no usable name. Unknown interests are dropped, a bad grade refuses the row. */
-export function toChildInfo(row: { id?: unknown; nickname?: unknown; grade?: unknown; interests?: unknown }): ChildInfo | null {
+export function toChildInfo(row: { id?: unknown; nickname?: unknown; grade?: unknown; interests?: unknown; avatar?: unknown }): ChildInfo | null {
   const name = childDisplayName(row.nickname);
   if (!name || typeof row.id !== "string" || !CHILD_ID_RE.test(row.id) || !isValidGrade(row.grade)) return null;
   const interests = Array.isArray(row.interests) ? row.interests.filter(isInterestId).slice(0, MAX_INTERESTS) : [];
-  return { id: row.id.toLowerCase(), name, grade: row.grade, interests };
+  return { id: row.id.toLowerCase(), name, grade: row.grade, interests, avatar: isAvatarId(row.avatar) ? row.avatar : null };
 }
 
 /** Which child a turn is for: the one the browser named if it is this parent's, else the only child, else nobody. */

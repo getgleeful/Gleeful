@@ -4,6 +4,7 @@ import { getTesterCode } from "./tester";
 import { BRAIN_ENDPOINT } from "./protocol";
 import { CHILD_ID_RE, childDisplayName } from "@/lib/learner/child";
 import { isValidGrade } from "@/lib/learner/grades";
+import { isAvatarId, type AvatarId } from "@/lib/learner/avatars";
 
 /**
  * Can THIS visitor actually reach the AI right now? Honesty copy ("AI teacher",
@@ -41,7 +42,7 @@ export function aiReachable(modelBuild: boolean, r: Reach): boolean {
 export const useReach = create<{ ai: boolean }>(() => ({ ai: false }));
 
 /** A child as the lesson screen knows them: the parent's own saved first name and grade, sent by our server to the signed-in parent's browser. */
-export interface LessonChild { id: string; name: string; grade: number }
+export interface LessonChild { id: string; name: string; grade: number; avatar?: AvatarId | null }
 const CHILD_KEY = "gleeful.child";
 /**
  * Who is learning. `children` is the signed-in parent's list (empty for a visitor); `child` is the one picked:
@@ -56,15 +57,21 @@ export function chooseChild(id: string) {
   useChild.setState({ child: c });
   try { sessionStorage.setItem(CHILD_KEY, c.id); } catch { /* private mode: the pick lasts for this page */ }
 }
+/** The picture a child just picked, shown at once (the server saves it separately; see src/app/learn/avatarAction.ts). */
+export function setChildAvatar(id: string, avatar: AvatarId | null) {
+  const st = useChild.getState();
+  const children = st.children.map((c) => (c.id === id ? { ...c, avatar } : c));
+  useChild.setState({ children, child: st.child?.id === id ? { ...st.child, avatar } : st.child });
+}
 /** The server's list, checked again here (a name is drawn on screen and spoken): anything odd is dropped. */
 export function parseChildren(v: unknown): LessonChild[] {
   if (!Array.isArray(v)) return [];
   const out: LessonChild[] = [];
   for (const x of v.slice(0, 8)) {
-    const o = x as { id?: unknown; name?: unknown; grade?: unknown } | null;
+    const o = x as { id?: unknown; name?: unknown; grade?: unknown; avatar?: unknown } | null;
     const name = childDisplayName(o?.name);
     if (!o || typeof o.id !== "string" || !CHILD_ID_RE.test(o.id) || !name || !isValidGrade(o.grade)) continue;
-    out.push({ id: o.id.toLowerCase(), name, grade: o.grade });
+    out.push({ id: o.id.toLowerCase(), name, grade: o.grade, avatar: isAvatarId(o.avatar) ? o.avatar : null });
   }
   return out;
 }
