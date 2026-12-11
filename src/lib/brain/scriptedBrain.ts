@@ -106,7 +106,7 @@ export class ScriptedBrain implements Brain {
           this.pending = null;
         }
         // A goodbye gets a goodbye, with nothing more to answer (founder, 12 Dec 2026).
-        if (isFarewell(input.text)) return { segments: [S(farewellLine(), A("gesture", { gesture: "wave" }))] };
+        if (isFarewell(input.text, ctx.childName)) return { segments: [S(farewellLine(ctx.childName), A("gesture", { gesture: "wave" }))] };
         const hit = INTENTS.find(([, re]) => re.test(input.text));
         return this.intent(hit ? hit[0] : "unknown", input.text, ctx);
       }
