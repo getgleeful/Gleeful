@@ -574,6 +574,16 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-top-acct { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; font-weight: 700; font-size: .94rem; white-space: nowrap; color: var(--ink); text-decoration: none; }
 .lp-top-acct:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .lp-top-night .lp-top-acct { color: #FFF6E3; }
+/* "Log in" is a real button (outlined), so a returning family finds it at once. */
+.lp-top-login { padding: 0 16px; min-height: 44px; border: 2px solid var(--night); border-radius: 8px; background: rgba(255,255,255,.72); }
+.lp-top-login:hover { text-decoration: none; background: #fff; }
+.lp-top-night .lp-top-login { border-color: #FFF6E3; background: transparent; }
+.lp-top-night .lp-top-login:hover { background: rgba(255,246,227,.12); }
+/* Signed in (the classroom button is on the bar): "Try free" is not for them. */
+.lp-top-r:has([data-testid="nav-classroom"]) [data-testid="nav-try"], .lp-top-r:has([data-testid="nav-classroom"]) > .lp-pill-cta:not([data-testid="nav-classroom"]) { display: none; }
+.lp-narrow { display: none; }
+@media (max-width: 420px) { .lp-wide { display: none; } .lp-narrow { display: inline; } }
+@media (max-width: 560px) { .lp-top-r:has([data-testid="nav-classroom"]) .lp-top-acct { display: none; } } /* phones: Parent area stays in the Menu */
 .lp-menu-out { display: contents; }
 .lp-menu-out button { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; font: inherit; font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; }
 .lp-menu-out button:hover { background: rgba(31, 42, 68, .07); }
@@ -587,7 +597,7 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
   .lp-pill-cta .lp-icon { display: none; } /* room for Sign in / Parent area in the bar */
   .lp-top-acct { padding: 0 4px; }
 }
-@media (max-width: 380px) { .lp-top-acct { display: none; } } /* the smallest phones: Sign in stays in the Menu */
+@media (max-width: 380px) { .lp-top-acct { display: none; } } /* the smallest phones: Log in stays in the Menu */
 @media (prefers-reduced-motion: reduce) { .lp-pill-cta, .lp-menu summary { transition: none; } .lp-pill-cta:active { transform: none; } .lp-menu-list { animation-name: lp-fade-in; } }
 
 /* ---- Hero headline: Fraunces on the scene itself, no slab. A soft paper halo (not a box) keeps it readable over any 3D frame. */

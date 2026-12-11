@@ -191,7 +191,10 @@ describe("taste UI helpers: chips and paywall", () => {
     const src = fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8");
     expect(src).toMatch(/For grown-ups/);
     expect(src).not.toMatch(/not switched on|PAYMENTS_OFF/); // launch copy carries no staging notes (founder, 4 Dec 2026)
-    expect(src).toMatch(/href="\/sign-in" data-testid="start-trial"/);
+    expect(src).toMatch(/<TrialCta className="lp-btn lp-btn-main" testid="start-trial" \/>/);
+    const acct = fs.readFileSync("src/components/landing/AccountLinks.tsx", "utf8");
+    expect(acct).toMatch(/href="\/sign-in" data-testid=\{testid\}>Start 7-day free trial/); // signed out: the trial
+    expect(acct).toMatch(/href="\/learn" data-testid=\{testid\} data-signed-in="1">Go to classroom/); // signed in: no "free trial" (Kiko, 11 Dec 2026)
   });
 });
 
