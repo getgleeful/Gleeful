@@ -33,7 +33,7 @@ import BounceText from "./BounceText";
 import { BEAT_EVENT, emitSpeaking } from "@/lib/sound/events";
 import { CHOOSE_LINE, HERO_H1, TRIAL_LINE } from "./scenes";
 import { FINALE_COPY, HERO_COPY } from "./trip/copy";
-import { TrialCta } from "./AccountLinks";
+import { useSignedIn } from "./AccountLinks";
 
 const Stage = dynamic(() => import("@/components/Stage"), { ssr: false });
 
@@ -122,6 +122,7 @@ export default function ClassroomHero() {
     const t = setTimeout(up, 9000); // never leave the still up for good (the GLB fallback itself gives up at 8 s)
     return () => { window.removeEventListener("gleeful:stage-ready", up); clearTimeout(t); };
   }, []);
+  const signedIn = useSignedIn();
   const [over, setOver] = useState(false);
   const id = useRef(randomId());
   const voice = useRef<TasteVoice | null>(null);
@@ -807,14 +808,24 @@ export default function ClassroomHero() {
         )}
 
         <p className="lp-sr" role="status">{over && lines.length > 0 ? "Your free tries are used. A note for grown-ups follows." : ""}</p>
-        {over && (() => {
+        {(over || signedIn) && (() => {
           const p = paywallCopy(name, topic);
+          // A family that is signed in (on a trial or a plan) is not being sold anything: one big button back to their classroom
+          // (Kiko, 11 Dec 2026). /learn then asks who is learning when the family has more than one child, and goes straight to
+          // "pick Leo or Mia" when there is one.
+          if (signedIn) return (
+            <div className="lp-card lp-paywall lp-paywall-back" data-testid="paywall" data-signed-in="1" role="region" aria-label="Back to your classroom" tabIndex={-1} ref={lines.length === 0 ? focusOnce : undefined}>
+              <p className="lp-tag">Welcome back</p>
+              <h2 className="lp-paywall-h" data-testid="paywall-h">Your classroom is ready.</h2>
+              <a className="lp-btn lp-btn-main lp-btn-big" href="/learn" data-testid="start-trial">Back to classroom</a>
+            </div>
+          );
           return (
             <div className="lp-card lp-paywall" data-testid="paywall" role="region" aria-label="For grown-ups: keep learning" tabIndex={-1} ref={lines.length === 0 ? focusOnce : undefined}>
               <p className="lp-tag">For grown-ups</p>
               <h2 className="lp-paywall-h" data-testid="paywall-h">{p.heading}</h2>
               <p>{p.body}</p>
-              <TrialCta className="lp-btn lp-btn-main" testid="start-trial" />
+              <a className="lp-btn lp-btn-main" href="/sign-in" data-testid="start-trial">Start 7-day free trial</a>
               <p className="lp-fine-print lp-paywall-money"><b className="lp-trial-note" data-testid="paywall-trial-note"><Icon name="lock" size={16} /> {TRIAL_LINE}</b></p>
               <a className="lp-link" href="/pricing">See pricing</a>
             </div>
