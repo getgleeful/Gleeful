@@ -143,6 +143,32 @@ function Water({ id, color }: { id: WorldId; color: string }) {
   return <points geometry={geo}><pointsMaterial size={0.06} color="#e8f8ff" transparent opacity={0.6} depthWrite={false} /></points>;
 }
 
+/** The winter town (Place.snowing): soft flakes always drifting down and sideways. Still with reduced motion. */
+function Snowfall({ id }: { id: WorldId }) {
+  const geo = useMemo(() => {
+    let seed = 11;
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const n = 700, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (r() - 0.5) * 16; pos[i * 3 + 1] = r() * 7; pos[i * 3 + 2] = -r() * 14 + 2.5; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, []);
+  const calm = useMemo(calmNow, []);
+  useFrame(({ clock }, dt) => {
+    if (fx.shown !== id || calm) return;
+    const p = geo.attributes.position as THREE.BufferAttribute, a = p.array as Float32Array, t = clock.elapsedTime;
+    for (let i = 0; i < a.length; i += 3) {
+      a[i + 1] -= dt * (0.45 + (i % 7) * 0.04);
+      a[i] += Math.sin(t * 0.8 + i) * dt * 0.15;
+      if (a[i + 1] < 0) a[i + 1] += 7;
+    }
+    p.needsUpdate = true;
+  });
+  useEffect(() => () => geo.dispose(), [geo]);
+  return <points geometry={geo}><pointsMaterial size={0.11} color="#ffffff" transparent opacity={0.95} depthWrite={false} /></points>;
+}
+
 export function placeScene(id: WorldId): ComponentType {
   function Place() {
     const ref = useRef<THREE.Group>(null);
@@ -157,6 +183,7 @@ export function placeScene(id: WorldId): ComponentType {
         <Ground ground={place.ground} sky={def.background} radius={place.radius} sea={place.sea} />
         {place.props.map((p) => <Prop key={p.id} world={id} p={p} />)}
         {place.water && <Water id={id} color={def.background} />}
+        {place.snowing && <Snowfall id={id} />}
       </group>
     );
   }

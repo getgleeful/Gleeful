@@ -25,6 +25,7 @@ export const WORLD_SCENES: Record<WorldId, ComponentType> = {
   island: placeScene("island"),
   city: placeScene("city"),
   jungle: placeScene("jungle"),
+  winter: placeScene("winter"),
 };
 
 /** Terrain height under a point, for worlds with uneven ground. Flat if absent. */

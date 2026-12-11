@@ -52,7 +52,8 @@ export function motionAt(kind: MotionKind, t: number, seed = 0, speed = 1): Moti
       const x = 0.8 * Math.sin(0.35 * s), z = 0.45 * Math.sin(0.5 * s + 2);
       const vx = 0.8 * 0.35 * Math.cos(0.35 * s), vz = 0.45 * 0.5 * Math.cos(0.5 * s + 2);
       const beat = Math.abs(Math.cos(9 * s));
-      return { x, z, y: 0.25 * Math.sin(0.8 * s) + 0.08 * beat, heading: headingOf(vx, vz), sx: 0.35 + 0.65 * beat, pitch: 0 };
+      // It keeps its wings toward the child (the model has a dark back: practice screenshots, 12 Dec 2026), turning only a little.
+      return { x, z, y: 0.25 * Math.sin(0.8 * s) + 0.08 * beat, heading: 0.35 * Math.tanh(vx * 3) + 0.05 * Math.tanh(vz), sx: 0.45 + 0.55 * beat, pitch: 0 };
     }
     case "ground_bird": return groundBird(s);
     case "swim": { // a fish, dolphin, shark or turtle swimming to and fro, rising and sinking gently

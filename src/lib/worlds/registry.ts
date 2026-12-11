@@ -9,7 +9,7 @@
 import type { Action } from "@/lib/scene/commands";
 import type { MotionKind } from "./motion";
 
-export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden" | "desert" | "moon" | "island" | "city" | "jungle";
+export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden" | "desert" | "moon" | "island" | "city" | "jungle" | "winter";
 export type Environment = "classroom" | "planet_surface" | "market" | "place";
 /** How the camera frames a world: indoors (close) or outdoors (higher, wider). */
 export type Framing = "indoor" | "outdoor";
@@ -26,7 +26,7 @@ export interface Interactive { label: string; inspect: { title: string; body: st
  * a table in the classroom, a market counter with baskets, a rover tray with sample bins on Mars (founder, 9 Dec 2026:
  * "not just the table, we want this to be as immersive as we can"). The tutor walks to `show_spot` (one of `spots`) behind it.
  */
-export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" | "rug" | "lander" | "driftwood" | "cart" | "vine" }
+export interface Station { x: number; z: number; look: "table" | "stall" | "rover" | "log" | "crate" | "reef" | "bench" | "rug" | "lander" | "driftwood" | "cart" | "vine" | "sled" }
 
 /**
  * A world drawn by the WORLD BUILDER (src/components/scene/PlaceScene.tsx) from data alone (founder, 9 Dec 2026: "New
@@ -36,13 +36,13 @@ export interface Station { x: number; z: number; look: "table" | "stall" | "rove
 export interface PlaceProp {
   id: string; x: number; z: number; h: number; y?: number; rotY?: number;
   asset?: string;
-  prim?: { shape: "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower"; color: "sand" | "stone" | "clay" | "leaf" | "sea" | "cloth" | "wood" | "sun" };
+  prim?: { shape: "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower" | "pine" | "snowman" | "house" | "lamp"; color: "sand" | "stone" | "clay" | "leaf" | "sea" | "cloth" | "wood" | "sun" };
   /** How the animal moves around its spot (lib/worlds/motion.ts). Still when the child asks for reduced motion. */
   move?: MotionKind;
 }
 /** `water`: the world is under water: a blue-green haze that thickens with distance, and slow rising bubbles. */
 /** `radius`: how far the ground reaches, in metres (default 40); an island is small, with sea all round. */
-export interface Place { ground: string; props: PlaceProp[]; water?: boolean; radius?: number; /** Sea colour all round a small ground (an island). */ sea?: string }
+export interface Place { ground: string; props: PlaceProp[]; water?: boolean; /** Gentle snow always falling (the winter town). */ snowing?: boolean; radius?: number; /** Sea colour all round a small ground (an island). */ sea?: string }
 
 export interface WorldDef {
   id: WorldId;
@@ -114,6 +114,8 @@ const BC_LIFE_CYCLE: Source = { id: "butterfly_conservation_life_cycle", title: 
 const AMNH_METAMORPHOSIS: Source = { id: "amnh_metamorphosis", title: "Butterfly metamorphosis — American Museum of Natural History", url: "https://www.amnh.org/exhibitions/butterflies/metamorphosis" };
 const SFE_POLLINATORS: Source = { id: "sfe_pollinators", title: "The power of pollinators — SF Environment", url: "https://sfenvironment.org/files/fliers/files/sfe_ed_g-3_the_power_of_pollinators.pdf" };
 const YALE_EARTHWORMS: Source = { id: "yale_teachers_soil", title: "Nature-inspired solutions — Yale National Initiative curriculum unit", url: "https://teachers.yale.edu/curriculum/units/2023/5/2/7" };
+const SCIJINKS_SNOWFLAKES: Source = { id: "scijinks_snowflakes", title: "No two snowflakes are alike — NOAA SciJinks", url: "https://scijinks.gov/snowflakes/" };
+const NSIDC_SNOW: Source = { id: "nsidc_science_of_snow", title: "Science of Snow — National Snow and Ice Data Center", url: "https://nsidc.org/learn/parts-cryosphere/snow/science-snow" };
 const NATGEO_DESERT: Source = { id: "natgeo_edu_desert", title: "Desert — National Geographic Education", url: "https://education.nationalgeographic.org/resource/desert/" };
 const NATGEO_DESERTS_EXPLAINED: Source = { id: "natgeo_edu_deserts_explained", title: "Deserts, explained — National Geographic Education", url: "https://education.nationalgeographic.org/resource/deserts-explained/" };
 const NATGEO_COLD_DESERTS: Source = { id: "natgeo_edu_deserts", title: "Deserts (cold deserts) — National Geographic Education", url: "https://education.nationalgeographic.org/resource/deserts/" };
@@ -212,6 +214,17 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         ],
         hint: "",
         explain: "Antarctica is the biggest desert. A desert is a place with very little rain or snow, hot or cold.",
+      },
+      q_snowflake_recall: {
+        id: "q_snowflake_recall", skill: "science.weather.snow",
+        prompt: "Quick check, no hints: where does a snowflake start to grow?",
+        options: [
+          { id: "cloud", label: "Inside a cold cloud", correct: true, keywords: ["cloud", "sky"] },
+          { id: "ground", label: "On the cold ground", correct: false, keywords: ["ground", "floor"] },
+          { id: "sea", label: "In the sea", correct: false, keywords: ["sea", "ocean", "water"] },
+        ],
+        hint: "",
+        explain: "A snowflake grows inside a cold cloud, when water vapour freezes onto a tiny speck and becomes an ice crystal.",
       },
       q_moon_recall: {
         id: "q_moon_recall", skill: "science.space.moon",
@@ -750,6 +763,81 @@ export const WORLDS: Record<WorldId, WorldDef> = {
       { id: "desert_cold", text: "The largest desert on Earth is Antarctica. It is also the coldest desert.", sourceId: NATGEO_COLD_DESERTS.id },
     ],
     sources: [NATGEO_DESERT, NATGEO_DESERTS_EXPLAINED, NATGEO_COLD_DESERTS],
+    reviewStatus: "pending human review",
+  },
+  winter: {
+    id: "winter",
+    title: "Snowy Town",
+    subject: "science",
+    // No goWords (lesson 112). Gaddi, 11 Dec 2026: snow belongs in a snowy town in winter, not on a sunny garden.
+    bestFor: "snow and winter: how snow and snowflakes form, why snow is white and quiet, cold weather, snowmen, what winter is like in a cold town: the child stands on a pretend snowy street in winter with snow falling and taps the snowman, the pine tree and the animals",
+    simulationNotice: "Pretend snowy town · not a real place",
+    environment: "place",
+    framing: "outdoor",
+    background: "#d3dfea",
+    transit: "fade",
+    helmet: false,
+    arrivalSpot: "street",
+    actions: ["run", "jump", "hop", "sit", "clap"],
+    spots: { street: [-0.15, -0.6], snowman_side: [1.1, -1.3], pine_side: [-1.1, -1.4], show_spot: [-0.1, -0.62] },
+    station: { x: -0.1, z: 0.55, look: "sled" },
+    place: {
+      ground: "#eef3f8",
+      snowing: true,
+      props: [
+        { id: "buildings", asset: "tp_city_buildings", x: 2, z: -26, h: 9, rotY: 0.1 },
+        { id: "house", prim: { shape: "house", color: "clay" }, x: -4.6, z: -8.5, h: 3.2, rotY: 0.25 },
+        { id: "house_2", prim: { shape: "house", color: "sea" }, x: 0.6, z: -10, h: 3.6, rotY: -0.05 },
+        { id: "house_3", prim: { shape: "house", color: "sand" }, x: 5.6, z: -8.2, h: 3.0, rotY: -0.3 },
+        { id: "pine", prim: { shape: "pine", color: "leaf" }, x: -2.4, z: -3.4, h: 3.0 },
+        { id: "pine_2", prim: { shape: "pine", color: "leaf" }, x: 3.6, z: -4.8, h: 3.6 },
+        { id: "pine_3", prim: { shape: "pine", color: "leaf" }, x: -6.5, z: -6.0, h: 2.6 },
+        { id: "lamp", prim: { shape: "lamp", color: "stone" }, x: 2.3, z: -2.6, h: 2.4 },
+        { id: "snowman", prim: { shape: "snowman", color: "cloth" }, x: 1.35, z: -1.6, h: 1.1, rotY: -0.4 },
+        { id: "bench", asset: "tp_park_bench", x: -3.4, z: -2.2, h: 0.7, rotY: 0.6 },
+        { id: "dog", asset: "tp_dog", x: -1.2, z: -2.4, h: 0.45, rotY: 0.9, move: "crawl" },
+        { id: "rabbit", asset: "tp_rabbit", x: 0.4, z: -2.0, h: 0.3, rotY: -0.5, move: "hop" },
+      ],
+    },
+    targets: {
+      snowman: "a snowman", pine: "a pine tree with snow on it", house: "a house with a snowy roof", lamp: "a street lamp",
+      bench: "a bench covered in snow", dog: "a dog out for a walk", rabbit: "a rabbit hopping in the snow", buildings: "the tall city buildings far away",
+      ground: "the soft white snow on the street",
+    },
+    interactive: {
+      snowman: {
+        label: "Snowman",
+        inspect: { title: "Made of snow", body: "Snow starts high up in a cold cloud. Fresh snow is mostly air, so it is soft and squishy.", factIds: ["snow_forms", "snow_air"], hint: "Squeeze some snow in your mind. Is it hard or soft?", closeLabel: "Close" },
+      },
+      pine: {
+        label: "Snowy pine",
+        inspect: { title: "A quiet, white world", body: "Snow looks white because it bounces back most of the sunlight. Fluffy snow soaks up sound, so a snowy street is very quiet.", factIds: ["snow_white", "snow_quiet"], hint: "Listen. What do you hear?", closeLabel: "Close" },
+      },
+    },
+    questions: {
+      q_snowflake: {
+        id: "q_snowflake", skill: "science.weather.snow",
+        prompt: "How many arms does a snowflake have?",
+        options: [
+          { id: "six", label: "Six", correct: true, keywords: ["six", "6"] },
+          { id: "four", label: "Four", correct: false, keywords: ["four", "4"] },
+          { id: "eight", label: "Eight", correct: false, keywords: ["eight", "8"] },
+        ],
+        hint: "Ice crystals grow in a pattern. Think of a star with an even number of points, more than four.",
+        explain: "Ice grows in a six-sided pattern, so snowflakes have six sides or six arms. Each one meets different cold and wet air on its way down, so no two look exactly the same.",
+      },
+    },
+    facts: [
+      { id: "snow_forms", text: "A snowflake starts inside a cloud, when water vapour freezes onto a tiny speck and grows into an ice crystal. It is not just a frozen raindrop.", sourceId: SCIJINKS_SNOWFLAKES.id },
+      { id: "snow_six", text: "Ice crystals grow in a six-sided pattern, so snowflakes have six sides or six arms.", sourceId: SCIJINKS_SNOWFLAKES.id },
+      { id: "snow_unique", text: "Each snowflake meets different temperatures and wetness as it falls through the cloud, so two exactly the same are very, very unlikely.", sourceId: SCIJINKS_SNOWFLAKES.id },
+      { id: "snow_cold", text: "Snow forms when the air is at or below freezing: 0 °C (32 °F).", sourceId: NSIDC_SNOW.id },
+      { id: "snow_air", text: "Most of a layer of fresh snow is air.", sourceId: NSIDC_SNOW.id },
+      { id: "snow_white", text: "Clean snow reflects most of the sunlight that hits it, so it looks white.", sourceId: NSIDC_SNOW.id },
+      { id: "snow_quiet", text: "Fresh, fluffy snow soaks up sound, which is why a snowy day can be so quiet.", sourceId: NSIDC_SNOW.id },
+      { id: "snow_blanket", text: "Snow is a good insulator: a thick layer slows the heat escaping from the ground, like a blanket.", sourceId: NSIDC_SNOW.id },
+    ],
+    sources: [SCIJINKS_SNOWFLAKES, NSIDC_SNOW],
     reviewStatus: "pending human review",
   },
   moon: {

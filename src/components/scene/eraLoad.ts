@@ -100,6 +100,8 @@ function frond(yaw: number, len: number, lift: number): THREE.BufferGeometry {
 }
 
 /** Shapes are 1 unit tall with the pivot at the bottom centre; the caller scales to metres (PRIM_H). Matte clay look: soft palette, rounded forms, smooth normals. */
+const SNOW = new THREE.Color("#f7f9fc");
+
 export function primGeometry(shape: PrimShape, color: keyof typeof PRIM_COLORS): THREE.BufferGeometry {
   const base = new THREE.Color(PRIM_COLORS[color]);
   const dark = shade(PRIM_COLORS[color], 0.82);
@@ -132,6 +134,40 @@ export function primGeometry(shape: PrimShape, color: keyof typeof PRIM_COLORS):
     case "tower":
       parts.push(part(at(rbox(0.36, 0.78, 0.36, 0.04), 0, 0.39, 0), base), part(at(rbox(0.46, 0.1, 0.46, 0.03), 0, 0.83, 0), dark), part(at(new THREE.ConeGeometry(0.3, 0.17, 8), 0, 0.915, 0), shade(PRIM_COLORS.clay, 1)));
       break;
+    // The winter town (Gaddi, 11 Dec 2026: snow belongs in a snowy town). Snow is a fixed soft white, whatever `color` says.
+    case "pine": { // a trunk and three stacked cones, each with a cap of snow
+      const pine = new THREE.Color("#3f6f4f"), pineLite = new THREE.Color("#4d8160");
+      parts.push(part(at(new THREE.CylinderGeometry(0.04, 0.06, 0.2, 8), 0, 0.1, 0), wood));
+      ([[0.34, 0.42, 0.34], [0.27, 0.36, 0.58], [0.19, 0.3, 0.8]] as const).forEach(([r, h, y], i) => {
+        parts.push(part(at(new THREE.ConeGeometry(r, h, 12), 0, y, 0), i % 2 ? pineLite : pine));
+        parts.push(part(at(new THREE.ConeGeometry(r * 0.62, h * 0.42, 12), 0, y + h * 0.3, 0), SNOW));
+      });
+      break;
+    }
+    case "snowman": { // three snowballs, a hat, coal eyes and buttons, a carrot nose
+      const coal = new THREE.Color("#2b2b33"), carrot = new THREE.Color("#e8843a");
+      parts.push(part(at(new THREE.SphereGeometry(0.22, 20, 14), 0, 0.2, 0), SNOW), part(at(new THREE.SphereGeometry(0.16, 20, 14), 0, 0.5, 0), SNOW), part(at(new THREE.SphereGeometry(0.115, 18, 12), 0, 0.73, 0), SNOW));
+      parts.push(part(at(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 16), 0, 0.83, 0), coal), part(at(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 16), 0, 0.91, 0), coal));
+      parts.push(part(at(new THREE.ConeGeometry(0.022, 0.13, 8).rotateX(Math.PI / 2), 0, 0.73, 0.17), carrot));
+      for (const x of [-0.04, 0.04]) parts.push(part(at(new THREE.SphereGeometry(0.016, 8, 6), x, 0.77, 0.1), coal));
+      for (const y of [0.46, 0.52, 0.58]) parts.push(part(at(new THREE.SphereGeometry(0.018, 8, 6), 0, y, 0.155), coal));
+      break;
+    }
+    case "house": { // walls in `color`, a snowy roof, a door and two warm windows
+      const glow = new THREE.Color("#ffd98a"), door = new THREE.Color("#6b4a32");
+      parts.push(part(at(rbox(1, 0.58, 0.8, 0.04), 0, 0.29, 0), base));
+      parts.push(part(at(new THREE.CylinderGeometry(0.62, 0.62, 0.9, 3, 1).rotateX(-Math.PI / 2).scale(1, 0.65, 1), 0, 0.78, 0), SNOW)); // gable to the front: the classic house shape
+      parts.push(part(at(rbox(0.18, 0.3, 0.03, 0.01), 0, 0.15, 0.41), door));
+      for (const x of [-0.3, 0.3]) parts.push(part(at(rbox(0.18, 0.16, 0.03, 0.01), x, 0.36, 0.41), glow));
+      parts.push(part(at(rbox(0.1, 0.22, 0.1, 0.02), 0.28, 0.98, -0.15), dark));
+      break;
+    }
+    case "lamp": { // a dark post, a warm lamp, a little snow on top
+      const iron = new THREE.Color("#3a3f4a"), glow = new THREE.Color("#ffe3a0");
+      parts.push(part(at(new THREE.CylinderGeometry(0.06, 0.08, 0.06, 10), 0, 0.03, 0), iron), part(at(new THREE.CylinderGeometry(0.025, 0.03, 0.82, 8), 0, 0.44, 0), iron));
+      parts.push(part(at(new THREE.CylinderGeometry(0.07, 0.05, 0.12, 8), 0, 0.91, 0), glow), part(at(new THREE.ConeGeometry(0.1, 0.07, 8), 0, 1.0, 0), iron), part(at(new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 1.02, 0), SNOW));
+      break;
+    }
   }
   const merged = mergeGeometries(parts, false) ?? parts[0];
   for (const p of parts) if (p !== merged) p.dispose();

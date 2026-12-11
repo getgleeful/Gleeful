@@ -37,3 +37,20 @@ describe("animal motion", () => {
     for (const id of ["tree", "tree_2", "flowers", "flowers_2", "leaf"]) expect(props.find((p) => p.id === id)?.move, id).toBeUndefined();
   });
 });
+
+describe("the Snowy Town (Gaddi, 11 Dec 2026: snow belongs in a snowy town, not a sunny garden)", () => {
+  it("snow questions go to the Snowy Town; rain and storms still go to the garden, heat to the desert", async () => {
+    const { weatherWorld } = await import("@/lib/weather/spec");
+    expect(weatherWorld("snow")).toBe("winter");
+    expect(weatherWorld("rain")).toBe("garden");
+    expect(weatherWorld("heat")).toBe("desert");
+  });
+  it("it always snows there, it says it is pretend, and every fact has a source", () => {
+    const w = WORLDS.winter;
+    expect(w.place?.snowing).toBe(true);
+    expect(w.simulationNotice).toMatch(/Pretend/);
+    const ids = new Set(w.sources.map((s) => s.id));
+    for (const f of w.facts) expect(ids.has(f.sourceId), f.id).toBe(true);
+    for (const it of Object.values(w.interactive)) for (const id of it.inspect.factIds) expect(w.facts.some((f) => f.id === id), id).toBe(true);
+  });
+});

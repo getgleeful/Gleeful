@@ -33,7 +33,9 @@ export const MAX_PROPS_PER_ERA = 9;
 export const PRIM_COLORS = { sand: "#dcc08a", stone: "#b9afa0", clay: "#c4854d", leaf: "#7fa95f", sea: "#6a9ec4", cloth: "#eee2c8", wood: "#9a6b3d", sun: "#f0c05a" } as const;
 export type PrimShape = "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower"
   /** Not in the model-visible kit: only an era stand-in table (eraAssets.ts) uses it (the Egypt palm), drawn in code until a file exists. */
-  | "palm";
+  | "palm"
+  /** Not in the model-visible kit either: the winter town draws these in code (registry.ts `winter`). */
+  | "pine" | "snowman" | "house" | "lamp";
 export interface EraProp { id: string; slot: SlotName; enter: "pop" | "rise" | "fade"; /** Set only for the generic kit: a simple shape drawn by code, no file. */ prim?: { shape: PrimShape; color: keyof typeof PRIM_COLORS } }
 export interface Era {
   id: string;

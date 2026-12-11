@@ -33,6 +33,7 @@ const LOOK = {
   driftwood: { top: "#b9a68a", leg: "#7d6b55", group: "mat" },
   cart: { top: "#f2efe6", leg: "#c0392b", group: "basket" },
   vine: { top: "#6d7f3c", leg: "#4a3a26", group: "mat" },
+  sled: { top: "#b8433a", leg: "#6b7480", group: "basket" },
 } as const;
 
 /** A plane that always faces the camera, standing on its bottom edge. */

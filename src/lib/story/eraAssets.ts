@@ -52,7 +52,7 @@ const STAND_IN: ReadonlyMap<string, { shape: PrimShape; color: keyof typeof PRIM
   ["step_temple", { shape: "cone", color: "stone", h: 4.5 }], ["olive_tree", { shape: "tree", color: "leaf", h: 3 }], ["ceiba_tree", { shape: "tree", color: "leaf", h: 4 }],
 ]);
 /** Height (metres) of each kit shape; Leo is 1.9. */
-export const PRIM_H: Readonly<Record<PrimShape, number>> = { box: 0.9, sphere: 0.9, cone: 1.8, pillar: 2.4, tree: 3, boat: 0.9, tent: 1.8, tower: 4, palm: 3.6 };
+export const PRIM_H: Readonly<Record<PrimShape, number>> = { box: 0.9, sphere: 0.9, cone: 1.8, pillar: 2.4, tree: 3, boat: 0.9, tent: 1.8, tower: 4, palm: 3.6, pine: 3, snowman: 1.1, house: 3.2, lamp: 2.4 };
 /** Backdrop props are bigger than anything beside Leo; the default stand-in follows the slot. */
 const SLOT_H = { backdrop: 4.5, far: 3, left: 1.4, right: 1.4, front: 0.7 } as const;
 

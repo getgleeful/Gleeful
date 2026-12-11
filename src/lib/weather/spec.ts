@@ -34,8 +34,8 @@ export function weatherAllowed(world: WorldId | "transit"): readonly WeatherKind
   return WEATHER_KINDS;
 }
 
-/** Where the tutor goes to show a kind of weather: the desert for a hot sun, the garden for everything else. */
-export function weatherWorld(kind: WeatherKind): WorldId { return kind === "heat" ? "desert" : "garden"; }
+/** Where the tutor goes to show a kind of weather: the desert for a hot sun, the snowy town for snow (Gaddi, 11 Dec 2026), the garden for everything else. */
+export function weatherWorld(kind: WeatherKind): WorldId { return kind === "heat" ? "desert" : kind === "snow" ? "winter" : "garden"; }
 
 const ASKS: readonly [WeatherKind, RegExp][] = [
   // Typhoons, hurricanes and tornadoes are left out on purpose: there is no pretend picture of them, so the tutor explains them in words.
