@@ -59,7 +59,7 @@ export function parseRequest(raw: unknown): Parsed {
   if (raw.played !== undefined) {
     if (!Array.isArray(raw.played) || raw.played.length > PLAYED_LIMITS.count) return bad("played");
     played = [];
-    for (const x of raw.played) { const t = gameText(x, PLAYED_LIMITS.sig); if (typeof x !== "string" || !t) return bad("played"); played.push(t); }
+    for (const x of raw.played) { const t = gameText(x, PLAYED_LIMITS.sig); if (t) played.push(t); } // a bad saved entry is dropped, never a reason to refuse the turn
   }
 
   if (raw.child !== undefined && (typeof raw.child !== "string" || !CHILD_ID_RE.test(raw.child))) return bad("child");

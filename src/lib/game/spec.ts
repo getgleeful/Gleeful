@@ -209,11 +209,8 @@ export function gameSig(g: GameSpec): string {
   return gameText(`${g.title.replace(/:+/g, " ")} :: ${first}`, PLAYED_LIMITS.sig); // "::" survives gameText, which the server applies again
 }
 const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-/** Same title, or same first question: the same game again. */
+/** Same first question (or first set, or first pair): the same game again. A shared title alone is not (models reuse "Quick quiz"). */
 export function playedBefore(g: GameSpec, played: readonly string[]): boolean {
-  const [t, f] = gameSig(g).split(" :: ").map(norm);
-  return played.some((sig) => {
-    const [pt, pf] = sig.split(" :: ").map(norm);
-    return (!!t && t === pt) || (!!f && f === pf);
-  });
+  const f = norm(gameSig(g).split(" :: ")[1] ?? "");
+  return !!f && played.some((sig) => norm(sig.split(" :: ")[1] ?? "") === f);
 }

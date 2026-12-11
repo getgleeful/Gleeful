@@ -21,11 +21,25 @@ const GOODBYE = new RegExp(
 /** A question or a request about something, not a goodbye. */
 const ASKING = /\?|\b(how|what|why|when|where|who|which|explain|tell\s+me|teach|mean|means|meaning|spell|translate|in\s+(spanish|french|tagalog|filipino|japanese|chinese|korean|german))\b/i;
 
-export function isFarewell(text: string): boolean {
+/**
+ * The WHOLE line must be a goodbye (review, 12 Dec 2026). With the goodbye words, the tutors' names, the child's own name and
+ * small filler words taken out, nothing may be left. So "bears are going to sleep in winter" (an answer), "I need to go to the
+ * bathroom", and above all "bye I want to die" or "I need to go, mom is hitting me" are NOT goodbyes: anything else in the line
+ * means the tutor answers it normally, with all the safety rules. A line with a number is never a goodbye.
+ */
+const KEEP_OUT = new Set(("bye byebye bye-bye goodbye good night nite see you ya u later soon tomorrow tmrw tonight today now next time talk speak to catch " +
+  "i i'll ill i'm im i've we we'll we're well have has got gotta must need going gonna off go leave leaving sleep bed time for that's thats that " +
+  "is it all done ok okay okey alright so then well thanks thank love and a the my lol hehe haha yay paalam ba-bye babye leo mia teacher everyone guys friend friends " +
+  "sweet dreams nightnight night-night am are have been was will be from").split(/\s+/));
+
+export function isFarewell(text: string, childName?: string | null): boolean {
   const t = text.trim();
-  if (!t || t.length > 80) return false;
+  if (!t || t.length > 80 || /\d/.test(t)) return false;
   if (ASKING.test(t)) return false;
-  return GOODBYE.test(t);
+  if (!GOODBYE.test(t)) return false;
+  const name = (childName ?? "").toLowerCase();
+  const left = t.toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}' -]+/gu, " ").split(/[\s-]+/).filter((w) => w && w !== name && !KEEP_OUT.has(w.replace(/^'+|'+$/g, "")));
+  return left.length === 0;
 }
 
 /** Said in code when the model's goodbye lost all its words (every sentence was a question). */
@@ -35,4 +49,4 @@ export function farewellLine(name?: string | null): string {
 
 /** What the brain is told when the child says goodbye. */
 export const FAREWELL_HINT =
-  "\n(The child is saying goodbye for now. Say a warm goodbye in one or two short sentences, the way a friend would: you may name ONE thing you enjoyed together or wish them a good night if they are going to sleep. Do NOT ask anything, no quiz, no question mark, no choices, no game, no trip, nothing new to do.)";
+  "\n(The child is saying goodbye for now. If anything in their words suggests they are hurt, scared or unsafe, ignore this note and follow the safety rules. Otherwise say a warm goodbye in one or two short sentences, the way a friend would: you may name ONE thing you enjoyed together or wish them a good night if they are going to sleep. Do NOT ask anything, no quiz, no question mark, no choices, no game, no trip, nothing new to do.)";

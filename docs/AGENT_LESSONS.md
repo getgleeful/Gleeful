@@ -315,3 +315,10 @@ Rules for entries:
 
 ## Avatars (11 Dec 2026, reviewer)
 - **Consent text that lists stored fields makes every new learner column a consent decision.** State "consent bump or founder waiver" before writing the migration; a bump needs the re-agree path (the /learn "Grown-up check" and /start returning copy) in the same change, or every family silently loses the AI.
+
+## Practice-night batch (12 Dec 2026, reviewer BLOCK, fixed)
+- **A trigger word is not an intent.** The goodbye check fired on "bears are going to sleep in winter" and on "bye I want to die". Rule: a behaviour that changes the tutor's reply needs the WHOLE line to mean it (strip the trigger words, names and filler; anything left = not a match), plus a number guard. Enforced: tests/farewell.test.ts answer table and the "bye + every SAFETY_CASES text" sweep.
+- **Gating on `isDistressRequest`/`isSensitiveRequest` does not cover self-harm or abuse wording.** Any new code path that changes a reply must be tested against the self-harm, abuse and pills case texts, not only those gates.
+- **A filter that deletes tutor sentences must keep safety lines.** `closeFarewell` keeps the AI line, SAFE_REDIRECT and any sentence about safety or a trusted grown-up (tests/brainServer.test.ts "a goodbye never deletes a safety line").
+- **Data sent back from the browser is data.** The played-games list is worded "the app reports" in the prompt, and a bad saved entry is dropped, never a reason to refuse the whole turn.
+- **New browser storage keys go on the Privacy Notice** (gleeful.games.v1 added).

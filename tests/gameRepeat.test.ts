@@ -7,11 +7,12 @@ const oranges = { game: "quiz", title: "Sharing oranges", questions: [{ q: "12 o
 const spec = (a: unknown): GameSpec => { const p = parseGame(a); if (!p.ok) throw new Error(p.error); return p.spec; };
 
 describe("no repeat games", () => {
-  it("same title or same first question is the same game; a new idea is not", () => {
+  it("the same first question is the same game; a new idea is not, even with the same title", () => {
     const played = [gameSig(spec(oranges))];
     expect(playedBefore(spec(oranges), played)).toBe(true);
     expect(playedBefore(spec({ ...oranges, title: "Fruit fun" }), played)).toBe(true); // same first question
-    expect(playedBefore(spec({ ...oranges, title: "SHARING ORANGES!", questions: [{ q: "How many legs does a spider have?", options: ["8", "6"], answer: 0 }, oranges.questions[1]] }), played)).toBe(true); // same title
+    expect(playedBefore(spec({ ...oranges, title: "SHARING ORANGES!", questions: [{ q: "How many legs does a spider have?", options: ["8", "6"], answer: 0 }, oranges.questions[1]] }), played)).toBe(false); // a shared title alone is not a repeat (review, 12 Dec)
+    expect(playedBefore(spec({ ...oranges, title: "Quiz", questions: [{ q: "12 oranges are shared equally into 3 baskets. How many oranges go in each basket?", options: ["4", "5"], answer: 0 }, oranges.questions[1]] }), played)).toBe(true);
     expect(playedBefore(spec({ ...oranges, title: "Bakery share", questions: [{ q: "10 cookies on 2 plates. How many on each plate?", options: ["5", "2"], answer: 0 }, oranges.questions[1]] }), played)).toBe(false);
   });
   it("signatures are short plain words", () => {

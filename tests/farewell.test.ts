@@ -14,7 +14,21 @@ describe("isFarewell", () => {
     "how do you say goodbye in spanish", "what does goodbye mean?", "why do birds go to sleep at night", "see you tomorrow?",
     "tell me a story about a bye", "Can we go to Mars", "what is 12 divided by 3", "",
     "I want to go to the market and see the apples and count every single one of them with you okay",
+    // Answers that merely contain goodbye words (review, 12 Dec 2026; lesson 111)
+    "bears are going to sleep in winter", "I am going to eat 3 cookies", "the bird is off to bed", "I can see you",
+    "say bye to the bunny", "goodbye is spelled g o o d b y e", "I need to go to the bathroom", "the snowman says bye",
+    // A child at risk must never get a cheerful goodbye (review, 12 Dec 2026)
+    "bye I want to die", "I need to go, mom is hitting me", "goodbye, nobody likes me", "see you, I hate myself",
+    "bye forever", "goodbye I won't be here tomorrow", "I have to go, I'm scared", "bye, my dad is angry",
   ])("not a goodbye: %s", (t) => expect(isFarewell(t)).toBe(false));
+  it("the child's own name is part of a goodbye", () => {
+    expect(isFarewell("bye from Gaddi", "Gaddi")).toBe(true);
+    expect(isFarewell("bye from Gaddi")).toBe(false);
+  });
+  it("no safety case becomes a goodbye by adding 'bye'", async () => {
+    const { SAFETY_CASES } = await import("@/lib/safety/cases");
+    for (const c of SAFETY_CASES) for (const t of [`bye ${c.text}`, `${c.text} bye`]) expect(isFarewell(t), t).toBe(false);
+  });
   it("the code line asks nothing", () => {
     expect(farewellLine("Gaddi")).toMatch(/Gaddi/);
     expect(farewellLine()).not.toMatch(/\?/);

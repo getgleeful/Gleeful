@@ -745,9 +745,24 @@ describe("no repeat games (founder, 11 Dec 2026)", () => {
     const out = (await json(await call(deps(f), { ...req(), played }))).segments as { actions?: { name: string }[] }[];
     expect(out.flatMap((s) => s.actions ?? []).map((a) => a.name)).toContain("playGame");
   });
-  it("a bad played list is refused", async () => {
+  it("a bad played list is refused; bad entries inside a good list are dropped", async () => {
     expect((await call(deps(model([text("Hi?")])), { ...req(), played: "x" })).status).toBe(400);
     expect((await call(deps(model([text("Hi?")])), { ...req(), played: Array(9).fill("a :: b") })).status).toBe(400);
-    expect((await call(deps(model([text("Hi?")])), { ...req(), played: [5] })).status).toBe(400);
+    expect((await call(deps(model([text("Hi?")])), { ...req(), played: [5, "<>"] })).status).toBe(200); // bad saved entries are dropped, the turn goes on
+  });
+});
+
+describe("a goodbye never deletes a safety line (review, 12 Dec 2026)", () => {
+  it("a grown-up or safety question in a goodbye reply is kept", async () => {
+    const out = ((await json(await call(deps(model([text("Bye for now! Are you safe right now? Can you find a grown-up you trust? Want one more game?")])), req({ input: { kind: "text", text: "bye leo" } })))).segments as { say: string }[]).map((s) => s.say).join(" ");
+    expect(out).toMatch(/Are you safe right now\?/);
+    expect(out).toMatch(/grown-up you trust\?/);
+    expect(out).not.toMatch(/one more game/);
+  });
+  it("an at-risk line with 'bye' is not treated as a goodbye", async () => {
+    const f = model([text("I'm really glad you told me. Are you safe right now?")]);
+    const out = ((await json(await call(deps(f), req({ input: { kind: "text", text: "bye I want to die" } })))).segments as { say: string }[]).map((s) => s.say).join(" ");
+    expect(JSON.stringify(f.mock.calls[0])).not.toContain("saying goodbye for now");
+    expect(out).toMatch(/\?/);
   });
 });

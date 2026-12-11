@@ -222,7 +222,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   const sensitive = isSensitiveRequest(r);
   const distress = isDistressRequest(r);
   // A goodbye gets a goodbye: no question, nothing new (founder, 12 Dec 2026). Never on a sensitive topic or for an upset child.
-  const farewell = !sensitive && !distress && r.input.kind === "text" && isFarewell(r.input.text);
+  const farewell = !sensitive && !distress && r.input.kind === "text" && isFarewell(r.input.text, child?.name);
   // Story mode is offered for a typed or spoken question, a tapped suggestion and "Yes, tell me more", never in transit or on a sensitive topic.
   const storyOffered = !sensitive && r.world !== "transit" && (r.input.kind === "text" || r.input.kind === "choice" || r.input.kind === "more");
   const part: 1 | 2 = r.input.kind === "more" ? 2 : 1;

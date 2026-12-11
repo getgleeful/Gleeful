@@ -31,7 +31,7 @@ export function capPolicy(p: { signedIn: boolean; consented: boolean }): CapPoli
 
 export function capText(p: CapPolicy): string {
   return p.family
-    ? `That's two hours of learning. Great work today! Tap Start to carry on.`
+    ? `That's ${p.capMin >= 60 && p.capMin % 60 === 0 ? `${p.capMin / 60} hour${p.capMin === 60 ? "" : "s"}` : `${p.capMin} minutes`} of learning. Great work today! Tap Start to carry on.`
     : `That's the ${p.capMin}-minute session limit. Great work today!`;
 }
 

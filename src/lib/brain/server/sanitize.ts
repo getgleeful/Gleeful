@@ -326,6 +326,7 @@ export function dropChoices(reply: { segments: Segment[] }): void {
 
 
 /** What a goodbye reply may not carry: anything that asks the child to stay. */
+const FAREWELL_SAFE = /\b(safe|unsafe|hurt|grown[- ]?ups?|adults?|parents?|trust)\b/i;
 const FAREWELL_DROP = new Set(["offerChoices", "askQuestion", "inviteTap", "showThings", "playGame", "openWorld", "showWidget", "setWeather", "showScene"]);
 /**
  * The child said goodbye (founder, 12 Dec 2026): the tutor says goodbye back and asks nothing. Sentences that ask something and
@@ -337,7 +338,8 @@ export function closeFarewell(reply: { segments: Segment[] }, fallback: string):
   const out: Segment[] = [];
   for (const s of reply.segments) {
     const parts = s.say.split(/(?<=[.!?？])\s+/).filter(Boolean);
-    const kept = parts.filter((p) => !/[?？]/.test(p) || DISCLOSES.test(p));
+    // Never removed: the honest AI line, and any line about safety or a trusted grown-up (review, 12 Dec 2026).
+    const kept = parts.filter((p) => !/[?？]/.test(p) || DISCLOSES.test(p) || SAFE_REDIRECT.includes(p) || FAREWELL_SAFE.test(p));
     cut += parts.length - kept.length;
     const actions = s.actions?.filter((a) => !FAREWELL_DROP.has(a.name));
     const say = kept.join(" ");
