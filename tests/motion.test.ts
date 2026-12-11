@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { MOTIONS, MOTION_REACH, motionAt } from "@/lib/worlds/motion";
+import { WORLDS } from "@/lib/worlds/registry";
+
+/** Gaddi, 11 Dec 2026: "change the bird floating and make the animals and bugs move". */
+describe("animal motion", () => {
+  it.each(MOTIONS.map((k) => [k]))("%s stays near its spot, above the ground and finite", (k) => {
+    const reach = MOTION_REACH[k];
+    for (const seed of [0, 0.37, 0.9]) for (let t = 0; t < 120; t += 0.05) {
+      const m = motionAt(k, t, seed);
+      for (const v of [m.x, m.y, m.z, m.heading, m.sx, m.pitch]) expect(Number.isFinite(v)).toBe(true);
+      expect(Math.hypot(m.x, m.z)).toBeLessThanOrEqual(reach.r + 1e-6);
+      expect(m.y).toBeGreaterThanOrEqual(reach.yMin - 1e-6);
+      expect(m.y).toBeLessThanOrEqual(reach.yMax + 1e-6);
+      expect(m.sx).toBeGreaterThan(0.2);
+    }
+  });
+  it.each(MOTIONS.map((k) => [k]))("%s never jumps (no teleport between frames)", (k) => {
+    let prev = motionAt(k, 0, 0.5);
+    for (let t = 1 / 60; t < 60; t += 1 / 60) {
+      const m = motionAt(k, t, 0.5);
+      expect(Math.hypot(m.x - prev.x, m.y - prev.y, m.z - prev.z), `${k} at ${t.toFixed(2)}`).toBeLessThan(0.12);
+      prev = m;
+    }
+  });
+  it("the garden bird is on the grass most of the time (it used to hang in the air)", () => {
+    const bird = WORLDS.garden.place!.props.find((p) => p.id === "bird")!;
+    expect(bird.y ?? 0).toBe(0);
+    expect(bird.move).toBe("ground_bird");
+    let down = 0, n = 0;
+    for (let t = 0; t < 32; t += 0.1, n++) if (motionAt("ground_bird", t).y < 0.1) down++;
+    expect(down / n).toBeGreaterThan(0.7);
+  });
+  it("every garden animal moves; trees, pots and leaves do not", () => {
+    const props = WORLDS.garden.place!.props;
+    for (const id of ["bee", "butterfly", "caterpillar", "snail", "ladybird", "ant", "worm", "spider", "bird"]) expect(props.find((p) => p.id === id)?.move, id).toBeTruthy();
+    for (const id of ["tree", "tree_2", "flowers", "flowers_2", "leaf"]) expect(props.find((p) => p.id === id)?.move, id).toBeUndefined();
+  });
+});

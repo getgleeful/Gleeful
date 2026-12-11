@@ -8,6 +8,10 @@ import { assetById } from "@/lib/assets/manifest";
 import { SafeGLTFLoader } from "@/lib/three/safeGltfLoader";
 import { WORLDS, type PlaceProp, type WorldId } from "@/lib/worlds/registry";
 import { primGeometry } from "./eraLoad";
+import { motionAt, type MotionKind } from "@/lib/worlds/motion";
+
+/** Animals that leave the ground: a shadow stuck on the grass under them would look wrong mid-flight. */
+const FLIERS = new Set<MotionKind | undefined>(["ground_bird"]);
 import { ContactShadow, fx, Highlight, useCanvasTexture, useRegister } from "./shared";
 
 /**
@@ -51,8 +55,23 @@ function PrimProp({ p }: { p: NonNullable<PlaceProp["prim"]> }) {
   return <mesh geometry={geo} material={mat} castShadow />;
 }
 
+/** Reduced motion, read once: animals stay on their spot. */
+const calmNow = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const seedOf = (id: string) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
+
 function Prop({ world, p }: { world: WorldId; p: PlaceProp }) {
-  const ref = useRegister(p.id); // pointAt / inviteTap find it by its target id
+  const ref = useRegister(p.id); // pointAt / inviteTap find it by its target id; it moves with the animal
+  const spin = useRef<THREE.Group>(null);
+  const calm = useMemo(calmNow, []);
+  const seed = useMemo(() => seedOf(`${world}:${p.id}`), [world, p.id]);
+  useFrame(({ clock }) => {
+    const g = ref.current, r = spin.current;
+    if (!p.move || calm || !g || !r || fx.shown !== world) return; // hidden: no work; reduced motion: still
+    const m = motionAt(p.move, clock.elapsedTime, seed);
+    g.position.set(m.x, m.y, m.z);
+    r.rotation.set(m.pitch, m.heading, 0);
+    r.scale.set(m.sx, 1, 1);
+  });
   const tappable = p.id in WORLDS[world].interactive;
   const down = (e: ThreeEvent<PointerEvent>) => {
     if (fx.shown !== world || useSession.getState().transit) return; // hidden: never steal a tap meant for another world
@@ -60,12 +79,13 @@ function Prop({ world, p }: { world: WorldId; p: PlaceProp }) {
     session.tap(p.id);
   };
   return (
-    <group ref={ref} position={[p.x, p.y ?? 0, p.z]} rotation={[0, p.rotY ?? 0, 0]}>
+    <group position={[p.x, p.y ?? 0, p.z]} rotation={[0, p.rotY ?? 0, 0]}>
+    <group ref={ref}>
       {/* The shadow sits inside the file's boundary and Suspense, so a missing or broken file leaves no orphan shadow (tester, 10 Dec). */}
       {p.prim ? <group scale={p.h}><PrimProp p={p.prim} /></group> : (
         <PropBoundary><Suspense fallback={null}>
-          <FileProp asset={p.asset!} h={p.h} />
-          {!p.y && <ContactShadow position={[0, 0.004, 0]} size={[p.h * 0.9, p.h * 0.9]} />}
+          <group ref={spin}><FileProp asset={p.asset!} h={p.h} /></group>
+          {!p.y && !FLIERS.has(p.move!) && <ContactShadow position={[0, 0.004, 0]} size={[p.h * 0.9, p.h * 0.9]} />}
         </Suspense></PropBoundary>
       )}
       {tappable && (
@@ -75,6 +95,7 @@ function Prop({ world, p }: { world: WorldId; p: PlaceProp }) {
           <Highlight name={p.id} radius={Math.max(0.35, p.h * 0.45)} />
         </>
       )}
+    </group>
     </group>
   );
 }

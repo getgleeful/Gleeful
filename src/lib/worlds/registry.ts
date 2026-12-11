@@ -7,6 +7,7 @@
  * new reusable environment. Nothing here is executable.
  */
 import type { Action } from "@/lib/scene/commands";
+import type { MotionKind } from "./motion";
 
 export type WorldId = "classroom" | "mars" | "market" | "rainforest" | "farm" | "ocean" | "garden" | "desert" | "moon" | "island" | "city" | "jungle";
 export type Environment = "classroom" | "planet_surface" | "market" | "place";
@@ -36,6 +37,8 @@ export interface PlaceProp {
   id: string; x: number; z: number; h: number; y?: number; rotY?: number;
   asset?: string;
   prim?: { shape: "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower"; color: "sand" | "stone" | "clay" | "leaf" | "sea" | "cloth" | "wood" | "sun" };
+  /** How the animal moves around its spot (lib/worlds/motion.ts). Still when the child asks for reduced motion. */
+  move?: MotionKind;
 }
 /** `water`: the world is under water: a blue-green haze that thickens with distance, and slow rising bubbles. */
 /** `radius`: how far the ground reaches, in metres (default 40); an island is small, with sea all round. */
@@ -401,7 +404,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "palm", asset: "tp_eg_palm_tree", x: -2.6, z: -2.4, h: 3.1 },
         { id: "trunk", prim: { shape: "pillar", color: "wood" }, x: -1.6, z: -1.6, h: 0.75 },
         { id: "tarsier", asset: "tp_tarsier", x: -1.6, z: -1.6, h: 0.32, y: 0.75, rotY: 0.5 },
-        { id: "frog", asset: "tp_tree_frog", x: 1.35, z: -1.2, h: 0.24, rotY: -0.5 },
+        { id: "frog", asset: "tp_tree_frog", x: 1.35, z: -1.2, h: 0.24, rotY: -0.5, move: "hop" },
         { id: "tiger", asset: "tp_tiger", x: 2.6, z: -3.0, h: 1.0, rotY: -0.7 },
       ],
     },
@@ -488,7 +491,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "sheep", asset: "tp_sheep", x: 1.6, z: -2.6, h: 0.7, rotY: -0.5 },
         { id: "goat", asset: "tp_goat", x: 2.7, z: -3.4, h: 0.75, rotY: -0.7 },
         { id: "pig", asset: "tp_pig", x: -2.6, z: -1.0, h: 0.55, rotY: 0.8 },
-        { id: "hen", asset: "tp_chicken", x: 1.25, z: -1.1, h: 0.35, rotY: -0.4 },
+        { id: "hen", asset: "tp_chicken", x: 1.25, z: -1.1, h: 0.35, rotY: -0.4, move: "peck" },
         { id: "dog", asset: "tp_dog", x: 2.3, z: -1.4, h: 0.5, rotY: -0.8 },
         { id: "rabbit", asset: "tp_rabbit", x: -0.9, z: -1.5, h: 0.3, rotY: 0.3 },
       ],
@@ -558,15 +561,15 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "rock_2", prim: { shape: "sphere", color: "stone" }, x: 3.4, z: -4.8, h: 1.8 },
         { id: "coral", asset: "tp_coral_reef", x: -2.0, z: -2.9, h: 0.9, rotY: 0.4 },
         { id: "coral_2", asset: "tp_coral_reef", x: 2.5, z: -3.3, h: 0.75, rotY: -1.2 },
-        { id: "shark", asset: "tp_friendly_shark", x: -1.2, z: -6.2, h: 0.9, y: 2.1, rotY: 1.3 },
-        { id: "seahorse", asset: "tp_seahorse", x: 2.9, z: -1.7, h: 0.32, y: 0.4, rotY: -0.6 },
-        { id: "dolphin", asset: "tp_dolphin", x: 1.6, z: -3.6, h: 0.9, y: 1.4, rotY: -0.9 },
-        { id: "turtle", asset: "tp_sea_turtle", x: -0.4, z: -3.2, h: 0.55, y: 0.9, rotY: 0.6 },
+        { id: "shark", asset: "tp_friendly_shark", x: -1.2, z: -6.2, h: 0.9, y: 2.1, rotY: 1.3, move: "swim" },
+        { id: "seahorse", asset: "tp_seahorse", x: 2.9, z: -1.7, h: 0.32, y: 0.4, rotY: -0.6, move: "bob" },
+        { id: "dolphin", asset: "tp_dolphin", x: 1.6, z: -3.6, h: 0.9, y: 1.4, rotY: -0.9, move: "swim" },
+        { id: "turtle", asset: "tp_sea_turtle", x: -0.4, z: -3.2, h: 0.55, y: 0.9, rotY: 0.6, move: "swim" },
         { id: "octopus", asset: "tp_octopus", x: -1.6, z: -1.8, h: 0.55, rotY: 0.5 },
-        { id: "clownfish", asset: "tp_clownfish", x: 0.9, z: -1.6, h: 0.28, y: 0.6, rotY: -0.5 },
-        { id: "jellyfish", asset: "tp_jellyfish", x: 2.4, z: -2.4, h: 0.5, y: 1.1, rotY: -0.3 },
+        { id: "clownfish", asset: "tp_clownfish", x: 0.9, z: -1.6, h: 0.28, y: 0.6, rotY: -0.5, move: "swim" },
+        { id: "jellyfish", asset: "tp_jellyfish", x: 2.4, z: -2.4, h: 0.5, y: 1.1, rotY: -0.3, move: "bob" },
         { id: "sea_star", asset: "tp_starfish", x: 1.3, z: -0.9, h: 0.12, rotY: 0.2 },
-        { id: "crab", asset: "tp_crab", x: -2.3, z: -0.9, h: 0.22, rotY: 0.7 },
+        { id: "crab", asset: "tp_crab", x: -2.3, z: -0.9, h: 0.22, rotY: 0.7, move: "scuttle" },
         { id: "shell", asset: "tp_seashell", x: 0.4, z: -1.1, h: 0.12 },
       ],
     },
@@ -635,16 +638,16 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: 3.9, z: -5.8, h: 4.6 },
         { id: "flowers", asset: "tp_flower_pot", x: -1.6, z: -2.0, h: 0.8, rotY: 0.4 },
         { id: "flowers_2", asset: "tp_flower_pot", x: 2.2, z: -3.0, h: 0.7, rotY: -0.3 },
-        { id: "bee", asset: "tp_bee", x: -1.4, z: -1.9, h: 0.25, y: 0.9, rotY: 0.6 },
-        { id: "butterfly", asset: "tp_monarch", x: -2.3, z: -2.7, h: 0.3, y: 1.1, rotY: 0.5 },
-        { id: "caterpillar", asset: "tp_caterpillar", x: 1.3, z: -1.2, h: 0.18, rotY: -0.6 },
+        { id: "bee", asset: "tp_bee", x: -1.4, z: -1.9, h: 0.25, y: 0.9, rotY: 0.6, move: "buzz" },
+        { id: "butterfly", asset: "tp_monarch", x: -2.3, z: -2.7, h: 0.3, y: 1.1, rotY: 0.5, move: "flutter" },
+        { id: "caterpillar", asset: "tp_caterpillar", x: 1.3, z: -1.2, h: 0.18, rotY: -0.6, move: "crawl" },
         { id: "leaf", asset: "tp_leaf", x: 1.6, z: -1.0, h: 0.12 },
-        { id: "snail", asset: "tp_snail", x: -2.4, z: -1.0, h: 0.28, rotY: 0.8 },
-        { id: "ladybird", asset: "tp_ladybug", x: 0.3, z: -1.0, h: 0.12, rotY: 0.3 },
-        { id: "ant", asset: "tp_ant", x: -0.6, z: -1.2, h: 0.1, rotY: 0.5 },
-        { id: "worm", asset: "tp_earthworm", x: -0.9, z: -0.9, h: 0.12, rotY: -0.2 },
-        { id: "spider", asset: "tp_spider", x: 2.6, z: -1.9, h: 0.22, rotY: -0.8 },
-        { id: "bird", asset: "tp_songbird", x: -3.4, z: -3.2, h: 0.35, y: 1.6, rotY: 0.6 },
+        { id: "snail", asset: "tp_snail", x: -2.4, z: -1.0, h: 0.28, rotY: 0.8, move: "crawl" },
+        { id: "ladybird", asset: "tp_ladybug", x: 0.3, z: -1.0, h: 0.12, rotY: 0.3, move: "crawl" },
+        { id: "ant", asset: "tp_ant", x: -0.6, z: -1.2, h: 0.1, rotY: 0.5, move: "scuttle" },
+        { id: "worm", asset: "tp_earthworm", x: -0.9, z: -0.9, h: 0.12, rotY: -0.2, move: "wiggle" },
+        { id: "spider", asset: "tp_spider", x: 2.6, z: -1.9, h: 0.22, rotY: -0.8, move: "scuttle" },
+        { id: "bird", asset: "tp_songbird", x: -2.9, z: -3.0, h: 0.3, rotY: 0.6, move: "ground_bird" },
       ],
     },
     targets: {
@@ -712,7 +715,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "sphinx", asset: "tp_eg_sphinx", x: -4.5, z: -11, h: 2.2, rotY: 0.6 },
         { id: "palm", asset: "tp_eg_palm_tree", x: -2.4, z: -2.8, h: 3.0, rotY: 0.2 },
         { id: "palm_2", asset: "tp_eg_palm_tree", x: -3.4, z: -3.6, h: 2.5, rotY: 1.4 },
-        { id: "lizard", asset: "tp_lizard", x: 1.3, z: -1.3, h: 0.16, rotY: -0.6 },
+        { id: "lizard", asset: "tp_lizard", x: 1.3, z: -1.3, h: 0.16, rotY: -0.6, move: "scuttle" },
         { id: "cactus", asset: "tp_cactus", x: 3.4, z: -4.6, h: 2.2, rotY: -0.3 },
         { id: "cactus_2", asset: "tp_cactus", x: -5.5, z: -7.5, h: 2.6, rotY: 0.8 },
       ],
@@ -837,8 +840,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "palm", asset: "tp_eg_palm_tree", x: -2.4, z: -3.0, h: 3.4, rotY: 0.3 },
         { id: "palm_2", asset: "tp_eg_palm_tree", x: -3.6, z: -1.6, h: 2.8, rotY: 1.8 },
         { id: "palm_3", asset: "tp_eg_palm_tree", x: 3.2, z: -4.2, h: 3.0, rotY: -0.8 },
-        { id: "turtle", asset: "tp_sea_turtle", x: 1.4, z: -1.6, h: 0.35, rotY: -0.7 },
-        { id: "crab", asset: "tp_crab", x: -1.1, z: -1.0, h: 0.2, rotY: 0.6 },
+        { id: "turtle", asset: "tp_sea_turtle", x: 1.4, z: -1.6, h: 0.35, rotY: -0.7, move: "crawl" },
+        { id: "crab", asset: "tp_crab", x: -1.1, z: -1.0, h: 0.2, rotY: 0.6, move: "scuttle" },
         { id: "shell", asset: "tp_seashell", x: 0.5, z: -1.0, h: 0.12, rotY: 0.4 },
         { id: "boat", prim: { shape: "boat", color: "wood" }, x: 4.5, z: -11.5, h: 0.9, rotY: -0.5 },
       ],
@@ -968,12 +971,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "tree_4", prim: { shape: "tree", color: "leaf" }, x: -6.5, z: -7.5, h: 6.5 },
         { id: "palm", asset: "tp_eg_palm_tree", x: 2.6, z: -2.6, h: 2.6, rotY: 1.1 },
         { id: "sloth", asset: "tp_sloth", x: -1.9, z: -2.4, h: 0.7, y: 1.3, rotY: 0.4 },
-        { id: "macaw", asset: "tp_macaw", x: 1.7, z: -3.0, h: 0.45, y: 1.9, rotY: -0.5 },
-        { id: "toucan", asset: "tp_toucan", x: -3.0, z: -3.6, h: 0.45, y: 2.1, rotY: 0.6 },
+        { id: "macaw", asset: "tp_macaw", x: 1.7, z: -3.0, h: 0.45, y: 1.9, rotY: -0.5, move: "soar" },
+        { id: "toucan", asset: "tp_toucan", x: -3.0, z: -3.6, h: 0.45, y: 2.1, rotY: 0.6, move: "soar" },
         { id: "monkey", asset: "tp_monkey", x: 3.3, z: -4.2, h: 0.6, y: 2.4, rotY: -0.6 },
         { id: "jaguar", asset: "tp_jaguar", x: 2.0, z: -1.6, h: 0.75, rotY: -0.8 },
         { id: "snake", asset: "tp_snake", x: -1.2, z: -1.1, h: 0.18, rotY: 0.5 },
-        { id: "frog", asset: "tp_tree_frog", x: 0.9, z: -1.0, h: 0.16, rotY: -0.3 },
+        { id: "frog", asset: "tp_tree_frog", x: 0.9, z: -1.0, h: 0.16, rotY: -0.3, move: "hop" },
       ],
     },
     targets: {
