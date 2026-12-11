@@ -55,6 +55,11 @@ export interface WorldDef {
    * places and things (Mars) have no goWords: those questions are stories first, and a forced trip would fight the story rules.
    */
   bestFor?: string;
+  /**
+   * 3 to 5 different things to do here (founder, 11 Dec 2026: "there should be 3-5 situations per world e.g. in the market it
+   * shouldn't just be apples and oranges"). The tutor is told to vary them and not to repeat one the child already did.
+   */
+  situations?: { id: string; idea: string }[];
   goWords?: string[];
   /** Shown on screen while inside the world. Required for anything simulated. */
   simulationNotice?: string;
@@ -343,7 +348,14 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     id: "market",
     title: "Fair Share Market",
     subject: "math",
-    bestFor: "division, dividing, sharing equally, equal groups, how many in each group: the child watches 12 oranges dealt into 3 baskets one at a time",
+    bestFor: "division, dividing, sharing equally, equal groups and early multiplication, counting money and coins, patterns and sorting: a pretend market with a fruit stall (oranges dealt into baskets), a bakery, a flower stall and a toy shop",
+    situations: [
+      { id: "fruit_share", idea: "the fruit stall: oranges dealt equally into baskets (division)" },
+      { id: "bakery_plates", idea: "the bakery: share cookies or cupcakes onto plates for friends, or count trays of cupcakes in equal rows (equal groups, early times tables)" },
+      { id: "toy_coins", idea: "the toy shop: count coins to pay for a toy, or work out the change (money, adding and taking away)" },
+      { id: "flower_patterns", idea: "the flower stall: make or finish a colour pattern of flowers, or sort flowers by colour (patterns, sorting)" },
+      { id: "market_count", idea: "a busy market morning: count what is on each stall and compare which has more or fewer (counting, comparing)" },
+    ],
     goWords: ["division", "divide", "divides", "dividing", "divided", "share equally", "sharing equally", "shared equally", "equal share", "equal shares", "equal groups", "equal sharing"],
     simulationNotice: "Pretend market · a practice scene",
     environment: "market",
@@ -353,9 +365,9 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     helmet: false,
     arrivalSpot: "center",
     actions: ["run", "jump", "hop", "eat", "sit", "clap"],
-    spots: { center: [-0.15, -0.7], stall_side: [-0.35, -0.9], basket_side: [2.25, -0.9], show_spot: [-0.1, -0.62] },
+    spots: { center: [-0.15, -0.7], stall_side: [-0.35, -0.9], basket_side: [2.25, -0.9], bakery_side: [-1.6, -1.7], toy_shop_side: [2.4, -1.8], show_spot: [-0.1, -0.62] },
     station: { x: -0.1, z: 0.55, look: "stall" },
-    targets: { crate: "a crate of 12 oranges", basket_1: "the first basket", basket_2: "the second basket", basket_3: "the third basket", stall: "the market stall" },
+    targets: { crate: "a crate of 12 oranges", basket_1: "the first basket", basket_2: "the second basket", basket_3: "the third basket", stall: "the fruit stall", bakery: "the bakery stall with cookies, cupcakes and a cake", flower_stall: "the flower stall with pots of flowers", toy_shop: "the toy shop with a teddy, a ball, a toy car and coins" },
     interactive: {
       crate: {
         label: "Crate of oranges",
@@ -397,6 +409,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     // No goWords: like Mars, a place world. "Tell me about the rainforest" is a story question, and the story rules strip a trip,
     // so an automatic "let's go there" would announce a trip that never happens (lesson 112). The tutor picks it from bestFor.
     bestFor: "rainforests, the layers of a rainforest (emergent, canopy, understory, forest floor), rainforest animals such as the Philippine tarsier, the Sumatran tiger and tree frogs: the child stands on a pretend rainforest floor and taps the animals (animals from different Southeast Asian forests are shown together; say so)",
+    situations: [
+      { id: "layers", idea: "the layers of the rainforest, from the forest floor up to the treetops" },
+      { id: "animal_homes", idea: "who lives where: which animal lives high up and which lives low down" },
+      { id: "night_animals", idea: "animals awake at night, like the tarsier with its huge eyes" },
+      { id: "rain_count", idea: "why it is called a rainforest: lots of rain, and what the rain does for the plants" },
+    ],
     simulationNotice: "Pretend rainforest · animals from different forests shown together",
     environment: "place",
     framing: "outdoor",
@@ -483,6 +501,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "science",
     // No goWords (lesson 112): a place world; the tutor picks it from bestFor.
     bestFor: "farms and farm animals (cow, pig, sheep, horse, goat, hen, dog, rabbit), what farm animals give us (milk, eggs, wool), how cows chew the cud: the child stands in a pretend farmyard and taps the animals",
+    situations: [
+      { id: "what_animals_give", idea: "what farm animals give us (milk, eggs, wool)" },
+      { id: "baby_animals", idea: "baby animal names (calf, chick, lamb, kid, piglet)" },
+      { id: "count_legs", idea: "count the legs of the animals in the field (two legs or four legs)" },
+      { id: "animal_sounds_food", idea: "what each animal eats and the sound it makes" },
+    ],
     simulationNotice: "Pretend farm",
     environment: "place",
     framing: "outdoor",
@@ -556,6 +580,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "science",
     // No goWords (lesson 112). The tutor wears a helmet: nobody breathes under water.
     bestFor: "the ocean and sea animals (dolphin, octopus, sea turtle, clownfish, jellyfish, sea star, crab, seahorse, shark, coral), how a dolphin breathes air, mammals and fish in the sea: the child stands on a pretend sea floor and taps the animals (animals from different oceans are shown together; say so)",
+    situations: [
+      { id: "fish_or_not", idea: "fish or not a fish: which sea animals are fish and which are mammals" },
+      { id: "how_they_move", idea: "how each sea animal moves: swim, float, crawl" },
+      { id: "reef_homes", idea: "the coral reef as a home for many animals" },
+      { id: "count_arms", idea: "count arms and legs: an octopus, a crab, a sea star" },
+    ],
     simulationNotice: "Pretend sea floor · animals from different oceans shown together",
     environment: "place",
     framing: "outdoor",
@@ -634,6 +664,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "science",
     // No goWords (lesson 112).
     bestFor: "gardens, minibeasts and insects (bee, butterfly, caterpillar, ladybird, ant, spider, snail, earthworm), the life cycle of a butterfly, how bees help flowers, living and non-living things: the child stands in a pretend garden and taps the small animals",
+    situations: [
+      { id: "minibeast_hunt", idea: "a minibeast hunt: find and count the small animals and sort them by how many legs they have" },
+      { id: "butterfly_life", idea: "the life cycle of a butterfly: egg, caterpillar, chrysalis, butterfly" },
+      { id: "bees_flowers", idea: "how bees help flowers make seeds" },
+      { id: "living_things", idea: "living or not living: what plants and animals need to live" },
+    ],
     simulationNotice: "Pretend garden · animals shown bigger than life",
     environment: "place",
     framing: "outdoor",
@@ -710,6 +746,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "geography",
     // No goWords (lesson 112).
     bestFor: "deserts (what makes a desert: very little rain), hot and cold deserts, desert animals such as lizards, and the pyramids of Egypt seen across the Sahara: the child stands on pretend desert sand and taps what they see",
+    situations: [
+      { id: "what_is_desert", idea: "what makes a desert (very little rain), hot and cold deserts" },
+      { id: "keep_cool", idea: "how desert animals and plants keep cool and save water" },
+      { id: "pyramids", idea: "the pyramids and the Sphinx seen across the sand" },
+      { id: "oasis", idea: "an oasis: why palm trees grow where there is water" },
+    ],
     simulationNotice: "Pretend desert · plants and places from different deserts shown together",
     environment: "place",
     framing: "outdoor",
@@ -771,6 +813,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "science",
     // No goWords (lesson 112). Gaddi, 11 Dec 2026: snow belongs in a snowy town in winter, not on a sunny garden.
     bestFor: "snow and winter: how snow and snowflakes form, why snow is white and quiet, cold weather, snowmen, what winter is like in a cold town: the child stands on a pretend snowy street in winter with snow falling and taps the snowman, the pine tree and the animals",
+    situations: [
+      { id: "snowflakes", idea: "how a snowflake grows in a cloud, and its six arms" },
+      { id: "why_quiet_white", idea: "why snow is white and why a snowy street is so quiet" },
+      { id: "build_snowman", idea: "building a snowman: count the snowballs, big, medium, small (size order)" },
+      { id: "winter_animals", idea: "how animals stay warm in winter (thick fur, a cosy home)" },
+    ],
     simulationNotice: "Pretend snowy town · not a real place",
     environment: "place",
     framing: "outdoor",
@@ -846,6 +894,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "science",
     // No goWords (lesson 112). Helmet on: there is no air to breathe.
     bestFor: "the Moon: no air, craters, astronauts' footprints, seeing Earth from the Moon: the child stands on the pretend Moon and taps the rocket, the astronaut and Earth in the sky",
+    situations: [
+      { id: "no_air", idea: "no air on the Moon: why astronauts wear spacesuits" },
+      { id: "craters", idea: "craters made by space rocks" },
+      { id: "earth_view", idea: "looking back at Earth from the Moon" },
+      { id: "jumping", idea: "jumping on the Moon: why you jump higher there" },
+    ],
     simulationNotice: "Pretend Moon · a simulation, not the real Moon",
     environment: "place",
     framing: "outdoor",
@@ -910,6 +964,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "geography",
     // No goWords (lesson 112).
     bestFor: "islands and islets (land with water all around), beaches, sea turtles laying eggs in the sand, crabs and shells: the child stands on a small pretend island with the sea all round",
+    situations: [
+      { id: "what_is_island", idea: "what an island is: land with water all around" },
+      { id: "beach_animals", idea: "beach animals: turtles laying eggs, crabs on the sand" },
+      { id: "shells", idea: "collect and sort shells by size or shape" },
+      { id: "tides", idea: "waves and the sea coming in and going out" },
+    ],
     simulationNotice: "Pretend island",
     environment: "place",
     framing: "outdoor",
@@ -973,6 +1033,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "geography",
     // No goWords (lesson 112).
     bestFor: "cities and towns (urban places) and how they differ from the country (rural places), buildings, shops, buses, traffic lights and road safety: the child stands on a pretend city square and taps what they see",
+    situations: [
+      { id: "road_safety", idea: "crossing the road safely: the traffic light colours" },
+      { id: "city_jobs", idea: "people who help us in a city: bus drivers and more" },
+      { id: "tall_buildings", idea: "tall and short buildings: compare and count the floors" },
+      { id: "getting_around", idea: "ways to get around a city: bus, walking, cycling" },
+    ],
     simulationNotice: "Pretend city",
     environment: "place",
     framing: "outdoor",
@@ -1040,6 +1106,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     subject: "science",
     // No goWords (lesson 112).
     bestFor: "the Amazon jungle (rainforest) in South America and its animals: sloths, jaguars, scarlet macaws, toucans, monkeys, snakes, tree frogs; why sloths are slow; the biggest rainforest on Earth: the child stands on a pretend Amazon jungle floor and taps the animals",
+    situations: [
+      { id: "jungle_animals", idea: "who lives in the jungle: big cats, monkeys, sloths, snakes" },
+      { id: "colours", idea: "bright colours: why parrots and frogs are so colourful" },
+      { id: "fast_slow", idea: "fast and slow animals: the jaguar and the sloth" },
+      { id: "treetops", idea: "life in the treetops: birds, monkeys and sloths" },
+    ],
     simulationNotice: "Pretend Amazon jungle",
     environment: "place",
     framing: "outdoor",

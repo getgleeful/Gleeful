@@ -23,14 +23,14 @@ import { ContactShadow, fx, Highlight, useCanvasTexture, useRegister } from "./s
  */
 
 /** One broken or missing file shows nothing in its place; it never takes the rest of the scene down. */
-class PropBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class PropBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? null : this.props.children; }
 }
 
 /** A file from the manifest, fitted to `h` metres tall with its pivot at the bottom centre. */
-function FileProp({ asset, h }: { asset: string; h: number }) {
+export function FileProp({ asset, h }: { asset: string; h: number }) {
   const a = assetById(asset);
   if (!a?.file) throw new Error(`no file for ${asset}`); // caught by PropBoundary: nothing is drawn
   const gltf = useLoader(SafeGLTFLoader, `/assets/${a.file}`);

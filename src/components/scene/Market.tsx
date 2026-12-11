@@ -1,16 +1,17 @@
 "use client";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useSession } from "@/lib/session/store";
 import { session } from "@/lib/session/controller";
 import { fx, Highlight, useCanvasTexture, useRegister } from "./shared";
+import { FileProp, PropBoundary } from "./PlaceScene";
 
 /**
  * Fair Share Market: a pretend market stall for practising equal sharing (division).
  * A crate of 12 oranges and 3 baskets sit on the stall. Tapping the crate deals the
  * oranges one at a time, round and round, into the baskets until each has 4.
- * Everything is simple shapes made here (no downloaded assets).
+ * The main stall is simple shapes made here; the side stalls show goods from the asset manifest.
  */
 const TABLE = { x: 1.05, z: -1.35, top: 0.82 };
 const CRATE_X = 0.3;
@@ -156,8 +157,52 @@ function Stall() {
   );
 }
 
-/** Other stalls and a back wall, for a sense of place. */
+/**
+ * More than one situation at the market (founder, 11 Dec 2026: "in the market it shouldn't just be apples and oranges").
+ * Each side stall sells something else and carries a sign; the tutor can point at it and use its things on the show table.
+ * Goods are files from the asset manifest, loaded only on the way to or at the market; a missing file shows nothing.
+ */
+export const SIDE_STALLS = [
+  { id: "bakery", label: "Bakery", x: -2.4, color: "#7fb7b0", sign: "#2a6f63", goods: [["tp_cookie", -0.38, 0.1], ["tp_cookie", -0.22, 0.1], ["tp_cupcake", 0.02, 0.17], ["tp_cupcake", 0.2, 0.17], ["tp_cake", 0.42, 0.24]] },
+  { id: "flower_stall", label: "Flowers", x: -3.7, color: "#f4a261", sign: "#b5523b", goods: [["tp_flower_pot", -0.35, 0.36], ["tp_flower_pot", 0, 0.42], ["tp_flower_pot", 0.35, 0.36]] },
+  { id: "toy_shop", label: "Toy Shop", x: 3.1, color: "#9ec5e8", sign: "#3d5a80", goods: [["tp_teddy_bear", -0.38, 0.3], ["tp_ball", -0.08, 0.16], ["tp_toy_car", 0.18, 0.12], ["tp_coin", 0.38, 0.09], ["tp_coin", 0.5, 0.09]] },
+] as const;
+
+function StallSign({ text, color, w = 1.2 }: { text: string; color: string; w?: number }) {
+  const tex = useCanvasTexture((ctx, cw, ch) => {
+    ctx.fillStyle = color; ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = "#fff6e5"; ctx.font = "bold 70px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(text, cw / 2, ch / 2);
+  }, 640, 128, [text, color]);
+  return <mesh position={[0, 2.0, 0.05]}><planeGeometry args={[w, w * 0.2]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>;
+}
+
+function SideStall({ s, load }: { s: (typeof SIDE_STALLS)[number]; load: boolean }) {
+  const ref = useRegister(s.id); // pointAt finds the stall
+  return (
+    <group ref={ref} position={[s.x, 0, -2.6]}>
+      <mesh position={[0, 0.45, 0]} castShadow>
+        <boxGeometry args={[1.2, 0.9, 0.5]} />
+        <meshStandardMaterial color={s.color} roughness={1} />
+      </mesh>
+      <mesh position={[0, 1.6, 0.1]} rotation={[0.3, 0, 0]}>
+        <boxGeometry args={[1.35, 0.03, 0.7]} />
+        <meshStandardMaterial color="#fff6e5" roughness={1} />
+      </mesh>
+      {[-0.6, 0.6].map((x) => <mesh key={x} position={[x, 1.2, -0.15]}><cylinderGeometry args={[0.025, 0.025, 1.0, 8]} /><meshStandardMaterial color="#6b4a2b" /></mesh>)}
+      <StallSign text={s.label} color={s.sign} />
+      {load && s.goods.map(([asset, x, h], i) => (
+        <group key={i} position={[x, 0.9, 0.02]}>
+          <PropBoundary><Suspense fallback={null}><FileProp asset={asset} h={h} /></Suspense></PropBoundary>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** The other stalls and a back wall. */
 function Backdrop() {
+  const load = useSession((st) => st.world === "market" || st.transit?.to === "market");
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -168,18 +213,7 @@ function Backdrop() {
         <planeGeometry args={[14, 5]} />
         <meshStandardMaterial color="#f7dcb0" roughness={1} />
       </mesh>
-      {[[-2.4, "#7fb7b0"], [-3.9, "#f4a261"], [3.4, "#9ec5e8"]].map(([x, c]) => (
-        <group key={String(x)} position={[x as number, 0, -2.6]}>
-          <mesh position={[0, 0.45, 0]} castShadow>
-            <boxGeometry args={[1.2, 0.9, 0.5]} />
-            <meshStandardMaterial color={c as string} roughness={1} />
-          </mesh>
-          <mesh position={[0, 1.6, 0.1]} rotation={[0.3, 0, 0]}>
-            <boxGeometry args={[1.35, 0.03, 0.7]} />
-            <meshStandardMaterial color="#fff6e5" roughness={1} />
-          </mesh>
-        </group>
-      ))}
+      {SIDE_STALLS.map((s) => <SideStall key={s.id} s={s} load={load} />)}
     </group>
   );
 }

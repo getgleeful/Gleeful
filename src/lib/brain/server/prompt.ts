@@ -97,6 +97,8 @@ function worldSection(world: WorldId | "transit"): string {
   const out = [`WHERE WE ARE: ${w.title} (subject: ${w.subject}).`];
   if (w.simulationNotice) out.push("This place is a SIMULATION, not the real place. Do not announce that on arrival or point it out unasked (it spoils the wonder). But never say or suggest it is the real place, and if the child asks whether it is real, say kindly that it is a pretend place made for learning and that the facts are real.");
   out.push(line("things you can point at", Object.entries(w.targets).map(([id, d]) => `${id} (${d})`).join("; ") || "none"));
+  // Founder, 11 Dec 2026: more than one situation per world, and not the same one every time.
+  if (w.situations?.length) out.push(line("situations here (vary them: start with one the child has not done yet in the recent turns, and use its things on the show table, not always the same ones)", w.situations.map((x) => x.idea).join(" | ")));
   out.push(line("things the child can tap", Object.entries(w.interactive).map(([id, d]) => `${id} (${d.label})`).join("; ") || "none"));
   out.push(line("things you can act out with your body (act tool, pretend, like acting)", ctx.actions.join(", ") || "none"));
   out.push(line("places you can walk to", ctx.spots.join(", ") || "none"));
