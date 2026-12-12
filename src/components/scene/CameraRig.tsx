@@ -142,7 +142,8 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
       if (key !== focusKey.current) { focusKey.current = key; focusStand.current = standBeside(fb, { x: tx, z: tz }) ?? (Math.hypot(fb.x - tx, fb.z - tz) < 2.2 && fb.lift <= 0.6 && fb.h <= 2.8 ? [tx, tz] : null); }
       focusTo.current = focusShot(fb, focusStand.current, { px: pos.x, py: pos.y, pz: pos.z, lx: look.x, ly: look.y, lz: look.z, fov: baseFov }, size.width / size.height);
     } else if (!s.focus) focusKey.current = "";
-    focusW.current += ((fb ? 1 : 0) - focusW.current) * (reducedMotion ? 1 : Math.min(1, dt * 2.4));
+    if (!plain) focusW.current = 0; // a flight, a story scene or the show table has its own camera: no pull toward the old thing
+    else focusW.current += ((fb ? 1 : 0) - focusW.current) * (reducedMotion ? 1 : Math.min(1, dt * 2.4));
     if (focusW.current > 0.001 && focusTo.current) {
       const f = focusTo.current, w = focusW.current * focusW.current * (3 - 2 * focusW.current); // ease in and out
       // While he walks over, the camera follows behind him and only then settles (it never passes through him).

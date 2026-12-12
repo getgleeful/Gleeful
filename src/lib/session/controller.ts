@@ -578,12 +578,14 @@ class SessionController {
   tap(target: string) {
     if (this.s.transit || !WORLDS[this.s.world].interactive[target]) return;
     this.set({ inspecting: target, invite: null });
-    // The child chose this thing: the tutor walks over and the camera looks at it, through the reply about it.
-    if (this.focusable(target)) {
-      this.setFocus(target, this.s.conv.turnId, 1);
-      this.set({ directives: [...this.s.directives, { id: ++this.seq, turnId: this.s.conv.turnId, command: { name: "moveTeacherTo", spot: BESIDE + target } }] });
-    }
     this.userInput({ kind: "tap", target }, `(tapped the ${WORLDS[this.s.world].interactive[target].label.toLowerCase()})`);
+    // The child chose this thing: the tutor walks over and the camera looks at it, through the reply about it. Queued AFTER the
+    // new turn has begun (a new turn empties the queue: reviewer, 12 Dec 2026), with that turn's id.
+    if (this.focusable(target)) {
+      const turnId = this.s.conv.turnId;
+      this.setFocus(target, turnId, 0);
+      this.set({ directives: [...this.s.directives, { id: ++this.seq, turnId, command: { name: "moveTeacherTo", spot: BESIDE + target } }] });
+    }
   }
 
   /** Closing the card must not strand the child: if nothing else is on screen, the strand guard puts the prompt back. */

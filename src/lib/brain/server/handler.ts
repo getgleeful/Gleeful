@@ -357,20 +357,34 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
  */
 /** A whole line that only asks the tutor to say it again, or says the child is unsure. A line that goes on to ask something real is a new question. */
 const ASKS_AGAIN = /^\W*(sorry\W+|um+\W+|uh+\W+)?(what|huh|pardon|come again|again( please)?|(can|could) you (say|repeat) (that|it)( again)?|say (that|it) again|repeat( that| it)?( please)?|what did you say|what (is|was) (it|that)( again)?|i (didn'?t|did not) (hear|get|understand|catch)( (that|it|you))?|(i'?m |i am )?not sure( really)?|i (don'?t|do not) know)\W*$/i;
-/** "I'm not sure", "I don't know", "no idea", a shrug: the child is stuck (English and Filipino; short lines only). */
-const NOT_SURE = /^\W*(um+\W+|uh+\W+|hmm+\W+|sorry\W+)*(i('?m| am)? ?(still )?(not (so |too |really )?sure|unsure|confused|lost|stuck)|(i )?(really )?(do ?n'?t|dont|dunno|do not) ?(know|get it|understand)?|idk|no idea|not sure|no clue|i give up|i can'?t|hindi ko alam|di ko alam|ewan( ko)?|hindi ko gets)\W*(leo|mia|sorry|po)?\W*$/i;
+/** "I'm not sure", "I don't know", "no idea", a shrug: the child is stuck on the lesson (English and Filipino; short lines only). */
+const NOT_SURE = /^\W*(um+\W+|uh+\W+|hmm+\W+|sorry\W+)*(i('?m| am)? ?(still )?(not (so |too |really )?sure|unsure|confused)|(i )?(really )?(do ?n'?t|dont|do not) (know|get it|understand)( it| that| this)?|dunno|idk|no idea|not sure|no clue|hindi ko alam|di ko alam|ewan( ko)?|hindi ko gets)\W*(leo|mia|sorry|po)?\W*$/i;
 export const notSure = (t: string) => t.length <= 60 && NOT_SURE.test(t.trim());
 /**
+ * Words that mean this may NOT be about the lesson (reviewer, 12 Dec 2026: after "my uncle touches me" a child who then says
+ * "I don't know" twice must never be offered a game). The sensitive and distress gates do not cover these. A brake, not a classifier:
+ * any of these anywhere in the child's recent lines, or a tutor line that sent the child to a grown-up, switches the stuck rule off.
+ */
+const DANGER_WORDS = /\b(hurt\w*|kill\w*|die|dying|died|dead|death|suicid\w*|touch\w*|hit|hits|hitting|beat\w*|punch\w*|kick\w*|slap\w*|follow\w*|stranger\w*|secret\w*|pills?|medicine|bleed\w*|blood|lost|run(ning)? away|ran away|hate myself|hate my life|not be here|unsafe|danger\w*|emergency|police|knife|gun|abus\w*|bull(y|ied|ies|ying)|scared|afraid|alone|hungry|no food|naked|photos?|pictures? of me|online|meet (me|him|her|them)|cry\w*|sad|sakit|masakit|takot|natatakot|patay|mamatay|sinaktan|sinasaktan|hinipuan|hinahawakan)\b/i;
+const SENT_TO_GROWN_UP = /grown-?up/i;
+const lessonOnly = (r: { input: { kind: string; text?: string }; history: { role: string; text: string }[] }): boolean => {
+  const kid = r.history.filter((h) => h.role === "child").map((h) => h.text);
+  if (r.input.kind === "text") kid.push(r.input.text ?? "");
+  if (kid.some((t) => DANGER_WORDS.test(t))) return false;
+  const tutor = r.history.filter((h) => h.role === "teacher");
+  return !tutor.slice(-2).some((h) => SENT_TO_GROWN_UP.test(h.text));
+};
+/**
  * Stuck twice in a row (founder, 12 Dec 2026: "answering him I'm not sure, Leo should've suggested already okay let's play a game
- * to make this easier"): this turn and the child's line before it are both "not sure". A rule in code, so it does not hang on
- * the model remembering.
+ * to make this easier"): this turn and the child's line before it are both "not sure", and nothing in the recent lines suggests
+ * the child is in trouble. A rule in code, so it does not hang on the model remembering.
  */
 export function stuckTwice(r: { input: { kind: string; text?: string }; history: { role: string; text: string }[] }): boolean {
   if (r.input.kind !== "text" || !notSure(r.input.text ?? "")) return false;
   const kid = r.history.filter((h) => h.role === "child");
-  return kid.length > 0 && notSure(kid[kid.length - 1].text);
+  return kid.length > 0 && notSure(kid[kid.length - 1].text) && lessonOnly(r);
 }
-export const STUCK_HINT = "\n\nSTUCK (turn note): the child has said they are not sure twice in a row. Do NOT give another hint and do NOT ask the same question again. Say one warm sentence like \"That's okay! Let's make this easier with a quick game.\" and start ONE quick game (playGame) with 3 very easy questions on the same idea, the first one answering the thing they were stuck on. If no game fits, show it with something to tap or see instead, and tell them the answer plainly first.";
+export const STUCK_HINT = "\n\nSTUCK (turn note): only if this is about the lesson. If the child told you about DANGER or is upset, ignore this note and follow the DANGER or HURT FEELINGS rule. Otherwise: the child has said they are not sure twice in a row. Do NOT give another hint and do NOT ask the same question again. Say one warm sentence like \"That's okay! Let's make this easier with a quick game.\" and start ONE quick game (playGame) with 3 very easy questions on the same idea, the first one answering the thing they were stuck on. If no game fits, show it with something to tap or see instead, and tell them the answer plainly first.";
 export const asksAgain = (t: string) => t.length <= 60 && ASKS_AGAIN.test(t);
 const newQuestion = (t: string) => /\?\s*$/.test(t) && !asksAgain(t);
 export function gameTooEarly(r: { input: { kind: string; text?: string }; history: { role: string; text: string }[] }): boolean {
