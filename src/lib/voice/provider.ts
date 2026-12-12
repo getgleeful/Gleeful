@@ -82,6 +82,9 @@ export interface VoiceProvider {
   playStory?(story: LearnStory, part: 1 | 2): void;
   /** Say fixed lines that need no brain call (the story check's feedback): spoken like any reply, with the usual actions. */
   speakLocal?(segments: Segment[]): void;
+  /** "Say it again": the tutor's last reply once more, word for word, with no brain call. False when there is nothing to repeat. */
+  repeatLast?(): boolean;
+  hasSaid?(): boolean;
   /** Keep one piece of learner evidence (counts and ids only). */
   recordAttempt?(a: Omit<Attempt, "at" | "session" | "sessionId">): void;
 }

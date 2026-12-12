@@ -321,6 +321,12 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   if (parentUsage && d.countTurn) { try { await d.countTurn(parentUsage); } catch { d.log("billing_count_error", { kind: 1 }); } }
   if (farewell && !reply.careful && !reply.moderated) { story = undefined; const cut = closeFarewell(reply, farewellLine(child?.name)); d.log("farewell", { cut }); } // a count only
   if (!sensitive && !distress && !story && !reply.careful && !reply.moderated) { const cut = trimReply(reply); if (cut) d.log("reply_trimmed", { count: cut }); } // the tutor talks less: a count only
+  // Last look, after every cut above: a reply must still leave the child something to answer or do (practice, 12 Dec 2026:
+  // "The fur traps warm air close to its body, like a coat." and then nothing).
+  if (!farewell && !sensitive && !distress && !story && !reply.careful && !reply.moderated && r.input.kind !== "transit_cruise" && lacksNextStep(reply)) {
+    d.log("no_next_step", { attempt: 9 }); // a count only
+    reply.segments.push({ say: NEXT_STEP_FALLBACK });
+  }
   if (reply.dropped) d.log("dropped_parts", { count: reply.dropped });
   if (reply.moderated) d.log("moderated", { count: reply.moderated }); // a count only, never the text
   if (story) {
@@ -345,16 +351,19 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
 
 /**
  * Explain first, then quiz (founder, 12 Dec 2026): a quick game only after the tutor has explained the idea in at least two replies
- * since the child last asked something new, unless the child asked to play. Counted from the turns the app sends (the history).
+ * since the child last asked something NEW, unless the child asked to play. Counted from the turns the app sends (the history).
+ * "What is it again?", "huh?" and "not sure" are not new questions (practice, 12 Dec: they kept resetting the count, so no game ever came).
  */
+const ASKS_AGAIN = /\b(again|repeat|say that|what did you say|didn'?t (hear|get|understand)|pardon|come again|not sure|don'?t know|huh|what\??$)\b/i;
+const newQuestion = (t: string) => /\?\s*$/.test(t) && !(t.length <= 60 && ASKS_AGAIN.test(t));
 export function gameTooEarly(r: { input: { kind: string; text?: string }; history: { role: string; text: string }[] }): boolean {
   const said = r.input.kind === "text" ? r.input.text ?? "" : "";
   if (/\b(game|games|quiz|play|test me)\b/i.test(said)) return false;
-  if (r.input.kind === "text" && /\?\s*$/.test(said)) return true; // a new question right now: explain it first
+  if (r.input.kind === "text" && newQuestion(said)) return true; // a new question right now: explain it first
   let tutor = 0;
   for (let i = r.history.length - 1; i >= 0; i--) {
     const h = r.history[i];
-    if (h.role === "child" && /\?\s*$/.test(h.text)) break;
+    if (h.role === "child" && newQuestion(h.text)) break;
     if (h.role === "teacher") tutor++;
   }
   return tutor < 2;

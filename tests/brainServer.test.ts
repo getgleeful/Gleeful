@@ -803,3 +803,30 @@ describe("progress for the parent area (founder, 12 Dec 2026)", () => {
     expect(progressExtra({ world: "market", hintsUsed: 0, input: { kind: "text" } })).toEqual({});
   });
 });
+
+describe("practice 12 Dec 2026: games come, no double snow, GMRC is known", () => {
+  const T = (text: string) => ({ role: "teacher" as const, text }), C = (text: string) => ({ role: "child" as const, text });
+  it("'what is it again?' and 'not sure' do not reset the explain-first count; a real new question does", async () => {
+    const { gameTooEarly } = await import("@/lib/brain/server/handler");
+    const hist = [C("how does snow form?"), T("Snow starts in a cloud."), C("what is it again?"), T("It begins high up, in a cold cloud."), C("huh?"), T("Tiny ice crystals grow there.")];
+    expect(gameTooEarly({ input: { kind: "text", text: "ok" }, history: hist })).toBe(false);
+    expect(gameTooEarly({ input: { kind: "text", text: "what is it again?" }, history: hist })).toBe(false);
+    expect(gameTooEarly({ input: { kind: "text", text: "not sure really" }, history: hist })).toBe(false);
+    expect(gameTooEarly({ input: { kind: "text", text: "why do bears sleep in winter?" }, history: hist })).toBe(true);
+    expect(gameTooEarly({ input: { kind: "text", text: "ok" }, history: [...hist, C("why do bears sleep in winter?"), T("Bears rest to save energy.")] })).toBe(true);
+  });
+  it("pretend snow is not added in the Snowy Town, where it already snows; it still works in the garden", async () => {
+    const names = async (world: string) => ((await json(await call(deps(model([text("Look at the snow! What do you notice?"), tool("setWeather", { weather: "snow" })])), req({ world, input: { kind: "text", text: "show me snow" } })))).segments as { actions?: { name: string }[] }[]).flatMap((s) => s.actions ?? []).map((a) => a.name);
+    expect(await names("winter")).not.toContain("setWeather");
+    expect(await names("garden")).toContain("setWeather");
+  });
+  it("the tutor is told what GMRC and the other local subject names mean, and to check and play", async () => {
+    const f = model([text("GMRC is about being kind. What does your assignment ask?")]);
+    await call(deps(f), req({ input: { kind: "text", text: "what is GMRC" } }));
+    const sent = JSON.stringify(f.mock.calls[0]);
+    expect(sent).toContain("GMRC = Good Manners and Right Conduct");
+    expect(sent).toContain("Araling Panlipunan");
+    expect(sent).toContain("your NEXT reply MUST check understanding");
+    expect(sent).toContain("Do not wait to be asked");
+  });
+});

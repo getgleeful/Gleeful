@@ -1,3 +1,4 @@
+import { voiceLevel } from "./elevenPlayer";
 import type { VoiceEvents, VoiceProvider, SessionInfo } from "./provider";
 import type { Brain, BrainInput, Segment } from "@/lib/brain/types";
 import type { LearnStory } from "@/lib/learn/story";
@@ -36,6 +37,8 @@ export class ScriptedProvider implements VoiceProvider {
   private envTimer?: ReturnType<typeof setInterval>;
   private cancelListen?: (() => void) & { stop?: () => void };
   private speakingNow = false;
+  private said: string[] = [];
+  private saidRun = "";
   private elevenLine?: ElevenLine;
   /**
    * Once the tutor's own voice has spoken in this visit, it is the only voice for the rest of it (Kiko, 10 Dec 2026: "make sure no
@@ -164,6 +167,9 @@ export class ScriptedProvider implements VoiceProvider {
       seg.actions?.forEach((a, k) => this.ev.onToolCall(run.id, `${run.id}_${i}_${k}`, a.name, JSON.stringify(a.args)));
       if (seg.beat && run.story) this.ev.onStoryStep?.(run.id, { kind: "beat", idx: seg.beat.idx, count: seg.beat.count, beat: run.story.story.beats[seg.beat.idx], part: run.story.part, story: run.story.story });
       this.ev.onAssistantTranscript(run.id, seg.say, true);
+      // What the tutor last said, for "Say it again": the lines of the newest reply, in order.
+      if (this.saidRun !== run.id) { this.saidRun = run.id; this.said = []; }
+      if (seg.say.trim()) this.said.push(seg.say);
     };
     const next = () => {
       if (run.cancelled) return;
@@ -240,6 +246,19 @@ export class ScriptedProvider implements VoiceProvider {
     run.timers.push(setTimeout(() => this.playSegments(run, steps, 0), 120));
   }
 
+  /**
+   * "Say it again" (founder, 12 Dec 2026): the tutor's last reply once more, word for word. No brain call; the voice comes from the
+   * audio already heard in this visit when it is still in memory (elevenPlayer), so nothing new is spent. Returns false when there
+   * is nothing to repeat. Same path as any reply, so Stop and interrupts work on it.
+   */
+  repeatLast(): boolean {
+    const lines = this.said.slice(-6);
+    if (!lines.length) return false;
+    this.speakLocal(lines.map((say) => ({ say })));
+    return true;
+  }
+  hasSaid(): boolean { return this.said.length > 0; }
+
   /** Fixed lines with no brain call (the check's feedback). Same path as any reply, so Stop and interrupts work on it too. */
   speakLocal(segments: Segment[]) {
     this.cancel();
@@ -279,7 +298,16 @@ export class ScriptedProvider implements VoiceProvider {
 
   interrupt() { this.cancel(); }
   setMicEnabled() {}
-  getOutputLevel() { return this.level; }
+  /**
+   * How open the tutor's mouth should be. While the tutor's own voice plays, this is the measured loudness of that audio (so the
+   * mouth closes in pauses and opens on loud syllables). With no sound (words only), the gentle made-up rhythm stands in.
+   */
+  getOutputLevel() {
+    if (!this.speakingNow) return 0;
+    const real = this.elevenLine ? voiceLevel() : null;
+    if (real === null) return this.level;
+    return real < 0.012 ? 0.004 : 0.02 + Math.min(1, real * 5) * 0.1;
+  }
   getInputLevel() { return 0; }
   submitToolResult() {}
 }

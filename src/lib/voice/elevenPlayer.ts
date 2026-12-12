@@ -42,6 +42,62 @@ export function primeAudio(): AudioContext | null {
 
 const LEAD_S = 0.06; // small cushion so a slow chunk does not cause a gap at the very start
 
+/**
+ * Every tutor line goes through one analyser on its way to the speaker, so the tutor's mouth can open and close with the REAL
+ * loudness of the voice (founder, 12 Dec 2026: the mouth barely moved; it followed a made-up rhythm). This is loudness, not lip shapes.
+ * A browser without an analyser (or a test stand-in) plays straight to the speaker and reports no level.
+ */
+let outFor: AudioContext | null = null;
+let outTo: AudioNode | null = null;
+let analyser: AnalyserNode | null = null;
+let scope: Uint8Array<ArrayBuffer> | null = null;
+function outNode(ac: AudioContext): AudioNode {
+  if (outFor === ac && outTo) return outTo;
+  outFor = ac; analyser = null; scope = null; outTo = ac.destination;
+  try {
+    if (typeof ac.createAnalyser === "function") {
+      const a = ac.createAnalyser();
+      a.fftSize = 512; a.smoothingTimeConstant = 0.35;
+      a.connect(ac.destination);
+      analyser = a; scope = new Uint8Array(new ArrayBuffer(a.fftSize)); outTo = a;
+    }
+  } catch { analyser = null; outTo = ac.destination; }
+  return outTo;
+}
+/** How loud the tutor's voice is right now, 0..1 (root mean square of the last few milliseconds), or null when it cannot be measured. */
+export function voiceLevel(): number | null {
+  if (!analyser || !scope) return null;
+  try {
+    analyser.getByteTimeDomainData(scope);
+    let sum = 0;
+    for (let i = 0; i < scope.length; i++) { const v = (scope[i] - 128) / 128; sum += v * v; }
+    return Math.min(1, Math.sqrt(sum / scope.length));
+  } catch { return null; }
+}
+
+/**
+ * Lines already heard in this visit, kept in memory so "Say it again" replays the SAME audio with no new request (founder, 12 Dec 2026).
+ * Only complete lines, the newest few, at most about 2 minutes of sound in all; gone when the page closes. Nothing is stored on the device.
+ */
+const HEARD_MAX_LINES = 10, HEARD_MAX_SAMPLES = 24_000 * 120;
+const heard = new Map<string, { samples: Float32Array; rate: number }>();
+const heardKey = (text: string, teacher: string) => `${teacher}|${text}`;
+function remember(text: string, teacher: string, parts: Float32Array[], rate: number) {
+  const n = parts.reduce((a, p) => a + p.length, 0);
+  if (!n || n > HEARD_MAX_SAMPLES / 2) return;
+  const samples = new Float32Array(n);
+  let at = 0;
+  for (const p of parts) { samples.set(p, at); at += p.length; }
+  const k = heardKey(text, teacher);
+  heard.delete(k);
+  heard.set(k, { samples, rate });
+  let total = 0;
+  for (const v of heard.values()) total += v.samples.length;
+  for (const key of heard.keys()) { if (heard.size <= HEARD_MAX_LINES && total <= HEARD_MAX_SAMPLES) break; total -= heard.get(key)!.samples.length; heard.delete(key); }
+}
+export const wasHeard = (text: string, teacher: string) => heard.has(heardKey(text, teacher));
+export function forgetHeard() { heard.clear(); }
+
 export function speakEleven(text: string, teacher: ElevenTeacher, code: string, onFirstSound?: (ms: number) => void): ElevenPlayback {
   const t0 = performance.now();
   const ac = primeAudio();
@@ -62,6 +118,23 @@ export function speakEleven(text: string, teacher: ElevenTeacher, code: string, 
   const done = (async (): Promise<{ result: ElevenResult; status?: number; timing: ElevenTiming }> => {
     if (!ac) return { result: "error", timing };
     try {
+      // Already heard in this visit: play the same audio from memory. No request, no characters spent.
+      const kept = heard.get(heardKey(text, teacher));
+      if (kept) {
+        const buf = ac.createBuffer(1, kept.samples.length, kept.rate);
+        buf.copyToChannel(kept.samples as Float32Array<ArrayBuffer>, 0);
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        src.connect(outNode(ac));
+        const startAt = ac.currentTime + LEAD_S;
+        if (ac.state === "running") { timing.firstSoundMs = Math.round(performance.now() - t0 + LEAD_S * 1000); onFirstSound?.(timing.firstSoundMs); }
+        src.start(startAt);
+        sources.push(src);
+        if (!stopped) await new Promise<void>((res) => { release = res; src.onended = () => res(); });
+        timing.totalMs = Math.round(performance.now() - t0);
+        return { result: stopped ? "stopped" : "ended", timing };
+      }
+      const parts: Float32Array[] = [];
       const r = await fetch(ELEVEN_ENDPOINT, { method: "POST", headers: { "content-type": "application/json", ...(code === PUBLIC_VOICE || code === LANDING_VOICE ? { "x-gleeful-voice": code } : { [TESTER_HEADER]: code }) }, body: JSON.stringify({ text, teacher }), signal: ctl.signal });
       if (!r.ok || !r.body) return { result: r.status === 403 || r.status === 429 || r.status === 503 ? "refused" : "error", status: r.status, timing };
       const rate = Number(r.headers.get(ELEVEN_RATE_HEADER)) || ELEVEN_SAMPLE_RATE;
@@ -77,11 +150,12 @@ export function speakEleven(text: string, teacher: ElevenTeacher, code: string, 
         const { samples, rest } = pcm16ToFloat32(value, carry);
         carry = rest;
         if (!samples.length) continue;
+        parts.push(samples);
         const buf = ac.createBuffer(1, samples.length, rate);
         buf.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
         const src = ac.createBufferSource();
         src.buffer = buf;
-        src.connect(ac.destination);
+        src.connect(outNode(ac));
         const startAt = Math.max(next, ac.currentTime + LEAD_S);
         if (timing.firstSoundMs === null && ac.state === "running") {
           timing.firstSoundMs = Math.round(performance.now() - t0 + (startAt - ac.currentTime) * 1000);
@@ -93,6 +167,7 @@ export function speakEleven(text: string, teacher: ElevenTeacher, code: string, 
         last = src;
       }
       if (!last) return { result: "error", timing };
+      remember(text, teacher, parts, rate); // the whole line has arrived: it can be said again with no new request, even if it is stopped now
       if (!stopped) await new Promise<void>((res) => { release = res; last!.onended = () => res(); });
       timing.totalMs = Math.round(performance.now() - t0);
       return { result: stopped ? "stopped" : "ended", timing };
@@ -144,7 +219,7 @@ export function prefetchEleven(text: string, teacher: ElevenTeacher, code: strin
         buf.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
         src = ac.createBufferSource();
         src.buffer = buf;
-        src.connect(ac.destination);
+        src.connect(outNode(ac));
         const startAt = ac.currentTime + LEAD_S;
         if (ac.state === "running") { timing.firstSoundMs = Math.round(performance.now() - t0 + LEAD_S * 1000); onFirstSound?.(timing.firstSoundMs); }
         src.start(startAt);

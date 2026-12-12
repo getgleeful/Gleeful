@@ -612,6 +612,17 @@ class SessionController {
   }
   private localQueue?: { say: string; gesture?: "thumbs_up" | "nod"; turn: number };
 
+  /**
+   * "Say it again" (founder, 12 Dec 2026: "every time that I miss what Leo says... it would be nice if there was a repeat button").
+   * Only when the tutor is quiet and nothing else is happening; the same turn carries on, so answer buttons stay on screen.
+   */
+  repeat() {
+    if (!this.provider?.repeatLast || this.s.status !== "connected" || this.s.conv.state !== "idle" || this.s.transit) return;
+    this.systemReplyPending = true;
+    if (!this.provider.repeatLast()) this.systemReplyPending = false;
+  }
+  canRepeat(): boolean { return this.s.status === "connected" && !this.s.transit && !!this.provider?.hasSaid?.(); }
+
   closeWidget() { this.set({ widget: null }); }
   closeKit() { this.set({ kit: null }); }
   /** Count: the child tapped the next thing. */

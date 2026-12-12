@@ -45,6 +45,7 @@ const Icon = {
   mic: <svg viewBox="0 0 24 24" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7" fill="none" /></svg>,
   send: <svg viewBox="0 0 24 24" aria-hidden><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" /></svg>,
   keys: <svg viewBox="0 0 24 24" aria-hidden><rect x="3" y="6" width="18" height="12" rx="3" fill="none" /><path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8" fill="none" /></svg>,
+  again: <svg viewBox="0 0 24 24" aria-hidden><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" fill="none" /></svg>,
   hand: <svg viewBox="0 0 24 24" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg>,
   words: <svg viewBox="0 0 24 24" aria-hidden><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4 3.5V16h0a2 2 0 0 1-2-2z" fill="none" /><path d="M8 9h8M8 12h5" fill="none" /></svg>,
   close: <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" fill="none" /></svg>,
@@ -454,6 +455,9 @@ export default function Hud() {
           <div className="controls">
             <div className="slot left">
               {busy && <button className="stop" data-testid="interrupt" onClick={() => session.interrupt()} aria-label={`Stop ${name}`}>{Icon.hand}<span>Stop</span></button>}
+              {!busy && conv.state === "idle" && session.canRepeat() && (
+                <button className="ghost againbtn" data-testid="repeat" onClick={() => session.repeat()} aria-label={`Ask ${name} to say that again`}>{Icon.again}<span>Again</span></button>
+              )}
             </div>
             <button
               ref={micRef}

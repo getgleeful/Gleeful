@@ -224,6 +224,8 @@ export function buildReply(blocks: unknown, world: WorldId | "transit", input: W
       if (cmd.name === "setWeather") {
         // Pretend weather is a picture of an idea: one per reply, never on a sensitive topic (a real storm that hurt people is not a show).
         if (opts.sensitive || opts.distress || weathers >= 1) { dropped++; continue; } // distress: a frightened child or a real storm in progress gets comfort, never a scary show
+        // The Snowy Town already snows: pretend snow on top gave double snow and a chip to close (practice, 12 Dec 2026).
+        if (cmd.weather === "snow" && world !== "transit" && WORLDS[world].place?.snowing) { dropped++; continue; }
         weathers++;
       }
       if (cmd.name === "act") {
