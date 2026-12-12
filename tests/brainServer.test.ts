@@ -788,3 +788,18 @@ describe("explain first, then quiz (founder, 12 Dec 2026)", () => {
     expect(gameTooEarly({ input: { kind: "text", text: "can we play a game" }, history: [] })).toBe(false);
   });
 });
+
+describe("progress for the parent area (founder, 12 Dec 2026)", () => {
+  it("answers are judged from our own question bank: a first miss is a hint, a hit or second miss is recorded", async () => {
+    const { progressExtra } = await import("@/lib/brain/server/handler");
+    const ans = (optionId: string, hintsUsed = 0) => progressExtra({ world: "winter", hintsUsed, input: { kind: "answer", questionId: "q_snowflake", optionId } });
+    expect(ans("six")).toEqual({ answer: { skill: "science.weather.snow", questionId: "q_snowflake", answerId: "six", correct: true, hintsUsed: 0 } });
+    expect(ans("four")).toEqual({}); // first miss: a hint, not a record
+    expect(ans("four", 1).answer).toMatchObject({ correct: false, hintsUsed: 1 });
+    expect(ans("six", 1).answer).toMatchObject({ correct: true, hintsUsed: 1 });
+    expect(ans("made_up")).toEqual({});
+    expect(progressExtra({ world: "winter", hintsUsed: 0, input: { kind: "answer", questionId: "__proto__", optionId: "six" } })).toEqual({});
+    expect(progressExtra({ world: "market", hintsUsed: 0, input: { kind: "game", game: "quiz", score: 2, total: 3 } })).toEqual({ game: { kind: "quiz", score: 2, total: 3 } });
+    expect(progressExtra({ world: "market", hintsUsed: 0, input: { kind: "text" } })).toEqual({});
+  });
+});

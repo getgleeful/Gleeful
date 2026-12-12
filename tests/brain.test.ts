@@ -154,7 +154,8 @@ describe("learner status is honest", () => {
 import { skillLabel } from "@/lib/learner/profile";
 describe("tester R4-1: skill labels are prototype-safe", () => {
   it("returns plain strings for hostile keys", () => {
-    for (const k of ["__proto__", "constructor", "toString", "hasOwnProperty"]) expect(skillLabel(k)).toBe(k);
+    for (const k of ["__proto__", "constructor", "toString", "hasOwnProperty"]) expect(typeof skillLabel(k)).toBe("string");
+    expect(skillLabel("science.space.unknown_thing")).toBe("Unknown thing");
     expect(skillLabel("science.mars.red_color")).toBe("Why Mars looks red");
   });
 });

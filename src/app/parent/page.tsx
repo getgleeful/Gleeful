@@ -8,6 +8,8 @@ import { MAX_LEARNERS_PER_PARENT } from "@/lib/auth/validate";
 import { gradeLabel } from "@/lib/learner/grades";
 import { interestLabel } from "@/lib/learner/interests";
 import LocalHistory from "./LocalHistory";
+import Progress from "./Progress";
+import { loadProgress } from "@/lib/progress/server/load";
 import BillingSection from "./BillingSection";
 import { isCheckoutReturn } from "@/lib/billing/links";
 import { AddLearnerForm, ConsentForm, LearnerCard, WithdrawForm } from "./ParentForms";
@@ -31,6 +33,9 @@ export default async function ParentPage({ searchParams }: { searchParams?: Prom
 
   const data = await loadParentData(supabase, parentId);
   const sp = await searchParams;
+  // Progress saved to the account (12 Dec 2026): only for a family with permission on file and at least one child.
+  const kids = data.ok && data.consent ? data.learners.map((l) => ({ id: l.id, name: l.nickname, avatar: l.avatar ?? null })) : [];
+  const progress = kids.length ? await loadProgress(supabase, parentId, kids.map((k) => k.id)) : null;
   // Look (8 Dec 2026): the app shell and tokens (wordmark, Fraunces headings, paper cards, one pink button). Same forms, same
   // actions, same test ids as before; the plan comes first because it is the one thing a new parent still has to do.
   return (
@@ -41,6 +46,8 @@ export default async function ParentPage({ searchParams }: { searchParams?: Prom
         <a className="pa-back" href="/learn">← Back to the classroom</a>
         <h1>Parent area</h1>
         {who.email ? <p className="pa-who">Signed in as <b>{who.email}</b></p> : null}
+
+        {kids.length > 0 && <div className="pa-card"><Progress kids={kids} data={progress} /></div>}
 
         <div className="pa-card">
           <BillingSection email={who.email} justReturned={isCheckoutReturn(sp?.billing)} topupReturned={sp?.billing === "topup"} interval={sp?.interval === "year" ? "year" : "month"} startNote={sp?.billing === "starting" ? "starting" : sp?.billing === "start-failed" ? "failed" : sp?.billing === "start-unknown" ? "unknown" : null} />
@@ -88,9 +95,11 @@ export default async function ParentPage({ searchParams }: { searchParams?: Prom
           </>
         )}
 
-        <div className="pa-card">
+        {/* Before 12 Dec 2026 lessons were kept only in the browser; that older history stays reachable (and deletable) here. */}
+        <details className="pa-card pa-old">
+          <summary>Older history saved in this browser</summary>
           <LocalHistory standalone={false} />
-        </div>
+        </details>
 
         <p className="pa-foot"><a href="/feedback">Send us feedback</a></p>
       </main>

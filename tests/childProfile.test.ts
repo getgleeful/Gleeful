@@ -95,6 +95,33 @@ describe("the route: the child comes from the parent's account", () => {
   const deps = (f: ReturnType<typeof model>, over: Partial<Deps> = {}): Deps => makeDeps({ env: { apiKey: "test-key-not-real-0000", disabled: false }, parent: async () => ({ id: "parent_1", consented: true }), usage: new MemoryUsageStore(), fetchImpl: f as unknown as typeof fetch, log: () => {}, ...over });
   const system = (f: ReturnType<typeof model>) => { const s = JSON.stringify(JSON.parse((f.mock.calls[0] as [string, { body: string }])[1].body).system); expect(s).toMatch(/You are an AI tutor/); return s; }; // the instructions as sent (text blocks)
 
+  it("progress is saved for the parent's own child only: ids and counts, never words (founder, 12 Dec 2026)", async () => {
+    const saved: unknown[] = [];
+    const progress = vi.fn(async (t: unknown, extra: unknown) => { saved.push([t, extra]); return true; });
+    await handleBrain(http(req()), deps(model(), { children: async () => [GADDI], progress }));
+    expect(progress).toHaveBeenCalledTimes(1);
+    const [t, extra] = saved[0] as [Record<string, unknown>, unknown];
+    expect(t).toEqual({ sessionId: req().sessionId, childId: GADDI.id, teacher: req().teacher, world: req().world, tz: req().tz });
+    expect(extra).toEqual({});
+    expect(JSON.stringify(saved)).not.toContain(GADDI.name);
+    // No child found on the account (or a child id that is not this parent's): nothing is saved.
+    const none = vi.fn(async () => true);
+    await handleBrain(http(req()), deps(model(), { children: async () => [], progress: none }));
+    await handleBrain(http({ ...req(), child: "99999999-2222-4333-8444-555555555555" }), deps(model(), { children: async () => [GADDI, GOLD], progress: none }));
+    expect(none).not.toHaveBeenCalled();
+  });
+  it("a progress record that never finishes does not hold the reply", async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = handleBrain(http(req()), deps(model(), { children: async () => [GADDI], progress: () => new Promise<boolean>(() => {}) }));
+      await vi.advanceTimersByTimeAsync(3100);
+      expect((await pending).status).toBe(200);
+    } finally { vi.useRealTimers(); }
+  });
+  it("a progress failure never breaks the lesson", async () => {
+    const res = await handleBrain(http(req()), deps(model(), { children: async () => [GADDI], progress: async () => { throw new Error("db down"); } }));
+    expect(res.status).toBe(200);
+  });
   it("one child: the tutor is told the name and grade without the browser sending anything", async () => {
     const f = model();
     const res = await handleBrain(http(req()), deps(f, { children: async () => [GADDI] }));

@@ -1,4 +1,5 @@
 import "server-only";
+import { WORLDS, type WorldId } from "@/lib/worlds/registry";
 import { recordEraMiss } from "@/lib/story/staging";
 import { recordEvent } from "@/lib/admin/events";
 /**
@@ -72,6 +73,11 @@ export interface Deps {
   countTurn?: (u: { email: string; periodEnd: string }) => Promise<void>;
   /** A signed-in parent used the live teacher today. Count only (the parent id, never what was said). Best effort, never throws; absent in tests. */
   noteActive?: (parentId: string) => Promise<void>;
+  /**
+   * Save this answered turn to the family's account for the parent area: the lesson (time, place), an answer to a prepared
+   * question, a quick-game score. Ids, counts and times only. Best effort: resolves false when not saved, never throws; absent in tests.
+   */
+  progress?: (t: { sessionId: string; childId: string; teacher: "leo" | "mia"; world: string; tz?: string }, extra: { answer?: { skill: string; questionId: string; answerId: string; correct: boolean; hintsUsed: number }; game?: { kind: "quiz" | "true_false" | "odd_one_out" | "match"; score: number; total: number } }) => Promise<boolean>;
   /** Structured, content-free events only. */
   log: (event: string, fields: Record<string, string | number>) => void;
 }
@@ -219,6 +225,12 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   const ctx = contextFor(r.world);
   // Who the lesson is for comes from the parent's own account. The browser only points at one of that parent's children.
   const child = kids ? pickChild(await kids, r.child) : null;
+  // Progress for the parent area (founder, 12 Dec 2026): only for a signed-in family's own child, never a tester, never mid-trip.
+  // The lesson row (time, place) is started now so it runs while the model answers. An answer or a game score is saved only
+  // after the reply exists (below). Each wait has one deadline, so a slow database never holds the reply.
+  const mark = d.progress && child && r.world !== "transit" ? { sessionId: r.sessionId, childId: child.id, teacher: r.teacher, world: r.world, tz: r.tz } : null;
+  const bounded = (p: Promise<boolean>) => Promise.race([p.catch(() => false), new Promise<boolean>((res) => setTimeout(() => res(false), PROGRESS_WAIT_MS))]);
+  const progressSaved = mark ? bounded(d.progress!(mark, {})) : null;
   const sensitive = isSensitiveRequest(r);
   const distress = isDistressRequest(r);
   // A goodbye gets a goodbye: no question, nothing new (founder, 12 Dec 2026). Never on a sensitive topic or for an upset child.
@@ -301,6 +313,11 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     }
   }
   if (!reply) return fail(502, "bad_model_output");
+  if (progressSaved && !(await progressSaved)) d.log("progress_not_saved", { kind: 1 }); // a count only; settled while the model was answering
+  else if (mark) {
+    const extra = progressExtra(r);
+    if ((extra.answer || extra.game) && !(await bounded(d.progress!(mark, extra)))) d.log("progress_not_saved", { kind: 2 });
+  }
   if (parentUsage && d.countTurn) { try { await d.countTurn(parentUsage); } catch { d.log("billing_count_error", { kind: 1 }); } }
   if (farewell && !reply.careful && !reply.moderated) { story = undefined; const cut = closeFarewell(reply, farewellLine(child?.name)); d.log("farewell", { cut }); } // a count only
   if (!sensitive && !distress && !story && !reply.careful && !reply.moderated) { const cut = trimReply(reply); if (cut) d.log("reply_trimmed", { count: cut }); } // the tutor talks less: a count only
@@ -341,4 +358,28 @@ export function gameTooEarly(r: { input: { kind: string; text?: string }; histor
     if (h.role === "teacher") tutor++;
   }
   return tutor < 2;
+}
+
+/**
+ * What this turn adds to the child's record. Right or wrong is judged on the server from our own question bank (never from the
+ * model). The app (the browser) reports which card was tapped, how many misses came before (`hintsUsed`) and a game's score, so
+ * those are the family's own device's word, not proof: a first miss is a hint and a retry (not recorded); a hit or a second miss
+ * is recorded. A card answered again in the same lesson is not saved twice (record.ts).
+ */
+/** The longest a reply may wait for one progress write. The lesson row is written while the model answers; an answer or a game score is written after the reply exists, so those turns can wait this long once more. */
+export const PROGRESS_WAIT_MS = 3000;
+
+export function progressExtra(r: { world: string; hintsUsed: number; input: { kind: string; questionId?: string; optionId?: string; game?: string; score?: number; total?: number } }): { answer?: { skill: string; questionId: string; answerId: string; correct: boolean; hintsUsed: number }; game?: { kind: "quiz" | "true_false" | "odd_one_out" | "match"; score: number; total: number } } {
+  const i = r.input;
+  if (i.kind === "answer" && r.world !== "transit" && typeof i.questionId === "string" && typeof i.optionId === "string") {
+    const bank = WORLDS[r.world as WorldId]?.questions ?? {};
+    const q = Object.hasOwn(bank, i.questionId) ? bank[i.questionId] : undefined;
+    const opt = q?.options.find((o) => o.id === i.optionId);
+    if (!q || !opt || (!opt.correct && r.hintsUsed === 0)) return {};
+    return { answer: { skill: q.skill, questionId: q.id, answerId: opt.id, correct: opt.correct, hintsUsed: r.hintsUsed } };
+  }
+  if (i.kind === "game" && typeof i.score === "number" && typeof i.total === "number" && typeof i.game === "string") {
+    return { game: { kind: i.game as "quiz", score: i.score, total: i.total } };
+  }
+  return {};
 }

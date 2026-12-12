@@ -62,6 +62,22 @@ export const SKILL_LABELS: ReadonlyMap<string, string> = new Map([
   ["science.mars.red_color", "Why Mars looks red"],
   ["math.division.equal_share", "Sharing equally (division)"],
   ["story.recall", "Remembering a story we heard"],
+  ["science.space.moon", "The Moon"],
+  ["science.weather.snow", "Snow and snowflakes"],
+  ["science.lifecycles.butterfly", "How a butterfly grows"],
+  ["science.habitats.amazon", "The Amazon rainforest"],
+  ["science.habitats.rainforest_layers", "Layers of the rainforest"],
+  ["science.animals.farm_products", "What farm animals give us"],
+  ["science.animals.ocean_mammals", "Sea animals that are mammals"],
+  ["geography.biomes.desert", "Deserts"],
+  ["geography.landforms.island", "Islands"],
+  ["geography.communities.urban_rural", "City and countryside"],
 ]);
 /** Safe for any string, including "__proto__" or "constructor". */
-export const skillLabel = (skill: string): string => SKILL_LABELS.get(skill) ?? skill;
+/** A parent never sees a code like "science.space.moon": an unknown skill is shown by its last word ("Moon"). */
+export const skillLabel = (skill: string): string => {
+  const known = SKILL_LABELS.get(skill);
+  if (known) return known;
+  const last = (skill.split(".").pop() ?? "").replace(/_/g, " ").trim();
+  return last ? last.charAt(0).toUpperCase() + last.slice(1) : "A lesson topic";
+};

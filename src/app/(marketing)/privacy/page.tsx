@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const COLLECTED = [
   "Your child's nickname, grade (kindergarten is grade 0), language and chosen teacher, and, if your child picks one, a profile picture chosen from our own fixed set of pictures (we store only which picture). Never a surname, birth date, school, photo or location.",
   "Up to 5 interests a parent picks from a fixed list (for example animals, space or football), and, if the parent chooses to give it, how to say the child's name (a respelling the parent types, like GAD-dee). A child never types these. The tutor uses the nickname, grade and interests to greet your child by name and to fit lessons and examples to them. The name respelling is stored for the voice and is not used yet.",
-  "What happened in a lesson: which questions were asked and answered, whether a hint helped, and when. This feeds the parent view.",
+  "What happened in a lesson, saved to the parent's account so the parent area can show a child's progress: when each lesson took place and about how long it lasted, which pretend places the child visited, which of our prepared questions were answered and whether a hint helped, and quick-game scores (the kind of game, the place and the score; not the game's questions). Never what the child typed or said, and never the tutor's words.",
   "A parent's sign-in email (and, if they choose a password, a password that only the sign-in service can check; we never see it in plain form).",
   "The record of a parent's permission: which version of the wording they agreed to, and when they agreed or withdrew.",
 ];
@@ -68,7 +68,7 @@ export default function Privacy() {
           <p>A parent must read and agree to a short permission before adding a child or before the AI tutor answers that family. They can withdraw it at any time in the parent area, which turns the AI tutor off for them. The wording is versioned, and a change to it asks for permission again.</p>
 
           <h2 id="deleting-your-data">Deleting your data</h2>
-          <p>In the parent area a parent can edit a child, or delete a child, which deletes that child&apos;s lesson history. Deleting a whole parent account deletes everything under it, including the permission record. A button for deleting the account and for exporting data in one step is not built yet. Until it is, ask us at the contact below and we will do it. Lesson history kept only in a browser can be cleared from the parent area on that device.</p>
+          <p>In the parent area a parent can edit a child, or delete a child, which deletes that child&apos;s lesson history. Deleting a whole parent account deletes everything under it, including the permission record. A button for deleting the account and for exporting data in one step is not built yet. Until it is, ask us at the contact below and we will do it. Lesson history kept only in a browser (from before lessons were saved to the account) can be cleared from the parent area on that device.</p>
 
           <h2 id="feedback">Feedback</h2>
           <p>If you send feedback from the feedback page, we store your message, the e-mail address if you give one, and the page you sent it from. Only the Gleeful founder reads it. Please do not write a child&apos;s name or other personal details in it. To have a message deleted, write to the privacy contact below and say roughly when you sent it. We delete feedback we no longer need.</p>

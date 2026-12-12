@@ -326,3 +326,12 @@ Rules for entries:
 - **(tester) A refused action leaves its spoken announcement.** A repeat game is retried once, then its "Quick game!" line is removed; the test asserts the spoken words.
 - **(tester) Moving props must stay clear of the tutor.** Enforced: tests/motion.test.ts checks every moving prop's reach against the tutor's line of sight (|x| - reach ≥ 0.6 m).
 - **(tester) A policy read at Start must survive a late account check.** The cap re-checks when it fires and extends to the family limit from the same start.
+
+## Progress on the account (12 Dec 2026, Tier 2 gate)
+- **A label names a unit; the code must measure that unit.** "Remembered on another day" was decided by a lesson id, and a page reload makes a new id. Now: a later calendar day in the family's time zone (tests/progressRecord.test.ts).
+- **A server copy of a client rule must keep every guard** (record after the reply exists; a card answered again is not saved twice).
+- **Per-step deadlines add up.** One deadline for the whole best-effort job, at the await site, tested with a dependency that never resolves.
+- **`NULL !~ pattern` is NULL, so an `if` does not fire.** SQL functions check `x is null or x !~ …`; one mutant per check.
+- **A "use client" component is still rendered on the server, in the server's time zone.** Anything about "today" is worked out after mount.
+- **Failure copy says only what is guaranteed** ("nothing is lost" was false for best-effort writes).
+- **Name the commit in a tester brief**; a fix landing mid-run means the tester reports which sha it tested.

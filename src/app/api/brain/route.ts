@@ -1,4 +1,5 @@
 import "server-only";
+import { recordProgress } from "@/lib/progress/server/record";
 import { handleBrain, makeDeps, warnTesterMisconfigured, hasTesterAccess } from "@/lib/brain/server/handler";
 import { MemoryUsageStore } from "@/lib/brain/server/limits";
 import { readEnv } from "@/lib/brain/server/config";
@@ -18,7 +19,7 @@ export const maxDuration = 20;
 // One set of in-memory tables per WARM server instance: a brake, not a ceiling (see limits.ts). The Anthropic Console spend limit is the real ceiling until public.brain_usage is wired in.
 const usage = new MemoryUsageStore();
 // `parent` resolves the signed-in parent from the session cookie (verified with getClaims) and whether their consent is on file.
-const base = makeDeps({ env: readEnv(), usage, noteActive: (id) => recordActiveDay(id), parent: () => resolveParentAccess(), children: () => loadChildren(), noteGaps: (labels, skip) => recordGaps(labels, skip), noteWorldGaps: (labels, skip) => recordWorldGaps(labels, skip), countTurn: (u) => (paymentsMode() === "off" ? Promise.resolve() : pgStore.addTurn(u.email, u.periodEnd)) });
+const base = makeDeps({ env: readEnv(), usage, noteActive: (id) => recordActiveDay(id), progress: (t, extra) => recordProgress(t, extra), parent: () => resolveParentAccess(), children: () => loadChildren(), noteGaps: (labels, skip) => recordGaps(labels, skip), noteWorldGaps: (labels, skip) => recordWorldGaps(labels, skip), countTurn: (u) => (paymentsMode() === "off" ? Promise.resolve() : pgStore.addTurn(u.email, u.periodEnd)) });
 
 export async function POST(req: Request) {
   // Re-read the environment per request so the kill switch and key rotation take effect without a code change.

@@ -8,6 +8,7 @@ A product for children. Rule: **least data, least privilege, nothing trusted fro
 | Parent email + password (hashed by Supabase Auth) | Supabase Auth | Account (Stage E) |
 | Learner nickname, grade, language, teacher choice | `public.learners` | Teaching |
 | Learner profile picture: which one of 16 fixed pictures (an id, never an upload or photo) | `public.learners.avatar` | Family profiles on the start screen |
+| Lesson progress (12 Dec 2026): per lesson the time, about how long, tutor and pretend places; answers to our prepared questions (question id, right or not, hints); quick-game scores (kind, place, score). Never typed words, tutor text or audio | `public.lesson_sessions`, `public.attempts`, `public.game_results` | The parent area's progress view |
 | Lesson sessions (teacher, worlds visited, times) | `public.lesson_sessions` | Continuity |
 | Attempts (skill id, question id, answer id, correct, hints, context) | `public.attempts` | Honest progress |
 | Daily brain usage (turns, tokens) | `public.brain_usage` | Spend limits |

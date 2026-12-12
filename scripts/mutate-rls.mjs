@@ -13,6 +13,7 @@ const KINDERGARTEN = "20261113071456_learners_allow_kindergarten.sql";
 const CONSENT = "20261113083000_parental_consent.sql";
 const INTERESTS = "20261123064826_learner_interests_name_say.sql";
 const AVATAR = "20261211014936_learner_avatar.sql";
+const PROGRESS = "20261212050412_lesson_progress.sql";
 const BILLING = "20261123120000_billing.sql";
 const BSTATS = "20261123150000_billing_stats_feedback.sql";
 const APPEV = "20261123210909_app_events.sql";
@@ -76,6 +77,23 @@ const MUTANTS = [
   ["avatar: an extra id slipped onto the list", "'clownfish','astronaut'", "'clownfish','astronaut','dragon'", null, AVATAR],
   ["avatar: column not updatable by the parent", "grant update (avatar) on table public.learners to authenticated;", "", null, AVATAR],
   ["avatar: update grant widened to every column", "grant update (avatar) on table public.learners to authenticated;", "grant update on table public.learners to authenticated;", null, AVATAR],
+  // lesson progress (20261212050412): every weakening must turn tests/db/progress.test.ts red.
+  ["progress: game results RLS off", "alter table public.game_results enable row level security;", "", null, PROGRESS],
+  ["progress: anon keeps default access to game results", "revoke all on table public.game_results from public, anon, authenticated;", "revoke all on table public.game_results from public, authenticated;\ngrant select, insert on table public.game_results to anon;\ncreate policy \"oops\" on public.game_results for all to anon using (true) with check (true);", null, PROGRESS],
+  ["progress: any parent reads every score", "for select to authenticated using ((select auth.uid()) = parent_id);\ncreate policy \"parents add own game results\"", "for select to authenticated using (true);\ncreate policy \"parents add own game results\"", null, PROGRESS],
+  ["progress: a parent may add scores for another family", "create policy \"parents add own game results\" on public.game_results\n  for insert to authenticated with check ((select auth.uid()) = parent_id);", "create policy \"parents add own game results\" on public.game_results\n  for insert to authenticated with check (true);", null, PROGRESS],
+  ["progress: a parent may delete another family's scores", "create policy \"parents delete own game results\" on public.game_results\n  for delete to authenticated using ((select auth.uid()) = parent_id);", "create policy \"parents delete own game results\" on public.game_results\n  for delete to authenticated using (true);", null, PROGRESS],
+  ["progress: scores editable", "grant select, insert, delete on table public.game_results to authenticated;", "grant select, insert, update, delete on table public.game_results to authenticated;\ncreate policy \"oops\" on public.game_results for update to authenticated using (true) with check (true);", null, PROGRESS],
+  ["progress: score may exceed total", "constraint game_results_score_within_total check (score <= total),", "", null, PROGRESS],
+  ["progress: id sequence usable", "revoke all on sequence public.game_results_id_seq from public, anon, authenticated;", "grant usage on sequence public.game_results_id_seq to authenticated;", null, PROGRESS],
+  ["progress: client sets the time", "create trigger game_results_force_created_at\n  before insert on public.game_results\n  for each row execute function private.force_created_at();", "", null, PROGRESS],
+  ["progress: lesson can be moved to another child", "  where s.learner_id = p_learner and s.parent_id = uid;", "  ;", null, PROGRESS],
+  ["progress: idle time not capped", "least(120, greatest(0,", "least(100000, greatest(0,", null, PROGRESS],
+  ["progress: session update grant widened to every column", "grant update (active_seconds) on table public.lesson_sessions to authenticated;", "grant update on table public.lesson_sessions to authenticated;", null, PROGRESS],
+  ["progress: active_seconds not updatable (turns cannot be recorded)", "grant update (active_seconds) on table public.lesson_sessions to authenticated;", "", null, PROGRESS],
+  ["progress: active_seconds unbounded", "check (active_seconds between 0 and 86400)", "check (active_seconds >= 0)", null, PROGRESS],
+  ["progress: any world text accepted", "  if p_world is null or p_world !~ '^[a-z_]{1,24}$' then\n    raise exception 'bad world' using errcode = '22023';\n  end if;", "", null, PROGRESS],
+  ["progress: a NULL world slips past the check", "if p_world is null or p_world !~", "if p_world !~", null, PROGRESS],
   // billing (20261123120000): every weakening must turn tests/db/billing.test.ts red.
   ["billing: subscriptions RLS off", "alter table public.subscriptions  enable row level security;", "", null, BILLING],
   ["billing: usage RLS off", "alter table public.billing_usage  enable row level security;", "", null, BILLING],
@@ -178,8 +196,11 @@ catch { console.log(`BASELINE FAILS: ${TESTS} is red on the real migration; muta
 let survived = 0;
 // MUTATE_FROM=<n> resumes at mutant n (0-based), for a run that was cut short; the baseline still runs first.
 const FROM = Number(process.env.MUTATE_FROM || 0);
+// MUTATE_ONLY=<prefix> runs only the mutants whose name starts with it (for one migration's own gate, e.g. "progress:").
+const ONLY = process.env.MUTATE_ONLY || "";
 MUTANTS.forEach(([name, from, to, fn, file = INIT], i) => {
   if (i < FROM) return;
+  if (ONLY && !name.startsWith(ONLY)) return;
   const isCap = file === CAP;
   const base = isCap ? fs.readFileSync(path.join(ROOT, "src/lib/events/cap.ts"), "utf8") : read(file);
   const mutated = fn ? fn(base) : base.includes(from) ? base.replace(from, to) : null;
