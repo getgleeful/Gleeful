@@ -27,7 +27,6 @@ import { eraAllowed, eraReady, prepareEraFiles } from "@/lib/story/eraClient";
 import EraTag from "@/components/EraTag";
 import { fx } from "@/components/scene/shared";
 import { storyDigest } from "./storyHistory";
-import ScenePoster from "./ScenePosters";
 import { Icon } from "./icons";
 import BounceText from "./BounceText";
 import { BEAT_EVENT, emitSpeaking } from "@/lib/sound/events";
@@ -630,7 +629,15 @@ export default function ClassroomHero() {
     <div className="lp-onestage" aria-hidden data-testid="stage-layer">
       <div className="lp-class-stage">
         {/* No "Getting your tutor ready" pill here: the still of the room already shows both tutors until the 3D room takes over. */}
-        {webgl ? <Stage flash={flash} loadingNote={false} /> : glChecked && <div className="lp-class-still"><ScenePoster id="classroom" className="lp-class-poster" fit="meet" /></div>}
+        {webgl ? <Stage flash={flash} loadingNote={false} /> : glChecked && (
+          // No 3D on this device: the same rendered still of the room with today's Leo and Mia (12 Dec 2026), not the old flat drawing.
+          <div className="lp-class-still">
+            <picture className="lp-class-still-pic">
+              <source media="(max-aspect-ratio: 9/10)" srcSet="/assets/landing/classroom-m.webp" />
+              <img src="/assets/landing/classroom-d.webp" alt="" width={3240} height={1080} decoding="async" data-testid="class-still" />
+            </picture>
+          </div>
+        )}
         {/* Until the 3D room has both tutors drawn, a still of that very room (not the cartoon poster), so the page does not flash a different picture first. */}
         {(!glChecked || webgl) && (
           <picture className={stageUp ? "lp-class-shot is-gone" : "lp-class-shot"}>

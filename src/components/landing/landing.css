@@ -1304,3 +1304,19 @@ html:has(.lp) { scroll-behavior: smooth; background: var(--night, #14213D); }
 .lp-paywall-back { text-align: center; }
 .lp-btn-big { width: 100%; min-height: 64px; font-size: 1.25rem; }
 .lp-trial2:has([data-signed-in]) > p { display: none; }
+
+/* "Need extra hours?": two buttons straight to checkout (12 Dec 2026). Secondary to the trial button: outlined, not pink. */
+.lp-extra2 { display: grid; justify-items: center; gap: 12px; margin-top: 6px; }
+.lp-extra2-h { margin: 0; font-weight: 700; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; color: #2B3350; }
+.lp-extra2-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.lp-extra2-btn { display: grid; justify-items: center; gap: 2px; min-width: 176px; min-height: 56px; padding: 10px 18px; border-radius: 12px; background: #FFFDF8; box-shadow: inset 0 0 0 2px #14213D; color: #14213D; text-decoration: none; line-height: 1.2; transition: transform 150ms ease-out, background-color 150ms ease-out; }
+.lp-extra2-btn b { font-family: var(--display); font-variation-settings: var(--display-axes); font-weight: 700; font-size: 1.05rem; }
+.lp-extra2-btn span { font-family: var(--display); font-variation-settings: var(--display-axes); font-size: .92rem; color: #3D4763; }
+.lp-extra2-best { background: #FFF1C9; }
+.lp-extra2-btn:hover { transform: translateY(-1px); background: #FFF6DE; }
+.lp-extra2-btn:focus-visible { outline: 3px solid #14213D; outline-offset: 3px; }
+.lp-extra2-fine { margin: 0; max-width: 56ch; text-align: center; font-size: .9rem; color: #3D4763; }
+@media (prefers-reduced-motion: reduce) { .lp-extra2-btn { transition: none; } .lp-extra2-btn:hover { transform: none; } }
+/* No-3D fallback: the rendered still of the classroom (12 Dec 2026), same framing as the loading still. */
+.lp-class-still-pic { position: absolute; inset: 0; }
+.lp-class-still-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }

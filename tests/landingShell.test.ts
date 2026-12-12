@@ -156,7 +156,11 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     expect(all).not.toMatch(/<input[^>]*value="annual"[^>]*checked/);
     expect(text(all)).toContain(TRIAL_MONEY_YEAR);
     expect(TRIAL_LINE_YEAR).toBe(`${TRIAL_DAYS} days free, with ${TRIAL_CAP}. Then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`);
-    expect(text(all)).toContain("Paid plans can add About 5 hours · US$25 or About 10 hours · US$40 (best value). Unused extra hours end when that month's hours reset. Hours are estimated from lesson activity.");
+    // Packs are buttons straight to checkout (Kiko, 12 Dec 2026), with the estimate note beside them.
+    expect(all).toMatch(/href="\/api\/checkout\?plan=topup5"[^>]*>.*5 extra hours.*US\$25/);
+    expect(all).toMatch(/href="\/api\/checkout\?plan=topup10"[^>]*>.*10 extra hours.*US\$40 · best value/);
+    expect(text(all)).toContain("For paid plans. Extra hours end when your monthly hours reset. Hours are estimated from lesson activity.");
+    expect(all).not.toContain("<details");
   });
   it("the in-hero paywall carries the same card-required line", () => {
     const src = fs.readFileSync("src/components/landing/ClassroomHero.tsx", "utf8");

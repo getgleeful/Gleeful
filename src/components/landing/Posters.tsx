@@ -20,12 +20,12 @@ export const Teachers = ({ x = 250, y = 210, helmet = false }: { x?: number; y?:
     </g>
     {/* Mia */}
     <g transform="translate(46 4)">
-      <rect x="-34" y="-8" width="26" height="44" rx="10" fill="#E8735A" />
-      <rect x="-30" y="34" width="8" height="28" rx="4" fill="#1D2747" />
-      <rect x="-20" y="34" width="8" height="28" rx="4" fill="#1D2747" />
+      <rect x="-34" y="-8" width="26" height="44" rx="10" fill="#E2603F" />
+      <rect x="-30" y="34" width="8" height="28" rx="4" fill="#DEA43A" />
+      <rect x="-20" y="34" width="8" height="28" rx="4" fill="#DEA43A" />
       <circle cx="-21" cy="-22" r="13" fill="#C98F68" />
       <path d="M-38 -18 q-4 -26 17 -24 q21 -2 17 24 q-6 -14 -17 -14 q-11 0 -17 14z" fill="#2B1C16" />
-      <rect x="-46" y="-30" width="8" height="32" rx="4" fill="#E8735A" transform="rotate(35 -42 -2)" />
+      <rect x="-46" y="-30" width="8" height="32" rx="4" fill="#E2603F" transform="rotate(35 -42 -2)" />
       {helmet && <circle cx="-21" cy="-22" r="19" fill="#E6FBFF" fillOpacity=".35" stroke="#F5F8FF" strokeWidth="2" />}
     </g>
   </g>

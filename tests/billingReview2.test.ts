@@ -151,7 +151,7 @@ describe("M5: pack copy says About and sits beside the estimate note", () => {
   it("the parent page and /pricing put the note next to the packs", () => {
     expect(readFileSync("src/app/parent/BillingSection.tsx", "utf8")).toMatch(/\{TOPUP_NOTE\} \{HOURS_ESTIMATE_NOTE\}/);
     // /pricing and the landing share one plans block (PlanPicker).
-    expect(readFileSync("src/components/landing/PlanPicker.tsx", "utf8")).toMatch(/packs\.map\(topupPackLabel\)[\s\S]{0,120}\$\{HOURS_ESTIMATE_NOTE\}/);
+    expect(readFileSync("src/components/landing/PlanPicker.tsx", "utf8")).toMatch(/packs\.map\([\s\S]{0,900}\$\{HOURS_ESTIMATE_NOTE\}/);
   });
 });
 
@@ -178,12 +178,12 @@ describe("L1: /pricing only offers what can be bought", () => {
   });
   it("configured: toggle, annual prices, and both packs with the estimate note", async () => {
     const html = await render({ DODO_PRODUCT_SOLO_ANNUAL: PRODUCTS.soloAnnual, DODO_PRODUCT_FAMILY_ANNUAL: PRODUCTS.familyAnnual, DODO_PRODUCT_TOPUP_5: PRODUCTS.topup5, DODO_PRODUCT_TOPUP_10: PRODUCTS.topup10 }, "annual");
-    for (const t of ["pricing-toggle", "US$300", "about 14% off", "US$850", "about 10% off", "About 5 hours · US$25 or About 10 hours · US$40 (best value)", "Hours are estimated from lesson activity."]) expect(html, t).toContain(t);
+    for (const t of ["pricing-toggle", "US$300", "about 14% off", "US$850", "about 10% off", "plan=topup5", "plan=topup10", "best value", "Hours are estimated from lesson activity."]) expect(html, t).toContain(t);
   });
   it("only the 10-hour pack configured: only that pack is offered", async () => {
     const html = await render({ DODO_PRODUCT_TOPUP_10: PRODUCTS.topup10 });
-    expect(html).toContain("About 10 hours · US$40");
-    expect(html).not.toContain("About 5 hours");
+    expect(html).toContain("plan=topup10");
+    expect(html).not.toContain("plan=topup5");
     for (const k of ["DODO_PRODUCT_TOPUP_10"]) delete process.env[k];
   });
 });
