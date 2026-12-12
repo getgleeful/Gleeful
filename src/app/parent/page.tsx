@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { isAdminSession } from "@/lib/admin/guard";
 import { accountsAvailable } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { currentParent } from "@/lib/auth/parent";
@@ -24,6 +25,8 @@ export default async function ParentPage({ searchParams }: { searchParams?: Prom
   const supabase = await createServerSupabase();
   const who = supabase ? await currentParent(supabase) : null;
   if (!supabase || !who) redirect("/sign-in?next=/parent");
+  // The admin account (ADMIN_EMAILS) only ever uses /admin (Kiko, 12 Dec 2026).
+  if (await isAdminSession()) redirect("/admin");
   const parentId = who.id;
 
   const data = await loadParentData(supabase, parentId);

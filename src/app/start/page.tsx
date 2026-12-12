@@ -20,6 +20,8 @@ export default async function StartPage() {
   const supabase = await createServerSupabase();
   const who = supabase ? await currentParent(supabase) : null;
   if (!supabase || !who) redirect("/sign-in?next=/start");
+  // The admin account (ADMIN_EMAILS) only ever uses /admin (Kiko, 12 Dec 2026): never the parent set-up.
+  if (await isAdminSession()) redirect("/admin");
 
   const data = await loadParentData(supabase, who.id);
   if (!data.ok) {
@@ -32,9 +34,6 @@ export default async function StartPage() {
     );
   }
 
-  // An admin (ADMIN_EMAILS) who has no family set up goes to the dashboard, not the parent set-up (Kiko, 12 Dec 2026).
-  // An admin who does have a family (consent or children) still uses /start as a parent, e.g. to re-agree to new wording.
-  if (data.consent === null && data.learners.length === 0 && (await isAdminSession())) redirect("/admin");
 
   const step = onboardingStep({ consented: data.consent !== null, learners: data.learners.length });
   if (step === "done") redirect("/parent");

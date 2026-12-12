@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { isAdminSession } from "@/lib/admin/guard";
 import { accountsAvailable } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { currentParentId } from "@/lib/auth/parent";
@@ -58,7 +59,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   }
 
   const supabase = await createServerSupabase();
-  if (supabase && (await currentParentId(supabase))) redirect(next);
+  if (supabase && (await currentParentId(supabase))) redirect((await isAdminSession()) ? "/admin" : next); // the admin account only uses /admin (Kiko, 12 Dec 2026)
 
   return (
     <Shell steps={first(sp.mode) !== "signin" && !linkProblem}>

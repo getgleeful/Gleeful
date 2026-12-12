@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { isAdminSession } from "@/lib/admin/guard";
 import { pageSeo } from "@/lib/seo/site";
 import "@fontsource-variable/fraunces/soft.css";
 import "@fontsource-variable/unbounded/wght.css"; // only for the story picture cards drawn on canvas (src/lib/story/drawVisual.ts)
@@ -12,6 +14,8 @@ export const metadata: Metadata = {
   ...pageSeo("/learn", "Try a lesson · Gleeful", "Try a Gleeful demo lesson: ask Leo or Mia a question in a 3D classroom. The demo lesson is scripted and needs no account."),
 };
 
-export default function LearnLayout({ children }: { children: React.ReactNode }) {
+/** The admin account (ADMIN_EMAILS) only ever uses /admin (Kiko, 12 Dec 2026): no lessons, no tutor picker. */
+export default async function LearnLayout({ children }: { children: React.ReactNode }) {
+  if (await isAdminSession()) redirect("/admin");
   return children;
 }

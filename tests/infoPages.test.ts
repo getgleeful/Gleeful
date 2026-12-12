@@ -75,11 +75,14 @@ describe("shared frame", () => {
   });
 });
 
-describe("admin after sign-in (Kiko, 12 Dec 2026)", () => {
-  it("/start sends an admin with no family set-up to /admin, and only then", () => {
-    const s = readFileSync("src/app/start/page.tsx", "utf8");
-    expect(s).toMatch(/if \(data\.consent === null && data\.learners\.length === 0 && \(await isAdminSession\(\)\)\) redirect\("\/admin"\);/);
-    expect(s.indexOf('redirect("/admin")')).toBeLessThan(s.indexOf("const step = onboardingStep"));
+describe("the admin account only uses /admin (Kiko, 12 Dec 2026)", () => {
+  it.each([
+    ["src/app/learn/layout.tsx", 'if (await isAdminSession()) redirect("/admin");'],
+    ["src/app/start/page.tsx", 'if (await isAdminSession()) redirect("/admin");'],
+    ["src/app/parent/page.tsx", 'if (await isAdminSession()) redirect("/admin");'],
+    ["src/app/sign-in/page.tsx", 'redirect((await isAdminSession()) ? "/admin" : next)'],
+  ])("%s sends the admin to /admin", (f, line) => {
+    expect(readFileSync(f, "utf8")).toContain(line);
   });
   it("requireAdmin and isAdminSession share one check, and a failure still ends in notFound", () => {
     const g = readFileSync("src/lib/admin/guard.ts", "utf8");
