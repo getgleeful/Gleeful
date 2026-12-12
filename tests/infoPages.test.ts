@@ -57,7 +57,33 @@ describe("shared frame", () => {
     expect(readFileSync("src/app/sign-in/page.tsx", "utf8")).toContain("SETUP_STEPS");
     expect(readFileSync("src/app/start/StartShell.tsx", "utf8")).toContain("SETUP_STEPS");
   });
+  it("narrow screens get a dropdown contents list, not a sideways-scrolling strip (Kiko, 12 Dec 2026)", () => {
+    const tsx = readFileSync("src/components/landing/InfoPage.tsx", "utf8");
+    const css = readFileSync("src/components/landing/info.css", "utf8");
+    expect(tsx).toContain('<details className="lp-toc lp-toc-drop">');
+    expect(css).not.toMatch(/\.lp-toc[^{]*\{[^}]*overflow-x/);
+  });
+  it("the hero lines read as a launched product: no early-access, plain-language or lawyer lines (Kiko, 12 Dec 2026)", () => {
+    for (const d of PAGES) {
+      const hero = src(d).match(/<InfoHero[\s\S]*?<\/InfoHero>/)?.[0] ?? "";
+      expect(hero.length).toBeGreaterThan(40);
+      expect(hero).not.toMatch(/early.access|plain language|lawyer|test product/i);
+    }
+  });
   it("has a licence row", () => {
     expect(readFileSync("ASSET_LICENSES.md", "utf8")).toContain("| Info-page scenes");
+  });
+});
+
+describe("admin after sign-in (Kiko, 12 Dec 2026)", () => {
+  it("/start sends an admin with no family set-up to /admin, and only then", () => {
+    const s = readFileSync("src/app/start/page.tsx", "utf8");
+    expect(s).toMatch(/if \(data\.consent === null && data\.learners\.length === 0 && \(await isAdminSession\(\)\)\) redirect\("\/admin"\);/);
+    expect(s.indexOf('redirect("/admin")')).toBeLessThan(s.indexOf("const step = onboardingStep"));
+  });
+  it("requireAdmin and isAdminSession share one check, and a failure still ends in notFound", () => {
+    const g = readFileSync("src/lib/admin/guard.ts", "utf8");
+    expect(g).toMatch(/if \(!\(await isAdminSession\(\)\)\) notFound\(\);/);
+    expect(g).toMatch(/catch \{\s*ok = false;/);
   });
 });

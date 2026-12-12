@@ -5,7 +5,7 @@ import { FootHills, InfoHero, InfoToc, type TocItem } from "@/components/landing
 
 export const metadata: Metadata = {
   title: { absolute: "Privacy notice | Gleeful" },
-  ...pageSeo("/privacy", "Privacy notice | Gleeful", "What Gleeful collects, why, how parental consent works and how to have your family's data deleted. Plain language, early-access version."),
+  ...pageSeo("/privacy", "Privacy notice | Gleeful", "What Gleeful collects, why, how parental consent works and how to have your family's data deleted."),
 };
 
 const COLLECTED = [
@@ -34,7 +34,7 @@ export default function Privacy() {
       <a className="lp-skip" href="#main">Skip to content</a>
       <SiteHeader tone="night" cta={{ label: "Try the demo", href: "/learn" }} />
       <main id="main">
-        <InfoHero tone="dusk" title="Privacy notice">Early-access version, 9 December 2026. Gleeful is a test product, so this says what is true today and what we must finish before real families use it.</InfoHero>
+        <InfoHero tone="dusk" title="Privacy notice">What we collect, why we need it, and how you stay in control of your family&apos;s data. Last updated 9 December 2026.</InfoHero>
         <div className="lp-wrap lp-ib">
           <InfoToc items={TOC} />
           <article className="lp-prose">

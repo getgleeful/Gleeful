@@ -9,6 +9,11 @@ import { isAdminClaims, parseAllowlist } from "./allowlist";
  * Claims come from getClaims() (verified), never from the client.
  */
 export async function requireAdmin(): Promise<void> {
+  if (!(await isAdminSession())) notFound();
+}
+
+/** Same check as requireAdmin, as a yes/no (for sending an admin to /admin after sign-in). Any failure = false. */
+export async function isAdminSession(): Promise<boolean> {
   let ok = false;
   try {
     const list = parseAllowlist(process.env.ADMIN_EMAILS);
@@ -22,5 +27,5 @@ export async function requireAdmin(): Promise<void> {
   } catch {
     ok = false;
   }
-  if (!ok) notFound();
+  return ok;
 }

@@ -7,7 +7,7 @@ import { FootHills, InfoHero, InfoToc, type TocItem } from "@/components/landing
 
 export const metadata: Metadata = {
   title: { absolute: "Terms of use | Gleeful" },
-  ...pageSeo("/terms", "Terms of use | Gleeful", "The terms for using Gleeful, an AI tutor for children that parents set up and pay for. Plain language, early-access version."),
+  ...pageSeo("/terms", "Terms of use | Gleeful", "The terms for using Gleeful, an AI tutor for children that parents set up and pay for."),
 };
 
 /** The contents list beside the text. Each id is an h2 below; tests/infoPages.test.ts reads this file and checks that they match. */
@@ -30,7 +30,7 @@ export default function Terms() {
       <a className="lp-skip" href="#main">Skip to content</a>
       <SiteHeader cta={{ label: "Try the demo", href: "/learn" }} />
       <main id="main">
-        <InfoHero tone="meadow" title="Terms of use">Early-access version, 22 November 2026. These are the rules for using Gleeful. They are written in plain language. A lawyer has not reviewed them yet, and we will update them before real families use Gleeful widely.</InfoHero>
+        <InfoHero tone="meadow" title="Terms of use">The rules for using Gleeful, for parents and the children they set up. Last updated 22 November 2026.</InfoHero>
         <div className="lp-wrap lp-ib">
           <InfoToc items={TOC} />
           <article className="lp-prose">
@@ -77,7 +77,7 @@ export default function Terms() {
 
           <h2 id="when-things-go-wrong">When things go wrong</h2>
           <ul>
-            <li>Gleeful is an early-access product, provided &ldquo;as is&rdquo;. It may be unavailable, change, or have bugs, and we may pause or stop features (for example voice or the live AI tutor) at any time, including to protect children or control costs.</li>
+            <li>Gleeful is provided &ldquo;as is&rdquo;. It may be unavailable, change, or have bugs, and we may pause or stop features (for example voice or the live AI tutor) at any time, including to protect children or control costs.</li>
             <li>To the extent the law allows, we are not responsible for indirect or consequential losses, or for anything that comes from relying on an AI answer. Nothing here limits rights you have under the law that cannot be limited, including consumer rights where you live.</li>
             <li>If you have a problem, write to us first at <a href="mailto:support@getgleeful.com">support@getgleeful.com</a> and we will try to fix it.</li>
           </ul>

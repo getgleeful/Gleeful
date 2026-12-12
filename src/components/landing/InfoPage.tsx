@@ -23,11 +23,20 @@ export function InfoHero({ tone, title, children }: { tone: "meadow" | "dusk"; t
 }
 
 export function InfoToc({ items }: { items: readonly TocItem[] }) {
+  const list = <ol>{items.map((t) => <li key={t.id}><a href={`#${t.id}`}>{t.label}</a></li>)}</ol>;
   return (
-    <nav className="lp-toc" aria-label="On this page">
-      <p className="lp-toc-h" aria-hidden="true">On this page</p>
-      <ol>{items.map((t) => <li key={t.id}><a href={`#${t.id}`}>{t.label}</a></li>)}</ol>
-    </nav>
+    <>
+      {/* Wide screens: a list that stays beside the text. */}
+      <nav className="lp-toc lp-toc-side" aria-label="On this page">
+        <p className="lp-toc-h" aria-hidden="true">On this page</p>
+        {list}
+      </nav>
+      {/* Narrow screens: one tidy row that opens into the full list (no sideways scrolling). Native details: keyboard and screen-reader friendly, no script. */}
+      <details className="lp-toc lp-toc-drop">
+        <summary><span>On this page</span><span className="lp-toc-count">{items.length} sections</span></summary>
+        <nav aria-label="On this page">{list}</nav>
+      </details>
+    </>
   );
 }
 

@@ -5,6 +5,7 @@ import { currentParent } from "@/lib/auth/parent";
 import { loadParentData } from "@/lib/auth/parentData";
 import { onboardingStep, STEP_NUMBER } from "@/lib/onboarding/step";
 import { Shell } from "./StartShell";
+import { isAdminSession } from "@/lib/admin/guard";
 import { ChildStep, ConsentStep } from "./StartForms";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,10 @@ export default async function StartPage() {
       </Shell>
     );
   }
+
+  // An admin (ADMIN_EMAILS) who has no family set up goes to the dashboard, not the parent set-up (Kiko, 12 Dec 2026).
+  // An admin who does have a family (consent or children) still uses /start as a parent, e.g. to re-agree to new wording.
+  if (data.consent === null && data.learners.length === 0 && (await isAdminSession())) redirect("/admin");
 
   const step = onboardingStep({ consented: data.consent !== null, learners: data.learners.length });
   if (step === "done") redirect("/parent");
