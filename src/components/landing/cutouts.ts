@@ -10,10 +10,10 @@ export const CUTOUTS = {
       300,
       600
     ],
-    "ratio": 1.8162,
+    "ratio": 1.603,
     "hand": [
-      90.9,
-      49.1
+      90,
+      46.1
     ]
   },
   "mia": {
@@ -22,10 +22,10 @@ export const CUTOUTS = {
       300,
       600
     ],
-    "ratio": 1.6062,
+    "ratio": 1.7143,
     "hand": [
-      18.4,
-      47.3
+      9.2,
+      43.9
     ]
   }
 } as const;
