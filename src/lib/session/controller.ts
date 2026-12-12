@@ -18,7 +18,7 @@ import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY,
 import type { StoryStep } from "@/lib/voice/provider";
 import { probeState } from "@/lib/brain/reach";
 import { breakText, capPolicy, capText, CAP_FINISH_LINE_MS } from "./cap";
-import { clearLesson, patchLesson, saveLesson, stageBrainMemory, takeBrainMemory, welcomeBackLine, RESUME_LINES, type SavedLesson } from "./resume";
+import { firstMicUse, MIC_FACT, clearLesson, patchLesson, saveLesson, stageBrainMemory, takeBrainMemory, welcomeBackLine, RESUME_LINES, type SavedLesson } from "./resume";
 import { currentChild } from "@/lib/brain/reach";
 
 /**
@@ -158,7 +158,11 @@ class SessionController {
         // Carrying on after a refresh: a prepared welcome back (no AI turn), not a second hello.
         const back = this.resuming;
         this.resuming = undefined;
-        if (back && this.provider?.speakLocal) this.provider.speakLocal([{ say: welcomeBackLine(back.world, currentChild()?.name) }]);
+        if (back && this.provider?.speakLocal) {
+          // No hello means nobody reports who answered: say so here, or the info panel would claim the tutor "can't connect".
+          this.set({ brainKind: "scripted", brainHello: true });
+          this.provider.speakLocal([{ say: welcomeBackLine(back.world, currentChild()?.name) }]);
+        }
         else this.provider?.greet();
       }
       if (status === "disconnected") {
@@ -401,6 +405,8 @@ class SessionController {
 
   /** With `back` (the lesson this tab had before a refresh) the lesson carries on: same place, same recent lines, same clock. */
   async start(back?: SavedLesson) {
+    // A saved lesson is only ever carried on for the child it belongs to (or a visitor's for a visitor).
+    if (back && back.child !== (currentChild()?.id ?? null)) back = undefined;
     const teacher = back?.teacher ?? this.s.teacher;
     if (this.s.status !== "disconnected" || !teacher) return;
     this.resuming = back;
@@ -423,6 +429,8 @@ class SessionController {
       this.set({ sessionStartedAt: startedAt });
       this.armCap(startedAt);
       saveLesson({ child: currentChild()?.id ?? null, teacher, world: this.s.world, startedAt, lines: this.savedLines() });
+      // A refresh right after a line: write the latest lines as the page goes away (the timed save may not have run yet).
+      if (typeof window !== "undefined" && !this.hideHooked) { this.hideHooked = true; window.addEventListener("pagehide", () => { if (this.s.status === "connected") patchLesson({ lines: this.savedLines() }); }); }
     } catch (err) {
       this.resuming = undefined;
       this.provider?.disconnect();
@@ -433,6 +441,7 @@ class SessionController {
 
   /** Families on a plan get a break suggestion and a long cap; the visitor taste keeps the short one (see cap.ts). */
   private resuming?: SavedLesson;
+  private hideHooked = false;
   private saveTimer?: ReturnType<typeof setTimeout>;
   private savedLines() { return this.s.transcript.slice(-RESUME_LINES).map((l) => ({ role: l.role, text: l.text })); }
   /** The chat's last lines, saved a moment after they settle (not on every word). */
@@ -450,7 +459,7 @@ class SessionController {
     const left = (min: number) => Math.max(0, started + min * 60_000 - Date.now());
     const st = probeState();
     const pol = capPolicy({ signedIn: st.signedIn, consented: st.consented });
-    if (pol.breakMin !== null) {
+    if (pol.breakMin !== null && left(pol.breakMin) > 0) { // already suggested before a refresh: not again on every reload
       const min = pol.breakMin;
       this.breakNudge = setTimeout(() => {
         if (this.s.status === "connected" && !this.s.banner) this.set({ banner: { kind: "info", text: breakText(min) } });
@@ -851,6 +860,8 @@ class SessionController {
     // A second tap right after "done talking" (a double tap, or a tap while the words are still on their way) must not start a new
     // recording and cut off the answer that is coming (practice, 10 Dec 2026: the mic felt clunky).
     if (nowMs - this.micDoneAt < MIC_DONE_GUARD_MS) return;
+    // What the mic does is said at the moment it is first used (it is also in the info panel and the Privacy Notice).
+    if (!this.s.banner && firstMicUse()) this.set({ banner: { kind: "info", text: MIC_FACT } });
     // Always silence the teacher, including a line that is about to start
     // (greeting / arrival) while the state still says idle.
     this.systemReplyPending = false;

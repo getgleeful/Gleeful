@@ -48,7 +48,13 @@ export function parseSaved(raw: unknown, now: number): SavedLesson | null {
 }
 
 function read(now: number): SavedLesson | null {
-  try { const s = store()?.getItem(RESUME_KEY); return s ? parseSaved(JSON.parse(s), now) : null; } catch { return null; }
+  let raw: string | null | undefined;
+  try { raw = store()?.getItem(RESUME_KEY); } catch { return null; }
+  if (!raw) return null;
+  let s: SavedLesson | null = null;
+  try { s = parseSaved(JSON.parse(raw), now); } catch {}
+  if (!s) { try { store()?.removeItem(RESUME_KEY); } catch {} } // too old or not ours: deleted, not just ignored
+  return s;
 }
 
 /** The lesson this tab can carry on. With `child` given (an id, or null for a visitor) it must be that child's. */
@@ -83,10 +89,23 @@ let staged: BrainMemory | null = null;
 export function stageBrainMemory(m: BrainMemory | null) { staged = m; }
 export function takeBrainMemory(): BrainMemory | null { const m = staged; staged = null; return m; }
 
+/** What the mic does, said once per tab the first time the mic is used (the start card no longer carries it; founder, 12 Dec 2026). */
+export const MIC_FACT = "Gleeful does not record voice. When the mic is on, your browser sends your speech to its own service (Google, Microsoft or Apple) to turn it into text.";
+const MIC_TOLD_KEY = "gleeful.mic.told";
+let micTold = false;
+/** True the first time only (per tab; per page load when storage is blocked). */
+export function firstMicUse(): boolean {
+  if (micTold) return false;
+  micTold = true;
+  try { const st = store(); if (st?.getItem(MIC_TOLD_KEY)) return false; st?.setItem(MIC_TOLD_KEY, "1"); } catch {}
+  return true;
+}
+export function resetMicTold() { micTold = false; }
+
 /** The prepared line the tutor says when a lesson carries on (no AI turn). */
 export function welcomeBackLine(world: WorldId, childName?: string): string {
   const hi = childName ? `Welcome back, ${childName}!` : "Welcome back!";
-  return world === "classroom" ? `${hi} What would you like to ask next?` : `${hi} We are still in ${WORLDS[world].title}. What would you like to ask next?`;
+  return world === "classroom" ? `${hi} What would you like to ask next?` : `${hi} Here we are again: ${WORLDS[world].title}. What would you like to ask next?`;
 }
 
 /**

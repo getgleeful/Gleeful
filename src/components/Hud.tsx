@@ -1,5 +1,5 @@
 "use client";
-import { cameBack, clearLesson, savedLesson, type SavedLesson } from "@/lib/session/resume";
+import { cameBack, clearLesson, MIC_FACT, savedLesson, type SavedLesson } from "@/lib/session/resume";
 import WeatherVeil from "./WeatherVeil";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session/store";
@@ -54,7 +54,7 @@ const Icon = {
 };
 
 /** What a grown-up needs to know about the mic. A privacy fact: it stays readable on the start screen and in the lesson's info panel. */
-export const MIC_FACT = "Gleeful does not record voice. When the mic is on, your browser sends your speech to its own service (Google, Microsoft or Apple) to turn it into text.";
+export { MIC_FACT };
 
 /**
  * Start screen. AI wording follows `useReach().ai` (can THIS visitor reach the AI:
@@ -162,13 +162,13 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
     return (
       <div className={`start resume ${saved.teacher}`} data-testid="resume">
         <h1 data-testid="start-title" ref={title} tabIndex={-1}>{child ? `Welcome back, ${child.name}!` : "Welcome back!"}</h1>
-        <p className="lead">{saved.world === "classroom" ? `You were learning with ${who}.` : `You were in ${WORLDS[saved.world].title} with ${who}.`}</p>
+        <p className="lead">{saved.world === "classroom" ? `You were learning with ${who}.` : `Your last stop with ${who}: ${WORLDS[saved.world].title}.`}</p>
         <span className="resume-face" aria-hidden><Portrait id={saved.teacher} /></span>
         <button className="go" data-testid="resume-go" disabled={status === "connecting"} onClick={() => { stopPreview(); void session.start(saved); }}>
           {status === "connecting" ? "Getting ready…" : `Continue with ${who}`}
         </button>
         <button type="button" className="switch-child" data-testid="resume-over" onClick={() => { clearLesson(); setSaved(null); }}>Start a new lesson</button>
-        <small className="fine">{ai ? "Leo and Mia are AI tutors and can make mistakes." : "This sample lesson uses prepared answers, not AI."}</small>
+        <small className="fine keep">{ai ? "Leo and Mia are AI tutors and can make mistakes." : "This sample lesson uses prepared answers, not AI."}</small>
         <nav className="start-links" aria-label="For grown-ups">
           <a href="/parent">For parents</a>
           <a href="/privacy">Privacy</a>
@@ -207,7 +207,7 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
       <button className="go" data-testid="start" disabled={!teacher || status === "connecting"} onClick={() => { stopPreview(); void session.start(); }}>
         {status === "connecting" ? "Getting ready…" : teacher ? `Start with ${LOOKS[teacher].name}` : "Pick a tutor"}
       </button>
-      <small className="fine">
+      <small className="fine keep">
         {/* One line here (founder, 12 Dec 2026); what the mic does is in the lesson's info panel and the Privacy Notice. */}
         {ai ? "Leo and Mia are AI tutors and can make mistakes." : "This sample lesson uses prepared answers, not AI."}
       </small>
@@ -517,7 +517,7 @@ export default function Hud() {
  */
 function SignOutLink() {
   return (
-    <form action="/auth/sign-out" method="post" className="signout-form">
+    <form action="/auth/sign-out" method="post" className="signout-form" onSubmit={() => clearLesson()}>
       <button type="submit" className="link-btn" data-testid="learn-signout">Sign out</button>
     </form>
   );

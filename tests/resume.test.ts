@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cameBack, clearLesson, parseSaved, patchLesson, RESUME_KEY, RESUME_TTL_MS, saveLesson, savedLesson, stageBrainMemory, takeBrainMemory, welcomeBackLine } from "@/lib/session/resume";
+import { firstMicUse, MIC_FACT, resetMicTold, cameBack, clearLesson, parseSaved, patchLesson, RESUME_KEY, RESUME_TTL_MS, saveLesson, savedLesson, stageBrainMemory, takeBrainMemory, welcomeBackLine } from "@/lib/session/resume";
 
 /** Founder, 12 Dec 2026: a page refresh in the middle of a lesson must come back to the same place, not the start screen. */
 const GADDI = "11111111-2222-4333-8444-555555555555";
@@ -25,8 +25,8 @@ describe("lesson kept across a refresh", () => {
     saveLesson(base, T0 + 1000);
     expect(savedLesson("11111111-2222-4333-8444-666666666666", T0 + 2000)).toBeNull();
     expect(savedLesson(null, T0 + 2000)).toBeNull();
-    expect(savedLesson(GADDI, T0 + 1000 + RESUME_TTL_MS)).toBeNull();
     expect(savedLesson(undefined, T0 + 2000)?.child).toBe(GADDI); // "any child": used to pick the profile again
+    expect(savedLesson(GADDI, T0 + 1000 + RESUME_TTL_MS)).toBeNull();
   });
   it("a visitor's lesson (no child) is kept for the visitor only", () => {
     saveLesson({ ...base, child: null }, T0 + 1);
@@ -74,6 +74,22 @@ describe("lesson kept across a refresh", () => {
     expect(takeBrainMemory()?.sessionId).toBe("abcdefgh-1234");
     expect(takeBrainMemory()).toBeNull();
   });
+  it("a record that is too old or broken is deleted, not kept around", () => {
+    saveLesson(base, T0 + 1);
+    expect(savedLesson(GADDI, T0 + 1 + RESUME_TTL_MS)).toBeNull();
+    expect(st.m.has(RESUME_KEY)).toBe(false);
+    st.setItem(RESUME_KEY, JSON.stringify({ v: 1, teacher: "zed" }));
+    expect(savedLesson(undefined, T0)).toBeNull();
+    expect(st.m.has(RESUME_KEY)).toBe(false);
+  });
+  it("what the mic does is said the first time the mic is used in a tab, once", () => {
+    resetMicTold();
+    expect(MIC_FACT).toMatch(/does not record voice/);
+    expect(firstMicUse()).toBe(true);
+    expect(firstMicUse()).toBe(false);
+    resetMicTold(); // a refresh: the tab remembers
+    expect(firstMicUse()).toBe(false);
+  });
   it("only a refresh or Back carries a lesson on; a fresh visit does not", () => {
     expect(cameBack("reload")).toBe(true);
     expect(cameBack("back_forward")).toBe(true);
@@ -81,7 +97,7 @@ describe("lesson kept across a refresh", () => {
     expect(cameBack("prerender")).toBe(false);
   });
   it("the welcome back line names the place, uses the nickname, and makes no claim", () => {
-    expect(welcomeBackLine("winter", "Gaddi")).toBe("Welcome back, Gaddi! We are still in Snowy Town. What would you like to ask next?");
+    expect(welcomeBackLine("winter", "Gaddi")).toBe("Welcome back, Gaddi! Here we are again: Snowy Town. What would you like to ask next?");
     expect(welcomeBackLine("classroom")).toBe("Welcome back! What would you like to ask next?");
   });
 });

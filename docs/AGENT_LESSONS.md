@@ -343,3 +343,6 @@ Rules for entries:
 - **A rule that blocks something needs its release tested** (explain-first blocked games for good because "what is it again?" counted as a new question).
 - **A language feature ships with English-only code gates unless each gate gets a row per language.** Before a language is advertised: per-language UNSAFE output lists, a language-independent keep rule for safety sentences, and the safety cases run and read in that language (reviewer, 12 Dec 2026).
 - **A capability claim must hold on every fallback path** ("speaks in X" was false for prepared lines and fixed safety lines). Say "is asked to", and label beta, until measured.
+- **A new way into a lesson (resume, deep link) must set "who answered" state itself.** Skipping the hello left the info panel saying the tutor "can't connect" (false). Check badge + info panel right after any new entry path (reviewer + tester, 12 Dec 2026).
+- **A notice moved off a screen needs a new moment, and a rendered check.** The mic facts left the start card; they now show on the first mic tap. Also: a size-specific `display:none` on fine print can hide the only honesty line (landscape phone).
+- **Tester briefs name the build flag.** The prepared-answers build never asks who is signed in, so signed-in features need `NEXT_PUBLIC_BRAIN=model npm run build:test`.

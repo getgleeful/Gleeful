@@ -141,14 +141,15 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .badge-info .info-links { justify-content:flex-start; margin:4px 0 0 -10px; }
 .start-links a:focus-visible { outline:3px solid var(--night); outline-offset:0; border-radius:8px; }
 .start-trial { margin:4px 0 0; text-align:center; }
-.start-trial a { color:var(--ink-app); font-weight:700; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px; padding:6px 2px; }
+.start-trial a { display:inline-block; color:var(--ink-app); font-weight:700; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px; padding:14px 2px; }
 .start-trial a:focus-visible { outline:3px solid var(--night); outline-offset:2px; border-radius:6px; }
 /* Two or more children on a phone: the question sits on the chips' row and the pictures are shorter, so the card stays below the tutors' faces in the room. */
 @media (max-width:600px) and (orientation:portrait) { .who-q { width:auto; margin-right:2px; } .start:has(.who) .teacher-card .portrait { aspect-ratio:16/9; } .start:has(.who) .teacher-card .face { object-position:50% 20%; transform:scale(.85); transform-origin:50% 100%; } }
 @media (max-height:500px) and (orientation:landscape) { .who-q { width:auto; margin-right:2px; } }
 /* Colour on the start card (founder, 12 Dec 2026: "feels all brown"): white card, a marker under the heading, each tutor's own colour. */
 .start h1::after { content:""; display:block; width:56px; height:6px; border-radius:3px; background:var(--pink); margin:8px auto 0; }
-.teacher-card { background:#fff; border-color:#DDE1EA; box-shadow:0 4px 0 #CCD2DF; }
+/* Unpicked tile edge is 3:1 on white (WCAG 1.4.11); set as tokens so hover and press keep the same cool grey, not the old beige. */
+.teacher-card { background:#fff; --rule:#8A93A8; --ledge:#7C869E; }
 .teacher-card.leo small { color:#0A6B5E; }
 .teacher-card.mia small { color:#A93F26; }
 .teacher-card.leo.on { border-color:#0E8F7E; box-shadow:0 4px 0 #0E8F7E; }
@@ -156,10 +157,11 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .teacher-card.leo.on .meta { background:#E6F7F3; }
 .teacher-card.mia.on .meta { background:#FFEFE7; }
 .start .go:disabled { background:#EEF0F5; color:#4A5470; box-shadow:0 4px 0 #D5D9E3; }
+.start-trial { margin-bottom:6px; }
 .start-links a, .start-links .link-btn { font-weight:600; color:#4A5470; text-decoration-thickness:1px; }
 .profile, .avatar-opt { border-color:#DDE1EA; }
 /* Carry on after a refresh: the tutor's face, one big button, a quiet way to start over. */
-.resume-face { display:block; width:132px; height:132px; border-radius:50%; overflow:hidden; border:3px solid #fff; box-shadow:0 0 0 3px #0E8F7E, 0 8px 18px rgba(20,33,61,.18); background:radial-gradient(120% 90% at 50% 0%, #D6F3EC, #9FDCCF); }
+.resume-face { display:block; margin:2px 0 4px; width:132px; height:132px; border-radius:50%; overflow:hidden; border:3px solid #fff; box-shadow:0 0 0 3px #0E8F7E, 0 8px 18px rgba(20,33,61,.18); background:radial-gradient(120% 90% at 50% 0%, #D6F3EC, #9FDCCF); }
 .start.resume.mia .resume-face { box-shadow:0 0 0 3px #D9552F, 0 8px 18px rgba(20,33,61,.18); background:radial-gradient(120% 90% at 50% 0%, #FFE7D6, #FFC4A8); }
 .resume-face picture, .resume-face img { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 12%; }
 @media (prefers-reduced-motion: reduce) { .teacher-card, .teacher-card .face, .start .go { transition:none; } .teacher-card:hover, .teacher-card:active, .start .go:active:not(:disabled) { transform:none; } }
@@ -290,7 +292,11 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
   .start h1 { font-size:var(--t-l); }
   .teacher-card { flex-direction:row; align-items:center; }
   .teacher-card .portrait { width:84px; aspect-ratio:1/1; flex-shrink:0; }
-  .teacher-card .blurb, .start .fine { display:none; }
+  .teacher-card .blurb, .start .fine:not(.keep) { display:none; }
+  .teacher-card.on::after { top:auto; bottom:6px; right:6px; width:24px; height:24px; }
+  .resume-face { width:64px; height:64px; margin:0; }
+  .start.resume { gap:6px; }
+  .start h1::after { margin-top:4px; height:4px; }
   .bottom { gap:6px; }
   .mic { width:56px; height:56px; }
   .ghost.round { width:44px; height:44px; }
