@@ -65,7 +65,7 @@ export async function addLearner(_prev: ActionResult | null, fd: FormData): Prom
     const count = await p.supabase.from("learners").select("id", { count: "exact", head: true }).eq("parent_id", p.id);
     if (count.error) return GENERIC;
     if ((count.count ?? 0) >= MAX_LEARNERS_PER_PARENT) return { ok: false, message: `You can add up to ${MAX_LEARNERS_PER_PARENT} children.` };
-    const { error } = await p.supabase.from("learners").insert({ parent_id: p.id, ...input.value, language: "en" });
+    const { error } = await p.supabase.from("learners").insert({ parent_id: p.id, ...input.value });
     if (error) return GENERIC;
   } catch { return GENERIC; }
   const pid = p.id;

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { languageInfo, languageOf } from "@/lib/learner/languages";
 import { isAdminSession } from "@/lib/admin/guard";
 import { accountsAvailable } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -65,11 +66,11 @@ export default async function ParentPage({ searchParams }: { searchParams?: Prom
                   <h3><span className="pa-initial" aria-hidden="true">{l.nickname.slice(0, 1).toUpperCase()}</span>{l.nickname} · {gradeLabel(l.grade)}</h3>
                   <p className="fine" data-testid="learner-summary">
                     {l.name_say ? <>Said as <b>{l.name_say}</b>. </> : null}
-                    {l.interests.length > 0 ? <>Interests: {l.interests.map(interestLabel).join(", ")}.</> : "No interests chosen yet."}
+                    {l.interests.length > 0 ? <>Interests: {l.interests.map(interestLabel).join(", ")}.</> : "No interests chosen yet."}{languageOf(l.language) !== "en" ? <> Lessons in <b>{languageInfo(languageOf(l.language)).inEnglish}</b>.</> : null}
                   </p>
                   <details className="pa-more">
                     <summary>Edit {l.nickname}&apos;s details</summary>
-                    <LearnerCard id={l.id} nickname={l.nickname} grade={l.grade} teacher={l.preferred_teacher} interests={l.interests} nameSay={l.name_say} />
+                    <LearnerCard id={l.id} nickname={l.nickname} grade={l.grade} teacher={l.preferred_teacher} interests={l.interests} nameSay={l.name_say} language={l.language ?? "en"} />
                   </details>
                 </div>
               ))}

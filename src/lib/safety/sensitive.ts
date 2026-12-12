@@ -213,7 +213,9 @@ export const touchesGroupOrAtrocity = (t: string): boolean => any(GROUP_RE, t) |
  * sensitive-topic gate (that is about contested topics); it only stops a model-driven scary effect. English plus a few Filipino words; a brake,
  * not a classifier, so "what is a typhoon?" and "what is thunder?" stay allowed. Whole-word matching, like the lists above.
  */
-const FEAR = words(["scared", "afraid", "frightened", "terrified", "fear", "fearful", "panicking", "freaking out", "takot", "natatakot", "natakot", "kinakabahan"]);
+const FEAR = words(["scared", "afraid", "frightened", "terrified", "fear", "fearful", "panicking", "freaking out", "takot", "natatakot", "natakot", "kinakabahan",
+  // The lesson languages (12 Dec 2026): "I am scared" in Spanish, French, German, Italian, Portuguese and Indonesian. A scared child gets comfort in any language.
+  "miedo", "asustado", "asustada", "peur", "effraye", "effrayee", "angst", "paura", "spaventato", "spaventata", "medo", "assustado", "assustada", "takut", "ketakutan"]);
 const DISASTER = words(["typhoon", "hurricane", "tornado", "twister", "flood", "flooding", "flooded", "earthquake", "tsunami", "storm", "thunder", "lightning", "cyclone", "bagyo", "baha", "lindol", "kidlat", "kulog"]);
 const REAL_NOW = words(["outside", "right now", "tonight", "happening", "is coming", "are coming", "our house", "my house", "our home", "my home", "our town", "died", "killed", "destroyed", "evacuat\\w*", "signal no", "no electricity", "power is out", "blackout"]);
 export function distressOrRealEvent(text: string): boolean {

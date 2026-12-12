@@ -62,12 +62,12 @@ export interface ListenHandlers {
 /** One utterance, tap-to-talk. Returns a cancel function (throws the audio away); `.stop()` on it finishes the
  *  utterance instead, so what the child already said is still delivered. */
 export type Listening = (() => void) & { stop: () => void };
-export function listenOnce(h: ListenHandlers): Listening {
+export function listenOnce(h: ListenHandlers, lang: string = "en-US"): Listening {
   const C = SRClass();
   const mk = (cancel: () => void, stop: () => void): Listening => Object.assign(cancel, { stop });
   if (!C) { h.onNothing("error"); return mk(() => {}, () => {}); }
   const r = new C();
-  r.lang = "en-US";
+  r.lang = lang; // the child's lesson language (languages.ts); English when not set
   r.interimResults = true;
   r.continuous = false;
   r.maxAlternatives = 1;

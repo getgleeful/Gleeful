@@ -50,6 +50,8 @@ export interface BrainContext {
   aiStarters?: boolean;
   /** Session number (1 = first ever). Lets a brain tell "a few minutes later" from "another day". */
   session: number;
+  /** The child's lesson language when it is not English (languages.ts): the prepared English hello is skipped so the tutor greets in that language. */
+  language?: string;
   record(attempt: Omit<LearnerProfile["attempts"][number], "at" | "session">): void;
 }
 

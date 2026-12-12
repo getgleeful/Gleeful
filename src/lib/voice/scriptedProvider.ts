@@ -1,4 +1,5 @@
 import { forgetHeard, voiceLevel } from "./elevenPlayer";
+import { speechTag } from "@/lib/learner/languages";
 import type { VoiceEvents, VoiceProvider, SessionInfo } from "./provider";
 import type { Brain, BrainInput, Segment } from "@/lib/brain/types";
 import type { LearnStory } from "@/lib/learn/story";
@@ -90,7 +91,7 @@ export class ScriptedProvider implements VoiceProvider {
         this.handle({ kind: "text", text });
       },
       onNothing: (reason) => { this.cancelListen = undefined; this.ev.onListenFailed?.(reason); },
-    });
+    }, speechTag(currentChild()?.language));
   }
   cancelListening() { this.cancelListen?.(); this.cancelListen = undefined; }
   /** Child tapped the mic again: finish the utterance and use what was heard. */
@@ -111,6 +112,7 @@ export class ScriptedProvider implements VoiceProvider {
         teacher: this.info.teacher,
         teacherName: name,
         ...(currentChild() ? { childName: currentChild()!.name } : {}),
+        ...(currentChild()?.language && currentChild()!.language !== "en" ? { language: currentChild()!.language } : {}),
         profile: this.profile,
         session: this.profile.sessions,
         record: (a) => {

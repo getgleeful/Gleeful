@@ -41,7 +41,7 @@ describe("parseInterests / parseLearnerInput", () => {
     expect(parseInterests({ 0: "space" })).toBeNull();
   });
   it("the learner form carries both new fields through", () => {
-    expect(f({ interests: ["space", "art"], name_say: " GAD-dee " })).toEqual({ ok: true, value: { nickname: "Gaddi", grade: 3, preferred_teacher: "leo", interests: ["space", "art"], name_say: "GAD-dee" } });
+    expect(f({ interests: ["space", "art"], name_say: " GAD-dee " })).toEqual({ ok: true, value: { nickname: "Gaddi", grade: 3, preferred_teacher: "leo", interests: ["space", "art"], name_say: "GAD-dee", language: "en" } });
     expect(f({ interests: [], name_say: "" })).toMatchObject({ ok: true, value: { interests: [], name_say: null } });
   });
   it("the learner form refuses free text and bad respellings, with fixed messages", () => {

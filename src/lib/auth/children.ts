@@ -25,7 +25,7 @@ export async function loadChildren(now: number = Date.now()): Promise<ChildInfo[
     const hit = cache.get(who.id);
     if (hit && now - hit.at < CACHE_MS) return hit.children;
     const read = (cols: string) => supabase.from("learners").select(cols).eq("parent_id", who.id).order("created_at", { ascending: true }).limit(8);
-    let { data, error } = await read("id,nickname,grade,interests,avatar");
+    let { data, error } = await read("id,nickname,grade,interests,avatar,language");
     // The avatar column is new (11 Dec 2026). If this database does not have it yet, the lesson must still know the children:
     // read again without it (profiles then show the first letter).
     if (error && (error as { code?: unknown }).code === "42703") ({ data, error } = await read("id,nickname,grade,interests")); // 42703 = column missing; any other error stays an error

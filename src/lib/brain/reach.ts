@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { languageOf, type LanguageId } from "@/lib/learner/languages";
 import { MODEL_BUILD } from "./mode";
 import { getTesterCode } from "./tester";
 import { BRAIN_ENDPOINT } from "./protocol";
@@ -43,7 +44,7 @@ export function aiReachable(modelBuild: boolean, r: Reach): boolean {
 export const useReach = create<{ ai: boolean; renew?: boolean }>(() => ({ ai: false }));
 
 /** A child as the lesson screen knows them: the parent's own saved first name and grade, sent by our server to the signed-in parent's browser. */
-export interface LessonChild { id: string; name: string; grade: number; avatar?: AvatarId | null }
+export interface LessonChild { id: string; name: string; grade: number; avatar?: AvatarId | null; /** Lesson language (languages.ts); the microphone listens in it. */ language?: LanguageId }
 const CHILD_KEY = "gleeful.child";
 /**
  * Who is learning. `children` is the signed-in parent's list (empty for a visitor); `child` is the one picked:
@@ -69,10 +70,10 @@ export function parseChildren(v: unknown): LessonChild[] {
   if (!Array.isArray(v)) return [];
   const out: LessonChild[] = [];
   for (const x of v.slice(0, 8)) {
-    const o = x as { id?: unknown; name?: unknown; grade?: unknown; avatar?: unknown } | null;
+    const o = x as { id?: unknown; name?: unknown; grade?: unknown; avatar?: unknown; language?: unknown } | null;
     const name = childDisplayName(o?.name);
     if (!o || typeof o.id !== "string" || !CHILD_ID_RE.test(o.id) || !name || !isValidGrade(o.grade)) continue;
-    out.push({ id: o.id.toLowerCase(), name, grade: o.grade, avatar: isAvatarId(o.avatar) ? o.avatar : null });
+    out.push({ id: o.id.toLowerCase(), name, grade: o.grade, avatar: isAvatarId(o.avatar) ? o.avatar : null, language: languageOf(o.language) });
   }
   return out;
 }

@@ -44,13 +44,13 @@ export async function GET() {
   let signedIn = false;
   let consented = false;
   let entitled = false;
-  let children: { id: string; name: string; grade: number; avatar: string | null }[] = [];
+  let children: { id: string; name: string; grade: number; avatar: string | null; language: string }[] = [];
   try {
     const p = await resolveParentAccess();
     signedIn = p !== null;
     consented = p?.consented === true;
     entitled = p?.entitled !== false;
-    if (signedIn && consented) children = (await loadChildren()).map((c) => ({ id: c.id, name: c.name, grade: c.grade, avatar: c.avatar ?? null }));
+    if (signedIn && consented) children = (await loadChildren()).map((c) => ({ id: c.id, name: c.name, grade: c.grade, avatar: c.avatar ?? null, language: c.language ?? "en" }));
   } catch { /* cannot tell: treated as not signed in */ }
   const wayIn = accountsAvailable() || hasTesterAccess(env);
   return Response.json(

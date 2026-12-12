@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { LANGUAGES, languageOf } from "@/lib/learner/languages";
 import { addLearner, deleteLearner, giveConsent, updateLearner, withdrawConsent, type ActionResult } from "./actions";
 import { CONSENT_CHECKBOX, CONSENT_POINTS, CONSENT_TITLE } from "@/lib/consent/text";
 import { GRADES, gradeLabel } from "@/lib/learner/grades";
@@ -61,7 +62,7 @@ function InterestChips({ chosen, prefix }: { chosen: readonly string[]; prefix: 
   );
 }
 
-function LearnerFields({ nickname = "", grade = 3, teacher = "leo", interests = [], nameSay = "", prefix }: { nickname?: string; grade?: number; teacher?: string; interests?: readonly string[]; nameSay?: string; prefix: string }) {
+function LearnerFields({ nickname = "", grade = 3, teacher = "leo", interests = [], nameSay = "", language = "en", prefix }: { nickname?: string; grade?: number; teacher?: string; interests?: readonly string[]; nameSay?: string; language?: string; prefix: string }) {
   return (
     <>
       <label htmlFor={`${prefix}-nick`}>Nickname</label>
@@ -70,6 +71,11 @@ function LearnerFields({ nickname = "", grade = 3, teacher = "leo", interests = 
       <select id={`${prefix}-grade`} name="grade" defaultValue={String(grade)}>
         {GRADES.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
       </select>
+      <label htmlFor={`${prefix}-lang`}>Lesson language</label>
+      <select id={`${prefix}-lang`} name="language" defaultValue={languageOf(language)} data-testid="learner-language">
+        {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}{l.label === l.inEnglish ? "" : ` (${l.inEnglish})`}</option>)}
+      </select>
+      <p className="fine">The tutor speaks and writes in this language. The app's buttons are in English for now.</p>
       <label htmlFor={`${prefix}-teacher`}>Teacher</label>
       <select id={`${prefix}-teacher`} name="preferred_teacher" defaultValue={teacher}>
         <option value="leo">Leo</option>
@@ -99,14 +105,14 @@ export function AddLearnerForm({ canAdd }: { canAdd: boolean }) {
   );
 }
 
-export function LearnerCard({ id, nickname, grade, teacher, interests, nameSay }: { id: string; nickname: string; grade: number; teacher: string; interests: readonly string[]; nameSay: string | null }) {
+export function LearnerCard({ id, nickname, grade, teacher, interests, nameSay, language }: { id: string; nickname: string; grade: number; teacher: string; interests: readonly string[]; nameSay: string | null ; language?: string }) {
   const [saved, save, saving] = useActionState<ActionResult | null, FormData>(updateLearner as Act, null);
   const [gone, remove, removing] = useActionState<ActionResult | null, FormData>(deleteLearner as Act, null);
   return (
     <section className="skill">
       <form action={save} className="learner-form">
         <input type="hidden" name="id" value={id} />
-        <LearnerFields prefix={id} nickname={nickname} grade={grade} teacher={teacher} interests={interests} nameSay={nameSay ?? ""} />
+        <LearnerFields prefix={id} nickname={nickname} grade={grade} teacher={teacher} interests={interests} nameSay={nameSay ?? ""} language={language} />
         <button className="ghost" type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>
         <Note r={saved} />
       </form>

@@ -36,7 +36,7 @@ describe("a name the tutor can say", () => {
       expect(childDisplayName(bad), String(bad)).toBeNull();
   });
   it("a learner row becomes a child only with a real id, a usable name and a valid grade; unknown interests are dropped", () => {
-    expect(toChildInfo({ id: GADDI.id.toUpperCase(), nickname: "Gaddi", grade: 3, interests: ["space", "hacking", "football"] })).toEqual({ ...GADDI, avatar: null });
+    expect(toChildInfo({ id: GADDI.id.toUpperCase(), nickname: "Gaddi", grade: 3, interests: ["space", "hacking", "football"] })).toEqual({ ...GADDI, avatar: null, language: "en" });
     expect(toChildInfo({ id: GADDI.id, nickname: "Gaddi", grade: 3, avatar: "lion" })?.avatar).toBe("lion");
     for (const bad of ["dragon", "Lion", "https://x/y.png", "<img>", 3, "../lion"]) expect(toChildInfo({ id: GADDI.id, nickname: "Gaddi", grade: 3, avatar: bad })?.avatar, String(bad)).toBeNull(); // only our fixed list
     expect(toChildInfo({ id: "nope", nickname: "Gaddi", grade: 3 })).toBeNull();
@@ -209,7 +209,7 @@ describe("the browser: who is learning", () => {
   const kid = (c: ChildInfo) => ({ id: c.id, name: c.name, grade: c.grade });
 
   it("checks the server's list again before a name is shown or spoken", () => {
-    expect(parseChildren([kid(GADDI), { id: GOLD.id, name: "<img src=x>", grade: 6 }, { id: "x", name: "Kai", grade: 1 }, { id: GOLD.id, name: "Gold", grade: 44 }, null, "Gaddi"])).toEqual([{ ...kid(GADDI), avatar: null }]);
+    expect(parseChildren([kid(GADDI), { id: GOLD.id, name: "<img src=x>", grade: 6 }, { id: "x", name: "Kai", grade: 1 }, { id: GOLD.id, name: "Gold", grade: 44 }, null, "Gaddi"])).toEqual([{ ...kid(GADDI), avatar: null, language: "en" }]);
     expect(parseChildren([{ ...kid(GADDI), avatar: "owl" }])[0].avatar).toBe("owl");
     expect(parseChildren([{ ...kid(GADDI), avatar: "javascript:alert(1)" }])[0].avatar).toBeNull();
     expect(parseChildren("Gaddi")).toEqual([]);
