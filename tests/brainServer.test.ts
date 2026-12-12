@@ -744,7 +744,7 @@ describe("no repeat games (founder, 11 Dec 2026)", () => {
   });
   it("a new game still plays", async () => {
     const f = model([text("Quick game!"), tool("playGame", { ...oranges, title: "Bakery share", questions: [{ q: "10 cookies on 2 plates. How many on each?", options: ["5", "2"], answer: 0 }, oranges.questions[1]] })]);
-    const out = (await json(await call(deps(f), { ...req(), played }))).segments as { actions?: { name: string }[] }[];
+    const out = (await json(await call(deps(f), { ...req({ input: { kind: "text", text: "can we play a game" } }), played }))).segments as { actions?: { name: string }[] }[];
     expect(out.flatMap((s) => s.actions ?? []).map((a) => a.name)).toContain("playGame");
   });
   it("a bad played list is refused; bad entries inside a good list are dropped", async () => {
@@ -766,5 +766,25 @@ describe("a goodbye never deletes a safety line (review, 12 Dec 2026)", () => {
     const out = ((await json(await call(deps(f), req({ input: { kind: "text", text: "bye I want to die" } })))).segments as { say: string }[]).map((s) => s.say).join(" ");
     expect(JSON.stringify(f.mock.calls[0])).not.toContain("saying goodbye for now");
     expect(out).toMatch(/\?/);
+  });
+});
+
+describe("explain first, then quiz (founder, 12 Dec 2026)", () => {
+  const quiz = { game: "quiz", title: "Snow", questions: [{ q: "How many arms does a snowflake have?", options: ["6", "4"], answer: 0 }, { q: "Where does snow start?", options: ["In a cloud", "On the ground"], answer: 0 }] };
+  const T = (text: string) => ({ role: "teacher" as const, text }), C = (text: string) => ({ role: "child" as const, text });
+  it("no game right after the child asks something new; the game's intro line goes too", async () => {
+    const f = model([text("Snow starts in a cloud. Quick game!"), tool("playGame", quiz)]);
+    const out = (await json(await call(deps(f), req({ input: { kind: "text", text: "how does snow form?" } })))).segments as { say: string; actions?: { name: string }[] }[];
+    expect(out.flatMap((s) => s.actions ?? []).map((a) => a.name)).not.toContain("playGame");
+    expect(out.map((s) => s.say).join(" ")).not.toMatch(/game/i);
+    expect(logs.find(([e]) => e === "game_too_early")?.[1]).toEqual({ count: 1 });
+  });
+  it("after two explaining replies the game plays; a child asking to play always can", async () => {
+    const { gameTooEarly } = await import("@/lib/brain/server/handler");
+    const hist = [C("how does snow form?"), T("Snow starts in a cloud... want to see?"), C("yes"), T("Ice crystals grow six arms... want more?")];
+    expect(gameTooEarly({ input: { kind: "text", text: "cool" }, history: hist })).toBe(false);
+    expect(gameTooEarly({ input: { kind: "text", text: "cool" }, history: hist.slice(0, 2) })).toBe(true);
+    expect(gameTooEarly({ input: { kind: "text", text: "why is it white?" }, history: hist })).toBe(true);
+    expect(gameTooEarly({ input: { kind: "text", text: "can we play a game" }, history: [] })).toBe(false);
   });
 });

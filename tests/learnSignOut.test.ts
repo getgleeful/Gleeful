@@ -15,3 +15,13 @@ describe("sign out from /learn", () => {
     expect(h).not.toMatch(/sign-out|Sign out/);
   });
 });
+
+describe("visitors and families without permission are invited in (founder, 12 Dec 2026)", () => {
+  it("the start screen invites a visitor to the free trial, and the grown-up check reads right for a first-timer", async () => {
+    const fs = await import("node:fs");
+    const hud = fs.readFileSync("src/components/Hud.tsx", "utf8");
+    expect(hud).toMatch(/data-testid="start-trial"/);
+    expect(hud).toMatch(/start the 7-day free trial<\/a>/);
+    expect(hud).not.toMatch(/We updated what we ask permission for/);
+  });
+});

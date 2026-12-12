@@ -256,7 +256,8 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
       return fail(502, "upstream_failed");
     }
     await d.usage.addTokens(usage, up.usage.input, up.usage.output);
-    reply = buildReply(up.content, r.world, r.input, { sensitive, distress, played: r.played });
+    reply = buildReply(up.content, r.world, r.input, { sensitive, distress, played: r.played, gameTooEarly: gameTooEarly(r) });
+    if (reply?.early) { d.log("game_too_early", { count: reply.early }); dropGameIntro(reply); } // a count only
     if (reply?.repeats) {
       d.log("game_repeat_dropped", { count: reply.repeats, attempt: attempt + 1 }); // a count only
       // The game was refused but its "Quick game!" line would stay (tester, 12 Dec 2026): ask once more, then drop that line.
@@ -324,3 +325,20 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   return new Response(JSON.stringify(body), { status: 200, headers: HEADERS });
 }
 
+
+/**
+ * Explain first, then quiz (founder, 12 Dec 2026): a quick game only after the tutor has explained the idea in at least two replies
+ * since the child last asked something new, unless the child asked to play. Counted from the turns the app sends (the history).
+ */
+export function gameTooEarly(r: { input: { kind: string; text?: string }; history: { role: string; text: string }[] }): boolean {
+  const said = r.input.kind === "text" ? r.input.text ?? "" : "";
+  if (/\b(game|games|quiz|play|test me)\b/i.test(said)) return false;
+  if (r.input.kind === "text" && /\?\s*$/.test(said)) return true; // a new question right now: explain it first
+  let tutor = 0;
+  for (let i = r.history.length - 1; i >= 0; i--) {
+    const h = r.history[i];
+    if (h.role === "child" && /\?\s*$/.test(h.text)) break;
+    if (h.role === "teacher") tutor++;
+  }
+  return tutor < 2;
+}

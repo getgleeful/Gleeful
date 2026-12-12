@@ -63,9 +63,11 @@ describe("visual first: a topic a world can show sends the lesson there", () => 
   });
 });
 
-describe("ask before telling, and hints that do not give the answer away", () => {
+describe("explain first, then ask (founder, 12 Dec 2026), and hints that do not give the answer away", () => {
   it("the rules are in the instructions", () => {
-    expect(SAFETY_RULES).toMatch(/ASK BEFORE YOU TELL: when the child brings a new topic or question, do not explain it yet\./);
+    expect(SAFETY_RULES).toMatch(/EXPLAIN FIRST, THEN ASK/);
+    expect(SAFETY_RULES).toMatch(/NOT a quiz question/);
+    expect(SAFETY_RULES).not.toMatch(/ASK BEFORE YOU TELL/);
     expect(SAFETY_RULES).toMatch(/Then give a HINT, not the answer/);
     expect(SAFETY_RULES).toMatch(/Only after a second "I don't know" do you explain it/);
     expect(SAFETY_RULES).not.toMatch(/Give a short vivid answer, show it when a tool fits/);

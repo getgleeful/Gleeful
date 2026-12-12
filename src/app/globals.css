@@ -140,6 +140,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid v
 .start-links .link-btn:focus-visible { outline:3px solid var(--night); outline-offset:0; border-radius:8px; }
 .badge-info .info-links { justify-content:flex-start; margin:4px 0 0 -10px; }
 .start-links a:focus-visible { outline:3px solid var(--night); outline-offset:0; border-radius:8px; }
+.start-trial { margin:4px 0 0; text-align:center; }
+.start-trial a { color:var(--ink-app); font-weight:700; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px; padding:6px 2px; }
+.start-trial a:focus-visible { outline:3px solid var(--night); outline-offset:2px; border-radius:6px; }
 /* Two or more children on a phone: the question sits on the chips' row and the pictures are shorter, so the card stays below the tutors' faces in the room. */
 @media (max-width:600px) and (orientation:portrait) { .who-q { width:auto; margin-right:2px; } .start:has(.who) .teacher-card .portrait { aspect-ratio:16/9; } .start:has(.who) .teacher-card .face { object-position:50% 20%; transform:scale(.85); transform-origin:50% 100%; } }
 @media (max-height:500px) and (orientation:landscape) { .who-q { width:auto; margin-right:2px; } }

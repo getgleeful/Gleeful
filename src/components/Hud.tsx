@@ -68,7 +68,7 @@ function Onboarding() {
     // The permission wording changed since this parent agreed: no AI and no child names until a grown-up agrees again.
     <div className="start" data-testid="renew-consent">
       <h1 data-testid="start-title">Grown-up check</h1>
-      <p className="lead">We updated what we ask permission for. A grown-up needs to read it and agree again before the AI tutor carries on.</p>
+      <p className="lead">To use Gleeful fully, a grown-up needs to read how it works and say yes. It takes about a minute, then the AI tutor can teach.</p>
       <a className="primary start-renew" href="/start" data-testid="renew-go">Read and agree</a>
       <nav className="start-links" aria-label="For grown-ups">
         <a href="/parent">For parents</a>
@@ -184,6 +184,12 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
         <a href="/privacy">Privacy</a>
         {child && <SignOutLink />}
       </nav>
+      {/* A visitor gets the short prepared lesson; the full AI tutor needs a grown-up (founder, 12 Dec 2026). */}
+      {!ai && !child && (
+        <p className="start-trial fine" data-testid="start-trial">
+          This is a short sample. For the full AI tutor, a grown-up can <a href="/sign-in">start the 7-day free trial</a>.
+        </p>
+      )}
     </div>
   );
 }
