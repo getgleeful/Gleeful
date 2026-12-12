@@ -816,7 +816,7 @@ describe("practice 12 Dec 2026: games come, no double snow, GMRC is known", () =
     expect(gameTooEarly({ input: { kind: "text", text: "ok" }, history: [...hist, C("why do bears sleep in winter?"), T("Bears rest to save energy.")] })).toBe(true);
   });
   it("pretend snow is not added in the Snowy Town, where it already snows; it still works in the garden", async () => {
-    const names = async (world: string) => ((await json(await call(deps(model([text("Look at the snow! What do you notice?"), tool("setWeather", { weather: "snow" })])), req({ world, input: { kind: "text", text: "show me snow" } })))).segments as { actions?: { name: string }[] }[]).flatMap((s) => s.actions ?? []).map((a) => a.name);
+    const names = async (world: string) => ((await json(await call(deps(model([text("Look at the snow! What do you notice?"), tool("setWeather", { weather: "snow" })])), req({ world: world as "winter", input: { kind: "text", text: "show me snow" } })))).segments as { actions?: { name: string }[] }[]).flatMap((s) => s.actions ?? []).map((a) => a.name);
     expect(await names("winter")).not.toContain("setWeather");
     expect(await names("garden")).toContain("setWeather");
   });
