@@ -34,6 +34,7 @@ const LOOK = {
   cart: { top: "#f2efe6", leg: "#c0392b", group: "basket" },
   vine: { top: "#6d7f3c", leg: "#4a3a26", group: "mat" },
   sled: { top: "#b8433a", leg: "#6b7480", group: "basket" },
+  crate_seat: { top: "#f4d35e", leg: "#2a9d8f", group: "basket" },
 } as const;
 
 /** A plane that always faces the camera, standing on its bottom edge. */

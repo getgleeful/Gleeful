@@ -24,6 +24,7 @@ export const WORLD_SCENES: Record<WorldId, ComponentType> = {
   moon: placeScene("moon"),
   island: placeScene("island"),
   city: placeScene("city"),
+  kindness: placeScene("kindness"),
   jungle: placeScene("jungle"),
   winter: placeScene("winter"),
 };

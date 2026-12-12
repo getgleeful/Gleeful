@@ -64,6 +64,7 @@ export const SKILL_LABELS: ReadonlyMap<string, string> = new Map([
   ["story.recall", "Remembering a story we heard"],
   ["science.space.moon", "The Moon"],
   ["science.weather.snow", "Snow and snowflakes"],
+  ["gmrc.safety.crossing", "Crossing the street safely"],
   ["science.lifecycles.butterfly", "How a butterfly grows"],
   ["science.habitats.amazon", "The Amazon rainforest"],
   ["science.habitats.rainforest_layers", "Layers of the rainforest"],
