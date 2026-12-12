@@ -18,6 +18,8 @@ import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY,
 import type { StoryStep } from "@/lib/voice/provider";
 import { probeState } from "@/lib/brain/reach";
 import { breakText, capPolicy, capText, CAP_FINISH_LINE_MS } from "./cap";
+import { clearLesson, patchLesson, saveLesson, stageBrainMemory, takeBrainMemory, welcomeBackLine, RESUME_LINES, type SavedLesson } from "./resume";
+import { currentChild } from "@/lib/brain/reach";
 
 /**
  * Single owner of conversation flow. Provider events come in here, pass
@@ -139,6 +141,7 @@ class SessionController {
     } else {
       this.set({ transcript: [...tr.slice(-60), { id: ++this.seq, role, text, turnId }] });
     }
+    this.saveLinesSoon();
   }
 
   private currentWorld(): WorldId | "transit" { return this.s.transit ? "transit" : this.s.world; }
@@ -152,7 +155,11 @@ class SessionController {
         if (!this.provider?.micAvailable)
           this.set({ banner: { kind: "info", text: "Voice input isn't available in this browser. You can tap the answers or type instead." } });
         this.systemReplyPending = true;
-        this.provider?.greet();
+        // Carrying on after a refresh: a prepared welcome back (no AI turn), not a second hello.
+        const back = this.resuming;
+        this.resuming = undefined;
+        if (back && this.provider?.speakLocal) this.provider.speakLocal([{ say: welcomeBackLine(back.world, currentChild()?.name) }]);
+        else this.provider?.greet();
       }
       if (status === "disconnected") {
         if (this.sessionCap) clearTimeout(this.sessionCap);
@@ -350,6 +357,7 @@ class SessionController {
     if (kind === "arrived") {
       if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
       this.set({ world: tr.to, transit: null });
+      patchLesson({ world: tr.to });
       this.deliverSystem({ kind: "world_ready", world: tr.to });
     } else if (tr.style === "space_flight") {
       this.deliverSystem({ kind: "transit_cruise", to: tr.to });
@@ -391,12 +399,14 @@ class SessionController {
     this.set({ teacher });
   }
 
-  async start() {
-    const teacher = this.s.teacher;
+  /** With `back` (the lesson this tab had before a refresh) the lesson carries on: same place, same recent lines, same clock. */
+  async start(back?: SavedLesson) {
+    const teacher = back?.teacher ?? this.s.teacher;
     if (this.s.status !== "disconnected" || !teacher) return;
+    this.resuming = back;
     this.set({
-      banner: null, status: "connecting", transcript: [], usage: { ...emptyUsage }, directives: [],
-      boardText: "Ask me a question!", world: "classroom", transit: null, choices: [], question: null, widget: null, kit: null, game: null, scene: null, weather: null, learn: null,
+      banner: null, status: "connecting", teacher, transcript: (back?.lines ?? []).map((l) => ({ id: ++this.seq, role: l.role, text: l.text, turnId: -1 })), usage: { ...emptyUsage }, directives: [],
+      boardText: "Ask me a question!", world: back?.world ?? "classroom", transit: null, choices: [], question: null, widget: null, kit: null, game: null, scene: null, weather: null, learn: null,
       invite: null, inspecting: null, listening: false, interim: "",
     });
     this.firstTurnDone = false;
@@ -404,12 +414,17 @@ class SessionController {
     this.queued = [];
     this.responseTurn.clear();
     try {
+      stageBrainMemory(back?.brain ?? null);
       this.provider = this.factory(this.events, { teacher, world: () => this.currentWorld() });
+      takeBrainMemory(); // a prepared-answers lesson has no use for it; never leave it for the next lesson
       this.set({ mode: this.provider.mode, model: this.provider.mode === "demo" ? "scripted lesson (not AI)" : null });
       await this.provider.connect();
-      this.set({ sessionStartedAt: Date.now() });
-      this.armCap();
+      const startedAt = back?.startedAt ?? Date.now();
+      this.set({ sessionStartedAt: startedAt });
+      this.armCap(startedAt);
+      saveLesson({ child: currentChild()?.id ?? null, teacher, world: this.s.world, startedAt, lines: this.savedLines() });
     } catch (err) {
+      this.resuming = undefined;
       this.provider?.disconnect();
       this.provider = undefined;
       this.set({ status: "disconnected", banner: { kind: "error", text: `Could not start the lesson. ${err instanceof Error ? err.message : ""}` } });
@@ -417,25 +432,37 @@ class SessionController {
   }
 
   /** Families on a plan get a break suggestion and a long cap; the visitor taste keeps the short one (see cap.ts). */
-  private armCap() {
+  private resuming?: SavedLesson;
+  private saveTimer?: ReturnType<typeof setTimeout>;
+  private savedLines() { return this.s.transcript.slice(-RESUME_LINES).map((l) => ({ role: l.role, text: l.text })); }
+  /** The chat's last lines, saved a moment after they settle (not on every word). */
+  private saveLinesSoon() {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => { if (this.s.status === "connected") patchLesson({ lines: this.savedLines() }); }, 600);
+  }
+  /** The child ends the lesson: nothing is kept for a refresh. */
+  end() { clearLesson(); this.stop(); }
+
+  /** `started` is when the lesson began; after a refresh that is the original time, so the limits do not start again. */
+  private armCap(started = Date.now()) {
     if (this.sessionCap) clearTimeout(this.sessionCap);
     if (this.breakNudge) clearTimeout(this.breakNudge);
+    const left = (min: number) => Math.max(0, started + min * 60_000 - Date.now());
     const st = probeState();
     const pol = capPolicy({ signedIn: st.signedIn, consented: st.consented });
     if (pol.breakMin !== null) {
       const min = pol.breakMin;
       this.breakNudge = setTimeout(() => {
         if (this.s.status === "connected" && !this.s.banner) this.set({ banner: { kind: "info", text: breakText(min) } });
-      }, min * 60_000);
+      }, left(min));
     }
-    const started = Date.now();
     this.sessionCap = setTimeout(() => {
       // The account check may answer after Start (tester, 12 Dec 2026): a family found by then gets the family limit from the same start.
       const now = probeState();
       const late = capPolicy({ signedIn: now.signedIn, consented: now.consented });
       if (late.family && !pol.family) { this.extendToFamily(late, started); return; }
       this.endAtCap(capText(pol), Date.now() + CAP_FINISH_LINE_MS);
-    }, pol.capMin * 60_000);
+    }, left(pol.capMin));
   }
 
   private extendToFamily(pol: ReturnType<typeof capPolicy>, started: number) {
@@ -451,11 +478,13 @@ class SessionController {
       this.sessionCap = setTimeout(() => this.endAtCap(text, deadline), 500);
       return;
     }
+    clearLesson(); // the lesson is over: a refresh starts a new one
     this.stop();
     this.set({ banner: { kind: "info", text } });
   }
 
   stop() {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
     if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
     if (this.flushTimer) clearTimeout(this.flushTimer);
     if (this.strandTimer) clearTimeout(this.strandTimer);

@@ -1,4 +1,5 @@
 "use client";
+import { cameBack, clearLesson, savedLesson, type SavedLesson } from "@/lib/session/resume";
 import WeatherVeil from "./WeatherVeil";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session/store";
@@ -96,7 +97,17 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
   // Family plan (more than one child): first a profile screen, like the ones families know from TV apps (Kiko, 11 Dec 2026:
   // "that netflix profiles would be nice for those on family plan"). Asked once per page load; "Not <name>? Switch" brings it back.
   const [profiles, setProfiles] = useState(() => kids.length > 1 && !profileChosen);
-  useEffect(() => { if (kids.length > 1 && !profileChosen) setProfiles(true); }, [kids.length]); // the child list arrives after the first paint
+  // A lesson this tab was in before a refresh (read after mount: the server never knows about it).
+  const [saved, setSaved] = useState<SavedLesson | null>(null);
+  useEffect(() => {
+    // The child list arrives after the first paint. A family with several children normally picks a profile first; after a
+    // refresh in the middle of a lesson, the child who was learning is chosen again so the lesson can carry on.
+    if (!cameBack()) clearLesson(); // a fresh visit is a new lesson; only a refresh (or Back) carries one on
+    const any = savedLesson();
+    if (any?.child && !profileChosen && kids.some((k) => k.id === any.child)) { chooseChild(any.child); profileChosen = true; setProfiles(false); }
+    else if (kids.length > 1 && !profileChosen) setProfiles(true);
+    setSaved(savedLesson(child?.id ?? null));
+  }, [kids.length, child?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // The child's own picture (11 Dec 2026): picked from our fixed set, saved on the account so it follows them to any device.
   const [picking, setPicking] = useState(false);
   const [saveNote, setSaveNote] = useState("");
@@ -146,6 +157,26 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
       </nav>
     </div>
   );
+  if (saved) {
+    const who = LOOKS[saved.teacher].name;
+    return (
+      <div className={`start resume ${saved.teacher}`} data-testid="resume">
+        <h1 data-testid="start-title" ref={title} tabIndex={-1}>{child ? `Welcome back, ${child.name}!` : "Welcome back!"}</h1>
+        <p className="lead">{saved.world === "classroom" ? `You were learning with ${who}.` : `You were in ${WORLDS[saved.world].title} with ${who}.`}</p>
+        <span className="resume-face" aria-hidden><Portrait id={saved.teacher} /></span>
+        <button className="go" data-testid="resume-go" disabled={status === "connecting"} onClick={() => { stopPreview(); void session.start(saved); }}>
+          {status === "connecting" ? "Getting ready…" : `Continue with ${who}`}
+        </button>
+        <button type="button" className="switch-child" data-testid="resume-over" onClick={() => { clearLesson(); setSaved(null); }}>Start a new lesson</button>
+        <small className="fine">{ai ? "Leo and Mia are AI tutors and can make mistakes." : "This sample lesson uses prepared answers, not AI."}</small>
+        <nav className="start-links" aria-label="For grown-ups">
+          <a href="/parent">For parents</a>
+          <a href="/privacy">Privacy</a>
+          {child && <SignOutLink />}
+        </nav>
+      </div>
+    );
+  }
   const lead = child
     ? "Who would you like to learn with today?"
     : "Tap Leo or Mia to hear them say hi."; // whether they are AI is said in the small print below, where it is always true for this visitor
@@ -177,8 +208,8 @@ export function OnboardingView({ ai, child = null, kids = [] }: { ai: boolean; c
         {status === "connecting" ? "Getting ready…" : teacher ? `Start with ${LOOKS[teacher].name}` : "Pick a tutor"}
       </button>
       <small className="fine">
-        {ai ? "Leo and Mia are AI tutors and can make mistakes. " : "This sample lesson uses prepared answers, not AI. "}
-        {MIC_FACT}
+        {/* One line here (founder, 12 Dec 2026); what the mic does is in the lesson's info panel and the Privacy Notice. */}
+        {ai ? "Leo and Mia are AI tutors and can make mistakes." : "This sample lesson uses prepared answers, not AI."}
       </small>
       <nav className="start-links" aria-label="For grown-ups">
         <a href="/parent">For parents</a>
@@ -377,7 +408,7 @@ export default function Hud() {
           <>
             <SourcesButton />
             <button className="ghost icon" onClick={() => setShowWords((v) => !v)} aria-pressed={showWords} aria-label={showWords ? "Hide the words" : "Show the words"}>{Icon.words}</button>
-            <button className="ghost icon" onClick={() => session.stop()} aria-label="End lesson">{Icon.close}</button>
+            <button className="ghost icon" onClick={() => session.end()} aria-label="End lesson">{Icon.close}</button>
           </>
         )}
       </header>

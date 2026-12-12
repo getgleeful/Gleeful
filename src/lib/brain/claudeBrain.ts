@@ -8,6 +8,7 @@
  * Learner evidence is recorded HERE, by code, from the question data: the
  * model never decides whether an answer was right and never writes evidence.
  */
+import { patchLesson, takeBrainMemory } from "@/lib/session/resume";
 import type { Action, Brain, BrainContext, BrainInput, BrainReply, Segment } from "./types";
 import { playedGames, rememberGames } from "@/lib/game/played";
 import { BRAIN_ENDPOINT, type BrainRequest, type BrainResponse, type WireInput } from "./protocol";
@@ -73,7 +74,11 @@ export class ClaudeBrain implements Brain {
   /** Questions the model has put on screen and the child has not finished, with hints given so far. */
   private open = new Map<string, number>();
 
-  constructor(private opts: { fetchImpl?: typeof fetch; endpoint?: string; timeoutMs?: number; probe?: boolean } = {}) {}
+  constructor(private opts: { fetchImpl?: typeof fetch; endpoint?: string; timeoutMs?: number; probe?: boolean } = {}) {
+    // Carrying on after a page refresh: the same lesson (so it is not counted twice) and the same recent lines.
+    const back = takeBrainMemory();
+    if (back) { this.sessionId = back.sessionId; this.history = back.history.slice(-MAX_HISTORY); }
+  }
 
   async respond(input: BrainInput, ctx: BrainContext): Promise<BrainReply> {
     const wire = toWire(input);
@@ -116,6 +121,7 @@ export class ClaudeBrain implements Brain {
   private push(role: "child" | "teacher", text: string) {
     this.history.push({ role, text: text.slice(0, 300) });
     if (this.history.length > MAX_HISTORY) this.history.splice(0, this.history.length - MAX_HISTORY);
+    patchLesson({ brain: { sessionId: this.sessionId, history: this.history.map((h) => ({ role: h.role, text: h.text })) } });
   }
 
   /**

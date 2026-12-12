@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { OnboardingView } from "@/components/Hud";
+import { MIC_FACT, OnboardingView } from "@/components/Hud";
 import { previewLine } from "@/lib/voice/preview";
 import { probeBrain, resetReach, useReach } from "@/lib/brain/reach";
 import { setTesterCode } from "@/lib/brain/tester";
@@ -131,8 +131,10 @@ describe("start screen: public wording, same facts", () => {
       const h = html(ai, GADDI);
       const words = h.replace(/<[^>]*>/g, " "); // what a person reads (class names are not copy)
       expect(words).not.toMatch(/test version|test build|scripted|Claude|Anthropic|teacher/i);
-      expect(h).toMatch(/Gleeful does not record voice/);
-      expect(h).toMatch(/your browser sends your speech to its own service \(Google, Microsoft or Apple\)/);
+      // The mic facts moved off this card (founder, 12 Dec 2026): they stay in the lesson's info panel and the Privacy Notice.
+      expect(words).toMatch(ai ? /AI tutors and can make mistakes/ : /prepared answers, not AI/);
+      expect(MIC_FACT).toMatch(/Gleeful does not record voice/);
+      expect(MIC_FACT).toMatch(/your browser sends your speech to its own service \(Google, Microsoft or Apple\)/);
       expect(h).toMatch(/href="\/privacy"/);
     });
   }
