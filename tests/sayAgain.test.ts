@@ -106,6 +106,18 @@ describe("the Again button", () => {
     expect(hud).toMatch(/!busy && conv\.state === "idle" && session\.canRepeat\(\)/);
     expect(hud).toMatch(/data-testid="repeat"/);
     const ctl = fs.readFileSync("src/lib/session/controller.ts", "utf8");
-    expect(ctl).toMatch(/repeat\(\) \{\s+if \(!this\.provider\?\.repeatLast \|\| this\.s\.status !== "connected" \|\| this\.s\.conv\.state !== "idle" \|\| this\.s\.transit\) return;/);
+    expect(ctl).toMatch(/repeat\(\) \{\s+if \(!this\.provider\?\.repeatLast \|\| this\.s\.status !== "connected" \|\| this\.s\.conv\.state !== "idle" \|\| this\.s\.transit/);
+  });
+});
+
+describe("Again never talks over, throws away or doubles anything (review, 12 Dec 2026)", () => {
+  it("the provider refuses while a reply is on its way, and a repeat is caption-only", () => {
+    const prov = fs.readFileSync("src/lib/voice/scriptedProvider.ts", "utf8");
+    expect(prov).toMatch(/repeatLast\(\): boolean \{[^}]*if \(this\.run\) return false;/);
+    expect(prov).toMatch(/onAssistantTranscript\(run\.id, seg\.say, true, run\.again\)/);
+    expect(prov).toMatch(/forgetHeard\(\);/);
+    const ctl = fs.readFileSync("src/lib/session/controller.ts", "utf8");
+    expect(ctl).toMatch(/if \(!again\) this\.line\("teacher"/);
+    expect(ctl).toMatch(/this\.listenRequested \|\| this\.s\.listening\) return;/);
   });
 });

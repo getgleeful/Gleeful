@@ -320,13 +320,11 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   }
   if (parentUsage && d.countTurn) { try { await d.countTurn(parentUsage); } catch { d.log("billing_count_error", { kind: 1 }); } }
   if (farewell && !reply.careful && !reply.moderated) { story = undefined; const cut = closeFarewell(reply, farewellLine(child?.name)); d.log("farewell", { cut }); } // a count only
+  // If the shortening below takes away the reply's only next step, one short question is put back (the reply had one before, so no
+  // new rule is applied to replies that were allowed to end without a question).
+  const hadNext = !lacksNextStep(reply);
   if (!sensitive && !distress && !story && !reply.careful && !reply.moderated) { const cut = trimReply(reply); if (cut) d.log("reply_trimmed", { count: cut }); } // the tutor talks less: a count only
-  // Last look, after every cut above: a reply must still leave the child something to answer or do (practice, 12 Dec 2026:
-  // "The fur traps warm air close to its body, like a coat." and then nothing).
-  if (!farewell && !sensitive && !distress && !story && !reply.careful && !reply.moderated && r.input.kind !== "transit_cruise" && lacksNextStep(reply)) {
-    d.log("no_next_step", { attempt: 9 }); // a count only
-    reply.segments.push({ say: NEXT_STEP_FALLBACK });
-  }
+  if (hadNext && lacksNextStep(reply) && !farewell && !sensitive && !distress && !story && !reply.careful && !reply.moderated) reply.segments.push({ say: NEXT_STEP_FALLBACK });
   if (reply.dropped) d.log("dropped_parts", { count: reply.dropped });
   if (reply.moderated) d.log("moderated", { count: reply.moderated }); // a count only, never the text
   if (story) {
@@ -354,8 +352,10 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
  * since the child last asked something NEW, unless the child asked to play. Counted from the turns the app sends (the history).
  * "What is it again?", "huh?" and "not sure" are not new questions (practice, 12 Dec: they kept resetting the count, so no game ever came).
  */
-const ASKS_AGAIN = /\b(again|repeat|say that|what did you say|didn'?t (hear|get|understand)|pardon|come again|not sure|don'?t know|huh|what\??$)\b/i;
-const newQuestion = (t: string) => /\?\s*$/.test(t) && !(t.length <= 60 && ASKS_AGAIN.test(t));
+/** A whole line that only asks the tutor to say it again, or says the child is unsure. A line that goes on to ask something real is a new question. */
+const ASKS_AGAIN = /^\W*(sorry\W+|um+\W+|uh+\W+)?(what|huh|pardon|come again|again( please)?|(can|could) you (say|repeat) (that|it)( again)?|say (that|it) again|repeat( that| it)?( please)?|what did you say|what (is|was) (it|that)( again)?|i (didn'?t|did not) (hear|get|understand|catch)( (that|it|you))?|(i'?m |i am )?not sure( really)?|i (don'?t|do not) know)\W*$/i;
+export const asksAgain = (t: string) => t.length <= 60 && ASKS_AGAIN.test(t);
+const newQuestion = (t: string) => /\?\s*$/.test(t) && !asksAgain(t);
 export function gameTooEarly(r: { input: { kind: string; text?: string }; history: { role: string; text: string }[] }): boolean {
   const said = r.input.kind === "text" ? r.input.text ?? "" : "";
   if (/\b(game|games|quiz|play|test me)\b/i.test(said)) return false;

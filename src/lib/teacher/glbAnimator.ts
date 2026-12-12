@@ -91,6 +91,12 @@ export interface HandPose { curl: number[]; spread: number }
  *  forward (+) or back, yaw turns it about the arm's long axis. Tuned from the hand close-ups (scripts/hand-shots.mjs); 0.3 rad of roll crosses the hands, so keep these small. */
 export interface IdleArm { roll: number; pitch: number; yaw: number }
 export const IDLE_ARM_LIMIT = 0.3;
+/**
+ * Level shoulders at rest (founder, 12 Dec 2026: "Leo still looks like he has scoliosis"). Measured with scripts/out/_pose2.mjs: the idle
+ * pose left one shoulder about 4 cm lower than the other on both tutors. `k` is how much of that tilt is taken out (1 = level), `max` the
+ * largest correction in radians. The chest is rolled about the tutor's forward axis and the neck is rolled back, so the head stays as it was.
+ */
+export const IDLE_POSTURE = { k: 1.2, max: 0.3 };
 /** Idle palm direction in the character's frame (x is out from the body for the left hand, mirrored for the right) and how far the wrist turns toward it (0..1). */
 export interface IdlePalm { x: number; y: number; z: number; w: number }
 export const IDLE_ARMS: Record<string, { L: IdleArm; R: IdleArm; shape: HandPose; palm: IdlePalm }> = {
@@ -502,6 +508,28 @@ export class GlbTeacherAnimator implements ActorAnimator {
       this.addRot(b.spine, 0.006 * breath * iw, 0, (-0.014 * shift - 0.006) * iw);
       this.addRot(b.spine2, 0.012 * breath * iw, 0, 0);
       this.addRot(b.head, 0, 0, (0.03 - 0.01 * shift) * iw);
+    }
+
+    if (this.idleW > 0.003) {
+      const iw = this.idleW;
+      // Level the shoulders (see IDLE_POSTURE): measure the tilt of the line between the upper arms, roll the chest to take it out.
+      if (IDLE_POSTURE.k > 0) {
+        rig.root.updateMatrixWorld(true);
+        const fwd = t1.set(0, 0, 1).applyQuaternion(rig.root.getWorldQuaternion(pq)); fwd.y = 0; fwd.normalize(); // the way the body really faces (the start screen turns the tutors toward each other)
+        const across = t2.copy(b.left.arm.getWorldPosition(t3)).sub(b.right.arm.getWorldPosition(t4));
+        const side = Math.hypot(across.x, across.z);
+        if (side > 0.02) {
+          const tilt = clamp(Math.atan2(across.y, side), -IDLE_POSTURE.max, IDLE_POSTURE.max) * IDLE_POSTURE.k * iw;
+          // Which way to turn about the forward axis: the sign that lowers the higher shoulder (left of the tutor is +x in his own frame).
+          const sign = fwd.x * across.z - fwd.z * across.x > 0 ? 1 : -1;
+          dq.setFromAxisAngle(fwd, sign * tilt);
+          rotateWorld(b.spine2, dq);
+          b.spine2.updateMatrixWorld(true);
+          // The neck and the arms are turned back, so the head and the hanging hands stay where they were: only the shoulder line moves.
+          dq.invert();
+          rotateWorld(b.neck, dq); rotateWorld(b.left.arm, dq); rotateWorld(b.right.arm, dq);
+        }
+      }
     }
 
     // Body language on top of the clip: breathing is in the idle clip; here the conversation state.

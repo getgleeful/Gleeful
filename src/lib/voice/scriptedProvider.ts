@@ -1,4 +1,4 @@
-import { voiceLevel } from "./elevenPlayer";
+import { forgetHeard, voiceLevel } from "./elevenPlayer";
 import type { VoiceEvents, VoiceProvider, SessionInfo } from "./provider";
 import type { Brain, BrainInput, Segment } from "@/lib/brain/types";
 import type { LearnStory } from "@/lib/learn/story";
@@ -14,7 +14,7 @@ import { listenOnce, recognitionAvailable, ttsAvailable } from "./speech";
 /**
  * The lesson's voice provider. Words come from the brain (model, or the prepared ScriptedBrain). The ONLY voice is the tutor's own
  * (ElevenLabs through /api/voice); the computer's built-in voice is never used (10 Dec 2026). When the tutor's voice cannot play a
- * line, the line is shown as words at speaking pace. The mouth follows a synthetic envelope (not lip sync).
+ * line, the line is shown as words at speaking pace. While the tutor's own voice plays, the mouth follows its measured loudness; with words only, a gentle made-up rhythm (neither is lip sync).
  * Actions for each sentence are emitted the moment that sentence starts, so
  * pointing/walking land on the words that mention them.
  */
@@ -22,7 +22,7 @@ const THINK_MS = 250; // small, deliberate: scripted replies are instant
 /** A mid-flight remark is only worth saying while we are still flying, and only if it arrives promptly. */
 export const CRUISE_LATE_MS = 5000;
 
-interface Run { id: string; cancelled: boolean; timers: ReturnType<typeof setTimeout>[]; started: boolean; story?: { story: LearnStory; part: 1 | 2; played: boolean } }
+interface Run { id: string; cancelled: boolean; timers: ReturnType<typeof setTimeout>[]; started: boolean; /** "Say it again": words already in the transcript. */ again?: boolean; story?: { story: LearnStory; part: 1 | 2; played: boolean } }
 /** A spoken step. A story beat is an ordinary sentence plus a note for the screen. */
 type PlaySeg = Segment & { beat?: { idx: number; count: number } };
 
@@ -66,6 +66,8 @@ export class ScriptedProvider implements VoiceProvider {
 
   disconnect() {
     this.cancel();
+    forgetHeard(); // audio kept for "Say it again" does not outlive the lesson
+    this.said = [];
     this.cancelListening();
     if (this.envTimer) clearInterval(this.envTimer);
     this.ev.onStatus("disconnected");
@@ -166,10 +168,12 @@ export class ScriptedProvider implements VoiceProvider {
       this.envT0 = performance.now();
       seg.actions?.forEach((a, k) => this.ev.onToolCall(run.id, `${run.id}_${i}_${k}`, a.name, JSON.stringify(a.args)));
       if (seg.beat && run.story) this.ev.onStoryStep?.(run.id, { kind: "beat", idx: seg.beat.idx, count: seg.beat.count, beat: run.story.story.beats[seg.beat.idx], part: run.story.part, story: run.story.story });
-      this.ev.onAssistantTranscript(run.id, seg.say, true);
-      // What the tutor last said, for "Say it again": the lines of the newest reply, in order.
-      if (this.saidRun !== run.id) { this.saidRun = run.id; this.said = []; }
-      if (seg.say.trim()) this.said.push(seg.say);
+      this.ev.onAssistantTranscript(run.id, seg.say, true, run.again);
+      // What the tutor last said, for "Say it again": the lines of the newest reply, in order (a repeat keeps the list as it is).
+      if (!run.again) {
+        if (this.saidRun !== run.id) { this.saidRun = run.id; this.said = []; }
+        if (seg.say.trim()) this.said.push(seg.say);
+      }
     };
     const next = () => {
       if (run.cancelled) return;
@@ -219,6 +223,7 @@ export class ScriptedProvider implements VoiceProvider {
    * built-in voice is never used in a lesson. The only voice a child hears is the tutor's own; when it cannot play, the line is read.
    */
   private showWords(run: Run, text: string, onBegin: () => void, onEnd: () => void) {
+    this.elevenLine = undefined; // no sound for this line: the mouth uses the gentle stand-in rhythm, not a silent meter
     let begun = false, ended = false;
     const est = Math.max(1100, text.length * 60);
     run.timers.push(setTimeout(() => {
@@ -252,9 +257,14 @@ export class ScriptedProvider implements VoiceProvider {
    * is nothing to repeat. Same path as any reply, so Stop and interrupts work on it.
    */
   repeatLast(): boolean {
+    // Never while a reply is on its way or being spoken (an arrival line the tutor is still thinking of must not be thrown away).
+    if (this.run) return false;
     const lines = this.said.slice(-6);
     if (!lines.length) return false;
-    this.speakLocal(lines.map((say) => ({ say })));
+    const id = `s_${++this.seq}`;
+    const run: Run = (this.run = { id, cancelled: false, timers: [], started: false, again: true });
+    this.ev.onResponseCreated(id);
+    run.timers.push(setTimeout(() => this.playSegments(run, lines.map((say) => ({ say })), 0), 120));
     return true;
   }
   hasSaid(): boolean { return this.said.length > 0; }

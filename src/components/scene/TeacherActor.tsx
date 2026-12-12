@@ -1,5 +1,6 @@
 "use client";
 import * as THREE from "three";
+import { IDLE_POSTURE } from "@/lib/teacher/glbAnimator";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildTeacher, LOOKS, type TeacherId } from "@/lib/teacher/rig";
@@ -73,7 +74,7 @@ function Body({ id, reducedMotion, glb }: { id: TeacherId; reducedMotion: boolea
     }
     const [x, z] = ONBOARD_POS[id];
     animator.place(x, z);
-    if (TEST_HOOKS) (window as any).__teachers = actors;
+    if (TEST_HOOKS) { (window as any).__teachers = actors; (window as any).__posture = IDLE_POSTURE; }
     return () => { delete actors[id]; animator.dispose?.(); rig.dispose(); };
   }, [id, rig, animator]);
 

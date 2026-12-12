@@ -38,7 +38,8 @@ export interface VoiceEvents {
   onAudioStop(responseId: string): void;
   onResponseFailed(responseId: string, reason: string): void;
   /** newSegment: the delta starts a new sentence/segment (caption replaces instead of appends). */
-  onAssistantTranscript(responseId: string, delta: string, newSegment?: boolean): void;
+  /** `again`: the tutor is repeating a line already in the transcript ("Say it again"): show it as the caption, do not write it down twice. */
+  onAssistantTranscript(responseId: string, delta: string, newSegment?: boolean, again?: boolean): void;
   onToolCall(responseId: string, callId: string, name: string, args: string): void;
   /** Story mode (/learn): a beat started, or the story ended. Optional so a provider without stories needs nothing. */
   onStoryStep?(responseId: string, step: StoryStep): void;

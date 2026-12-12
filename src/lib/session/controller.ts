@@ -236,12 +236,12 @@ class SessionController {
       this.set({ banner: { kind: "error", text: `The teacher could not answer (${reason}). Please try again.` } });
       this.moreFailed(turnId);
     },
-    onAssistantTranscript: (id, delta, newSegment) => {
+    onAssistantTranscript: (id, delta, newSegment, again) => {
       const turnId = this.responseTurn.get(id);
       if (turnId === undefined || turnId !== this.s.conv.turnId) return;
       const tr = this.s.transcript.at(-1);
       const sep = tr && tr.role === "teacher" && tr.turnId === turnId && !/\s$/.test(tr.text) && !/^\s/.test(delta) ? " " : "";
-      this.line("teacher", sep + delta, turnId, true);
+      if (!again) this.line("teacher", sep + delta, turnId, true); // a repeated line is already written down
       this.set({ caption: newSegment || this.captionFor !== id ? delta.trim() : this.s.caption + delta });
       this.captionFor = id;
     },
@@ -617,11 +617,11 @@ class SessionController {
    * Only when the tutor is quiet and nothing else is happening; the same turn carries on, so answer buttons stay on screen.
    */
   repeat() {
-    if (!this.provider?.repeatLast || this.s.status !== "connected" || this.s.conv.state !== "idle" || this.s.transit) return;
+    if (!this.provider?.repeatLast || this.s.status !== "connected" || this.s.conv.state !== "idle" || this.s.transit || this.listenRequested || this.s.listening) return;
     this.systemReplyPending = true;
     if (!this.provider.repeatLast()) this.systemReplyPending = false;
   }
-  canRepeat(): boolean { return this.s.status === "connected" && !this.s.transit && !!this.provider?.hasSaid?.(); }
+  canRepeat(): boolean { return this.s.status === "connected" && !this.s.transit && !this.listenRequested && !this.s.listening && !!this.provider?.hasSaid?.(); }
 
   closeWidget() { this.set({ widget: null }); }
   closeKit() { this.set({ kit: null }); }

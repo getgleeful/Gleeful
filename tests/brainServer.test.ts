@@ -813,6 +813,9 @@ describe("practice 12 Dec 2026: games come, no double snow, GMRC is known", () =
     expect(gameTooEarly({ input: { kind: "text", text: "what is it again?" }, history: hist })).toBe(false);
     expect(gameTooEarly({ input: { kind: "text", text: "not sure really" }, history: hist })).toBe(false);
     expect(gameTooEarly({ input: { kind: "text", text: "why do bears sleep in winter?" }, history: hist })).toBe(true);
+    const { asksAgain } = await import("@/lib/brain/server/handler");
+    for (const t of ["What?", "sorry, what?", "huh?", "what is it again?", "can you say that again?", "I didn't get it", "not sure really", "I don't know", "pardon?", "again please"]) expect(asksAgain(t), t).toBe(true);
+    for (const t of ["I don't know, what is gravity?", "what does repeat mean?", "how do you say that in Filipino?", "what is snow?", "why again?", "can you explain photosynthesis again?"]) expect(asksAgain(t), t).toBe(false);
     expect(gameTooEarly({ input: { kind: "text", text: "ok" }, history: [...hist, C("why do bears sleep in winter?"), T("Bears rest to save energy.")] })).toBe(true);
   });
   it("pretend snow is not added in the Snowy Town, where it already snows; it still works in the garden", async () => {

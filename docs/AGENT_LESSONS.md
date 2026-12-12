@@ -335,3 +335,9 @@ Rules for entries:
 - **A "use client" component is still rendered on the server, in the server's time zone.** Anything about "today" is worked out after mount.
 - **Failure copy says only what is guaranteed** ("nothing is lost" was false for best-effort writes).
 - **Name the commit in a tester brief**; a fix landing mid-run means the tester reports which sha it tested.
+
+## Practice 12 Dec afternoon
+- **A button that makes the tutor speak must refuse while a reply is on its way** (teacher-initiated replies leave the state idle while the brain thinks). Also refuse while the mic is opening.
+- **A regex alternative ending in `$` inside `\b(...)\b` cannot match after punctuation.** Every alternative in a trigger gets a positive test case.
+- **Measure a pose before fixing it, and look at the picture after.** Euler numbers from a Mixamo rig are not world tilt: the first two "fixes" levelled a number and bent the body. Rotate in world space about the body's real forward axis and compare screenshots before and after, for both tutors.
+- **A rule that blocks something needs its release tested** (explain-first blocked games for good because "what is it again?" counted as a new question).
