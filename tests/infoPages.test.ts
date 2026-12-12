@@ -130,3 +130,26 @@ describe("every page shows its own tutor poses (Kiko, 12 Dec 2026)", () => {
     expect(new Set(poses).size).toBe(poses.length);
   });
 });
+
+describe("extra hours on /pricing are for paid plans only (Kiko, 12 Dec 2026)", () => {
+  it("buttons show only when the server says this family can buy (the checkout's own top-up rule)", () => {
+    const c = readFileSync("src/components/landing/ExtraHours.tsx", "utf8");
+    expect(c).toMatch(/if \(signedIn\) fetchCanTopUp\(\)\.then\(setCan\)/);
+    expect(c).toMatch(/\{can \? \(/);
+    const r = readFileSync("src/app/api/billing/usage/route.ts", "utf8");
+    expect(r).toMatch(/const o = topupOffer\(sub, usedTurns, now\);/);
+    expect(r).toMatch(/o === "available" \|\| o === "prominent"/);
+  });
+  it("the usage route still gives the browser no plan, price, date or e-mail", () => {
+    const r = readFileSync("src/app/api/billing/usage/route.ts", "utf8");
+    expect(r).toMatch(/JSON\.stringify\(\{ usage, canTopUp \}\)/);
+  });
+  it("fetchCanTopUp is false on anything unexpected", async () => {
+    const { fetchCanTopUp } = await import("@/lib/billing/usageClient");
+    const res = (body: unknown, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
+    expect(await fetchCanTopUp(res({ canTopUp: true }))).toBe(true);
+    expect(await fetchCanTopUp(res({ canTopUp: "yes" }))).toBe(false);
+    expect(await fetchCanTopUp(res({}, false))).toBe(false);
+    expect(await fetchCanTopUp((async () => { throw new Error("x"); }) as unknown as typeof fetch)).toBe(false);
+  });
+});

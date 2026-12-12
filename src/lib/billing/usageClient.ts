@@ -20,3 +20,12 @@ export function parseChildUsage(u: unknown): ChildUsage | null {
   const note = typeof o.note === "string" && SAFE.test(o.note) ? o.note : null;
   return { fraction: Math.min(1, Math.max(0, o.fraction)), level: o.level as UsageLevel, label: o.label, note };
 }
+
+/** For /pricing: may this signed-in family buy extra hours right now? Anything unexpected is false (no buttons). Never throws. */
+export async function fetchCanTopUp(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const r = await fetchImpl("/api/billing/usage", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) return false;
+    return ((await r.json()) as { canTopUp?: unknown })?.canTopUp === true;
+  } catch { return false; }
+}

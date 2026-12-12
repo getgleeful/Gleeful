@@ -1,10 +1,10 @@
-import { HOURS_ESTIMATE_NOTE, PLANS, TRIAL_DAYS, annualSavingPercent, TOPUP_PACKS, type BillingInterval, type PlanId, type TopupPack } from "@/lib/billing/plans";
+import { PLANS, TRIAL_DAYS, annualSavingPercent, type BillingInterval, type PlanId, type TopupPack } from "@/lib/billing/plans";
 import { TASTE_MAX_TURNS } from "@/lib/taste/protocol";
 import { Icon } from "./icons";
 import Cutout from "./Cutout";
 import { TRIAL_CAP, TRIAL_MONEY, TRIAL_MONEY_YEAR } from "./scenes";
 import { TrialCta } from "./AccountLinks";
-import { topupHref } from "@/lib/billing/links";
+import ExtraHours from "./ExtraHours";
 
 /**
  * The plans block, ONE implementation and ONE look for the landing's plans beat and /pricing (founder, 4 Dec 2026, target mockup):
@@ -69,19 +69,7 @@ export default function PlanPicker({ id = "bill", catalog = NO_EXTRAS, initial =
       <div className="lp-notes">
         <p className="lp-bill-fine">{HOURS_LINE}</p>
         {packs.length > 0 && (
-          <div className="lp-extra2" data-testid="pricing-packs">
-            <p className="lp-extra2-h">Need extra hours?</p>
-            {/* Straight to checkout (Kiko, 12 Dec 2026). /api/checkout decides: a paid plan goes to Dodo's checkout; signed out goes to
-                sign-in; anyone else lands on the parent page, which says what they can buy. Same-origin link, no script. */}
-            <div className="lp-extra2-row">
-              {packs.map((p) => (
-                <a key={p} className={`lp-extra2-btn${p === "topup10" ? " lp-extra2-best" : ""}`} href={topupHref(p)} data-testid={`buy-${p}`}>
-                  <b>{TOPUP_PACKS[p].minutes / 60} extra hours</b><span>US${TOPUP_PACKS[p].priceUsd}{p === "topup10" ? " · best value" : ""}</span>
-                </a>
-              ))}
-            </div>
-            <p className="lp-extra2-fine">{`For paid plans. Extra hours end when your monthly hours reset. ${HOURS_ESTIMATE_NOTE}`}</p>
-          </div>
+          <ExtraHours packs={packs} />
         )}
 
       </div>

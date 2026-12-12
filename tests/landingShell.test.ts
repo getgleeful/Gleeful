@@ -157,9 +157,10 @@ describe("money copy (founder, 4 Dec 2026): card required, said plainly, beside 
     expect(text(all)).toContain(TRIAL_MONEY_YEAR);
     expect(TRIAL_LINE_YEAR).toBe(`${TRIAL_DAYS} days free, with ${TRIAL_CAP}. Then from US$${PLANS.solo.annualUsd} a year. Card required, cancel anytime.`);
     // Packs are buttons straight to checkout (Kiko, 12 Dec 2026), with the estimate note beside them.
-    expect(all).toMatch(/href="\/api\/checkout\?plan=topup5"[^>]*>.*5 extra hours.*US\$25/);
-    expect(all).toMatch(/href="\/api\/checkout\?plan=topup10"[^>]*>.*10 extra hours.*US\$40 · best value/);
-    expect(text(all)).toContain("For paid plans. Extra hours end when your monthly hours reset. Hours are estimated from lesson activity.");
+    // Extra hours are for paid plans (Kiko, 12 Dec 2026): the server HTML shows the plain line, no buy buttons (they appear only after
+    // /api/billing/usage says this family can buy; tests/infoPages.test.ts checks that wiring).
+    expect(text(all)).toContain("Paid plans can add 5 or 10 extra hours from the parent area. Hours are estimated from lesson activity.");
+    expect(all).not.toContain("/api/checkout?plan=topup");
     expect(all).not.toContain("<details");
   });
   it("the in-hero paywall carries the same card-required line", () => {

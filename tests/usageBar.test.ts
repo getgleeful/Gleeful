@@ -133,14 +133,22 @@ describe("/api/billing/usage", () => {
     const r = await GET();
     expect(r.headers.get("cache-control")).toContain("no-store");
     const j = await r.json();
-    expect(j).toEqual({ usage: { fraction: expect.any(Number), level: "calm", label: "About 6 h left this month", note: null } });
+    expect(j).toEqual({ usage: { fraction: expect.any(Number), level: "calm", label: "About 6 h left this month", note: null }, canTopUp: true });
     expect(JSON.stringify(j)).not.toMatch(/mum@|solo|2099|\$/);
   });
+  it("a paid plan that already bought the most packs this period: canTopUp false", async () => {
+    const GET = await load({ sub: { plan: "solo", status: "active", periodEnd: "2099-01-01T00:00:00.000Z", topups: 4 } as Subscription, used: usedMin(10) });
+    expect((await (await GET()).json()).canTopUp).toBe(false);
+  });
+  it("a trial can never buy extra hours: canTopUp false (Kiko, 12 Dec 2026)", async () => {
+    const GET = await load({ sub: { plan: "solo", status: "trialing", periodEnd: "2099-01-01T00:00:00.000Z" } as Subscription, used: usedMin(10) });
+    expect((await (await GET()).json()).canTopUp).toBe(false);
+  });
   it("payments off, signed out, no verified e-mail or database down: usage null", async () => {
-    expect(await (await (await load({ mode: "off" }))()).json()).toEqual({ usage: null });
-    expect(await (await (await load({ parent: null }))()).json()).toEqual({ usage: null });
-    expect(await (await (await load({ parent: { id: "p", email: null } }))()).json()).toEqual({ usage: null });
-    expect(await (await (await load({ fail: true }))()).json()).toEqual({ usage: null });
+    expect(await (await (await load({ mode: "off" }))()).json()).toEqual({ usage: null, canTopUp: false });
+    expect(await (await (await load({ parent: null }))()).json()).toEqual({ usage: null, canTopUp: false });
+    expect(await (await (await load({ parent: { id: "p", email: null } }))()).json()).toEqual({ usage: null, canTopUp: false });
+    expect(await (await (await load({ fail: true }))()).json()).toEqual({ usage: null, canTopUp: false });
     delete process.env.PAYMENTS_MODE;
   });
 });
