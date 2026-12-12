@@ -5,7 +5,7 @@
  * inside a small box around its spot and never goes below the ground, so taps, highlights and pointAt still find it.
  * Reduced motion: the scene does not call this, and the animal stays on its spot.
  */
-export const MOTIONS = ["buzz", "flutter", "ground_bird", "crawl", "scuttle", "wiggle", "swim", "bob", "peck", "hop", "soar"] as const;
+export const MOTIONS = ["buzz", "flutter", "ground_bird", "crawl", "scuttle", "wiggle", "swim", "bob", "peck", "hop", "soar", "play", "sway", "run_loop", "stroll"] as const;
 export type MotionKind = (typeof MOTIONS)[number];
 
 export interface MotionPose {
@@ -31,6 +31,10 @@ export const MOTION_REACH: Record<MotionKind, { r: number; yMin: number; yMax: n
   peck: { r: 0.45, yMin: 0, yMax: 0.08 },
   hop: { r: 0.5, yMin: 0, yMax: 0.2 },
   soar: { r: 1.3, yMin: -0.3, yMax: 0.3 },
+  play: { r: 0.12, yMin: 0, yMax: 0.1 },
+  sway: { r: 0.04, yMin: 0, yMax: 0.02 },
+  run_loop: { r: 1.7, yMin: 0, yMax: 0 },
+  stroll: { r: 1.3, yMin: 0, yMax: 0 },
 };
 
 const TAU = Math.PI * 2;
@@ -91,6 +95,26 @@ export function motionAt(kind: MotionKind, t: number, seed = 0, speed = 1): Moti
       const z = at(step) + (at(step + 1) - at(step)) * dash;
       const vz = at(step + 1) - at(step);
       return { x: 0, z, y: 0, heading: faceAlongZ(vz), sx: 1, pitch: 0 };
+    }
+    // People (Kindness Street; Kiko, 12 Dec 2026: "make sure the folks are moving"). The figures are one-piece models, so the whole
+    // figure moves: it cannot swing an arm or take a step.
+    case "play": { // children at play: little jumps in bursts, rocking and turning a bit, a breather in between
+      const burst = 0.5 + 0.5 * Math.sin(0.5 * s); // 0..1: lively, then calmer
+      const jump = Math.abs(Math.sin(2.6 * s)) * (0.03 + 0.06 * burst);
+      return { x: 0.08 * Math.sin(0.7 * s), z: 0.06 * Math.sin(0.45 * s + 1), y: jump, heading: 0.22 * Math.sin(0.6 * s), sx: 1, pitch: 0.04 * Math.sin(2.6 * s) };
+    }
+    // Animated people (their file carries the running or walking clip; this is only where they go).
+    case "run_loop": { // a child running laps round a small oval, always facing the way they run
+      const w = 0.95, rx = 1.6, rz = 0.75;
+      return { x: rx * Math.sin(w * s), z: rz * Math.cos(w * s), y: 0, heading: headingOf(rx * w * Math.cos(w * s), -rz * w * Math.sin(w * s)), sx: 1, pitch: 0 };
+    }
+    case "stroll": { // someone walking to and fro along a line, turning round at each end
+      const w = 0.42;
+      const x = 1.25 * Math.sin(w * s), vx = Math.cos(w * s);
+      return { x, z: 0, y: 0, heading: Math.PI / 2 * Math.tanh(vx * 8), sx: 1, pitch: 0 };
+    }
+    case "sway": { // someone standing or sitting: a slow shift of weight, a small turn of the body, breathing
+      return { x: 0.03 * Math.sin(0.5 * s), z: 0, y: 0.008 * (1 + Math.sin(1.4 * s)), heading: 0.1 * Math.sin(0.33 * s) + 0.04 * Math.sin(0.9 * s), sx: 1, pitch: 0.035 * Math.sin(0.6 * s) };
     }
     case "wiggle": { // an earthworm stretching and squeezing on the spot
       return { x: 0.06 * Math.sin(0.4 * s), z: 0, y: 0, heading: 0, sx: 1 + 0.12 * Math.sin(3 * s), pitch: 0 };

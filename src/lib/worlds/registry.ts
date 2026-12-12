@@ -39,6 +39,8 @@ export interface PlaceProp {
   prim?: { shape: "box" | "sphere" | "cone" | "pillar" | "tree" | "boat" | "tent" | "tower" | "pine" | "snowman" | "house" | "lamp"; color: "sand" | "stone" | "clay" | "leaf" | "sea" | "cloth" | "wood" | "sun" };
   /** How the animal moves around its spot (lib/worlds/motion.ts). Still when the child asks for reduced motion. */
   move?: MotionKind;
+  /** The animation in the file to play on a loop (a file with a skeleton: the running child). */
+  clip?: string;
 }
 /** `water`: the world is under water: a blue-green haze that thickens with distance, and slow rising bubbles. */
 /** `radius`: how far the ground reaches, in metres (default 40); an island is small, with sea all round. */
@@ -238,12 +240,12 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         id: "q_cross_recall", skill: "gmrc.safety.crossing",
         prompt: "Quick check, no hints: what do you do before you cross a street?",
         options: [
-          { id: "look", label: "Stop and look both ways", correct: true, keywords: ["stop", "look", "both", "ways"] },
+          { id: "look", label: "Stop and look both ways", correct: true, keywords: ["stop", "look", "both", "ways", "walk"] },
           { id: "run", label: "Run across fast", correct: false, keywords: ["run", "fast"] },
           { id: "follow", label: "Follow my friends without looking", correct: false, keywords: ["follow", "friends"] },
         ],
         hint: "",
-        explain: "Stop at the edge, look both ways for cars, and walk across when it is clear. Keep looking as you cross.",
+        explain: "Stop at the edge. If there is a crossing light, wait for the green walking figure. Look both ways for cars, and walk across when it is clear. Keep looking as you cross.",
       },
       q_moon_recall: {
         id: "q_moon_recall", skill: "science.space.moon",
@@ -1195,9 +1197,9 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     title: "Kindness Street",
     subject: "values",
     // No goWords (lesson 112). Kiko, 12 Dec 2026: GMRC needs its own illustration: helping a senior cross, kids playing together, trash in the right bin.
-    bestFor: "GMRC, EsP, values and good manners: kindness, helping an older person, sharing, including someone who is left out, saying please and thank you, crossing the street safely, and putting trash in the right bin: the child stands on a pretend friendly street and taps the grandmother at the crossing, the children playing and sharing, the child alone on the bench and the recycling bins",
+    bestFor: "GMRC, EsP, values and good manners: kindness, helping an older person you know, sharing, including someone who is left out, saying please and thank you, crossing the street safely, and putting trash in the right bin: the child stands on a pretend friendly street and taps the grandmother at the crossing, the children playing and sharing, the child alone on the bench and the recycling bins",
     situations: [
-      { id: "help_elder", idea: "a grandmother is waiting at the crossing: how to offer help kindly (ask first, walk at her pace) and how to cross safely" },
+      { id: "help_elder", idea: "a grandmother the child knows waits at the crossing: ask first, cross with a grown-up, wait for the green figure, look both ways. For a stranger, tell a grown-up you trust" },
       { id: "sharing", idea: "two friends share a snack: sharing and taking turns, and how it feels on both sides" },
       { id: "include", idea: "a child sits alone on the bench while others play: inviting someone in, and kind words to use" },
       { id: "right_bin", idea: "three bins: putting trash in the right bin and caring for the place we share" },
@@ -1211,62 +1213,69 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     helmet: false,
     arrivalSpot: "street",
     actions: ["run", "jump", "hop", "sit", "clap"],
-    spots: { street: [-0.15, -0.6], crossing_side: [2.3, -2.7], friends_side: [-1.0, -2.0], show_spot: [-0.1, -0.62] },
+    spots: { street: [-0.15, -0.6], crossing_side: [0.3, -4.0], friends_side: [-1.2, -2.4], show_spot: [-0.1, -0.62] },
     station: { x: -0.1, z: 0.55, look: "crate_seat" },
     place: {
-      ground: "#b9c2b0",
+      ground: "#a5cf86",
+      // Laid out for a phone first (tester, 12 Dec 2026): the three things a child taps (grandma, bins, bench child) sit in the narrow
+      // band a phone shows beside the tutor; the playing friends are to the left, where the tutor walks to. Nothing stands on a walking line.
       props: [
-        { id: "house", prim: { shape: "house", color: "clay" }, x: -5.2, z: -9, h: 3.4, rotY: 0.25 },
-        { id: "house_2", prim: { shape: "house", color: "sun" }, x: 0.2, z: -10.5, h: 3.8, rotY: -0.05 },
-        { id: "house_3", prim: { shape: "house", color: "sea" }, x: 5.8, z: -9, h: 3.2, rotY: -0.3 },
-        { id: "tree", prim: { shape: "tree", color: "leaf" }, x: -5.6, z: -7.0, h: 3.0 },
-        { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: 3.4, z: -7.6, h: 3.2 },
-        { id: "lamp", prim: { shape: "lamp", color: "stone" }, x: -4.9, z: -4.2, h: 2.4 },
-        { id: "friends_playing", asset: "tp_kids_playing", x: -3.3, z: -5.4, h: 1.4, rotY: 0.5 },
-        { id: "friends_sharing", asset: "tp_kids_sharing", x: -1.6, z: -3.0, h: 1.1, rotY: 0.45 },
-        { id: "bench_child", asset: "tp_child_on_bench", x: 0.75, z: -5.2, h: 1.15, rotY: -0.1 },
-        { id: "bins", asset: "tp_recycling_bins", x: 1.45, z: -2.5, h: 0.62, rotY: -0.25 },
-        { id: "grandma", asset: "tp_grandma", x: 2.7, z: -3.7, h: 1.2, rotY: -0.5 },
-        { id: "crossing_light", asset: "tp_crossing_signal", x: 3.5, z: -4.4, h: 2.3, rotY: -0.5 },
+        { id: "house_2", asset: "tp_house_cottage", x: -9.6, z: -10.5, h: 3.2, rotY: 0.3 },
+        { id: "house", asset: "tp_house_family", x: -4.9, z: -10.8, h: 3.9, rotY: 0.15 },
+        { id: "school", asset: "tp_school", x: 0.7, z: -13.5, h: 5.2, rotY: 0 },
+        { id: "bakery", asset: "tp_bakery", x: 5.8, z: -10.6, h: 3.4, rotY: -0.25 },
+        { id: "tree", prim: { shape: "tree", color: "leaf" }, x: -7.2, z: -8.2, h: 3.0 },
+        { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: 3.3, z: -12.2, h: 3.4 },
+        { id: "tree_3", prim: { shape: "tree", color: "leaf" }, x: 8.8, z: -8.4, h: 2.8 },
+        { id: "lamp", prim: { shape: "lamp", color: "stone" }, x: -5.4, z: -4.6, h: 2.4 },
+        { id: "friends_playing", asset: "tp_kids_playing", x: -3.7, z: -5.2, h: 1.4, rotY: 0.5, move: "play" },
+        { id: "friends_sharing", asset: "tp_kids_sharing", x: -2.3, z: -3.0, h: 1.1, rotY: 0.45, move: "sway" },
+        { id: "runner", asset: "tp_kid_boy", x: 3.6, z: -6.6, h: 1.15, rotY: 0, move: "run_loop", clip: "run" },
+        { id: "bench_child", asset: "tp_child_on_bench", x: 0.8, z: -8.6, h: 1.25, rotY: -0.05 },
+        { id: "bins", asset: "tp_recycling_bins", x: -1.3, z: -4.8, h: 0.62, rotY: 0.1 },
+        { id: "grandma", asset: "tp_grandma", x: 1.1, z: -4.6, h: 1.2, rotY: -0.3, move: "sway" },
+        { id: "crossing_light", asset: "tp_crossing_signal", x: 1.9, z: -5.1, h: 2.3, rotY: -0.3 },
+        { id: "dog", asset: "tp_dog", x: -4.6, z: -7.6, h: 0.45, rotY: 1.2, move: "crawl" },
       ],
     },
     targets: {
-      grandma: "a grandmother with a walking cane, waiting to cross the street", crossing_light: "a crossing light with a green walking figure and a red standing figure",
+      grandma: "a grandmother from the neighbourhood, someone you know, with a walking cane, waiting to cross the street", crossing_light: "a crossing light with a green walking figure and a red standing figure",
       friends_playing: "two children playing ball together", friends_sharing: "two friends sharing a snack", bench_child: "a child sitting alone on a bench, hoping to be asked to play",
-      bins: "three bins in a row for sorting trash", house: "a house on the street", tree: "a tree on the street", lamp: "a street lamp", ground: "the street we all share",
+      dog: "a friendly dog out for a walk", bins: "three bins in a row for sorting trash: a green one, a blue one and a yellow one, each with a recycling sign (which colour takes what is different from town to town, so read the sign)", house: "a family house on the street", school: "the neighbourhood school", bakery: "a bakery with bread in the window", runner: "a boy running laps for fun", tree: "a tree on the street", lamp: "a street lamp", ground: "the street we all share",
     },
     interactive: {
       grandma: {
         label: "Grandma at the crossing",
-        inspect: { title: "Helping to cross", body: "A kind helper asks first: \"May I help you?\" Then you stop, look both ways for cars, and walk across together. Walk, don't run.", factIds: ["cross_look", "cross_walk"], hint: "What would you say to her first?", closeLabel: "Close" },
+        inspect: { title: "Helping to cross", body: "Ask first: \"May I help you?\" Cross with a grown-up you know: wait for the green figure, look both ways, and walk, don't run.", factIds: ["cross_look", "cross_walk", "cross_signal"], hint: "What would you say to her first?", closeLabel: "Close" },
       },
       bench_child: {
         label: "Alone on the bench",
-        inspect: { title: "Room for one more", body: "Caring about other people is one of the big ideas of GMRC. One kind sentence can change someone's day: \"Do you want to play with us?\"", factIds: ["gmrc_values", "gmrc_makatao"], hint: "What could you say to them?", closeLabel: "Close" },
+        inspect: { title: "Room for one more", body: "\"Do you want to play with us?\" One kind sentence makes room for one more. Caring about other people is a big idea of GMRC.", factIds: ["gmrc_values", "gmrc_makatao"], hint: "What could you say to them?", closeLabel: "Close" },
       },
       bins: {
         label: "The three bins",
-        inspect: { title: "The right bin", body: "Reduce, reuse and recycle are three ways to make less waste. Putting trash in the right bin keeps the street clean for everyone.", factIds: ["three_rs", "gmrc_kalikasan"], hint: "Where would an empty bottle go?", closeLabel: "Close" },
+        inspect: { title: "The right bin", body: "The right bin keeps the street clean for everyone. Reduce, reuse and recycle are three ways to make less waste.", factIds: ["three_rs", "gmrc_kalikasan"], hint: "How can you tell which bin is the right one?", closeLabel: "Close" },
       },
     },
     questions: {
       q_crossing: {
         id: "q_crossing", skill: "gmrc.safety.crossing",
-        prompt: "You are helping Grandma cross. What do you do first?",
+        prompt: "You and Grandma are at the edge of the street. What do you do before you step off?",
         options: [
-          { id: "look", label: "Stop and look both ways", correct: true, keywords: ["stop", "look", "both", "ways"] },
+          { id: "look", label: "Stop and look both ways", correct: true, keywords: ["stop", "look", "both", "ways", "walk"] },
           { id: "run", label: "Run across quickly", correct: false, keywords: ["run", "quick", "fast"] },
           { id: "pull", label: "Pull her arm and go", correct: false, keywords: ["pull", "arm"] },
         ],
         hint: "Cars can come from two sides. What do your eyes need to do before your feet move?",
-        explain: "Stop at the edge and look both ways for cars. When it is clear, walk across together at Grandma's pace, and keep looking as you cross.",
+        explain: "Stop at the edge and wait for the green walking figure. Look both ways for cars. When it is clear, walk across together at Grandma's pace, and keep looking as you cross.",
       },
     },
     facts: [
       { id: "cross_look", text: "Before crossing a street, stop and look both ways for moving cars, and keep looking while you cross.", sourceId: NHTSA_PEDESTRIAN.id },
       { id: "cross_walk", text: "Cross at a corner or a crossing, and walk, do not run, across the road.", sourceId: NHTSA_PEDESTRIAN.id },
+      { id: "cross_signal", text: "Follow the crossing signals: they tell people walking when to wait and when to cross.", sourceId: NHTSA_PEDESTRIAN.id },
       { id: "three_rs", text: "Reduce, reuse and recycle are three ways to make less waste and protect the environment.", sourceId: NIEHS_THREE_RS.id },
-      { id: "gmrc_values", text: "In the Philippines, GMRC (Good Manners and Right Conduct) is a school subject by law, built on four core values: Maka-Diyos, Maka-tao, Makakalikasan and Makabansa.", sourceId: RA11476_IRR.id },
+      { id: "gmrc_values", text: "In the Philippines, GMRC (Good Manners and Right Conduct) and Values Education teach four core values: Maka-Diyos, Maka-tao, Makakalikasan and Makabansa.", sourceId: RA11476_IRR.id },
       { id: "gmrc_makatao", text: "Maka-tao is about respecting every person's dignity and working for the good of everyone.", sourceId: RA11476_IRR.id },
       { id: "gmrc_kalikasan", text: "Makakalikasan is about caring for and protecting nature and using resources wisely.", sourceId: RA11476_IRR.id },
     ],

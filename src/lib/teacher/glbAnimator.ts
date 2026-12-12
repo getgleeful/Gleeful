@@ -39,7 +39,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
 const clamp = THREE.MathUtils.clamp;
 
-const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), t5 = new V();
+const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), t5 = new V(), t6 = new V();
 const pq = new Q(), pq2 = new Q(), dq = new Q(), rq = new Q();
 const eu = new THREE.Euler();
 
@@ -96,7 +96,16 @@ export const IDLE_ARM_LIMIT = 0.3;
  * pose left one shoulder about 4 cm lower than the other on both tutors. `k` is how much of that tilt is taken out (1 = level), `max` the
  * largest correction in radians. The chest is rolled about the tutor's forward axis and the neck is rolled back, so the head stays as it was.
  */
-export const IDLE_POSTURE = { k: 1.2, max: 0.3 };
+export const IDLE_POSTURE = {
+  k: 1.2, max: 0.3,
+  /**
+   * Arms at rest (founder, 12 Dec 2026, looking at Kindness Street: "why's Leo's arms still like he has scoliosis?"). The baked idle clip
+   * holds the arms forward of the body, bent, and not alike left and right. At rest each upper arm and forearm is turned most of the way
+   * (`hang`, 0..1) to the SAME hanging line on both sides: straight down, a little out from the body and a little forward (radians), with
+   * a small bend at the elbow. Measured from the bones in the tutor's own frame, so it holds wherever he faces.
+   */
+  hang: 0.8, out: 0.17, fwd: 0.02, foreOut: 0.06, foreFwd: 0.22,
+};
 /** Idle palm direction in the character's frame (x is out from the body for the left hand, mirrored for the right) and how far the wrist turns toward it (0..1). */
 export interface IdlePalm { x: number; y: number; z: number; w: number }
 export const IDLE_ARMS: Record<string, { L: IdleArm; R: IdleArm; shape: HandPose; palm: IdlePalm }> = {
@@ -528,6 +537,26 @@ export class GlbTeacherAnimator implements ActorAnimator {
           // The neck and the arms are turned back, so the head and the hanging hands stay where they were: only the shoulder line moves.
           dq.invert();
           rotateWorld(b.neck, dq); rotateWorld(b.left.arm, dq); rotateWorld(b.right.arm, dq);
+        }
+      }
+      // Arms hang alike on both sides (see IDLE_POSTURE.hang). Not while an arm is busy with a gesture or pointing.
+      if (IDLE_POSTURE.hang > 0) {
+        rig.root.updateMatrixWorld(true);
+        const fwd = t5.set(0, 0, 1).applyQuaternion(rig.root.getWorldQuaternion(pq)); fwd.y = 0; fwd.normalize();
+        const left = t6.set(fwd.z, 0, -fwd.x); // up x forward: the tutor's own left
+        for (const side of ["L", "R"] as const) {
+          const arm = side === "L" ? b.left : b.right, o = side === "L" ? 1 : -1;
+          const k = IDLE_POSTURE.hang * iw * (1 - this.armW[side]);
+          if (k < 0.01) continue;
+          const want = (out: number, f: number) => t4.set(left.x * o * out + fwd.x * f, -1, left.z * o * out + fwd.z * f).normalize();
+          const upper = t1.copy(arm.fore.getWorldPosition(t2)).sub(arm.arm.getWorldPosition(t3)).normalize();
+          dq.setFromUnitVectors(upper, want(Math.sin(IDLE_POSTURE.out), Math.sin(IDLE_POSTURE.fwd))); dq.slerp(pq.identity(), 1 - k);
+          rotateWorld(arm.arm, dq);
+          arm.arm.updateMatrixWorld(true);
+          const lower = t1.copy(arm.hand.getWorldPosition(t2)).sub(arm.fore.getWorldPosition(t3)).normalize();
+          dq.setFromUnitVectors(lower, want(Math.sin(IDLE_POSTURE.foreOut), Math.sin(IDLE_POSTURE.foreFwd))); dq.slerp(pq.identity(), 1 - k);
+          rotateWorld(arm.fore, dq);
+          arm.fore.updateMatrixWorld(true);
         }
       }
     }
