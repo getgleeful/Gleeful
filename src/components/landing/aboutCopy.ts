@@ -5,7 +5,7 @@ export const ABOUT_STEPS = [
   { title: "Your child asks", body: "Type a question in their own words. With a grown-up's OK they can speak it instead. Science, maths, reading, history and the world." },
   { title: `The ${NOUN} answers`, body: `The ${NOUN} replies in the 3D classroom and can show a pretend picture on the board. Pictures are made to help, so they can be wrong.` },
   { title: "Your child explores", body: "In the demo lesson they tap things, drag a rock to spin it, answer questions and get a hint when they are stuck." },
-  { title: "You see what stuck", body: "The parent view separates answers given with help from answers given later, alone. In this early version it is saved on the device you used." },
+  { title: "You see what stuck", body: "The parent view separates answers given with help from answers given later, alone. It is kept on the device your child uses." },
 ];
 
 export const ABOUT_TRUST = [

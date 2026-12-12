@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/landing/SiteHeader";
 import { pageSeo } from "@/lib/seo/site";
-import { FootHills, InfoHero, InfoToc, type TocItem } from "@/components/landing/InfoPage";
+import { InfoHero, InfoToc, type TocItem } from "@/components/landing/InfoPage";
+import { InfoFooter } from "@/components/landing/InfoFooter";
 
 export const metadata: Metadata = {
   title: { absolute: "Privacy notice | Gleeful" },
@@ -81,14 +82,7 @@ export default function Privacy() {
           </article>
         </div>
       </main>
-      <footer className="lp-foot">
-        <FootHills />
-        <div className="lp-wrap lp-foot-row">
-          <p className="lp-mark lp-mark-foot">gleeful</p>
-          <nav aria-label="Footer"><a href="/">Home</a><a href="/faq">FAQ</a><a href="/about">About</a><a href="/terms">Terms of use</a><a href="/refunds">Refund policy</a><a href="/learn">Scripted demo</a></nav>
-          <p className="lp-fine">© 2026 Gleeful.</p>
-        </div>
-      </footer>
+      <InfoFooter />
     </div>
   );
 }

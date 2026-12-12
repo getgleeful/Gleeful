@@ -147,12 +147,95 @@ export function WelcomeScene({ uid = "wl" }: { uid?: string }) {
   );
 }
 
+/** /about: a sunny seaside. A lighthouse on a green headland, a sailboat, gentle waves, a sandy shore. Sky = CSS on .lp-ih-seaside. */
+export function SeasideScene({ uid = "ss" }: { uid?: string }) {
+  const u = (n: string) => `${uid}-${n}`;
+  return (
+    <svg className="lp-ih-art" viewBox="0 0 1440 560" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id={u("sun")} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#FFF1B8" stopOpacity=".95" /><stop offset="1" stopColor="#FFF1B8" stopOpacity="0" /></radialGradient>
+        <linearGradient id={u("sea")} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7FC9D8" /><stop offset="1" stopColor="#3E9DB5" /></linearGradient>
+      </defs>
+      <circle cx="1120" cy="120" r="150" fill={`url(#${u("sun")})`} />
+      <circle cx="1120" cy="120" r="38" fill="#FFE08A" />
+      {cloud(240, 110, 0.9, 0.85)}{cloud(760, 70, 0.75, 0.8)}{cloud(1330, 250, 0.7, 0.8)}
+      <rect x="0" y="330" width="1440" height="200" fill={`url(#${u("sea")})`} />
+      {[[180, 372], [520, 392], [860, 366], [1180, 402], [340, 430], [1010, 440], [680, 452]].map(([x, y]) => (
+        <path key={`w${x}`} d={`M${x} ${y} q14 -9 28 0 t28 0`} fill="none" stroke="#E8F7FA" strokeWidth="3" strokeLinecap="round" opacity=".8" />
+      ))}
+      <g transform="translate(1080 326) scale(.85)">
+        <path d="M-46 22 L46 22 L34 40 L-34 40Z" fill="#B5523B" />
+        <rect x="-2" y="-78" width="4" height="100" fill="#6B3F22" />
+        <path d="M4 -74 L4 16 L56 16Z" fill="#FFF6E3" />
+        <path d="M-4 -60 L-4 16 L-40 16Z" fill="#FFD166" />
+      </g>
+      <path d="M0 312 C110 296 220 272 300 270 C346 270 370 300 386 336 L410 420 L0 420Z" fill="#6DBF93" />
+      <g transform="translate(300 118)">
+        <path d="M-26 150 L-18 20 L18 20 L26 150Z" fill="#FFF6E3" />
+        <path d="M-23 112 L23 112 L24 128 L-24 128Z M-21 70 L21 70 L22 86 L-22 86Z M-19 30 L19 30 L20 44 L-20 44Z" fill="#E2603F" />
+        <rect x="-22" y="0" width="44" height="22" rx="3" fill="#14213D" />
+        <rect x="-14" y="4" width="28" height="14" rx="2" fill="#FFD166" />
+        <path d="M-28 0 L0 -26 L28 0Z" fill="#E2603F" />
+      </g>
+      <path d="M0 470 C240 440 520 462 760 468 S1200 444 1440 460 V560 H0Z" fill="#F5E3BC" />
+      <path d="M0 470 C240 440 520 462 760 468 S1200 444 1440 460" fill="none" stroke="#FFFDF8" strokeWidth="6" strokeLinecap="round" opacity=".85" />
+      {[[420, 500, "#FF8A5E"], [1120, 494, "#FFD166"], [760, 512, "#fff"]].map(([x, y, c]) => (
+        <circle key={`sh${x}`} cx={x} cy={y} r="6" fill={c as string} />
+      ))}
+      <path d="M0 528 C300 508 600 522 900 526 S1250 512 1440 522 V560 H0Z" fill={PAPER} />
+    </svg>
+  );
+}
+
+/** /faq: a golden afternoon in an apple orchard, with a kite in the sky. Sky = CSS on .lp-ih-orchard. */
+export function OrchardScene({ uid = "or" }: { uid?: string }) {
+  const u = (n: string) => `${uid}-${n}`;
+  const appleTree = (x: number, y: number, sc: number) => (
+    <g key={`a${x}`} transform={`translate(${x} ${y}) scale(${sc})`}>
+      <rect x="-6" y="-8" width="12" height="40" rx="4" fill="#8A5A34" />
+      <circle cx="0" cy="-36" r="40" fill="#5FA86F" />
+      <circle cx="-12" cy="-48" r="20" fill="#7CC08A" opacity=".85" />
+      {[[-18, -30], [14, -46], [20, -20], [-4, -14], [-26, -54], [6, -62]].map(([ax, ay]) => <circle key={`${ax},${ay}`} cx={ax} cy={ay} r="5.5" fill="#E2603F" />)}
+    </g>
+  );
+  return (
+    <svg className="lp-ih-art" viewBox="0 0 1440 560" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id={u("sun")} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#FFE7A8" stopOpacity=".95" /><stop offset="1" stopColor="#FFE7A8" stopOpacity="0" /></radialGradient>
+      </defs>
+      <circle cx="280" cy="250" r="190" fill={`url(#${u("sun")})`} />
+      <circle cx="280" cy="250" r="46" fill="#FFD98A" />
+      {cloud(980, 96, 0.8, 0.75)}{cloud(560, 150, 0.6, 0.7)}
+      <g transform="translate(1120 120) rotate(-12)">
+        <path d="M0 -44 L30 0 L0 54 L-30 0Z" fill="#FF5E8A" />
+        <path d="M0 -44 L0 54 M-30 0 L30 0" stroke="#FFF6E3" strokeWidth="3" />
+      </g>
+      <path d="M1112 172 C1080 250 1150 300 1100 380" fill="none" stroke="#6B3F22" strokeWidth="2" />
+      {[[1094, 210], [1112, 262], [1110, 318]].map(([x, y]) => <path key={`bow${y}`} d={`M${x} ${y} l-10 -6 l0 12Z M${x} ${y} l10 -6 l0 12Z`} fill="#FFD166" />)}
+      <path d="M0 360 C200 318 400 340 600 352 S980 318 1200 340 S1400 340 1440 326 V560 H0Z" fill="#D8D79A" />
+      <path d="M0 418 C220 380 460 404 680 412 S1060 384 1260 404 S1420 404 1440 396 V560 H0Z" fill="#A9C97E" />
+      {appleTree(150, 410, 0.9)}{appleTree(470, 402, 0.7)}{appleTree(990, 398, 0.72)}{appleTree(1300, 412, 0.95)}
+      <g stroke="#B98A57" strokeWidth="5" strokeLinecap="round">
+        <path d="M560 470 L1000 470 M560 492 L1000 492" />
+        {[560, 640, 720, 800, 880, 960, 1000].map((x) => <path key={`p${x}`} d={`M${x} 456 L${x} 506`} />)}
+      </g>
+      <path d="M0 486 C240 450 480 474 720 482 S1200 456 1440 472 V560 H0Z" fill="#86B86A" />
+      {flowers(26, 20, 1420, 482, 534, 11, ["#FFD166", "#fff", "#E2603F"])}
+      <path d="M0 528 C300 508 600 522 900 526 S1250 512 1440 522 V560 H0Z" fill={PAPER} />
+    </svg>
+  );
+}
+
 /** Leo presenting or Mia with open hands (the field-trip hosts). Decorative. `sizes` tells the browser how wide the picture is drawn. */
 const HOSTS = {
   leo: { base: "/assets/landing/trip/leoPoint", widths: [300, 600], h: 717 },
   mia: { base: "/assets/landing/trip/miaTalk", widths: [320, 640], h: 727 },
+  leoSpace: { base: "/assets/landing/trip/leoSpace", widths: [220, 440], h: 424 },
+  miaPoint: { base: "/assets/landing/trip/miaPoint", widths: [300, 600], h: 470 },
+  miaStand: { base: "/assets/landing/trip/mia", widths: [260, 520], h: 590 },
 } as const;
-export function Host({ who, className, sizes }: { who: "leo" | "mia"; className: string; sizes: string }) {
+export type HostKey = keyof typeof HOSTS;
+export function Host({ who, className, sizes }: { who: HostKey; className: string; sizes: string }) {
   const f = HOSTS[who];
   const [w1, w2] = f.widths;
   return (

@@ -1,4 +1,4 @@
-import { DuskHomeScene, HeroBalloon, Host, MeadowScene } from "./InfoScenes";
+import { DuskHomeScene, HeroBalloon, Host, type HostKey, MeadowScene, OrchardScene, SeasideScene } from "./InfoScenes";
 
 /**
  * The shared frame of the long reading pages (/terms, /privacy), 11 Dec 2026: a picture hero with the page title, then the text in one
@@ -7,13 +7,20 @@ import { DuskHomeScene, HeroBalloon, Host, MeadowScene } from "./InfoScenes";
  */
 export type TocItem = { id: string; label: string };
 
-export function InfoHero({ tone, title, children }: { tone: "meadow" | "dusk"; title: string; children: React.ReactNode }) {
+type Tone = "meadow" | "dusk" | "seaside" | "orchard";
+const SCENE = { meadow: MeadowScene, dusk: DuskHomeScene, seaside: SeasideScene, orchard: OrchardScene } as const;
+/** Which pose of each tutor a page shows, so the pages do not all look alike. */
+const CAST: Record<Tone, readonly [HostKey, HostKey]> = { meadow: ["leo", "mia"], dusk: ["leo", "mia"], seaside: ["leo", "miaPoint"], orchard: ["leo", "miaStand"] };
+
+export function InfoHero({ tone, title, children }: { tone: Tone; title: string; children: React.ReactNode }) {
+  const Scene = SCENE[tone];
+  const [left, right] = CAST[tone];
   return (
     <section className={`lp-ih lp-ih-${tone}`}>
-      {tone === "meadow" ? <MeadowScene uid="ih-m" /> : <DuskHomeScene uid="ih-d" />}
+      <Scene uid={`ih-${tone}`} />
       {tone === "meadow" ? <HeroBalloon /> : null}
-      <Host who="leo" className="lp-ih-host lp-ih-leo" sizes="(max-width: 700px) 84px, 200px" />
-      <Host who="mia" className="lp-ih-host lp-ih-mia" sizes="(max-width: 700px) 84px, 200px" />
+      <Host who={left} className="lp-ih-host lp-ih-leo" sizes="(max-width: 700px) 84px, 200px" />
+      <Host who={right} className="lp-ih-host lp-ih-mia" sizes="(max-width: 700px) 84px, 200px" />
       <div className="lp-ih-in">
         <h1 className="lp-ih-h1">{title}</h1>
         <p className="lp-ih-lede">{children}</p>

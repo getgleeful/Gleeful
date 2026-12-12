@@ -27,7 +27,7 @@ describe.each(PAGES)("/%s contents list", (d) => {
     expect(s).toContain("<SiteHeader");
     expect(s).toContain("<InfoHero");
     expect(s).not.toMatch(/<h1/);
-    expect(s).toContain('<nav aria-label="Footer">');
+    expect(s).toContain("<InfoFooter />");
   });
 });
 
@@ -36,7 +36,7 @@ describe("shared frame", () => {
     const s = readFileSync("src/components/landing/InfoScenes.tsx", "utf8");
     const ids = [...s.matchAll(/<(?:radial|linear)Gradient id=\{u\("([a-z]+)"\)\}/g)];
     expect(ids.length).toBeGreaterThanOrEqual(4);
-    expect([...s.matchAll(/<svg [^>]*aria-hidden="true"/g)].length).toBe(4); // 3 scenes + the terms balloon
+    expect([...s.matchAll(/<svg [^>]*aria-hidden="true"/g)].length).toBe(6); // 5 scenes + the terms balloon
     expect(s).not.toMatch(/<(?:radial|linear)Gradient id="/);
   });
   it("the picture styles are loaded by both layouts that use them", () => {
@@ -102,5 +102,19 @@ describe("launch wording (Kiko, 12 Dec 2026): no early-access or lawyer lines in
   it("the consent points the parent agrees to", async () => {
     const { CONSENT_POINTS } = await import("@/lib/consent/text");
     expect(CONSENT_POINTS.join(" ")).not.toMatch(/early.access|lawyer/i);
+  });
+});
+
+describe("/about and /faq use the picture-hero frame (Kiko, 12 Dec 2026)", () => {
+  it.each([["about", "seaside"], ["faq", "orchard"]])("/%s", (d, tone) => {
+    const s = src(d);
+    expect(s).toContain(`<InfoHero tone="${tone}"`);
+    expect(s).toContain("<InfoFooter />");
+    expect(s).not.toMatch(/<h1/);
+    expect(s).not.toMatch(/style=\{/);
+  });
+  it("the footer links every public page", () => {
+    const f = readFileSync("src/components/landing/InfoFooter.tsx", "utf8");
+    for (const h of ["/", "/pricing", "/faq", "/about", "/privacy", "/terms", "/refunds"]) expect(f).toContain(`href="${h}"`);
   });
 });
