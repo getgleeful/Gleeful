@@ -19,11 +19,11 @@
 .lp-ih-lede { margin: 0; max-width: 54ch; font-size: clamp(1.05rem, 1.6vw, 1.25rem); line-height: 1.55; text-wrap: pretty; }
 .lp-ih-dusk .lp-ih-h1 { color: #FFF6E3; text-shadow: 0 2px 18px rgba(12, 20, 51, .35); }
 .lp-ih-dusk .lp-ih-lede { color: #FFF6E3; text-shadow: 0 1px 10px rgba(12, 20, 51, .45); }
-.lp-ih-host { position: absolute; z-index: 1; bottom: clamp(18px, 3vw, 40px); width: clamp(76px, 10.5vw, 160px); pointer-events: none; filter: drop-shadow(0 10px 12px rgba(20, 33, 61, .26)); }
+.lp-ih-host { position: absolute; z-index: 1; bottom: clamp(18px, 3vw, 40px); width: calc(clamp(76px, 10.5vw, 160px) * var(--hk, 1)); pointer-events: none; filter: drop-shadow(0 10px 12px rgba(20, 33, 61, .26)); }
 .lp-ih-host img { display: block; width: 100%; height: auto; }
 .lp-ih-leo { left: clamp(10px, 5vw, 96px); }
 .lp-ih-mia { right: clamp(10px, 5vw, 96px); }
-@media (max-width: 700px) { .lp-info { --h-pad: 96px; } .lp-ih { padding-bottom: 214px; } .lp-ih-host { width: 74px; bottom: 26px; } .lp-ih-lede { text-align: left; } .lp-ih-in { justify-items: start; text-align: left; } }
+@media (max-width: 700px) { .lp-info { --h-pad: 96px; } .lp-ih { padding-bottom: 214px; } .lp-ih-host { width: calc(74px * var(--hk, 1)); bottom: 26px; } .lp-ih-lede { text-align: left; } .lp-ih-in { justify-items: start; text-align: left; } }
 @media (max-width: 340px) { .lp-ih-host { display: none; } }
 
 /* ---------- reading column + contents */
@@ -76,7 +76,7 @@
 .ap-start-art { position: sticky; top: 0; flex: 0 0 52%; height: 100svh; align-self: flex-start; overflow: clip; isolation: isolate;
   background: linear-gradient(180deg, #8FD0E6 0%, #C6E8EE 46%, #F4F3E2 78%, #FBF4E6 100%); }
 .ap-start-svg { position: absolute; z-index: -1; left: 50%; bottom: 0; width: max(100%, 760px); height: auto; transform: translateX(-50%); pointer-events: none; }
-.ap-start-host { position: absolute; z-index: 1; bottom: clamp(26px, 5.5vh, 60px); width: clamp(88px, min(12vw, calc((100svh - clamp(104px, 16vh, 150px) - 330px - clamp(26px, 5.5vh, 60px)) / 2.27)), 190px); /* tutors shrink so their heads stay below the step list (list ends about 330px under its top) */ pointer-events: none; filter: drop-shadow(0 10px 12px rgba(20, 33, 61, .26)); }
+.ap-start-host { position: absolute; z-index: 1; bottom: clamp(26px, 5.5vh, 60px); width: calc(clamp(88px, min(12vw, calc((100svh - clamp(104px, 16vh, 150px) - 330px - clamp(26px, 5.5vh, 60px)) / 2.27)), 190px) * var(--hk, 1)); /* tutors shrink so their heads stay below the step list (list ends about 330px under its top) */ pointer-events: none; filter: drop-shadow(0 10px 12px rgba(20, 33, 61, .26)); }
 .ap-start-host img { display: block; width: 100%; height: auto; }
 .ap-start-leo { left: 12%; }
 .ap-start-mia { right: 12%; }
@@ -110,7 +110,7 @@
   .ap-start-art { position: relative; flex: none; width: 100%; height: clamp(200px, 30svh, 270px); align-self: stretch; }
   .ap-start-svg { width: max(100%, 640px); left: 56%; }
   .ap-start-steps { display: none; }
-  .ap-start-host { width: 70px; bottom: 14px; }
+  .ap-start-host { width: calc(70px * var(--hk, 1)); bottom: 14px; }
   .ap-start-leo { left: auto; right: 90px; }
   .ap-start-mia { right: 22px; }
   .ap-start > .ap-main { align-self: stretch; margin: 0 auto; width: 100%; padding: 8px clamp(20px, 5vw, 40px) 64px; }
@@ -152,3 +152,6 @@
 .lp-fq-more { margin: 32px 0 0; font-size: 1.06rem; color: var(--ink); }
 @media (max-width: 600px) { .lp-fq details p { padding-right: 0; } }
 @media (prefers-reduced-motion: reduce) { .lp-fq summary::after { transition: none; } }
+
+/* Pose width factors (InfoScenes HOSTS.hk): keeps every tutor pose the same height. */
+.hk-100 { --hk: 1; } .hk-110 { --hk: 1.1; } .hk-120 { --hk: 1.2; } .hk-140 { --hk: 1.4; } .hk-150 { --hk: 1.5; } .hk-165 { --hk: 1.65; }

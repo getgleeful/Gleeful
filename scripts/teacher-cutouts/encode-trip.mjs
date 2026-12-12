@@ -21,6 +21,14 @@ const JOBS = [
   { id: "leoSpace", src: "/tmp/cutouts/leo-space.png", widths: [220, 440], keep: true },
   { id: "miaPoint", src: "/tmp/cutouts/mia-point.png", widths: [300, 600], keep: true },
   { id: "miaTalk", src: "/tmp/cutouts/mia-talk.png", widths: [320, 640], keep: true },
+  // Info-page hosts (12 Dec 2026, founder: every page its own pose). The live tutor's OWN gestures on the shipped GLBs, no hand posing:
+  // render.mjs "who=<w>&g=<gesture>&gt=<s>&lean=0&wave=0&w=1100&h=1800&fov=24&ly=1.0&tag=<tag>". think gt=0.9, shrug gt=0.7, wave gt=0.8, open_hands gt=0.8.
+  { id: "leoThink", src: "/tmp/cutouts/leo-think.png", widths: [300, 600], keep: true },
+  { id: "leoShrug", src: "/tmp/cutouts/leo-shrug.png", widths: [300, 600], keep: true },
+  { id: "leoHi", src: "/tmp/cutouts/leo-wavg.png", widths: [300, 600], keep: true },
+  { id: "leoOpen", src: "/tmp/cutouts/leo-open.png", widths: [300, 600], keep: true },
+  { id: "miaOpen", src: "/tmp/cutouts/mia-open.png", widths: [300, 600], keep: true },
+  { id: "miaThink", src: "/tmp/cutouts/mia-think.png", widths: [300, 600], keep: true },
 ];
 const cfg = {};
 for (const j of JOBS) {

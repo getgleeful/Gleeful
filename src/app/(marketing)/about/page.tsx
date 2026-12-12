@@ -17,7 +17,7 @@ export default function About() {
       <a className="lp-skip" href="#main">Skip to content</a>
       <SiteHeader />
       <main id="main">
-        <InfoHero tone="seaside" title="Ask. Watch. Explore.">A tutor who answers your child&apos;s question, then takes them into a 3D world to see it.</InfoHero>
+        <InfoHero tone="seaside" title="Ask. Watch. Explore.">Every question becomes a place to explore. Lessons come alive, and learning finally feels like play.</InfoHero>
 
         <section className="lp-wrap lp-ab" aria-labelledby="how-h">
           <h2 id="how-h" className="lp-ab-h">How it works</h2>

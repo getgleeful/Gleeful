@@ -118,3 +118,15 @@ describe("/about and /faq use the picture-hero frame (Kiko, 12 Dec 2026)", () =>
     for (const h of ["/", "/pricing", "/faq", "/about", "/privacy", "/terms", "/refunds"]) expect(f).toContain(`href="${h}"`);
   });
 });
+
+describe("every page shows its own tutor poses (Kiko, 12 Dec 2026)", () => {
+  it("no pose is used on two pages", () => {
+    const page = readFileSync("src/components/landing/InfoPage.tsx", "utf8");
+    const cast = page.match(/const CAST[^=]*= \{([^}]*)\}/)?.[1] ?? "";
+    const poses = [...cast.matchAll(/"([a-zA-Z]+)"/g)].map((m) => m[1]);
+    const shell = readFileSync("src/app/start/StartShell.tsx", "utf8");
+    poses.push(...[...shell.matchAll(/<Host who="([a-zA-Z]+)"/g)].map((m) => m[1]));
+    expect(poses.length).toBe(10);
+    expect(new Set(poses).size).toBe(poses.length);
+  });
+});

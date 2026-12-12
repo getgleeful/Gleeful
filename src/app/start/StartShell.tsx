@@ -15,8 +15,8 @@ export function Shell({ step, children }: { step?: number; children: React.React
       <AppHeader signOut />
       <aside className="ap-start-art" aria-hidden="true">
         <WelcomeScene uid="st" />
-        <Host who="leo" className="ap-start-host ap-start-leo" sizes="(max-width: 959px) 78px, 200px" />
-        <Host who="mia" className="ap-start-host ap-start-mia" sizes="(max-width: 959px) 78px, 200px" />
+        <Host who="leoOpen" className="ap-start-host ap-start-leo" sizes="(max-width: 959px) 78px, 200px" />
+        <Host who="miaStand" className="ap-start-host ap-start-mia" sizes="(max-width: 959px) 78px, 200px" />
         {step ? (
           <div className="ap-start-steps">
             <p className="ap-start-lead">{SETUP_LEAD}</p>

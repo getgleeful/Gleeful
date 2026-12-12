@@ -63,6 +63,54 @@ export const SPRITES = {
       640
     ],
     "ratio": 2.2705
+  },
+  "leoThink": {
+    "base": "/assets/landing/trip/leoThink",
+    "widths": [
+      300,
+      600
+    ],
+    "ratio": 2.387
+  },
+  "leoShrug": {
+    "base": "/assets/landing/trip/leoShrug",
+    "widths": [
+      300,
+      600
+    ],
+    "ratio": 1.4313
+  },
+  "leoHi": {
+    "base": "/assets/landing/trip/leoHi",
+    "widths": [
+      300,
+      600
+    ],
+    "ratio": 2.1992
+  },
+  "leoOpen": {
+    "base": "/assets/landing/trip/leoOpen",
+    "widths": [
+      300,
+      600
+    ],
+    "ratio": 1.7504
+  },
+  "miaOpen": {
+    "base": "/assets/landing/trip/miaOpen",
+    "widths": [
+      300,
+      600
+    ],
+    "ratio": 1.9667
+  },
+  "miaThink": {
+    "base": "/assets/landing/trip/miaThink",
+    "widths": [
+      300,
+      600
+    ],
+    "ratio": 2.287
   }
 } as const;
 export type SpriteId = keyof typeof SPRITES;

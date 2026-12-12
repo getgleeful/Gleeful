@@ -10,7 +10,8 @@ export type TocItem = { id: string; label: string };
 type Tone = "meadow" | "dusk" | "seaside" | "orchard";
 const SCENE = { meadow: MeadowScene, dusk: DuskHomeScene, seaside: SeasideScene, orchard: OrchardScene } as const;
 /** Which pose of each tutor a page shows, so the pages do not all look alike. */
-const CAST: Record<Tone, readonly [HostKey, HostKey]> = { meadow: ["leo", "mia"], dusk: ["leo", "mia"], seaside: ["leo", "miaPoint"], orchard: ["leo", "miaStand"] };
+const CAST: Record<Tone, readonly [HostKey, HostKey]> = { meadow: ["leo", "mia"], dusk: ["leoThink", "miaOpen"], seaside: ["leoHi", "miaPoint"], orchard: ["leoShrug", "miaThink"] };
+/** /start (StartShell) uses leoOpen + miaStand. tests/infoPages.test.ts checks that no two pages share a pose. */
 
 export function InfoHero({ tone, title, children }: { tone: Tone; title: string; children: React.ReactNode }) {
   const Scene = SCENE[tone];

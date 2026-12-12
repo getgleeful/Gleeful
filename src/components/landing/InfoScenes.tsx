@@ -227,19 +227,26 @@ export function OrchardScene({ uid = "or" }: { uid?: string }) {
 }
 
 /** Leo presenting or Mia with open hands (the field-trip hosts). Decorative. `sizes` tells the browser how wide the picture is drawn. */
+/** hk = width factor (percent) so every pose stands the same height: a pose with arms out is wider, not smaller. */
 const HOSTS = {
-  leo: { base: "/assets/landing/trip/leoPoint", widths: [300, 600], h: 717 },
-  mia: { base: "/assets/landing/trip/miaTalk", widths: [320, 640], h: 727 },
-  leoSpace: { base: "/assets/landing/trip/leoSpace", widths: [220, 440], h: 424 },
-  miaPoint: { base: "/assets/landing/trip/miaPoint", widths: [300, 600], h: 470 },
-  miaStand: { base: "/assets/landing/trip/mia", widths: [260, 520], h: 590 },
+  leo: { base: "/assets/landing/trip/leoPoint", widths: [300, 600], h: 717, hk: 100 },
+  mia: { base: "/assets/landing/trip/miaTalk", widths: [320, 640], h: 727, hk: 100 },
+  leoSpace: { base: "/assets/landing/trip/leoSpace", widths: [220, 440], h: 424, hk: 120 },
+  miaPoint: { base: "/assets/landing/trip/miaPoint", widths: [300, 600], h: 470, hk: 150 },
+  miaStand: { base: "/assets/landing/trip/mia", widths: [260, 520], h: 590, hk: 100 },
+  leoThink: { base: "/assets/landing/trip/leoThink", widths: [300, 600], h: 716, hk: 100 },
+  leoShrug: { base: "/assets/landing/trip/leoShrug", widths: [300, 600], h: 429, hk: 165 },
+  leoHi: { base: "/assets/landing/trip/leoHi", widths: [300, 600], h: 660, hk: 110 },
+  leoOpen: { base: "/assets/landing/trip/leoOpen", widths: [300, 600], h: 525, hk: 140 },
+  miaOpen: { base: "/assets/landing/trip/miaOpen", widths: [300, 600], h: 590, hk: 120 },
+  miaThink: { base: "/assets/landing/trip/miaThink", widths: [300, 600], h: 686, hk: 100 },
 } as const;
 export type HostKey = keyof typeof HOSTS;
 export function Host({ who, className, sizes }: { who: HostKey; className: string; sizes: string }) {
   const f = HOSTS[who];
-  const [w1, w2] = f.widths;
+  const [w1, w2] = f.widths as readonly [number, number];
   return (
-    <picture className={className} aria-hidden="true">
+    <picture className={`${className} hk-${f.hk}`} aria-hidden="true">
       <source type="image/avif" srcSet={`${f.base}-${w1}.avif ${w1}w, ${f.base}-${w2}.avif ${w2}w`} sizes={sizes} />
       <img src={`${f.base}-${w1}.webp`} srcSet={`${f.base}-${w1}.webp ${w1}w, ${f.base}-${w2}.webp ${w2}w`} sizes={sizes} alt="" width={w1} height={f.h} decoding="async" />
     </picture>
