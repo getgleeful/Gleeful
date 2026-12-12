@@ -145,7 +145,7 @@ describe("JSON-LD", () => {
 describe("llms.txt", () => {
   const txt = readFileSync("public/llms.txt", "utf8");
   it("states the honest status and the planned prices", () => {
-    expect(txt).toMatch(/Early test version/);
+    expect(txt).not.toMatch(/early test version|early access/i); // launch wording (Kiko, 12 Dec 2026)
     expect(txt).toMatch(/scripted, not live AI/);
     expect(txt).toMatch(/US\$29/);
     expect(txt).toMatch(/US\$79/);
@@ -166,7 +166,7 @@ describe("page titles do not overclaim (the public demo is scripted)", () => {
     for (const text of [SITE_TITLE, layout.match(/title: \{ absolute: "([^"]+)"/)?.[1] ?? ""]) {
       expect(text.length).toBeGreaterThan(0);
       expect(text).not.toMatch(/\blive\b/i);
-      expect(text).toMatch(/early access/i);
+      expect(text).not.toMatch(/early access/i); // launch wording (Kiko, 12 Dec 2026)
     }
     expect(SITE_DESCRIPTION).toMatch(/scripted/i);
     expect(layout).toMatch(/scripted/i);

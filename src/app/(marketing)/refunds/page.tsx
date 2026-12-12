@@ -6,7 +6,7 @@ import { pageSeo } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
   title: { absolute: "Refund policy | Gleeful" },
-  ...pageSeo("/refunds", "Refund policy | Gleeful", "How the free trial, cancelling and refunds work for Gleeful subscriptions. Plain language, early-access version."),
+  ...pageSeo("/refunds", "Refund policy | Gleeful", "How the free trial, cancelling and refunds work for Gleeful subscriptions."),
 };
 
 export default function Refunds() {
@@ -17,7 +17,7 @@ export default function Refunds() {
       <main id="main" className="lp-section">
         <div className="lp-wrap lp-wrap-narrow">
           <h1 className="lp-h2">Refund policy</h1>
-          <p className="lp-lede">Early-access version, 22 November 2026. This is how refunds work.</p>
+          <p className="lp-lede">How the free trial, cancelling and refunds work. Last updated 22 November 2026.</p>
 
           <h2>The free trial</h2>
           <ul>

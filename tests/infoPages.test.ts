@@ -87,3 +87,20 @@ describe("admin after sign-in (Kiko, 12 Dec 2026)", () => {
     expect(g).toMatch(/catch \{\s*ok = false;/);
   });
 });
+
+describe("launch wording (Kiko, 12 Dec 2026): no early-access or lawyer lines in anything a visitor or crawler reads", () => {
+  const FILES = [
+    "src/app/(marketing)/terms/page.tsx", "src/app/(marketing)/privacy/page.tsx", "src/app/(marketing)/refunds/page.tsx",
+    "src/app/(marketing)/layout.tsx", "src/lib/seo/site.ts", "src/components/landing/chapters.ts", "src/components/landing/aboutCopy.ts",
+    "src/app/start/page.tsx", "public/llms.txt",
+  ];
+  it.each(FILES)("%s", (f) => {
+    const s = readFileSync(f, "utf8");
+    expect(s.length).toBeGreaterThan(100);
+    expect(s).not.toMatch(/early.access|lawyer|plain.language/i);
+  });
+  it("the consent points the parent agrees to", async () => {
+    const { CONSENT_POINTS } = await import("@/lib/consent/text");
+    expect(CONSENT_POINTS.join(" ")).not.toMatch(/early.access|lawyer/i);
+  });
+});

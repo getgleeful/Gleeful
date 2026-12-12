@@ -7,11 +7,11 @@
  * who agreed to an older version is NOT treated as having agreed to the new one
  * (the server only counts consent for the current version).
  *
- * STATUS: early-access wording written by the product team, NOT yet reviewed by a
- * lawyer. A lawyer must confirm it (and that a card payment counts as verification
- * under COPPA / the Philippine Data Privacy Act) before real families use it.
+ * Written by the product team. Kiko removed the public "not reviewed by a lawyer" lines on 12 Dec 2026;
+ * whether a card payment counts as verification under COPPA / the Philippine Data Privacy Act is still an
+ * open legal question (BACKLOG).
  */
-export const CONSENT_VERSION = "2026-12-11.v1"; // 11 Dec 2026: adds the profile picture a child can pick (Kiko chose to ask every parent again)
+export const CONSENT_VERSION = "2026-12-12.v1"; // 12 Dec 2026: drops the "early-access wording" line (Kiko: launch wording). 11 Dec: adds the profile picture.
 /** Must match the check on public.parental_consents.consent_text_version. */
 export const CONSENT_VERSION_RE = /^[A-Za-z0-9._-]{1,32}$/;
 
@@ -23,7 +23,7 @@ export const CONSENT_POINTS: readonly string[] = [
   "When the AI tutor is switched on, what my child types or taps in a lesson, together with my child's nickname, grade and interests, is sent to an AI service (Anthropic's Claude) to write the tutor's reply. Whenever the tutor speaks, its words, which can include my child's nickname, are sent as text to a voice service (ElevenLabs) to be spoken. Gleeful does not save those messages in its database. The AI service handles them under its own terms.",
   "Voice is not collected in this version. If Gleeful ever starts to, I will be asked again before it does.",
   "A child never has their own account. I can change a child's details, delete a child (which deletes their lesson history), or withdraw this permission at any time from the parent area. Withdrawing turns the AI tutor off for my family.",
-  "This is early-access wording and may change. If it does, I will be asked to agree again.",
+  "If this wording ever changes, I will be asked to agree again.",
 ];
 
 export const CONSENT_CHECKBOX = "I have read this and I give permission for my child or children to use Gleeful on these terms.";

@@ -46,7 +46,7 @@ export default async function StartPage() {
       <Shell step={returning ? undefined : STEP_NUMBER.consent}>
         <h1>{returning ? "We updated our permission wording" : <>A quick <span className="ap-nb">grown-up</span> check</>}</h1>
         <p className="ap-lede" data-testid="consent-lede">{returning
-          ? "Your child can now pick a profile picture from our own set of pictures, and we store which one they pick. Because that is new, we need your OK again before the AI tutor carries on. Here is the full wording."
+          ? "We changed the wording of the permission you gave, so we need your OK again before the AI tutor carries on. Here is the full wording."
           : "Gleeful is for children, so we need your permission first. This is what you agree to."}</p>
         <ConsentStep then={returning ? "learn" : undefined} />
         <p className="ap-fine">You can change or withdraw this any time in the parent area. <a href="/privacy">Privacy Notice</a> · <a href="/terms">Terms</a></p>

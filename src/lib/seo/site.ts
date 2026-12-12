@@ -92,9 +92,9 @@ export function pageSeo(path: string, title: string, description: string) {
 }
 
 export const SITE_NAME = "Gleeful";
-export const SITE_TITLE = "Gleeful: a talking AI tutor for kids, in 3D worlds (early access)";
+export const SITE_TITLE = "Gleeful: a talking AI tutor for kids, in 3D worlds";
 export const SITE_DESCRIPTION =
-  "Gleeful is a talking tutor for kids from kindergarten to grade 12: your child asks, and the tutor takes them into interactive 3D worlds to see the answer. Early access: the demo lesson is scripted, the Ask box is the real AI, and full live lessons are in private testing.";
+  "Gleeful is a talking tutor for kids from kindergarten to grade 12: your child asks, and the tutor takes them into interactive 3D worlds to see the answer. The demo lesson is scripted, the Ask box is the real AI, and full live lessons are in private testing.";
 
 /** schema.org JSON-LD. Static facts only: no ratings, prices we do not charge yet, or features we have not shipped. */
 export function jsonLd(siteUrl: string = SITE_URL) {
@@ -112,7 +112,7 @@ export function jsonLd(siteUrl: string = SITE_URL) {
         description: SITE_DESCRIPTION,
         audience: { "@type": "EducationalAudience", educationalRole: "student", audienceType: "Children from kindergarten to grade 12, with a parent" },
         publisher: { "@id": `${siteUrl}/#org` },
-        releaseNotes: "Early access. A scripted demo lesson is public, the Ask box is the real AI, and full live lessons are in private testing.",
+        releaseNotes: "A scripted demo lesson is public, the Ask box is the real AI, and full live lessons are in private testing.",
       },
     ],
   };
