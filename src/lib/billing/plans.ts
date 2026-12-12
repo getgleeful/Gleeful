@@ -159,3 +159,17 @@ export function decide(sub: Subscription | null, usedTurns: number, now: Date): 
   if (used >= capTurns) return { allowed: false, reason: "cap_reached" };
   return { allowed: true, turnsLeft: capTurns - used, capTurns };
 }
+
+/**
+ * "Start my plan now" (Kiko, 12 Dec 2026): a TRIAL whose 2 trial hours are used up may end the trial early and pay for the plan
+ * today, which starts a fresh month with the plan's full hours. Only a trialing row still inside its trial, with the cap reached.
+ */
+export function canStartNow(sub: Subscription | null, usedTurns: number, now: Date): boolean {
+  if (!sub || sub.status !== "trialing" || !isPlanId(sub.plan)) return false;
+  const end = sub.periodEnd ? Date.parse(sub.periodEnd) : NaN;
+  if (!Number.isFinite(end) || end <= now.getTime() + START_NOW_LEAD_MS) return false;
+  const d = decide(sub, usedTurns, now);
+  return !d.allowed && d.reason === "cap_reached";
+}
+/** Dodo only takes a FUTURE billing date: the trial ends this long after the click (checked in Dodo test mode, 12 Dec 2026). */
+export const START_NOW_LEAD_MS = 2 * 60_000;

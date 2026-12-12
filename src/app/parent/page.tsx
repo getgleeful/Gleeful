@@ -43,7 +43,7 @@ export default async function ParentPage({ searchParams }: { searchParams?: Prom
         {who.email ? <p className="pa-who">Signed in as <b>{who.email}</b></p> : null}
 
         <div className="pa-card">
-          <BillingSection email={who.email} justReturned={isCheckoutReturn(sp?.billing)} topupReturned={sp?.billing === "topup"} interval={sp?.interval === "year" ? "year" : "month"} />
+          <BillingSection email={who.email} justReturned={isCheckoutReturn(sp?.billing)} topupReturned={sp?.billing === "topup"} interval={sp?.interval === "year" ? "year" : "month"} startNote={sp?.billing === "starting" ? "starting" : sp?.billing === "start-failed" ? "failed" : sp?.billing === "start-unknown" ? "unknown" : null} />
         </div>
 
         {!data.ok ? (

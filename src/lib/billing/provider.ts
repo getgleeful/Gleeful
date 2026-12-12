@@ -71,12 +71,19 @@ export type CheckoutItem = "solo" | "family" | "solo_annual" | "family_annual" |
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: "upstream" | "bad_response" };
 
+/** "started": the provider accepted the new date. "refused": nothing was changed (not in its trial any more, already started,
+ *  set to cancel, or the provider said no). "unknown": the change was sent but no answer came back (it may have gone through). */
+export type StartNowResult = "started" | "refused" | "unknown";
+
 export interface PaymentProvider {
   readonly name: string;
   /** Creates a hosted checkout for one plan, prefilled with the buyer's verified e-mail. Returns the URL to redirect to. */
   createCheckout(input: { plan: CheckoutItem; email: string; returnUrl: string }): Promise<CheckoutResult>;
   /** True when this item's product is configured (annual plans and top-up packs are optional). */
   offers(item: CheckoutItem): boolean;
+  /** Ends a trial early: moves the subscription's next billing date to `at` (a few minutes ahead), so the plan is charged then.
+   *  True only when the provider accepted it. The webhook then turns the row into the paid plan, as on any renewal. */
+  startNow(subscriptionId: string, at: Date, trialEnd: string): Promise<StartNowResult>;
   /** A short-lived customer-portal link (manage card, cancel), or null. */
   createPortal(customerId: string, returnUrl: string): Promise<string | null>;
   /** Signature, timestamp and id check over the RAW body. Never throws. */

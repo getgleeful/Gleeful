@@ -322,6 +322,27 @@ export function dodoProvider(cfg: DodoConfig, fetchImpl: Fetch = fetch): Payment
       const url = safeDodoUrl(rec(j)?.checkout_url);
       return url ? { ok: true, url } : { ok: false, reason: "bad_response" };
     },
+    async startNow(subscriptionId, at, trialEnd) {
+      // PATCH /subscriptions/{id} { next_billing_date }: tried in test mode 12 Dec 2026 on a trial: Dodo charged the plan at that time,
+      // sent the renewal webhooks, and the period restarted (fresh month). Dodo refuses a date in the past.
+      // Never charge twice (review 12 Dec 2026): first read the subscription from Dodo and go on ONLY while its next billing date is still
+      // the trial end we stored, it is active and not set to cancel. A second click, a late webhook or an already-renewed plan all fail
+      // this check (the date has already moved), so nothing is sent.
+      const end = Date.parse(trialEnd);
+      if (!ID.test(subscriptionId) || !(at.getTime() > Date.now()) || !Number.isFinite(end)) return "refused";
+      const url = `${cfg.baseUrl}/subscriptions/${encodeURIComponent(subscriptionId)}`;
+      try {
+        const g = await fetchImpl(url, { method: "GET", headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+        if (!g.ok) return "refused";
+        const s = rec(await g.json());
+        const next = typeof s?.next_billing_date === "string" ? Date.parse(s.next_billing_date) : NaN;
+        if (s?.status !== "active" || s?.cancel_at_next_billing_date === true || !Number.isFinite(next) || Math.abs(next - end) > 5 * 60_000) return "refused";
+      } catch { return "refused"; }
+      try {
+        const res = await fetchImpl(url, { method: "PATCH", headers, body: JSON.stringify({ next_billing_date: at.toISOString() }), signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+        return res.ok ? "started" : "refused";
+      } catch { return "unknown"; } // sent, but no answer: it may have gone through
+    },
     async createPortal(customerId, returnUrl) {
       if (!ID.test(customerId)) return null;
       try {

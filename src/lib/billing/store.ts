@@ -16,6 +16,8 @@ export interface BillingStore {
   addTurn(email: string, periodEnd: string): Promise<void>;
   /** The payment provider's customer id for this buyer (customer portal), or null. */
   customerId(email: string): Promise<string | null>;
+  /** The provider's subscription id for this e-mail, or null. */
+  subscriptionId?(email: string): Promise<string | null>;
 }
 
 const DAY = 86_400_000;
@@ -314,6 +316,11 @@ export const pgStore: BillingStore = {
     });
   },
 
+  async subscriptionId(email) {
+    const sql = db();
+    const r = await sql<{ id: string | null }[]>`select provider_subscription_id as id from public.subscriptions where email_norm = ${email.toLowerCase()}`;
+    return r[0]?.id ?? null;
+  },
   async customerId(email) {
     const sql = db();
     const r = await sql<{ id: string | null }[]>`select provider_customer_id as id from public.subscriptions where email_norm = ${email.toLowerCase()}`;

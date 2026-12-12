@@ -1,7 +1,7 @@
 import "server-only";
 import { paymentsMode } from "@/lib/billing/config";
 import { annualReady, pgStore } from "@/lib/billing/store";
-import { HOURS_ESTIMATE_NOTE, PLANS, TOPUP_MAX_PER_WINDOW, decide, TRIAL_DAYS, TRIAL_MINUTES, annualSavingPercent, topupOffer, topupPackLabel, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
+import { HOURS_ESTIMATE_NOTE, PLANS, TOPUP_MAX_PER_WINDOW, decide, TRIAL_DAYS, TRIAL_MINUTES, annualSavingPercent, topupOffer, topupPackLabel, canStartNow, type BillingInterval, type TopupOffer, type TopupPack } from "@/lib/billing/plans";
 import { offerFor, summarize, type Offer } from "@/lib/billing/summary";
 import { activeProvider } from "@/lib/billing/active";
 import { planHref, portalHref, topupHref } from "@/lib/billing/links";
@@ -23,7 +23,7 @@ function TopupPick({ packs, testId }: { packs: TopupPack[]; testId: string }) {
 }
 
 /** Parent-area plan and usage. Renders nothing while PAYMENTS_MODE is off. Server component: no billing data reaches the browser except these words. */
-export default async function BillingSection({ email, justReturned = false, topupReturned = false, interval = "month" }: { email: string | null; justReturned?: boolean; topupReturned?: boolean; interval?: BillingInterval }) {
+export default async function BillingSection({ email, justReturned = false, topupReturned = false, interval = "month", startNote = null }: { email: string | null; justReturned?: boolean; topupReturned?: boolean; interval?: BillingInterval; startNote?: "starting" | "failed" | "unknown" | null }) {
   const mode = paymentsMode();
   if (mode === "off") return null;
   let body: ReturnType<typeof summarize> | null = null;
@@ -32,6 +32,9 @@ export default async function BillingSection({ email, justReturned = false, topu
   let offer: Offer = "none";
   let topup: TopupOffer = "none";
   let bar: UsageBar | null = null;
+  let startNow = false; // a trial with its 2 hours used: offer to start the plan today (Kiko, 12 Dec 2026)
+  let planName = "";
+  let yearly = false;
   if (email) {
     try {
       const { sub, usedTurns } = await pgStore.lookup(email);
@@ -41,6 +44,9 @@ export default async function BillingSection({ email, justReturned = false, topu
       offer = offerFor(sub, body, justReturned);
       topup = topupOffer(sub, usedTurns, new Date());
       bar = usageBar(sub, usedTurns, new Date());
+      startNow = startNote !== "starting" && startNote !== "unknown" && canStartNow(sub, usedTurns, new Date());
+      planName = sub ? (sub.plan === "family" ? "Family" : "Solo") : "";
+      yearly = sub?.interval === "year";
     } catch { body = null; }
   }
   // The buttons go through /api/checkout (same site), which creates the Dodo checkout for this e-mail and redirects to it.
@@ -88,6 +94,29 @@ export default async function BillingSection({ email, justReturned = false, topu
               {topupNearBar && <TopupPick packs={packs} testId="topup-near-bar" />}
               <p className="fine" data-testid="usage-estimate-note">Hours are estimated from lesson activity.</p>
             </>
+          )}
+          {startNote === "starting" && (
+            <p role="status" data-testid="start-now-starting">Your plan is starting. Dodo Payments charges your card in the next couple of minutes, then your fresh hours appear here. Refresh this page in a few minutes.</p>
+          )}
+          {startNote === "unknown" && (
+            <p role="status" data-testid="start-now-unknown">We asked Dodo Payments to start your plan but didn&apos;t hear back. It may still go through: please don&apos;t press the button again. Refresh this page in a few minutes.</p>
+          )}
+          {startNote === "failed" && (
+            <p role="alert" data-testid="start-now-failed">We couldn&apos;t start your plan from here, and nothing new was charged. If it is already starting, it shows here in a few minutes. Otherwise please try again later, or keep your trial: it turns into your plan on its own when it ends.</p>
+          )}
+          {startNow && (
+            <div className="pa-ready" data-testid="start-now">
+              <p className="pa-ready-h">Your 2 free trial hours are used up.</p>
+              <p className="pa-ready-sub">{(() => {
+                const p = PLANS[planName === "Family" ? "family" : "solo"];
+                // Annual trials pay the annual price (review 12 Dec 2026): the words follow the plan the parent actually chose.
+                const price = yearly ? `US$${p.annualUsd}, then yearly` : `US$${p.priceUsd}, then monthly`;
+                return `Start your ${planName} plan now instead of waiting for the trial to end. Your card is charged today (${price}), and your child gets a fresh ${Math.round(p.monthlyMinutes / 60)} hours right away.`;
+              })()}</p>
+              <form action="/api/billing/start-now" method="post">
+                <button type="submit" className="pa-cta" data-testid="start-now-btn">Start my plan now</button>
+              </form>
+            </div>
           )}
           {offer === "confirming" && (
             // Back from Dodo's checkout before its webhook arrived: no buy buttons, so nobody pays twice.
