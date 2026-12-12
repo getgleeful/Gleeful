@@ -4,7 +4,7 @@
  * whether an account exists.
  */
 import { isValidGrade } from "@/lib/learner/grades";
-import { isLanguageId, languageOf, type LanguageId } from "@/lib/learner/languages";
+import { isLanguageId, type LanguageId } from "@/lib/learner/languages";
 import { cleanNameSay, INTEREST_IDS, MAX_INTERESTS, NAME_SAY_MAX } from "@/lib/learner/interests";
 
 export const PASSWORD_MIN = 10;
@@ -45,7 +45,7 @@ export const NICKNAME_MAX = 40;
 export const MAX_LEARNERS_PER_PARENT = 8;
 export const TEACHERS = ["leo", "mia"] as const;
 
-export interface LearnerInput { nickname: string; grade: number; preferred_teacher: (typeof TEACHERS)[number]; interests: string[]; name_say: string | null; language: LanguageId }
+export interface LearnerInput { nickname: string; grade: number; preferred_teacher: (typeof TEACHERS)[number]; interests: string[]; name_say: string | null; /** Only when the form carried it: an older open tab must not reset the stored language. */ language?: LanguageId }
 
 /** Strips control characters and collapses spaces; a nickname is a label, not a name. */
 export function cleanNickname(raw: unknown): string | null {
@@ -81,5 +81,5 @@ export function parseLearnerInput(get: (k: string) => unknown): { ok: true; valu
   // The lesson language: one of our list (languages.ts). Missing (an older form) = English; anything else is refused.
   const lang = get("language");
   if (lang !== null && lang !== undefined && lang !== "" && !isLanguageId(lang)) return { ok: false, message: "Choose a language from the list." };
-  return { ok: true, value: { nickname, grade, preferred_teacher: teacher, interests, name_say, language: languageOf(lang) } };
+  return { ok: true, value: { nickname, grade, preferred_teacher: teacher, interests, name_say, ...(isLanguageId(lang) ? { language: lang } : {}) } };
 }

@@ -73,9 +73,9 @@ function LearnerFields({ nickname = "", grade = 3, teacher = "leo", interests = 
       </select>
       <label htmlFor={`${prefix}-lang`}>Lesson language</label>
       <select id={`${prefix}-lang`} name="language" defaultValue={languageOf(language)} data-testid="learner-language">
-        {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}{l.label === l.inEnglish ? "" : ` (${l.inEnglish})`}</option>)}
+        {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}{l.label === l.inEnglish ? "" : ` (${l.inEnglish})`}{l.id === "en" ? "" : " · beta"}</option>)}
       </select>
-      <p className="fine">The tutor speaks and writes in this language. The app's buttons are in English for now.</p>
+      <p className="fine">Beta: the AI tutor is asked to reply in this language, and this is new and not fully tested. Prepared lines and the app's buttons are in English for now.</p>
       <label htmlFor={`${prefix}-teacher`}>Teacher</label>
       <select id={`${prefix}-teacher`} name="preferred_teacher" defaultValue={teacher}>
         <option value="leo">Leo</option>

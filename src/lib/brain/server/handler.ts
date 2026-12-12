@@ -323,7 +323,9 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   // If the shortening below takes away the reply's only next step, one short question is put back (the reply had one before, so no
   // new rule is applied to replies that were allowed to end without a question).
   const hadNext = !lacksNextStep(reply);
-  if (!sensitive && !distress && !story && !reply.careful && !reply.moderated) { const cut = trimReply(reply); if (cut) d.log("reply_trimmed", { count: cut }); } // the tutor talks less: a count only
+  // Shortening keeps the honest-AI and safety sentences by matching English words, so a lesson in another language is never shortened here.
+  const english = !child?.language || child.language === "en";
+  if (english && !sensitive && !distress && !story && !reply.careful && !reply.moderated) { const cut = trimReply(reply); if (cut) d.log("reply_trimmed", { count: cut }); } // the tutor talks less: a count only
   if (hadNext && lacksNextStep(reply) && !farewell && !sensitive && !distress && !story && !reply.careful && !reply.moderated) reply.segments.push({ say: NEXT_STEP_FALLBACK });
   if (reply.dropped) d.log("dropped_parts", { count: reply.dropped });
   if (reply.moderated) d.log("moderated", { count: reply.moderated }); // a count only, never the text

@@ -49,7 +49,7 @@ describe("input rules", () => {
   });
   it("learner form: grade 0 (kindergarten) to 12, teacher leo or mia, nothing else", () => {
     const f = (o: Record<string, unknown>) => parseLearnerInput((k) => o[k]);
-    expect(f({ nickname: "Kai", grade: "0", preferred_teacher: "mia" })).toEqual({ ok: true, value: { nickname: "Kai", grade: 0, preferred_teacher: "mia", interests: [], name_say: null, language: "en" } });
+    expect(f({ nickname: "Kai", grade: "0", preferred_teacher: "mia" })).toEqual({ ok: true, value: { nickname: "Kai", grade: 0, preferred_teacher: "mia", interests: [], name_say: null } });
     expect(f({ nickname: "Kai", grade: "12", preferred_teacher: "leo" }).ok).toBe(true);
     for (const grade of ["13", "-1", "3.5", "abc", "", "1e1", 5 as unknown as string]) expect(f({ nickname: "Kai", grade, preferred_teacher: "leo" }).ok, String(grade)).toBe(false);
     expect(f({ nickname: "Kai", grade: "3", preferred_teacher: "evil" }).ok).toBe(false);
@@ -269,7 +269,7 @@ describe("consent wording", () => {
     expect(all).toMatch(/how to say my child's name/);
     expect(all).toMatch(/name respelling is stored for the voice and is not used yet/);
     // 8 Dec 2026: the tutor now uses the nickname, grade and interests, so the permission says where they go.
-    expect(all).toMatch(/together with my child's nickname, grade and interests, is sent to an AI service/);
+    expect(all).toMatch(/together with my child's nickname, grade, interests and lesson language, is sent to an AI service/);
     expect(all).toMatch(/can include my child's nickname, are sent as text to a voice service \(ElevenLabs\)/);
     expect(all).toMatch(/does not save those messages/);
   });

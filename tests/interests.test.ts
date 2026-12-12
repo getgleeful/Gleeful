@@ -41,7 +41,7 @@ describe("parseInterests / parseLearnerInput", () => {
     expect(parseInterests({ 0: "space" })).toBeNull();
   });
   it("the learner form carries both new fields through", () => {
-    expect(f({ interests: ["space", "art"], name_say: " GAD-dee " })).toEqual({ ok: true, value: { nickname: "Gaddi", grade: 3, preferred_teacher: "leo", interests: ["space", "art"], name_say: "GAD-dee", language: "en" } });
+    expect(f({ interests: ["space", "art"], name_say: " GAD-dee " })).toEqual({ ok: true, value: { nickname: "Gaddi", grade: 3, preferred_teacher: "leo", interests: ["space", "art"], name_say: "GAD-dee" } });
     expect(f({ interests: [], name_say: "" })).toMatchObject({ ok: true, value: { interests: [], name_say: null } });
   });
   it("the learner form refuses free text and bad respellings, with fixed messages", () => {
@@ -63,11 +63,11 @@ describe("parent area copy", () => {
     expect(privacy).toMatch(/says nothing about who asked/); // the two "build next" lists (visual_gaps, world_gaps)
     expect(privacy).toMatch(/fixed list/);
     expect(privacy).toMatch(/how to say the child's name/);
-    expect(privacy).toMatch(/The tutor uses the nickname, grade and interests to greet your child by name/);
+    expect(privacy).toMatch(/The tutor uses the nickname, grade, interests and lesson language to greet your child by name/);
     expect(privacy).toMatch(/name respelling is stored for the voice and is not used yet/);
     expect(privacy).toMatch(/that nickname can be part of the text/);
     expect(privacy).not.toMatch(/We do not send a child&apos;s name/);
-    expect(privacy).toMatch(/together with the child&apos;s nickname, grade and interests, is sent to Anthropic/);
+    expect(privacy).toMatch(/together with the child&apos;s nickname, grade, interests and lesson language, is sent to Anthropic/);
   });
 });
 

@@ -26,7 +26,7 @@ describe("lesson languages", () => {
     const ok = parseLearnerInput(form({ language: "es" }));
     expect(ok.ok && ok.value.language).toBe("es");
     const none = parseLearnerInput(form({}));
-    expect(none.ok && none.value.language).toBe("en");
+    expect(none.ok && "language" in none.value).toBe(false); // an older open tab does not reset the stored language
     expect(parseLearnerInput(form({ language: "klingon" })).ok).toBe(false);
     expect(parseLearnerInput(form({ language: "es'; drop table learners;--" })).ok).toBe(false);
   });
@@ -48,7 +48,11 @@ describe("lesson languages", () => {
     for (const t of ["tengo miedo", "j'ai peur", "ich habe angst", "ho paura", "tenho medo", "aku takut", "natatakot ako", "I'm scared"]) expect(distressOrRealEvent(t), t).toBe(true);
     for (const t of ["hola, que es la nieve", "bonjour", "wie geht es dir", "ciao", "bom dia", "selamat pagi"]) expect(distressOrRealEvent(t), t).toBe(false);
   });
-  it("the form says the app's buttons are still in English (no claim of a translated app)", () => {
-    expect(fs.readFileSync("src/app/parent/ParentForms.tsx", "utf8")).toMatch(/The app's buttons are in English for now/);
+  it("the form calls other languages a beta and claims nothing unmeasured (review, 12 Dec 2026)", () => {
+    const form = fs.readFileSync("src/app/parent/ParentForms.tsx", "utf8");
+    expect(form).toMatch(/Beta: the AI tutor is asked to reply in this language, and this is new and not fully tested/);
+    expect(form).not.toMatch(/The tutor speaks and writes in this language/);
+    // Shortening keeps safety lines by English words, so it is skipped outside English.
+    expect(fs.readFileSync("src/lib/brain/server/handler.ts", "utf8")).toMatch(/if \(english && !sensitive && !distress/);
   });
 });

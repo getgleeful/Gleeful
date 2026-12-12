@@ -341,3 +341,5 @@ Rules for entries:
 - **A regex alternative ending in `$` inside `\b(...)\b` cannot match after punctuation.** Every alternative in a trigger gets a positive test case.
 - **Measure a pose before fixing it, and look at the picture after.** Euler numbers from a Mixamo rig are not world tilt: the first two "fixes" levelled a number and bent the body. Rotate in world space about the body's real forward axis and compare screenshots before and after, for both tutors.
 - **A rule that blocks something needs its release tested** (explain-first blocked games for good because "what is it again?" counted as a new question).
+- **A language feature ships with English-only code gates unless each gate gets a row per language.** Before a language is advertised: per-language UNSAFE output lists, a language-independent keep rule for safety sentences, and the safety cases run and read in that language (reviewer, 12 Dec 2026).
+- **A capability claim must hold on every fallback path** ("speaks in X" was false for prepared lines and fixed safety lines). Say "is asked to", and label beta, until measured.
