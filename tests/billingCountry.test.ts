@@ -70,3 +70,28 @@ describe("/admin: Buyers by country", () => {
     expect(p).toMatch(/the country of your billing address \(the country only, we do not keep the rest of the address\)/);
   });
 });
+
+describe("/admin: customers and revenue in one card", () => {
+  it("one card holds the estimate and a per-plan breakdown that adds up to it; only paying rows earn", () => {
+    const html = renderToStaticMarkup(createElement(DashboardView, { d: sampleDashboard(30) }));
+    expect(html.match(/data-testid="stats-mrr"/g)).toHaveLength(1);
+    const card = html.slice(html.indexOf('data-testid="panel-customers"'), html.indexOf('data-testid="panel-activity"') > 0 ? html.indexOf('data-testid="panel-activity"') : undefined);
+    expect(card).toContain("Customers and revenue right now");
+    expect(card).toContain("stats-mrr"); expect(card).toContain("stats-current"); expect(card).toContain("Est. per month");
+    // sample: 9 Solo paying (9 x 29 = 261), 3 Family paying (3 x 79 = 237), total 498; the trial row earns nothing.
+    expect(card).toMatch(/row-solo-active-month.*?US\$261/s);
+    expect(card).toMatch(/row-family-active-month.*?US\$237/s);
+    expect(card).toMatch(/row-solo-trialing-month.*?US\$0/s);
+    expect(card).toMatch(/<tfoot>.*?US\$498.*?<\/tfoot>/s);
+    expect(html).not.toContain('aria-label="Estimated monthly revenue"'); // the separate tile is gone
+  });
+  it("annual rows count at the yearly price divided by 12 and say so", async () => {
+    const { rowMonthlyUsd } = await import("@/lib/billing/plans");
+    expect(rowMonthlyUsd({ plan: "solo", status: "active", interval: "year", count: 2 })).toBe(50);
+    expect(rowMonthlyUsd({ plan: "family", status: "trialing", count: 5 })).toBe(0);
+    const d = sampleDashboard(30);
+    const html = renderToStaticMarkup(createElement(DashboardView, { d: { ...d, stats: { ...d.stats, current: [{ plan: "solo", status: "active", interval: "year", count: 2 }], estMonthlyUsd: 50 } } }));
+    expect(html).toContain("Solo, paying (annual)");
+    expect(html).toMatch(/row-solo-active-year.*?US\$50/s);
+  });
+});

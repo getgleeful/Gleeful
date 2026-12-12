@@ -1,5 +1,5 @@
 import "server-only";
-import { PLANS, TOPUP_PACKS, type BillingInterval, type PlanId } from "./plans";
+import { PLANS, TOPUP_PACKS, rowMonthlyUsd, type BillingInterval, type PlanId } from "./plans";
 import { db, billingConfigured } from "./store";
 
 /** Raw counts straight from the database; shaped for /admin. No e-mail, no id, nothing about any one person. */
@@ -18,8 +18,7 @@ export interface BillingStats {
 export const WINDOWS = [{ label: "Last 7 days", days: 7 }, { label: "Last 30 days", days: 30 }, { label: "All time", days: 36500 }] as const;
 
 export function estimateMonthlyUsd(current: { plan: PlanId; status: string; interval?: BillingInterval; count: number }[]): number {
-  const perMonth = (r: { plan: PlanId; interval?: BillingInterval }) => r.interval === "year" ? PLANS[r.plan].annualUsd / 12 : PLANS[r.plan].priceUsd;
-  return Math.round(current.filter((r) => r.status === "active").reduce((sum, r) => sum + r.count * perMonth(r), 0));
+  return Math.round(current.reduce((sum, r) => sum + rowMonthlyUsd(r), 0));
 }
 
 /** Top-up revenue from pack sizes (300 = the 5-hour pack, 600 = the 10-hour pack). */

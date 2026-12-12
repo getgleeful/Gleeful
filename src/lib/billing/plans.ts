@@ -173,3 +173,9 @@ export function canStartNow(sub: Subscription | null, usedTurns: number, now: Da
 }
 /** Dodo only takes a FUTURE billing date: the trial ends this long after the click (checked in Dodo test mode, 12 Dec 2026). */
 export const START_NOW_LEAD_MS = 2 * 60_000;
+
+/** One /admin row's share of the monthly revenue estimate, unrounded: paying people x list price per month (annual = yearly price / 12). A row that is not paying earns 0. */
+export function rowMonthlyUsd(r: { plan: PlanId; status: string; interval?: BillingInterval; count: number }): number {
+  if (r.status !== "active") return 0;
+  return r.count * (r.interval === "year" ? PLANS[r.plan].annualUsd / 12 : PLANS[r.plan].priceUsd);
+}

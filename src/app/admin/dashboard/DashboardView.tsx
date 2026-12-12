@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Dashboard, RangeDays } from "@/lib/billing/dashboard";
+import { rowMonthlyUsd } from "@/lib/billing/plans";
 import { ActivityChart } from "./ActivityChart";
 import { EventsPanels } from "./EventsPanels";
 import { delta, manilaDateTime, manilaUpdated, pctOf, pointsFor, type Delta } from "./format";
@@ -55,19 +56,11 @@ function Kpi({ label, value, d, values, color, testid }: { label: string; value:
 
 export function Kpis({ d }: { d: Dashboard }) {
   const t = d.totals, p = d.previous, s = d.series;
-  const activeNow = d.stats.current.filter((r) => r.status === "active").reduce((n, r) => n + r.count, 0);
   return (
-    <div className="ad-grid ad-kpis" data-testid="kpis">
+    <div className="ad-grid ad-kpis ad-kpis3" data-testid="kpis">
       <Kpi testid="kpi-trials" label="Trials started" value={t.trialsStarted} d={delta(t.trialsStarted, p.trialsStarted, d.days, true)} values={s.map((x) => x.trialsStarted)} color="#b85c00" />
       <Kpi testid="kpi-paid" label="Paid (new, or came back)" value={t.paid} d={delta(t.paid, p.paid, d.days, true)} values={s.map((x) => x.paid)} color="#1f7a4d" />
       <Kpi testid="kpi-cancelled" label="Cancelled" value={t.cancelled} d={delta(t.cancelled, p.cancelled, d.days, false)} values={s.map((x) => x.cancelled)} color="#c2275f" />
-      <section className="ad-card" aria-label="Estimated monthly revenue" data-testid="stats-mrr">
-        <div className="ad-kpi-label">Estimated monthly revenue <span className="ad-tag">ESTIMATE</span></div>
-        <div className="ad-kpi-num">US${d.stats.estMonthlyUsd}</div>
-        <div className="ad-delta ad-flat">{activeNow} {activeNow === 1 ? "person" : "people"} on a paid plan right now</div>
-        <p className="ad-small" style={{ margin: "8px 0 0" }}>Paying people times list price; annual plans count at their yearly price divided by 12. Includes sandbox and test purchases. Before fees, tax and refunds. Not a payout figure.</p>
-        {d.stats.topups30d && <p className="ad-small" data-testid="stats-topups" style={{ margin: "6px 0 0" }}>Plus one-time top-ups, last 30 days (not in the monthly figure): <strong>{d.stats.topups30d.count}</strong> for <strong>US${d.stats.topups30d.usd}</strong>, refunds excluded.</p>}
-      </section>
     </div>
   );
 }
@@ -82,44 +75,60 @@ export function ActivityCard({ d }: { d: Dashboard }) {
   );
 }
 
+/**
+ * Customers and revenue in ONE card (Kiko, 12 Dec 2026): the monthly estimate on top, then every plan and status with
+ * its people and its share of that estimate. Only paying rows earn; trials, failed payments and cancelled rows show US$0.
+ */
 export function CustomersCard({ d }: { d: Dashboard }) {
   const rows = d.stats.current.filter((r) => r.count > 0);
   const total = rows.reduce((n, r) => n + r.count, 0);
+  const activeNow = rows.filter((r) => r.status === "active").reduce((n, r) => n + r.count, 0);
+  const label = (r: (typeof rows)[number]) => `${cap(r.plan)}, ${STATUS_WORDS[r.status] ?? r.status}${r.interval === "year" ? " (annual)" : ""}`;
+  const key = (r: (typeof rows)[number]) => `${r.plan}-${r.status}-${r.interval ?? "month"}`;
   const R = 56, C = 2 * Math.PI * R;
   let offset = 0;
   return (
-    <section className="ad-card" aria-labelledby="a-cust" data-testid="panel-customers">
-      <h2 id="a-cust">Customers right now</h2>
-      <p className="ad-small" style={{ margin: 0 }}>By plan and status. Counts come from Dodo Payments webhooks; sandbox events are included while testing. Buyers who pay with a different e-mail than their Gleeful account still count here.</p>
+    <section className="ad-card" aria-labelledby="a-cust" data-testid="panel-customers" style={{ marginBottom: 16 }}>
+      <h2 id="a-cust">Customers and revenue right now</h2>
+      <div className="ad-rev" data-testid="stats-mrr">
+        <div>
+          <div className="ad-kpi-label">Estimated monthly revenue <span className="ad-tag">ESTIMATE</span></div>
+          <div className="ad-kpi-num">US${d.stats.estMonthlyUsd}</div>
+        </div>
+        <div className="ad-delta ad-flat">{activeNow} {activeNow === 1 ? "person" : "people"} on a paid plan · {total} {total === 1 ? "customer" : "customers"} in total</div>
+      </div>
       {total === 0 ? <p className="ad-empty">No customers yet. They appear here after the first trial starts.</p> : (
         <div className="ad-donut-row" style={{ marginTop: 12 }}>
-          <svg className="ad-donut" viewBox="0 0 150 150" role="img" aria-label={`${total} ${total === 1 ? "person" : "people"} in total. ${rows.map((r) => `${r.count} ${cap(r.plan)} ${STATUS_WORDS[r.status] ?? r.status}`).join(", ")}.`}>
+          <svg className="ad-donut" viewBox="0 0 150 150" role="img" aria-label={`${total} ${total === 1 ? "person" : "people"} in total. ${rows.map((r) => `${r.count} ${label(r)}`).join(", ")}.`}>
             <circle cx="75" cy="75" r={R} fill="none" stroke="#eee8d8" strokeWidth="22" />
             {rows.map((r, i) => {
               const len = (r.count / total) * C;
-              const el = <circle key={r.plan + r.status} cx="75" cy="75" r={R} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth="22" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} transform="rotate(-90 75 75)" />;
+              const el = <circle key={key(r)} cx="75" cy="75" r={R} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth="22" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} transform="rotate(-90 75 75)" />;
               offset += len;
               return el;
             })}
             <text x="75" y="82" textAnchor="middle" className="ad-donut-centre" fill="#1d2a24" fontSize="30" fontWeight="800">{total}</text>
           </svg>
-          <div className="ad-scroll" style={{ flex: "1 1 240px" }}>
+          <div className="ad-scroll" style={{ flex: "1 1 320px" }}>
             <table className="ad-table" data-testid="stats-current">
-              <thead className="sr-only"><tr><th>Plan and status</th><th>People</th><th>Bar</th><th>Share</th></tr></thead>
+              <thead><tr><th scope="col">Plan and status</th><th scope="col" className="r">People</th><th scope="col"><span className="sr-only">Share of people</span></th><th scope="col" className="r">Est. per month</th></tr></thead>
               <tbody>
                 {rows.map((r, i) => (
-                  <tr key={r.plan + r.status}>
-                    <td><span className="ad-dot" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />{cap(r.plan)}, {STATUS_WORDS[r.status] ?? r.status}</td>
+                  <tr key={key(r)} data-testid={`row-${key(r)}`}>
+                    <td><span className="ad-dot" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />{label(r)}</td>
                     <td className="r"><strong>{r.count}</strong></td>
-                    <td style={{ width: "34%" }}><div className="ad-bar" aria-hidden="true"><i style={{ width: `${pctOf(r.count, total)}%`, background: COLORS[i % COLORS.length] }} /></div></td>
-                    <td className="r">{pctOf(r.count, total)}%</td>
+                    <td style={{ width: "26%" }}><div className="ad-bar" aria-hidden="true"><i style={{ width: `${pctOf(r.count, total)}%`, background: COLORS[i % COLORS.length] }} /></div></td>
+                    <td className="r">{r.status === "active" ? <strong>US${Math.round(rowMonthlyUsd(r))}</strong> : <span className="ad-dim">US$0</span>}</td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot><tr><th scope="row">Total</th><td className="r"><strong>{total}</strong></td><td /><td className="r"><strong>US${d.stats.estMonthlyUsd}</strong></td></tr></tfoot>
             </table>
           </div>
         </div>
       )}
+      <p className="ad-small" style={{ margin: "10px 0 0" }}>Paying people times list price; annual plans count at their yearly price divided by 12. Before fees, tax and refunds. Not a payout figure. Counts come from Dodo Payments webhooks and include sandbox and test purchases. Buyers who pay with a different e-mail than their Gleeful account still count here.</p>
+      {d.stats.topups30d && <p className="ad-small" data-testid="stats-topups" style={{ margin: "6px 0 0" }}>Plus one-time top-ups, last 30 days (not in the monthly figure): <strong>{d.stats.topups30d.count}</strong> for <strong>US${d.stats.topups30d.usd}</strong>, refunds excluded.</p>}
     </section>
   );
 }
@@ -239,7 +248,8 @@ export function WindowsDetails({ d }: { d: Dashboard }) {
 export function DashboardView({ d }: { d: Dashboard }) {
   return (<>
     <Kpis d={d} />
-    <div className="ad-grid ad-two"><ActivityCard d={d} /><CustomersCard d={d} /></div>
+    <CustomersCard d={d} />
+    <div style={{ marginBottom: 16 }}><ActivityCard d={d} /></div>
     <TopupsNotCreditedCard d={d} />
     <BuyersByCountryCard d={d} />
     <div className="ad-grid ad-three"><FunnelCard d={d} /><UsageCard d={d} /><RecentCard d={d} /></div>

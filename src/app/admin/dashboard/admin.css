@@ -74,3 +74,11 @@
 .ad-legend-static { display:flex; flex-wrap:wrap; gap:6px 16px; margin:10px 0; font-size:14px; }
 .ad-swatch { vertical-align:middle; }
 .ad-linkbtn { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border-radius:999px; border:1.5px solid var(--ad-line); background:#fff; font-weight:600; font-size:14px; text-decoration:none; color:#0b5f61; }
+
+/* Customers and revenue card (12 Dec 2026): the estimate on one line with the head counts; three KPI tiles above it. */
+.ad-kpis3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media (max-width:980px){ .ad-kpis3{grid-template-columns:repeat(3,minmax(0,1fr));} }
+@media (max-width:620px){ .ad-kpis3{grid-template-columns:minmax(0,1fr);} }
+.ad-rev { display:flex; align-items:flex-end; justify-content:space-between; gap:12px 24px; flex-wrap:wrap; margin-top:6px; }
+.ad-table tfoot th, .ad-table tfoot td { border-top:2px solid #e3dccb; padding-top:8px; text-align:left; }
+.ad-table tfoot td.r { text-align:right; }
