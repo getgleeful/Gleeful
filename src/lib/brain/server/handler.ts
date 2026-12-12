@@ -235,6 +235,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
   const distress = isDistressRequest(r);
   // A goodbye gets a goodbye: no question, nothing new (founder, 12 Dec 2026). Never on a sensitive topic or for an upset child.
   const farewell = !sensitive && !distress && r.input.kind === "text" && isFarewell(r.input.text, child?.name);
+  const stuck = !sensitive && !distress && !farewell && r.world !== "transit" && stuckTwice(r);
   // Story mode is offered for a typed or spoken question, a tapped suggestion and "Yes, tell me more", never in transit or on a sensitive topic.
   const storyOffered = !sensitive && r.world !== "transit" && (r.input.kind === "text" || r.input.kind === "choice" || r.input.kind === "more");
   const part: 1 | 2 = r.input.kind === "more" ? 2 : 1;
@@ -258,7 +259,7 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
     try {
       up = await callAnthropic({
         fetchImpl: d.fetchImpl, apiKey: d.env.apiKey, model: modelFor(hard),
-        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r), child }), user: buildUserMessage(r) + (farewell ? FAREWELL_HINT : "") + (attempt ? remind || REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
+        system: buildSystem(r, curriculum, { sensitive, story: storyOffered, flavor: historyFlavor(r), child }), user: buildUserMessage(r) + (farewell ? FAREWELL_HINT : "") + (stuck ? STUCK_HINT : "") + (attempt ? remind || REMIND : ""), tools: storyOffered ? [...toolsFor(ctx), STORY_TOOL] : toolsFor(ctx),
       });
     } catch (e) {
       const err = e instanceof UpstreamError ? e : new UpstreamError("failed");
@@ -356,11 +357,26 @@ export async function handleBrain(req: Request, d: Deps): Promise<Response> {
  */
 /** A whole line that only asks the tutor to say it again, or says the child is unsure. A line that goes on to ask something real is a new question. */
 const ASKS_AGAIN = /^\W*(sorry\W+|um+\W+|uh+\W+)?(what|huh|pardon|come again|again( please)?|(can|could) you (say|repeat) (that|it)( again)?|say (that|it) again|repeat( that| it)?( please)?|what did you say|what (is|was) (it|that)( again)?|i (didn'?t|did not) (hear|get|understand|catch)( (that|it|you))?|(i'?m |i am )?not sure( really)?|i (don'?t|do not) know)\W*$/i;
+/** "I'm not sure", "I don't know", "no idea", a shrug: the child is stuck (English and Filipino; short lines only). */
+const NOT_SURE = /^\W*(um+\W+|uh+\W+|hmm+\W+|sorry\W+)*(i('?m| am)? ?(still )?(not (so |too |really )?sure|unsure|confused|lost|stuck)|(i )?(really )?(do ?n'?t|dont|dunno|do not) ?(know|get it|understand)?|idk|no idea|not sure|no clue|i give up|i can'?t|hindi ko alam|di ko alam|ewan( ko)?|hindi ko gets)\W*(leo|mia|sorry|po)?\W*$/i;
+export const notSure = (t: string) => t.length <= 60 && NOT_SURE.test(t.trim());
+/**
+ * Stuck twice in a row (founder, 12 Dec 2026: "answering him I'm not sure, Leo should've suggested already okay let's play a game
+ * to make this easier"): this turn and the child's line before it are both "not sure". A rule in code, so it does not hang on
+ * the model remembering.
+ */
+export function stuckTwice(r: { input: { kind: string; text?: string }; history: { role: string; text: string }[] }): boolean {
+  if (r.input.kind !== "text" || !notSure(r.input.text ?? "")) return false;
+  const kid = r.history.filter((h) => h.role === "child");
+  return kid.length > 0 && notSure(kid[kid.length - 1].text);
+}
+export const STUCK_HINT = "\n\nSTUCK (turn note): the child has said they are not sure twice in a row. Do NOT give another hint and do NOT ask the same question again. Say one warm sentence like \"That's okay! Let's make this easier with a quick game.\" and start ONE quick game (playGame) with 3 very easy questions on the same idea, the first one answering the thing they were stuck on. If no game fits, show it with something to tap or see instead, and tell them the answer plainly first.";
 export const asksAgain = (t: string) => t.length <= 60 && ASKS_AGAIN.test(t);
 const newQuestion = (t: string) => /\?\s*$/.test(t) && !asksAgain(t);
 export function gameTooEarly(r: { input: { kind: string; text?: string }; history: { role: string; text: string }[] }): boolean {
   const said = r.input.kind === "text" ? r.input.text ?? "" : "";
   if (/\b(game|games|quiz|play|test me)\b/i.test(said)) return false;
+  if (stuckTwice(r)) return false; // stuck twice: the game IS the help
   if (r.input.kind === "text" && newQuestion(said)) return true; // a new question right now: explain it first
   let tutor = 0;
   for (let i = r.history.length - 1; i >= 0; i--) {

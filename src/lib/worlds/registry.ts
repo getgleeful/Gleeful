@@ -1228,7 +1228,8 @@ export const WORLDS: Record<WorldId, WorldDef> = {
         { id: "tree_2", prim: { shape: "tree", color: "leaf" }, x: 3.3, z: -12.2, h: 3.4 },
         { id: "tree_3", prim: { shape: "tree", color: "leaf" }, x: 8.8, z: -8.4, h: 2.8 },
         { id: "lamp", prim: { shape: "lamp", color: "stone" }, x: -5.4, z: -4.6, h: 2.4 },
-        { id: "friends_playing", asset: "tp_kids_playing", x: -3.7, z: -5.2, h: 1.4, rotY: 0.5, move: "play" },
+        { id: "friends_playing", asset: "tp_kid_girl", x: -3.5, z: -5.0, h: 1.12, rotY: 0.35, clip: "jump_rope_01" },
+        { id: "friend_cheering", asset: "tp_kid_boy2", x: -4.7, z: -5.5, h: 1.08, rotY: 1.0, clip: "cheer" },
         { id: "friends_sharing", asset: "tp_kids_sharing", x: -2.3, z: -3.0, h: 1.1, rotY: 0.45, move: "sway" },
         { id: "runner", asset: "tp_kid_boy", x: 3.6, z: -6.6, h: 1.15, rotY: 0, move: "run_loop", clip: "run" },
         { id: "bench_child", asset: "tp_child_on_bench", x: 0.8, z: -8.6, h: 1.25, rotY: -0.05 },
@@ -1240,7 +1241,7 @@ export const WORLDS: Record<WorldId, WorldDef> = {
     },
     targets: {
       grandma: "a grandmother from the neighbourhood, someone you know, with a walking cane, waiting to cross the street", crossing_light: "a crossing light with a green walking figure and a red standing figure",
-      friends_playing: "two children playing ball together", friends_sharing: "two friends sharing a snack", bench_child: "a child sitting alone on a bench, hoping to be asked to play",
+      friends_playing: "a girl skipping rope", friend_cheering: "her friend, cheering her on", friends_sharing: "two friends sharing a snack", bench_child: "a child sitting alone on a bench, hoping to be asked to play",
       dog: "a friendly dog out for a walk", bins: "three bins in a row for sorting trash: a green one, a blue one and a yellow one, each with a recycling sign (which colour takes what is different from town to town, so read the sign)", house: "a family house on the street", school: "the neighbourhood school", bakery: "a bakery with bread in the window", runner: "a boy running laps for fun", tree: "a tree on the street", lamp: "a street lamp", ground: "the street we all share",
     },
     interactive: {
@@ -1315,6 +1316,12 @@ export function contextFor(world: WorldId | "transit"): CommandContext {
     station: !!w.station && "show_spot" in w.spots,
   };
 }
+
+/**
+ * Does this world have a sky with clouds? Only where there is air to hold them: not under water, and not where a person
+ * needs a helmet (the Moon had clouds for an hour on 12 Dec 2026, next to a card saying it has no air: practice find).
+ */
+export const worldHasSky = (w: WorldDef): boolean => !!w.place && !w.place.water && !w.helmet;
 
 /** Words that make a "divide / division" line NOT about sharing numbers (biology, sport, armies), or about a worry at home. */
 const NOT_THE_SKILL = /\b(cell|cells|league|football|soccer|basketball|team|army|soldier|soldiers|mom|mum|mama|dad|papa|parents|scared|afraid|sad|cry|crying|fight|fighting|hurt|angry|divorce)\b/;

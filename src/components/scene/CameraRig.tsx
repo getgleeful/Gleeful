@@ -3,7 +3,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
 import { useSession } from "@/lib/session/store";
-import { fx } from "./shared";
+import { footprintOf, fx } from "./shared";
+import { BEHIND_TUTOR, focusShot, standBeside, type Shot } from "@/lib/scene/focus";
 import { actors } from "./TeacherActor";
 import { stationOf } from "./KitTable";
 import { diagramOnStage } from "@/lib/kit/diagramStage";
@@ -56,6 +57,11 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
   const lookAt = useRef(new THREE.Vector3(0, 1.2, -1));
   const lastShot = useRef(fx.shot);
   const dollied = useRef(false);
+  // Looking at a thing (lib/scene/focus.ts): how far into the focus shot we are (0..1), the shot itself, and where the tutor will stand.
+  const focusW = useRef(0);
+  const focusTo = useRef<Shot | null>(null);
+  const focusKey = useRef("");
+  const focusStand = useRef<[number, number] | null>(null);
   useFrame((_, dt) => {
     const cam = camera as THREE.PerspectiveCamera;
     const portrait = size.width / size.height < 0.9;
@@ -63,7 +69,10 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
     let st: ReturnType<typeof stationOf> = null;
     const onboarding = s.status === "disconnected";
     const era = fx.eraOn;
-    const fov = era ? pick(ERA_FOV, portrait) + fx.warp * 9 : portrait ? 60 : fx.shot === "space" ? 46 : 42; // the warp punches the field of view
+    let fov = era ? pick(ERA_FOV, portrait) + fx.warp * 9 : portrait ? 60 : fx.shot === "space" ? 46 : 42; // the warp punches the field of view
+    const baseFov = fov;
+    // The lens zooms on a far thing the lesson is looking at (set further down, used next frame: one frame late is invisible).
+    if (focusW.current > 0.001 && focusTo.current) fov = baseFov + (Math.min(baseFov, focusTo.current.fov) - baseFov) * focusW.current;
     if (fx.warp > 0.001 || Math.abs(cam.fov - fov) > 0.05) { cam.fov = fx.warp > 0.001 || fx.eraSnap ? fov : cam.fov + (fov - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix(); }
     // The page's card covers the bottom of the canvas: shift the projection so the era shot is centred in what is left above it.
     inset.current += ((era ? fx.eraInset - fx.eraTop : 0) - inset.current) * (reducedMotion || fx.eraSnap ? 1 : Math.min(1, dt * 4));
@@ -95,7 +104,7 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
       look.set(o.lookX, o.lookY, o.lookZ);
     } else if (fx.shot === "outdoor") {
       const to = s.teacher ? actors[s.teacher]?.animator.walkTarget() : null;
-      if (to && t && Math.hypot(to.x - tx, to.z - tz) > SHOT.walk.minDistance) {
+      if (to && t && !s.focus && Math.hypot(to.x - tx, to.z - tz) > SHOT.walk.minDistance) { // (walking over to a thing he is showing: the focus shot frames it, no side-on walk shot)
         // Lead the walk from the front and to one side: the child sees the teacher's
         // face while she talks, and where she is going, instead of her back.
         dir.set(to.x - tx, 0, to.z - tz).normalize();
@@ -123,6 +132,23 @@ export default function CameraRig({ reducedMotion }: { reducedMotion: boolean })
       const o = SHOT.classroom;
       pos.set(tx * pick(o.followX, portrait), pick(o.camY, portrait), pick(o.camZ, portrait) + (tz + o.depthOrigin) * o.depthFollow);
       look.set(tx * pick(o.lookFollowX, portrait), pick(o.lookY, portrait), tz);
+    }
+    // Looking at the thing the lesson is about: in the ordinary standing shots only (not the show table, a story scene, a flight or the start screen).
+    const plain = !era && !onboarding && fx.shot !== "space" && !st && !s.transit && !(s.kit || s.game);
+    const fb = plain && s.focus ? footprintOf(s.focus.target) : null;
+    if (fb && s.focus) {
+      const key = `${s.world}:${s.focus.target}`;
+      // Where he will stand is worked out once per focus (from where he is when it starts), so the shot does not drift as he walks in.
+      if (key !== focusKey.current) { focusKey.current = key; focusStand.current = standBeside(fb, { x: tx, z: tz }) ?? (Math.hypot(fb.x - tx, fb.z - tz) < 2.2 && fb.lift <= 0.6 && fb.h <= 2.8 ? [tx, tz] : null); }
+      focusTo.current = focusShot(fb, focusStand.current, { px: pos.x, py: pos.y, pz: pos.z, lx: look.x, ly: look.y, lz: look.z, fov: baseFov }, size.width / size.height);
+    } else if (!s.focus) focusKey.current = "";
+    focusW.current += ((fb ? 1 : 0) - focusW.current) * (reducedMotion ? 1 : Math.min(1, dt * 2.4));
+    if (focusW.current > 0.001 && focusTo.current) {
+      const f = focusTo.current, w = focusW.current * focusW.current * (3 - 2 * focusW.current); // ease in and out
+      // While he walks over, the camera follows behind him and only then settles (it never passes through him).
+      const fz = focusStand.current && fb ? Math.max(f.pz, tz + BEHIND_TUTOR) : f.pz;
+      pos.set(pos.x + (f.px - pos.x) * w, pos.y + (f.py - pos.y) * w, pos.z + (fz - pos.z) * w);
+      look.set(look.x + (f.lx - look.x) * w, look.y + (f.ly - look.y) * w, look.z + (f.lz - look.z) * w);
     }
     // Landing field trip: the scroll position moves the camera to the chalkboard, square on, until the chalk pyramid sits exactly where the
     // page's drawn pyramid starts (fx.tripAlign). Straight from the scroll value (no easing in time), so scrolling back retraces the path.

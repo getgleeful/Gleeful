@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Focus } from "@/lib/scene/focus";
 import { initialConvState, type ConvState } from "@/lib/teacher/stateMachine";
 import type { Choice, SceneCommand } from "@/lib/scene/commands";
 import type { TurnResult } from "@/lib/telemetry/latency";
@@ -98,6 +99,8 @@ export interface SessionStore {
   results: TurnResult[];
   usage: UsageDelta & { responses: number };
   sessionStartedAt: number | null;
+  /** The thing in the world the lesson is looking at right now (the tutor stands beside it and the camera frames it), or null. */
+  focus: Focus | null;
   rejectedCommands: number;
   staleDropped: number;
   model: string | null;
@@ -141,6 +144,7 @@ export const initialStore = (): SessionStore => ({
   results: [],
   usage: { ...emptyUsage },
   sessionStartedAt: null,
+  focus: null,
   rejectedCommands: 0,
   staleDropped: 0,
   model: null,

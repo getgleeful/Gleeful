@@ -150,6 +150,8 @@ export const ASSETS: readonly Asset[] = [
   { id: "tp_bakery", name: "Bakery shop", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/bakery.glb", kb: 259, tags: ["city", "building", "community", "food"] },
   { id: "tp_school", name: "School building", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/school.glb", kb: 254, tags: ["city", "building", "community", "school"] },
   { id: "tp_kid_boy", name: "Boy (animated: run, walk, jump)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/kid-boy.glb", kb: 506, tags: ["people", "community", "play"] },
+  { id: "tp_kid_girl", name: "Girl (animated: skipping rope, jump)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/kid-girl.glb", kb: 509, tags: ["people", "community", "play"] },
+  { id: "tp_kid_boy2", name: "Boy with curly hair (animated: cheer, walk)", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/kid-boy2.glb", kb: 648, tags: ["people", "community", "play"] },
   { id: "tp_skyscraper", name: "Skyscraper", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/skyscraper.glb", kb: 508, tags: ["city", "building"] },
   { id: "tp_macaw", name: "Scarlet macaw", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/macaw.glb", kb: 474, tags: ["animal", "bird", "jungle"] },
   { id: "tp_toucan", name: "Toco toucan", source: "tripo-generated", sourceUrl: "https://www.tripo3d.ai/", look: "stylized", file: "tripo/toucan.glb", kb: 449, tags: ["animal", "bird", "jungle"] },

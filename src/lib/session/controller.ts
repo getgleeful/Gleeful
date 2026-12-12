@@ -18,6 +18,7 @@ import { CHECK_QUESTION_ID, CHECK_SKILL, checkAnswerId, gradeCheck, LEARN_STORY,
 import type { StoryStep } from "@/lib/voice/provider";
 import { probeState } from "@/lib/brain/reach";
 import { breakText, capPolicy, capText, CAP_FINISH_LINE_MS } from "./cap";
+import { BESIDE, FOCUS_MAX_MS, focusOnTutorLine, NO_FOCUS } from "@/lib/scene/focus";
 import { firstMicUse, MIC_FACT, clearLesson, patchLesson, saveLesson, stageBrainMemory, takeBrainMemory, welcomeBackLine, RESUME_LINES, type SavedLesson } from "./resume";
 import { currentChild } from "@/lib/brain/reach";
 
@@ -134,6 +135,8 @@ class SessionController {
   }
 
   private line(role: "child" | "teacher", text: string, turnId: number, append = false) {
+    // A new tutor turn starts to speak: the camera comes back to him unless this turn (or a tap just before it) is about the thing.
+    if (role === "teacher" && this.s.focus) { const f = focusOnTutorLine(this.s.focus, turnId); if (f !== this.s.focus) { if (f) this.set({ focus: f }); else this.clearFocus(); } }
     const tr = this.s.transcript;
     const last = tr[tr.length - 1];
     if (append && last && last.role === role && last.turnId === turnId) {
@@ -275,13 +278,13 @@ class SessionController {
         case "offerChoices": this.set({ choices: c.choices, choicesTurn: turnId, question: null }); this.rememberPrompt(); break;
         case "askQuestion": this.set({ question: { id: c.questionId, world: this.s.world }, choices: [] }); this.rememberPrompt(); break;
         case "inviteTap": this.set({ invite: c.target }); this.rememberPrompt(); break;
-        case "showWidget": this.set({ widget: { id: ++this.seq, spec: c.spec }, kit: null, game: null }); break; // one teaching aid at a time
+        case "showWidget": this.clearFocus(); this.set({ widget: { id: ++this.seq, spec: c.spec }, kit: null, game: null }); break; // one teaching aid at a time
         // A quick game takes the floor: no other aid, picture or leftover buttons beside it. The app runs it and reports the score.
-        case "playGame": { if (turnId <= this.gameClosedTurn + 2) break; /* the child closed a game a moment ago */ const id = ++this.seq; this.set({ game: { id, spec: c.game, play: gameStart(c.game, id), told: false }, widget: null, kit: null, scene: null, choices: [], question: null, invite: null }); break; }
+        case "playGame": this.clearFocus(); { if (turnId <= this.gameClosedTurn + 2) break; /* the child closed a game a moment ago */ const id = ++this.seq; this.set({ game: { id, spec: c.game, play: gameStart(c.game, id), told: false }, widget: null, kit: null, scene: null, choices: [], question: null, invite: null }); break; }
         case "endGame": this.set({ game: null }); break;
         case "hideWidget": this.set({ widget: null }); break;
         // The show table replaces any other teaching aid or leftover buttons: one thing to look at, one thing to do.
-        case "showThings": this.set({ kit: { id: ++this.seq, spec: c.kit, counted: 0, dealt: 0, placed: c.kit.move === "sort" ? c.kit.items.map(() => -1) : [], tries: 0, nudge: 0 }, widget: null, game: null, scene: null, choices: [], question: null }); this.kitDemo(turnId); break;
+        case "showThings": this.clearFocus(); this.set({ kit: { id: ++this.seq, spec: c.kit, counted: 0, dealt: 0, placed: c.kit.move === "sort" ? c.kit.items.map(() => -1) : [], tries: 0, nudge: 0 }, widget: null, game: null, scene: null, choices: [], question: null }); this.kitDemo(turnId); break;
         case "hideThings": this.set({ kit: null }); break;
         case "setWeather": {
           const k = this.weatherClosed;
@@ -289,7 +292,7 @@ class SessionController {
           this.setWeather(c.weather === "clear" ? null : c.weather);
           break;
         }
-        case "showScene": this.set({ scene: { id: ++this.seq, frame: c.frame }, kit: null, game: null, weather: null }); this.stopWeather(); break;
+        case "showScene": this.clearFocus(); this.set({ scene: { id: ++this.seq, frame: c.frame }, kit: null, game: null, weather: null }); this.stopWeather(); break;
         case "hideScene": this.set({ scene: null }); break;
         case "openWorld": this.beginTransit(c.world); break;
       }
@@ -300,8 +303,14 @@ class SessionController {
         const w = this.boardWalk()!;
         const go = (spot: string): SceneCommand => ({ name: "moveTeacherTo", spot });
         this.set({ directives: [...this.s.directives, ...[go(w.board), c, go(w.home)].map((command) => ({ id: ++this.seq, turnId, command }))] });
-      } else if (c.name === "gesture" || c.name === "act" || c.name === "pointAt" || c.name === "moveTeacherTo" || c.name === "inviteTap" || c.name === "writeOnBoard")
+      } else if ((c.name === "pointAt" || c.name === "inviteTap") && this.focusable(c.target)) {
+        // Showing a thing: walk beside it first (never in front of it), then point; the camera frames it (see lib/scene/focus.ts).
+        this.setFocus(c.target, turnId, 0);
+        this.set({ directives: [...this.s.directives, ...[{ name: "moveTeacherTo", spot: BESIDE + c.target } as SceneCommand, c].map((command) => ({ id: ++this.seq, turnId, command }))] });
+      } else if (c.name === "gesture" || c.name === "act" || c.name === "pointAt" || c.name === "moveTeacherTo" || c.name === "inviteTap" || c.name === "writeOnBoard") {
+        if (c.name === "moveTeacherTo") this.clearFocus(); // he is asked to go somewhere else: the camera goes with him
         this.set({ directives: [...this.s.directives, { id: ++this.seq, turnId, command: c }] });
+      }
       this.provider?.submitToolResult(callId, JSON.stringify({ ok: true }));
     },
     onUsage: (u) => {
@@ -344,6 +353,7 @@ class SessionController {
     const style = WORLDS[to].transit === "space_flight" && from === "classroom" ? "space_flight"
       : WORLDS[from].transit === "space_flight" && to === "classroom" ? "space_return" : "fade";
     const t0 = performance.now();
+    this.clearFocus();
     this.set({ transit: { from, to, t0, style }, inspecting: null, invite: null, question: null, widget: null, kit: null, game: null, scene: null, weather: null, learn: null });
     this.stopWeather();
     // The 3D director normally lands the trip. If it can't (no WebGL, lost
@@ -440,6 +450,22 @@ class SessionController {
   }
 
   /** Families on a plan get a break suggestion and a long cap; the visitor taste keeps the short one (see cap.ts). */
+  private focusTimer?: ReturnType<typeof setTimeout>;
+  /** Can the lesson look at this thing? A declared target of this world, not the floor or the board, and not while travelling or at the show table. */
+  private focusable(target: string): boolean {
+    const w = this.currentWorld();
+    return w !== "transit" && !NO_FOCUS.has(target) && Object.prototype.hasOwnProperty.call(WORLDS[w].targets, target) && !this.s.kit && !this.s.game;
+  }
+  private setFocus(target: string, turn: number, holds: number) {
+    if (this.focusTimer) clearTimeout(this.focusTimer);
+    this.set({ focus: { target, turn, holds } });
+    this.focusTimer = setTimeout(() => this.clearFocus(), FOCUS_MAX_MS);
+  }
+  private clearFocus() {
+    if (this.focusTimer) clearTimeout(this.focusTimer);
+    this.focusTimer = undefined;
+    if (this.s.focus) this.set({ focus: null });
+  }
   private resuming?: SavedLesson;
   private hideHooked = false;
   private saveTimer?: ReturnType<typeof setTimeout>;
@@ -493,6 +519,7 @@ class SessionController {
   }
 
   stop() {
+    this.clearFocus();
     if (this.saveTimer) clearTimeout(this.saveTimer);
     if (this.transitWatchdog) clearTimeout(this.transitWatchdog);
     if (this.flushTimer) clearTimeout(this.flushTimer);
@@ -551,6 +578,11 @@ class SessionController {
   tap(target: string) {
     if (this.s.transit || !WORLDS[this.s.world].interactive[target]) return;
     this.set({ inspecting: target, invite: null });
+    // The child chose this thing: the tutor walks over and the camera looks at it, through the reply about it.
+    if (this.focusable(target)) {
+      this.setFocus(target, this.s.conv.turnId, 1);
+      this.set({ directives: [...this.s.directives, { id: ++this.seq, turnId: this.s.conv.turnId, command: { name: "moveTeacherTo", spot: BESIDE + target } }] });
+    }
     this.userInput({ kind: "tap", target }, `(tapped the ${WORLDS[this.s.world].interactive[target].label.toLowerCase()})`);
   }
 

@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { WorldId } from "@/lib/worlds/registry";
+import type { Footprint } from "@/lib/scene/focus";
 
 /**
  * Named scene objects the teacher can point at or the child can tap.
@@ -14,6 +15,32 @@ export const resolveTarget = (name: string) => {
   const o = registry.get(name);
   return o ? o.getWorldPosition(tmp.clone()) : null;
 };
+const fbox = new THREE.Box3(), fpart = new THREE.Box3(), fsize = new THREE.Vector3(), fmid = new THREE.Vector3();
+/**
+ * The real footprint of a named thing, measured from its meshes right now (it may be an animal that wanders): middle, width,
+ * depth, height, and how far its underside is off the ground. Helpers that are not the thing (the tap ring, the invisible tap
+ * box) are left out. Null when there is no such thing on stage.
+ */
+export function footprintOf(name: string): Footprint | null {
+  const o = registry.get(name);
+  if (!o) return null;
+  o.updateWorldMatrix(true, true);
+  fbox.makeEmpty();
+  o.traverse((c) => {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh || !m.geometry || m.geometry.type === "RingGeometry" || (m.material as THREE.Material | undefined)?.visible === false) return;
+    let shown = true;
+    for (let p: THREE.Object3D | null = m; p && p !== o.parent; p = p.parent) if (!p.visible && p !== m) { shown = false; break; }
+    if (!shown || (!m.visible && m.geometry.type === "BoxGeometry")) return; // the invisible tap box
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    fpart.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+    fbox.union(fpart);
+  });
+  if (fbox.isEmpty()) { const p = o.getWorldPosition(fmid); return { x: p.x, z: p.z, w: 0.5, d: 0.5, h: 0.5, lift: Math.max(0, p.y) }; }
+  fbox.getSize(fsize); fbox.getCenter(fmid);
+  return { x: fmid.x, z: fmid.z, w: fsize.x, d: fsize.z, h: fsize.y, lift: Math.max(0, fbox.min.y) };
+}
+
 /** Which object the teacher is pointing at (written by the animator each frame). */
 export const pointedRef = { current: null as string | null };
 /** Where the active teacher stands (the light rig follows it). */

@@ -6,7 +6,7 @@ import { useSession } from "@/lib/session/store";
 import { session } from "@/lib/session/controller";
 import { assetById } from "@/lib/assets/manifest";
 import { SafeGLTFLoader } from "@/lib/three/safeGltfLoader";
-import { WORLDS, type PlaceProp, type WorldId } from "@/lib/worlds/registry";
+import { WORLDS, worldHasSky, type PlaceProp, type WorldId } from "@/lib/worlds/registry";
 import { primGeometry } from "./eraLoad";
 import { motionAt, type MotionKind } from "@/lib/worlds/motion";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -114,7 +114,8 @@ function Prop({ world, p }: { world: WorldId; p: PlaceProp }) {
         <>
           {/* A bigger invisible hit area for small fingers. */}
           <mesh visible={false} position={[0, p.h / 2, 0]} onPointerDown={down}><boxGeometry args={[Math.max(0.5, p.h * 0.8), p.h, Math.max(0.5, p.h * 0.8)]} /></mesh>
-          <Highlight name={p.id} radius={Math.max(0.35, p.h * 0.45)} />
+          {/* The ring sits round the middle of the thing, not at its feet (the Earth over the Moon had its ring below it). */}
+          <group position={[0, p.h / 2, 0]}><Highlight name={p.id} radius={Math.max(0.35, p.h * 0.6)} /></group>
         </>
       )}
     </group>
@@ -263,7 +264,7 @@ export function placeScene(id: WorldId): ComponentType {
     if (!wanted) return null;
     return (
       <group ref={ref} visible={false} name={`place_${id}`}>
-        {!place.water && <Sky id={id} horizon={def.background} overcast={place.snowing} />}
+        {worldHasSky(def) && <Sky id={id} horizon={def.background} overcast={place.snowing} />}
         <Ground ground={place.ground} sky={def.background} radius={place.radius} sea={place.sea} />
         {place.props.map((p) => <Prop key={p.id} world={id} p={p} />)}
         {place.water && <Water id={id} color={def.background} />}

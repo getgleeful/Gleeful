@@ -16,7 +16,8 @@ import { session } from "@/lib/session/controller";
 import { frameMeter } from "@/lib/telemetry/frames";
 import { WORLDS } from "@/lib/worlds/registry";
 import { previewLevel } from "@/lib/voice/preview";
-import { fx, pointedRef, resolveTarget, teacherPosRef, TEST_HOOKS } from "./shared";
+import { footprintOf, fx, pointedRef, resolveTarget, teacherPosRef, TEST_HOOKS } from "./shared";
+import { BESIDE, standBeside } from "@/lib/scene/focus";
 import { WORLD_GROUND } from "./worlds";
 
 const ONBOARD_POS: Record<TeacherId, [number, number]> = { leo: [-0.75, -0.85], mia: [0.55, -0.85] };
@@ -134,7 +135,12 @@ function Body({ id, reducedMotion, glb }: { id: TeacherId; reducedMotion: boolea
       camera: camera.position,
       reducedMotion,
       resolveTarget,
-      resolveSpot: (name) => (s.transit ? null : world.spots[name] ?? null),
+      // "@beside:<target>" is the app's own walk to stand next to a thing it is showing (lib/scene/focus.ts); other names are the world's spots.
+      resolveSpot: (name) => {
+        if (s.transit) return null;
+        if (name.startsWith(BESIDE)) { const b = footprintOf(name.slice(BESIDE.length)); return b ? standBeside(b, rig.root.position) : null; }
+        return world.spots[name] ?? null;
+      },
       // Helmet in space (only space trips) and where a real person would need one. A fade trip to a market is not space.
       helmet: (s.transit ? s.transit.style !== "fade" || WORLDS[s.transit.to].helmet || WORLDS[s.transit.from].helmet : false) || world.helmet,
       groundY: WORLD_GROUND[fx.shown],

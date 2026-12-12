@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MOTIONS, MOTION_REACH, motionAt } from "@/lib/worlds/motion";
-import { WORLDS } from "@/lib/worlds/registry";
+import { WORLDS, worldHasSky } from "@/lib/worlds/registry";
 
 /** Gaddi, 11 Dec 2026: "change the bird floating and make the animals and bugs move". */
 describe("animal motion", () => {
@@ -62,5 +62,13 @@ describe("moving animals stay clear of the tutor (tester, 12 Dec 2026: the shark
       if (!p.move) continue;
       expect(Math.abs(p.x) - MOTION_REACH[p.move].r, `${w.id}.${p.id}`).toBeGreaterThanOrEqual(0.6);
     }
+  });
+});
+
+describe("sky and clouds only where there is air (practice, 12 Dec 2026: the Moon had clouds)", () => {
+  it("no sky on the Moon, on Mars or under the sea; a sky on the street, in the snow and in the garden", () => {
+    for (const id of ["moon", "mars", "ocean"] as const) expect(worldHasSky(WORLDS[id]), id).toBe(false);
+    for (const id of ["kindness", "winter", "garden", "city", "desert"] as const) expect(worldHasSky(WORLDS[id]), id).toBe(true);
+    for (const w of Object.values(WORLDS)) if (w.helmet) expect(worldHasSky(w), w.id).toBe(false);
   });
 });
