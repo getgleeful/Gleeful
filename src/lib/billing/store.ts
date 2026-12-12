@@ -226,7 +226,9 @@ export const pgStore: BillingStore = {
     }
     change = { ...change, email };
     const withInterval = await hasIntervalColumns(sql);
-    return sql.begin(async (tx) => {
+    const country = change.country ?? null;
+    const buyer = change.email!;
+    const outcome = await sql.begin(async (tx) => {
       // Serialise this buyer (FOR UPDATE alone locks nothing when the row does not exist yet, e.g. two first events at once).
       await tx`select pg_advisory_xact_lock(hashtext(${change.email}))`;
       type CurRow = { status: string; plan: string; period_end: Date | null; last_event_at: Date | null; sub_id: string | null; billing_interval?: string; period_start?: Date | null };
@@ -314,6 +316,14 @@ export const pgStore: BillingStore = {
           updated_at = now()`;
       return "applied" as const;
     });
+    // The buyer's billing country (for /admin "Buyers by country"). Its own small statement AFTER the plan change is
+    // committed, so a missing column (migration not applied yet) or any error here can never undo or fail the plan
+    // change: Dodo sends the country again on the next event. Latest value wins; a stop that matched no row writes nothing.
+    if (country && outcome === "applied") {
+      try { await sql`update public.subscriptions set country = ${country} where email_norm = ${buyer} and country is distinct from ${country}`; }
+      catch (e) { console.error(`billing country not saved: ${String((e as { code?: unknown })?.code ?? "error")}`); }
+    }
+    return outcome;
   },
 
   async subscriptionId(email) {

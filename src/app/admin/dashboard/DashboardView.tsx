@@ -190,6 +190,31 @@ export function TopupsNotCreditedCard({ d }: { d: Dashboard }) {
   );
 }
 
+/** A country's English name from its 2-letter code ("PH" → "Philippines"); the code itself if the runtime does not know it. */
+export function countryName(code: string | null): string {
+  if (!code) return "Not known yet";
+  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { return code; }
+}
+
+/** Buyers by billing country: everyone who ever started a trial or plan, and how many have one right now. Country only is stored. */
+export function BuyersByCountryCard({ d }: { d: Dashboard }) {
+  const rows = d.buyersByCountry;
+  return (
+    <section className="ad-card" aria-labelledby="a-country" data-testid="panel-country" style={{ marginBottom: 16 }}>
+      <h2 id="a-country">Buyers by country</h2>
+      {rows.length === 0 ? <p className="ad-empty">No buyers yet.</p> : (
+        <table className="ad-table" data-testid="country-table">
+          <thead><tr><th scope="col">Country</th><th scope="col" className="r">Buyers</th><th scope="col" className="r">On a trial or plan now</th></tr></thead>
+          <tbody>
+            {rows.map((r) => <tr key={r.country ?? "unknown"}><td>{countryName(r.country)}{r.country ? <span className="ad-small"> · {r.country}</span> : null}</td><td className="r"><strong>{r.buyers}</strong></td><td className="r">{r.active}</td></tr>)}
+          </tbody>
+        </table>
+      )}
+      <p className="ad-small" style={{ margin: "8px 0 0" }}>From the billing country the buyer gave at Dodo&apos;s checkout. &quot;Not known yet&quot; fills in if that buyer has another payment event.</p>
+    </section>
+  );
+}
+
 export function WindowsDetails({ d }: { d: Dashboard }) {
   const w = d.stats.windows;
   return (
@@ -216,6 +241,7 @@ export function DashboardView({ d }: { d: Dashboard }) {
     <Kpis d={d} />
     <div className="ad-grid ad-two"><ActivityCard d={d} /><CustomersCard d={d} /></div>
     <TopupsNotCreditedCard d={d} />
+    <BuyersByCountryCard d={d} />
     <div className="ad-grid ad-three"><FunnelCard d={d} /><UsageCard d={d} /><RecentCard d={d} /></div>
     <EventsPanels d={d} />
     <WindowsDetails d={d} />

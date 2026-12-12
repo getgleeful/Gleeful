@@ -21,6 +21,7 @@ export function sampleDashboard(days: 7 | 30 | 90 = 30): Dashboard {
     },
     usage: { subscribersWithUsage: 11, turnsThisPeriod: 4210, atOrAbove80Percent: 2 },
     topupsNotCredited: [{ at: "2026-11-24T05:00:00.000Z", who: "m***@example.com", refunded: false }, { at: "2026-11-23T05:00:00.000Z", who: "d***@example.com", refunded: true }],
+    buyersByCountry: [{ country: "PH", buyers: 12, active: 9 }, { country: "US", buyers: 5, active: 3 }, { country: null, buyers: 2, active: 0 }],
     recent: [
       { at: "2026-11-24T05:40:00.000Z", label: "Started a trial", who: "m***@example.com", applied: true },
       { at: "2026-11-24T03:10:00.000Z", label: "Trial became paid", who: "a***@example.org", applied: true },
@@ -47,7 +48,7 @@ export function sampleEvents(days: 7 | 30 | 90 = 30): EventStats {
 export function emptyDashboard(days: 7 | 30 | 90 = 30): Dashboard {
   const s = sampleDashboard(days);
   const z = { trialsStarted: 0, paid: 0, cancelled: 0, refunds: 0, failed: 0 };
-  return { ...s, series: s.series.map((p) => ({ date: p.date, ...z })), totals: z, previous: z, funnel: { trialsStarted: 0, trialToPaid: 0 }, stats: { ...s.stats, current: [], estMonthlyUsd: 0, windows: s.stats.windows.map((w) => ({ ...w, trialsStarted: 0, cancelledTrials: 0, trialToPaid: 0, directPaid: 0, paidCancelled: 0, refunds: 0, failedPayments: 0 })) }, usage: { subscribersWithUsage: 0, turnsThisPeriod: 0, atOrAbove80Percent: 0 }, topupsNotCredited: [], recent: [], events: { ...sampleEvents(days), funnel: { signups: 0, consents: 0, learners: 0, active: 0, checkoutClicks: 0 }, retention: { activeToday: 0, active7: 0, active30: 0, quiet: 0, signupsEver: 0 }, sources: [], health: sampleEvents(days).health.map((p) => ({ ...p, brainError: 0, brainFallback: 0, voiceError: 0 })), healthTotals: { brainError: 0, brainFallback: 0, voiceError: 0 } } };
+  return { ...s, series: s.series.map((p) => ({ date: p.date, ...z })), totals: z, previous: z, funnel: { trialsStarted: 0, trialToPaid: 0 }, stats: { ...s.stats, current: [], estMonthlyUsd: 0, windows: s.stats.windows.map((w) => ({ ...w, trialsStarted: 0, cancelledTrials: 0, trialToPaid: 0, directPaid: 0, paidCancelled: 0, refunds: 0, failedPayments: 0 })) }, buyersByCountry: [], usage: { subscribersWithUsage: 0, turnsThisPeriod: 0, atOrAbove80Percent: 0 }, topupsNotCredited: [], recent: [], events: { ...sampleEvents(days), funnel: { signups: 0, consents: 0, learners: 0, active: 0, checkoutClicks: 0 }, retention: { activeToday: 0, active7: 0, active30: 0, quiet: 0, signupsEver: 0 }, sources: [], health: sampleEvents(days).health.map((p) => ({ ...p, brainError: 0, brainFallback: 0, voiceError: 0 })), healthTotals: { brainError: 0, brainFallback: 0, voiceError: 0 } } };
 }
 export const sampleFeedback: FeedbackRow[] = [
   { id: "1", createdAt: "2026-11-24T04:00:00.000Z", message: "My daughter loves Mia. Can there be more maths?", contactEmail: "mum@example.com", page: "/learn" },

@@ -241,6 +241,27 @@ describe("billing_topups (top-ups: 5 extra hours in the current period)", () => 
   });
 });
 
+describe("billing country on subscriptions (country only)", () => {
+  it("unknown by default; billing_writer can set a 2-letter code and nothing else; browsers get nothing", async () => {
+    await as("billing_writer", SUB, ["ctry@c.test", "solo", "trialing"]);
+    expect((await as<{ country: string | null }>("billing_writer", `select country from public.subscriptions where email_norm = 'ctry@c.test'`))[0].country).toBeNull();
+    // The store's own statement, as the store's role.
+    await as("billing_writer", `update public.subscriptions set country = $1 where email_norm = $2 and country is distinct from $1`, ["PH", "ctry@c.test"]);
+    expect((await as<{ country: string }>("billing_writer", `select country from public.subscriptions where email_norm = 'ctry@c.test'`))[0].country).toBe("PH");
+    for (const bad of ["ph", "PHL", "P", "P1", "", "Philippines"]) await refused(as("billing_writer", `update public.subscriptions set country = $1 where email_norm = 'ctry@c.test'`, [bad]), /check constraint/);
+    await as("billing_writer", `update public.subscriptions set country = null where email_norm = 'ctry@c.test'`);
+    for (const role of ["anon", "authenticated"] as const) {
+      await refused(as(role, `select country from public.subscriptions`), /permission denied/);
+      await refused(as(role, `update public.subscriptions set country = 'US'`), /permission denied/);
+    }
+  });
+  it("the grant is for this one column: the writer still cannot re-key a row, and the /admin count runs as the writer", async () => {
+    await refused(as("billing_writer", `update public.subscriptions set email_norm = 'x@c.test' where email_norm = 'ctry@c.test'`), /permission denied/);
+    expect(await as("anon", `select 1 from information_schema.column_privileges where table_name = 'subscriptions' and column_name = 'country' and grantee in ('anon', 'authenticated') limit 1`)).toEqual([]);
+    await as("billing_writer", `select country, count(*)::int as buyers, (count(*) filter (where status in ('trialing', 'active') and period_end > now()))::int as active from public.subscriptions group by country order by buyers desc, country nulls last limit 60`);
+  });
+});
+
 describe("annual plans: billing_interval and period_start on subscriptions", () => {
   it("existing rows are monthly by default; billing_writer can set the interval and start; nothing else may", async () => {
     await as("billing_writer", SUB, ["yr@c.test", "family", "active"]);

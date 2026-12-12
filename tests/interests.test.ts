@@ -58,8 +58,8 @@ describe("parseInterests / parseLearnerInput", () => {
 
 describe("parent area copy", () => {
   const privacy = fs.readFileSync(path.join(ROOT, "src/app/(marketing)/privacy/page.tsx"), "utf8");
-  it("the privacy notice is dated 9 December 2026 and says what the tutor uses, and where the nickname goes", () => {
-    expect(privacy).toMatch(/9 December 2026/);
+  it("the privacy notice is dated 12 December 2026 and says what the tutor uses, and where the nickname goes", () => {
+    expect(privacy).toMatch(/12 December 2026/);
     expect(privacy).toMatch(/says nothing about who asked/); // the two "build next" lists (visual_gaps, world_gaps)
     expect(privacy).toMatch(/fixed list/);
     expect(privacy).toMatch(/how to say the child's name/);

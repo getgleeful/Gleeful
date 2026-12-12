@@ -56,6 +56,8 @@ export interface BillingChange {
   subscriptionId: string | null;
   /** subscription.active without a created_at: on a row with the SAME subscription id it is a reactivation, not a trial. */
   maybeReactivation?: boolean;
+  /** Billing country the buyer gave at checkout, 2-letter ISO code (Dodo: data.billing.country). Country only; no other address field leaves the parser. */
+  country?: string;
   /** Provider payment id (top-ups and their refunds are keyed by it). */
   paymentId?: string | null;
   /** Billing interval of the product named by the event (null = the event named no subscription product). */

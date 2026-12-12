@@ -29,6 +29,8 @@ export interface Dashboard {
   usage: { subscribersWithUsage: number; turnsThisPeriod: number; atOrAbove80Percent: number };
   /** Top-ups that were PAID but not credited (no active plan, limit reached, unreadable cart): the founder refunds these in Dodo. `refunded` = already done. */
   topupsNotCredited: { at: string; who: string; refunded: boolean }[];
+  /** Buyers per billing country (2-letter code; null = not known yet), most first. `active` = on a trial or plan right now. */
+  buyersByCountry: { country: string | null; buyers: number; active: number }[];
   recent: ActivityRow[];
   /** First-party product events (funnel, retention, sources, health). Null when the table is missing or could not be read; see eventsNote. */
   events: EventStats | null;
@@ -159,6 +161,18 @@ export async function loadDashboard(days: RangeDays, now: Date = new Date()): Pr
   }
   guard();
 
+  // Buyers by billing country. Column missing (migration not applied yet): an empty list, never a broken page.
+  let buyersByCountry: Dashboard["buyersByCountry"] = [];
+  try {
+    buyersByCountry = await sql<{ country: string | null; buyers: number; active: number }[]>`
+      select country, count(*)::int as buyers, (count(*) filter (where status in ('trialing', 'active') and period_end > now()))::int as active
+      from public.subscriptions group by country order by buyers desc, country nulls last limit 60`;
+    buyersByCountry = buyersByCountry.map((r) => ({ country: r.country, buyers: r.buyers, active: r.active }));
+  } catch (e) {
+    if ((e as { code?: unknown })?.code !== "42703") throw e;
+  }
+  guard();
+
   const rec = await sql<{ received_at: Date; status: string | null; prev_status: string | null; email_norm: string; applied: boolean }[]>`
     select received_at, status, prev_status, email_norm, applied from public.billing_events order by received_at desc limit 12`;
   const recent = rec.map((r) => ({ at: r.received_at.toISOString(), label: describeChange(r.status, r.prev_status), who: maskEmail(r.email_norm), applied: r.applied }));
@@ -168,5 +182,5 @@ export async function loadDashboard(days: RangeDays, now: Date = new Date()): Pr
   let eventsNote: Dashboard["eventsNote"] = null;
   try { events = await loadEventStats(days, now, guard); } catch (e) { eventsNote = (e as { code?: unknown })?.code === "42P01" ? "not_applied" : "unavailable"; }
 
-  return { days, series, totals, previous, funnel: { trialsStarted: f?.started ?? 0, trialToPaid: f?.became_paid ?? 0 }, stats, usage: { subscribersWithUsage: u.people, turnsThisPeriod, atOrAbove80Percent: high }, topupsNotCredited, recent, events, eventsNote, generatedAt: now.toISOString() };
+  return { days, series, totals, previous, funnel: { trialsStarted: f?.started ?? 0, trialToPaid: f?.became_paid ?? 0 }, stats, usage: { subscribersWithUsage: u.people, turnsThisPeriod, atOrAbove80Percent: high }, topupsNotCredited, buyersByCountry, recent, events, eventsNote, generatedAt: now.toISOString() };
 }

@@ -255,6 +255,11 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
   const rawEmail = str(customer?.email, 254)?.toLowerCase() ?? null;
   const email = rawEmail && EMAIL.test(rawEmail) ? rawEmail : null;
   const customerId = idOf(customer?.customer_id);
+  // Billing country only (VERIFIED on real test deliveries, 12 Dec 2026: subscription and payment payloads both carry
+  // data.billing = { city, country, state, street, zipcode }). The other four fields are never read.
+  // Checked BEFORE upper-casing: "ß".toUpperCase() is "SS", which would otherwise pass as South Sudan.
+  const rawCountry = str(rec(data.billing)?.country, 2);
+  const country = rawCountry && /^[A-Za-z]{2}$/.test(rawCountry) ? rawCountry.toUpperCase() : null;
   const grant = GRANTS.has(kind);
   if (grant && !email) return null; // a grant must name the buyer
   if (!grant && !email && !subscriptionId && !(kind === "topup_refunded" && paymentId)) return null; // a stop must name someone
@@ -273,6 +278,7 @@ export function mapDodoEvent(json: unknown, eventId: string, products: Products)
     // UNVERIFIED field: previous_billing_date = start of the current billing period (anchors annual monthly windows).
     ...(grant && kind !== "topup" && kind !== "topup_refused" && iso(data.previous_billing_date) ? { periodStart: iso(data.previous_billing_date) } : {}),
     ...(maybeReactivation ? { maybeReactivation } : {}),
+    ...(country ? { country } : {}),
   };
 }
 
